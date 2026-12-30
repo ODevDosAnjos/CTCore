@@ -10,16 +10,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
-/** RF-PAG-08 (issue 104, CA9): estorno isolado entre perfis, unidades e organizações; a RLS esconde o estorno de outra organização. */
+/** RF-PAG-08 (issue 104, CA9): estorno isolado entre perfis, alcance e organizações; a RLS esconde o estorno de outra organização. */
 class ChargeRefundIsolationIT extends ChargeActionsBase {
     private static final LocalDate DUE = LocalDate.of(2026, 12, 13);
-
-    private UUID secondUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
 
     private UUID paid(Tenant t, UUID unit, AccountPrincipal coordinator) throws Exception {
         UUID id = charge(t, unit, student(t), DUE, 1000, "OPEN");
@@ -32,19 +25,18 @@ class ChargeRefundIsolationIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA9: Professor, Aluno e Responsável 403; anônimo 401; Administrador de outra unidade 404; Coordenador estorna nas duas unidades")
+    @DisplayName("CA9: Professor, Aluno e Responsável 403; anônimo 401; Administrador sem a academia no vínculo 404; Coordenador estorna na academia")
     void profiles() throws Exception {
         Tenant t = tenant();
-        UUID b = secondUnit(t);
         var coordinator = account(t, Role.COORDINATOR);
-        UUID inA = paid(t, t.unitId(), coordinator), inB = paid(t, b, coordinator);
+        UUID inA = paid(t, t.unitId(), coordinator), inB = paid(t, t.unitId(), coordinator);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) assertThat(refund(inA, account(t, role))).as(role.name()).isEqualTo(403);
         assertThat(refund(inA, null)).isEqualTo(401);
-        var adminA = account(t, Role.ADMINISTRATOR);
-        assertThat(refund(inB, adminA)).isEqualTo(404);
+        var outsideReach = withoutUnit(t);
+        assertThat(refund(inB, outsideReach)).isEqualTo(404);
         assertThat(count("select count(*) from payment_refund")).isZero();
         assertThat(audits(t, "payment.refunded")).isZero();
-        assertThat(refund(inA, adminA)).isEqualTo(200);
+        assertThat(refund(inA, account(t, Role.ADMINISTRATOR))).isEqualTo(200);
         assertThat(refund(inB, coordinator)).isEqualTo(200);
         assertThat(count("select count(*) from payment_refund")).isEqualTo(2);
     }

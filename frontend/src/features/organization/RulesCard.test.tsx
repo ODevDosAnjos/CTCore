@@ -8,7 +8,6 @@ const base = toDraft({
   deactivationDays: 30,
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
-  crossUnitTraining: "plan",
   notifyGraduation: true,
 });
 
@@ -52,7 +51,7 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     expect(screen.getByText(/^Depois, os dados são anonimizados$/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Experimentais por telefone|Limite de aulas experimentais/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(radios("Treinar em Outra Unidade")).toEqual(["Sim", "Não", "Depende do Plano"]);
+    expect(screen.queryByText("Treinar em Outra Unidade")).not.toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Avisar o Aluno ao Registrar Graduação" })).toBeChecked();
     expect(screen.queryByText(/comprovante|Pode ser ligado por modalidade/)).not.toBeInTheDocument();
   });
@@ -63,12 +62,12 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     const group = (name: string) => within(screen.getByRole("heading", { name }).closest("section")!);
     expect(group("Cobrança").getAllByRole("radio")).toHaveLength(5);
     expect(group("Alunos").getByRole("group", { name: "Acesso de Ex-aluno ao Histórico" })).toBeInTheDocument();
-    expect(group("Alunos").getAllByRole("radio")).toHaveLength(6);
+    expect(group("Alunos").getAllByRole("radio")).toHaveLength(3);
     expect(group("Aulas Experimentais").getByLabelText(/^Guardar Aulas experimentais sem Matrícula$/i)).toBeInTheDocument();
     expect(screen.queryByText(/^Regras da organização$/i)).not.toBeInTheDocument();
   });
 
-  it("digitar, escolher e marcar devolvem o rascunho com texto nos números e o valor técnico do treino em outra unidade", async () => {
+  it("digitar, escolher e marcar devolvem o rascunho com texto nos números", async () => {
     const user = userEvent.setup();
     const seen: RulesDraft[] = [];
     render(<Harness onChange={(d) => seen.push(d)} />);
@@ -79,15 +78,11 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     expect(screen.getByText("15 a 90 dias")).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Quantidade de Dias"));
     await user.type(screen.getByLabelText("Quantidade de Dias"), "20");
-    await user.click(screen.getByRole("radio", { name: /^Sim$/i }));
     expect(seen.at(-1)).toEqual({
       ...base,
       deactivationDays: "20",
       formerStudentRetentionMonths: "3",
-      crossUnitTraining: "allowed",
     });
-    await user.click(screen.getByRole("radio", { name: /^Não$/i }));
-    expect(seen.at(-1)?.crossUnitTraining).toBe("denied");
   });
 
   it("somente leitura: tudo desabilitado", () => {

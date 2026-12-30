@@ -67,12 +67,6 @@ class NotificationsIT extends OrganizationBase {
         return person(t, role, "ACTIVE", units);
     }
 
-    private UUID secondUnit(Tenant t) {
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade B', ?)", unit, t.orgId(), "b-" + unit);
-        return unit;
-    }
-
     private int count(AccountPrincipal who, String type) {
         return adminJdbc().queryForObject("select count(*) from notification where link_id = ? and type = ?", Integer.class, who.activeLinkId(), type);
     }
@@ -142,9 +136,10 @@ class NotificationsIT extends OrganizationBase {
     @DisplayName("CA1, CA2, CA8: tipo de unidade vai ao Administrador da unidade; Coordenador só com receber tudo; do Coordenador não vai ao Administrador; inativo e Professor não; sem repetir")
     void recipients() throws Exception {
         var t = tenant();
-        UUID other = secondUnit(t);
+        var other = tenant();
         var adminA = person(t, Role.ADMINISTRATOR, t.unitId());
-        var adminB = person(t, Role.ADMINISTRATOR, other);
+        var adminB = person(t, Role.ADMINISTRATOR); // sem unidade no vínculo: fora do alcance
+        var foreign = person(other, Role.ADMINISTRATOR, other.unitId());
         var ended = person(t, Role.ADMINISTRATOR, "ENDED", t.unitId());
         var teacher = person(t, Role.TEACHER, t.unitId());
         var coordinator = person(t, Role.COORDINATOR);
@@ -153,7 +148,7 @@ class NotificationsIT extends OrganizationBase {
         notifications.publish(t.orgId(), t.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", charge, Map.of("amountCents", 15000));
         notifications.publish(t.orgId(), t.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", charge, Map.of("amountCents", 15000));
         assertThat(count(adminA, "PAYMENT_RECEIVED")).isEqualTo(1);
-        for (var no : List.of(adminB, ended, teacher, coordinator)) assertThat(count(no, "PAYMENT_RECEIVED")).isZero();
+        for (var no : List.of(adminB, foreign, ended, teacher, coordinator)) assertThat(count(no, "PAYMENT_RECEIVED")).isZero();
 
         assertThat(send(put("{\"receiveAll\":true}"), coordinator).getStatus()).isEqualTo(200);
         notifications.publish(t.orgId(), t.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", UUID.randomUUID(), Map.of());
@@ -163,7 +158,7 @@ class NotificationsIT extends OrganizationBase {
         notifications.publish(t.orgId(), t.unitId(), NotificationType.INVITE_PENDING, "invite", UUID.randomUUID(), Map.of());
         notifications.publish(t.orgId(), null, NotificationType.INVITE_PENDING, "invite", UUID.randomUUID(), Map.of());
         assertThat(count(coordinator, "INVITE_PENDING")).isEqualTo(2);
-        for (var no : List.of(adminA, adminB, ended, teacher)) {
+        for (var no : List.of(adminA, adminB, foreign, ended, teacher)) {
             assertThat(count(no, "INVITE_PENDING")).isZero();
         }
     }
@@ -407,35 +402,19 @@ class NotificationsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA1, CA2, CA5: com unidade, lista e contador trazem a dela e as da organização; sem unidade, todas; itens trazem unitId e unitName")
-    void unitFilter() throws Exception {
+    @DisplayName("CA1, CA5: lista e contador trazem as de unidade e as da organização; itens trazem unitId e unitName")
+    void unitFields() throws Exception {
         var t = tenant();
-        UUID b = secondUnit(t);
         var coord = person(t, Role.COORDINATOR);
         insertIn(coord, t, t.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
-        insertIn(coord, t, b, "EMAIL_PROBLEM", "2 hours", false);
-        insertIn(coord, t, b, "STUDENT_MAJORITY", "3 hours", true);
         insertIn(coord, t, null, "PAYMENT_RECEIVED", "4 hours", false);
 
         var all = get("/api/v1/notifications", coord);
-        assertThat(all.get("items")).hasSize(4);
-        assertThat(all.get("unreadCount").asInt()).isEqualTo(3);
-        assertThat(get("/api/v1/notifications/unread-count", coord).get("count").asInt()).isEqualTo(3);
+        assertThat(all.get("items")).hasSize(2);
+        assertThat(all.get("unreadCount").asInt()).isEqualTo(2);
+        assertThat(get("/api/v1/notifications/unread-count", coord).get("count").asInt()).isEqualTo(2);
 
-        var inB = get("/api/v1/notifications?unitId=" + b, coord);
-        assertThat(inB.get("items")).hasSize(3);
-        assertThat(inB.get("unreadCount").asInt()).isEqualTo(2);
-        assertThat(get("/api/v1/notifications/unread-count?unitId=" + b, coord).get("count").asInt()).isEqualTo(2);
-        assertThat(get("/api/v1/notifications?unitId=" + b + "&filter=unread", coord).get("items")).hasSize(2);
-        assertThat(get("/api/v1/notifications?unitId=" + b, coord).get("items").findValuesAsText("unitName")).contains("Unidade B", "Unidade B").doesNotContain("Unidade A");
-
-        var inA = get("/api/v1/notifications?unitId=" + t.unitId(), coord);
-        assertThat(inA.get("items")).hasSize(2);
-        assertThat(inA.get("unreadCount").asInt()).isEqualTo(2);
-        assertThat(get("/api/v1/notifications/unread-count?unitId=" + t.unitId(), coord).get("count").asInt()).isEqualTo(2);
-        assertThat(get("/api/v1/notifications?unitId=" + t.unitId() + "&filter=unread", coord).get("items")).hasSize(2);
-
-        var org = all.get("items").get(3);
+        var org = all.get("items").get(1);
         assertThat(org.get("unitId").isNull()).isTrue();
         assertThat(org.get("unitName").isNull()).isTrue();
         assertThat(all.get("items").get(0).get("unitId").asText()).isEqualTo(t.unitId().toString());
@@ -443,13 +422,11 @@ class NotificationsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA4: unidade fora do alcance 403, de outra organização ou inexistente 404, malformada 400; filtro nunca traz de outro vínculo nem organização")
-    void unitScopeRefused() throws Exception {
+    @DisplayName("CA3, CA4: lista e contador nunca trazem de outro vínculo nem organização, mesmo com unidade alheia na URL; aluno 403, sem sessão 401")
+    void onlyOwnLink() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID b = secondUnit(t);
         var admin = person(t, Role.ADMINISTRATOR, t.unitId());
-        var coord = person(t, Role.COORDINATOR);
         var mate = person(t, Role.ADMINISTRATOR, t.unitId());
         var outsider = person(other, Role.ADMINISTRATOR, other.unitId());
         insertIn(admin, t, t.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
@@ -457,18 +434,14 @@ class NotificationsIT extends OrganizationBase {
         insertIn(outsider, other, other.unitId(), "PAYMENT_RECEIVED", "1 hour", false);
 
         for (String route : new String[] {"/api/v1/notifications", "/api/v1/notifications/unread-count"}) {
-            assertThat(status(route + "?unitId=" + b, admin)).as(route).isEqualTo(403);
-            assertThat(status(route + "?unitId=" + t.unitId(), admin)).as(route).isEqualTo(200);
-            assertThat(status(route + "?unitId=" + b, coord)).as(route).isEqualTo(200);
-            assertThat(status(route + "?unitId=" + other.unitId(), coord)).as(route).isEqualTo(404);
-            assertThat(status(route + "?unitId=" + other.unitId(), admin)).as(route).isEqualTo(404);
-            assertThat(status(route + "?unitId=" + UUID.randomUUID(), admin)).as(route).isEqualTo(404);
-            assertThat(status(route + "?unitId=nao-e-uuid", admin)).as(route).isEqualTo(400);
-            assertThat(status(route + "?unitId=" + t.unitId(), person(t, Role.STUDENT))).as(route).isEqualTo(403);
-            assertThat(status(route + "?unitId=" + t.unitId(), null)).as(route).isEqualTo(401);
+            assertThat(status(route, admin)).as(route).isEqualTo(200);
+            assertThat(status(route, person(t, Role.STUDENT))).as(route).isEqualTo(403);
+            assertThat(status(route, null)).as(route).isEqualTo(401);
         }
-        assertThat(get("/api/v1/notifications?unitId=" + t.unitId(), admin).get("items")).hasSize(1);
-        assertThat(get("/api/v1/notifications/unread-count?unitId=" + t.unitId(), admin).get("count").asInt()).isEqualTo(1);
-        assertThat(get("/api/v1/notifications?unitId=" + other.unitId(), outsider).get("items")).hasSize(1);
+        String foreign = "?unitId=" + other.unitId();
+        assertThat(get("/api/v1/notifications", admin).get("items")).hasSize(1);
+        assertThat(get("/api/v1/notifications" + foreign, admin).get("items")).hasSize(1);
+        assertThat(get("/api/v1/notifications/unread-count" + foreign, admin).get("count").asInt()).isEqualTo(1);
+        assertThat(get("/api/v1/notifications", outsider).get("items")).hasSize(1);
     }
 }

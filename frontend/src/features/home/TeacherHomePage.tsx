@@ -67,7 +67,7 @@ function lessonName(l: TeacherHomeWeekLesson) {
   return { name, modality: name.toLocaleLowerCase("pt-BR").includes(l.modality.name.toLocaleLowerCase("pt-BR")) ? null : l.modality.name };
 }
 
-function LessonSummary({ lesson: l, when, unit, students }: { lesson: TeacherHomeWeekLesson; when: string; unit: boolean; students?: number }) {
+function LessonSummary({ lesson: l, when, students }: { lesson: TeacherHomeWeekLesson; when: string; students?: number }) {
   const { t } = useTranslation();
   const { name, modality } = lessonName(l);
   return (
@@ -82,7 +82,6 @@ function LessonSummary({ lesson: l, when, unit, students }: { lesson: TeacherHom
       </span>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground empty:hidden">
         {modality && <ModalityDot name={modality} />}
-        {unit && <span>{l.unit.name}</span>}
         {students !== undefined && <span>{t("home.teacher.students", { count: students })}</span>}
         {l.substitute && l.replaces && <span>{t("home.teacher.replaces", { name: l.replaces.name })}</span>}
       </span>
@@ -98,7 +97,7 @@ function NextLesson({ lesson: l, when, canRecord }: { lesson: TeacherHomeLesson;
   return (
     <Section title={t("home.teacher.nextLesson")} heading="h2">
       <div className="flex flex-col gap-3">
-        <LessonSummary lesson={l} when={when} unit students={l.class ? l.activeStudents : undefined} />
+        <LessonSummary lesson={l} when={when} students={l.class ? l.activeStudents : undefined} />
         {l.students.length > 0 && (
           <ul className="flex flex-col gap-2">
             {(all ? l.students : l.students.slice(0, LIMIT)).map((s) => (
@@ -137,7 +136,7 @@ export function TeacherHomePage({ now = () => new Date() }: { now?: () => Date }
   else if (status === "idle" || status === "loading") body = <LoadingState variant="card" />;
   else if (status !== "ready" || !data) body = <ErrorState variant="card" onRetry={reload} />;
   else {
-    const { next, week, unitCount } = data;
+    const { next, week } = data;
     const nextInWeek = !!next && (relativeDay(next.date, now()) ?? 0) >= -6;
     body = (
       <>
@@ -146,7 +145,7 @@ export function TeacherHomePage({ now = () => new Date() }: { now?: () => Date }
           <Section title={t("home.teacher.week")} heading="h2">
             <ul className="flex flex-col divide-y divide-border">
               {week.map((l) => {
-                const summary = <LessonSummary lesson={l} when={dayLabel(l.date)} unit={unitCount > 1} />;
+                const summary = <LessonSummary lesson={l} when={dayLabel(l.date)} />;
                 return (
                   <li key={l.id}>
                     {l.canOpen ? (

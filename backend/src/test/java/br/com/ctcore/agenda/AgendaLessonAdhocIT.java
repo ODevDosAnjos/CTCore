@@ -125,7 +125,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
         assertThat(created(post(b, coord)).get("visibilityClass").get("name").asText()).isEqualTo("Turma");
 
         // CA6: leitura na agenda, com filtros, e no painel
-        String q = "/api/v1/agenda?from=" + TODAY + "&to=" + TODAY.plusDays(6) + "&unitId=" + t.unitId();
+        String q = "/api/v1/agenda?from=" + TODAY + "&to=" + TODAY.plusDays(6);
         JsonNode lessons = json.readTree(get(q + "&modalityId=" + judo + "&teacherId=" + ana, coord).getContentAsString()).get("lessons");
         assertThat(lessons).hasSize(2);
         assertThat(lessons.get(0).get("class").isNull()).isTrue();
@@ -183,10 +183,8 @@ class AgendaLessonAdhocIT extends AgendaBase {
         assertThat(field(post(jiuBody, coord))).isEqualTo("teacherId");
         assertThat(count(t)).isZero();
 
-        // professor de outra unidade que ensina a modalidade é aceito
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, t.orgId(), "z" + second.toString().substring(0, 12));
-        adminJdbc().update("update teacher_unit set unit_id = ? where teacher_id = ?", second, ana);
+        // professor sem a unidade no cadastro, mas que ensina a modalidade, é aceito
+        adminJdbc().update("delete from teacher_unit where teacher_id = ?", ana);
         created(post(body(t, judo, ana), coord));
     }
 

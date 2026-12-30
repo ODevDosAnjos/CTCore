@@ -26,23 +26,23 @@ class PlatformDocumentsIT extends DocumentsBase {
             int status = who == null ? 401 : 403;
             assertThat(send(HttpMethod.GET, PLATFORM, null, who).getStatus()).isEqualTo(status);
             assertThat(send(HttpMethod.GET, PLATFORM + "/TERMS", null, who).getStatus()).isEqualTo(status);
-            assertThat(publish(who, "TERMS", null, TEXT, 2).getStatus()).isEqualTo(status);
+            assertThat(publish(who, "TERMS", null, TEXT, 3).getStatus()).isEqualTo(status);
         }
         assertThat(count("select count(*) from platform_document where published_by_account_id is not null")).isZero();
     }
 
     @Test
-    @DisplayName("RF-PNL-07 CA2: banco novo tem os onze modelos na versão 1 (o contrato na 2, da issue 133, e os termos na 2, da issue 1266), com data só nos três primeiros")
+    @DisplayName("RF-PNL-07 CA2: banco novo tem os onze modelos na versão 1 (os termos e o contrato na 3, da issue 1268), com data só nos três primeiros")
     void list() throws Exception {
         JsonNode items = ok(send(HttpMethod.GET, PLATFORM, null, member("OWNER")), 200).get("items");
         assertThat(items).hasSize(11);
         for (JsonNode item : items) {
             String kind = item.get("kind").asText();
             boolean dpa = kind.equals("DPA"), terms = kind.equals("TERMS");
-            assertThat(item.get("version").asInt()).isEqualTo(dpa || terms ? 2 : 1);
+            assertThat(item.get("version").asInt()).isEqualTo(dpa || terms ? 3 : 1);
             boolean seeded = List.of("TERMS", "DPA", "PRIVACY").contains(item.get("kind").asText());
             assertThat(item.get("publishedAt").isNull()).isEqualTo(!seeded);
-            if (seeded) assertThat(item.get("publishedAt").asText()).startsWith(dpa ? "2026-12-28" : terms ? "2026-12-29" : "2026-09-01");
+            if (seeded) assertThat(item.get("publishedAt").asText()).startsWith(dpa || terms ? "2026-12-30" : "2026-09-01");
         }
     }
 
@@ -50,11 +50,11 @@ class PlatformDocumentsIT extends DocumentsBase {
     @DisplayName("RF-PNL-07 CA3: publicar sobe a versão, guarda a anterior e audita sem organização")
     void publishes() throws Exception {
         var owner = member("OWNER");
-        JsonNode r = ok(publish(owner, "TERMS", null, TEXT, 2), 201);
-        assertThat(r.get("version").asInt()).isEqualTo(3);
+        JsonNode r = ok(publish(owner, "TERMS", null, TEXT, 3), 201);
+        assertThat(r.get("version").asInt()).isEqualTo(4);
         assertThat(r.get("body").asText()).isEqualTo(TEXT);
-        assertThat(count("select count(*) from platform_document where kind = 'TERMS'")).isEqualTo(3);
-        assertThat(count("select count(*) from audit_log where action = 'platform-document.published' and organization_id is null and entity_id = 'TERMS:3'")).isEqualTo(1);
+        assertThat(count("select count(*) from platform_document where kind = 'TERMS'")).isEqualTo(4);
+        assertThat(count("select count(*) from audit_log where action = 'platform-document.published' and organization_id is null and entity_id = 'TERMS:4'")).isEqualTo(1);
     }
 
     @Test
@@ -86,13 +86,13 @@ class PlatformDocumentsIT extends DocumentsBase {
         var owner = member("OWNER");
         var pool = Executors.newFixedThreadPool(2);
         try {
-            var a = pool.submit(() -> publish(owner, "DPA", null, TEXT + " A", 2).getStatus());
-            var b = pool.submit(() -> publish(owner, "DPA", null, TEXT + " B", 2).getStatus());
+            var a = pool.submit(() -> publish(owner, "DPA", null, TEXT + " A", 3).getStatus());
+            var b = pool.submit(() -> publish(owner, "DPA", null, TEXT + " B", 3).getStatus());
             assertThat(List.of(a.get(30, TimeUnit.SECONDS), b.get(30, TimeUnit.SECONDS))).containsExactlyInAnyOrder(201, 409);
         } finally {
             pool.shutdown();
         }
-        assertThat(ok(publish(owner, "DPA", null, TEXT + " C", 2), 409).get("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
+        assertThat(ok(publish(owner, "DPA", null, TEXT + " C", 3), 409).get("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
     }
 
     @Test

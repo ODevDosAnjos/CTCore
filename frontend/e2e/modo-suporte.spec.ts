@@ -33,7 +33,7 @@ test("modo suporte: liberar, entrar, alterar com motivo e sair", async ({ page }
 
   await login(page, "plataforma@exemplo.com");
   await page.getByLabel("Código").fill("123456");
-  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" }).click();
+  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Academias" }).click();
   await page.getByRole("link", { name: "Team Rocha" }).click();
   await page.getByRole("button", { name: "Entrar em Modo Suporte" }).click();
 
@@ -44,7 +44,7 @@ test("modo suporte: liberar, entrar, alterar com motivo e sair", async ({ page }
   await expect(page.getByRole("button", { name: /Notificações/ })).toHaveCount(0);
 
   await go(page, "/configuracoes/dados-e-seguranca?aba=duas-etapas");
-  const toggle = page.getByRole("switch", { name: "Exigir Duas Etapas dos Administradores" });
+  const toggle = page.getByRole("switch", { name: "Exigir Duas Etapas dos Auxiliares" });
   await toggle.click();
   await page.getByRole("button", { name: "Sim, exigir duas etapas" }).click();
   const reason = page.getByRole("dialog", { name: "Motivo da Alteração" });

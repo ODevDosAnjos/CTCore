@@ -13,7 +13,6 @@ export function PortalMemberCard({ data, compact = false }: { data: PortalCardDa
   const { t } = useTranslation();
   const [photoBroken, setPhotoBroken] = useState(false);
   const { organization: org, student } = data;
-  const units = [...new Set(data.modalities.map((m) => m.unit.name))].join(", ");
   const since = data.memberSince ? t("portalCard.since", { date: `${data.memberSince.slice(5, 7)}/${data.memberSince.slice(0, 4)}` }) : "";
   return (
     <article aria-label={t("portalCard.cardLabel", { name: student.name })} className="overflow-hidden rounded-2xl bg-sidebar text-sidebar-foreground shadow-menu">
@@ -31,7 +30,7 @@ export function PortalMemberCard({ data, compact = false }: { data: PortalCardDa
           )}
           <div className="min-w-0">
             <h2 className="break-words font-heading text-2xl font-semibold uppercase leading-none text-brand-foreground sm:text-3xl">{student.name}</h2>
-            <p className="mt-1 text-sm text-sidebar-foreground/70">{[since, units].filter(Boolean).join(" · ")}</p>
+            <p className="mt-1 text-sm text-sidebar-foreground/70">{since}</p>
           </div>
         </div>
         {data.modalities.length === 0 ? (

@@ -29,11 +29,11 @@ describe("cenário do portal (#449)", () => {
     expect((await get("/portal/info")).terms.imageUse.granted).toBe(true);
   });
 
-  it("CA13: familia@ vê abertas de dois filhos em unidades diferentes e envia comprovante de duas da mesma unidade", async () => {
+  it("CA13: familia@ vê abertas de dois filhos, todas da academia, e envia comprovante de duas de um deles", async () => {
     await login("familia@exemplo.com");
     const fin = await get("/portal/finance?scope=FAMILY");
     expect(new Set(fin.open.map((c: { studentId: string }) => c.studentId))).toEqual(new Set([MINOR, CHILD_TWO]));
-    expect(new Set(fin.open.map((c: { unit: { id: string } }) => c.unit.id)).size).toBeGreaterThanOrEqual(2);
+    expect(new Set(fin.open.map((c: { unit: { id: string } }) => c.unit.id)).size).toBe(1);
     const same = fin.open.filter((c: { studentId: string }) => c.studentId === CHILD_TWO).slice(0, 2).map((c: { id: string }) => c.id);
     expect(same).toHaveLength(2);
     // FormData do jsdom não passa pelo fetch do Node: multipart montado à mão (como em portal-finance.msw.test.ts).

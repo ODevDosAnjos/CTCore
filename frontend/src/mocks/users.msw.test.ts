@@ -38,7 +38,7 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect((await send("GET", "").then((r) => r.json())).map((r: { permissions: unknown }) => r.permissions)).toEqual([{ refund: true, cancelCharge: true, revenue: true }, released]);
     expect((await send("PUT", `/${BRUNO}/permissions`, { refund: true })).status).toBe(400);
     expect((await send("PUT", "/00000000-0000-0000-0000-000000000099/permissions", released)).status).toBe(404);
-    const invited = await send("POST", "", { email: "sem@alfa.test", name: "Sem", unitIds: [CENTRO] });
+    const invited = await send("POST", "", { email: "sem@alfa.test", name: "Sem" });
     expect((await invited.json()).permissions).toEqual({ refund: false, cancelCharge: false, revenue: false });
     expect(Object.keys(openapi.components.schemas.StaffPermissions.properties)).toEqual(Object.keys(released));
     expect(declared("/users/{linkId}/permissions", "put")).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
@@ -54,22 +54,21 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
   it("R1/CA1 (#611): o Administrador recebe 403 em todas as rotas e nada muda", async () => {
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await send("GET", "")).status).toBe(403);
-    expect((await send("POST", "", { email: "novo@alfa.test", name: "Novo", unitIds: [CENTRO] })).status).toBe(403);
+    expect((await send("POST", "", { email: "novo@alfa.test", name: "Novo" })).status).toBe(403);
     expect((await send("POST", `/${CARLA}/resend`)).status).toBe(403);
-    expect((await send("PUT", `/${BRUNO}/units`, { unitIds: [CENTRO] })).status).toBe(403);
     expect((await send("DELETE", `/${BRUNO}`)).status).toBe(403);
-    expect((await send("POST", "/coordinator-appointment", { unitIds: [CENTRO] })).status).toBe(403);
   });
 
   it("convidar: 201 PENDING com perfil implícito; e-mail ligado 409, corpo inválido 400", async () => {
     await login("ana@exemplo.com");
-    const ok = await send("POST", "", { role: "COORDINATOR", email: "novo@alfa.test", name: "Novo", unitIds: [CENTRO] });
+    const ok = await send("POST", "", { role: "COORDINATOR", email: "novo@alfa.test", name: "Novo", unitIds: ["00000000-0000-0000-0000-000000000022"] });
     expect(ok.status).toBe(201);
-    expect(await ok.json()).toMatchObject({ status: "PENDING", role: "ADMINISTRATOR", canManage: true });
-    const again = await send("POST", "", { email: "existente@exemplo.com", name: "X", unitIds: [CENTRO] });
+    // Issue 1268: a unidade do vínculo é a da academia, mande o corpo o que mandar.
+    expect(await ok.json()).toMatchObject({ status: "PENDING", role: "ADMINISTRATOR", canManage: true, units: [{ id: CENTRO }] });
+    const again = await send("POST", "", { email: "existente@exemplo.com", name: "X" });
     expect(again.status).toBe(409);
     expect((await again.json()).code).toBe("ALREADY_LINKED");
-    expect((await send("POST", "", { email: "x", name: "", unitIds: [] })).status).toBe(400);
+    expect((await send("POST", "", { email: "x", name: "" })).status).toBe(400);
     for (const status of ["201", "400", "403", "409"]) expect(declared("/users", "post")).toContain(status);
   });
 
@@ -81,29 +80,11 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect(declared("/users/{linkId}/resend", "post")).toEqual(expect.arrayContaining(["204", "404", "429"]));
   });
 
-  it("RN-ORG-07: desativar ou tirar a unidade do último Administrador é 409 até o Coordenador se nomear", async () => {
+  it("issue 1268 (D7): o único Auxiliar pode ser desativado, sem nomeação antes", async () => {
     await login("ana@exemplo.com");
-    const refused = await send("DELETE", `/${BRUNO}`);
-    expect(refused.status).toBe(409);
-    const body = await refused.json();
-    expect(body.code).toBe("LAST_UNIT_ADMINISTRATOR");
-    expect(body.fields).toEqual([{ field: "unitIds", message: CENTRO }]);
-    expect((await send("PUT", `/${BRUNO}/units`, { unitIds: ["00000000-0000-0000-0000-000000000099"] })).status).toBe(400);
-    const appointed = await send("POST", "/coordinator-appointment", { unitIds: [CENTRO] });
-    expect(appointed.status).toBe(200);
-    expect(await appointed.json()).toMatchObject({ status: "ACTIVE", role: "ADMINISTRATOR" });
     expect((await send("DELETE", `/${BRUNO}`)).status).toBe(204);
     expect((await send("GET", "?status=ENDED").then((r) => r.json())).map((r: { name: string }) => r.name)).toEqual(["Bruno"]);
-    expect((await send("POST", "/coordinator-appointment", { unitIds: [] })).status).toBe(400);
-    expect(declared("/users/{linkId}", "delete")).toEqual(expect.arrayContaining(["204", "403", "404", "409"]));
-  });
-
-  it("trocar unidades: o Coordenador define a lista; vazio é 400; a linha volta atualizada", async () => {
-    await login("ana@exemplo.com");
-    expect((await send("PUT", `/${CARLA}/units`, { unitIds: [] })).status).toBe(400);
-    const ok = await send("PUT", `/${CARLA}/units`, { unitIds: [CENTRO] });
-    expect(ok.status).toBe(200);
-    expect(await ok.json()).toMatchObject({ units: expect.any(Array) });
-    expect(declared("/users/{linkId}/units", "put")).toEqual(expect.arrayContaining(["200", "400", "403", "404", "409"]));
+    expect(declared("/users/{linkId}", "delete")).toEqual(expect.arrayContaining(["204", "403", "404"]));
+    expect(openapi.components.schemas.Error.properties.code.enum).not.toContain("LAST_UNIT_ADMINISTRATOR");
   });
 });

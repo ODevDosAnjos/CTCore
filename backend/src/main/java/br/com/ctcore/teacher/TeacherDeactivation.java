@@ -14,7 +14,6 @@ import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.payable.TeacherPay;
-import br.com.ctcore.staff.StaffUsers;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.trainingclass.TrainingClassWrite;
 import br.com.ctcore.trainingclass.TrainingClasses;
@@ -38,14 +37,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class TeacherDeactivation {
     /**
-     * {@code managementUnits}: onde ele deixa de administrar; {@code managementName}: de quem é esse acesso, só quando a pessoa foi achada pelo
-     * e-mail do cadastro, que pode ser de duas; {@code coordinator}: continua Coordenador. O Administrador recebe os três de unidade e nome vazios.
+     * {@code endsManagement}: ele deixa de administrar; {@code managementName}: de quem é esse acesso, só quando a pessoa foi achada pelo
+     * e-mail do cadastro, que pode ser de duas; {@code coordinator}: continua Coordenador. O Administrador recebe falso e o nome vazio.
      */
     public record Preview(List<Teachers.DeactivationClass> headClasses, List<Teachers.AssistantClass> assistantClasses, boolean canDeactivate, Blocked blockedBy,
-            List<Teachers.UnitRef> managementUnits, String managementName, List<Teachers.UnitRef> unitsWithoutAdministrator, boolean coordinator) {}
+            boolean endsManagement, String managementName, boolean coordinator) {}
 
     /** Por que não dá para inativar; nulo quando dá. */
-    public enum Blocked { INACTIVE, OUT_OF_REACH, MANAGEMENT, LAST_ADMINISTRATOR }
+    public enum Blocked { INACTIVE, OUT_OF_REACH, MANAGEMENT }
 
     /** RN-PRO-05: novo titular de uma turma do professor inativado. */
     public record Replacement(UUID classId, UUID teacherId) {}
@@ -58,7 +57,6 @@ public class TeacherDeactivation {
     private final Teachers teachers;
     private final LinkService links;
     private final TeacherAccess access;
-    private final StaffUsers staff;
     private final AuditService audit;
     private final TeacherPay pay;
     private final FutureLessons future;
@@ -66,7 +64,7 @@ public class TeacherDeactivation {
     private final Notifications notifications;
 
     public TeacherDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, LinkService links,
-            TeacherAccess access, StaffUsers staff, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future,
+            TeacherAccess access, AuditService audit, TrainingClassWrite classWrite, TeacherPay pay, FutureLessons future,
             TrainingClasses classes, Notifications notifications) {
         this.classes = classes;
         this.notifications = notifications;
@@ -78,7 +76,6 @@ public class TeacherDeactivation {
         this.teachers = teachers;
         this.links = links;
         this.access = access;
-        this.staff = staff;
         this.audit = audit;
     }
 
@@ -87,19 +84,17 @@ public class TeacherDeactivation {
     }
 
     /** O que a inativação encerra ({@code ending}; {@code admin} é o de Administrador entre eles, ou nulo) e o que a impede. */
-    private record Plan(List<TeacherAccess.Open> ending, TeacherAccess.Open admin, Set<UUID> withoutAdministrator, boolean coordinator, Blocked blockedBy) {}
+    private record Plan(List<TeacherAccess.Open> ending, TeacherAccess.Open admin, boolean coordinator, Blocked blockedBy) {}
 
     private Plan plan(AccountPrincipal who, Teachers.Basic t) {
         List<TeacherAccess.Open> open = access.open(who, t);
         boolean coordinator = open.stream().anyMatch(l -> l.role() == Role.COORDINATOR);
         List<TeacherAccess.Open> ending = open.stream().filter(l -> l.role() == Role.TEACHER || l.role() == Role.ADMINISTRATOR && !coordinator).toList();
         TeacherAccess.Open admin = ending.stream().filter(l -> l.role() == Role.ADMINISTRATOR).findFirst().orElse(null);
-        Set<UUID> without = admin == null || admin.pending() ? Set.of() : staff.leftWithoutAdministrator(who, admin.id(), admin.units());
         Blocked blocked = t.status().equals("INACTIVE") ? Blocked.INACTIVE
                 : !teachers.inReach(who, t.id()) ? Blocked.OUT_OF_REACH
-                : admin != null && who.role() == Role.ADMINISTRATOR ? Blocked.MANAGEMENT
-                : without.isEmpty() ? null : Blocked.LAST_ADMINISTRATOR;
-        return new Plan(ending, admin, without, coordinator, blocked);
+                : admin != null && who.role() == Role.ADMINISTRATOR ? Blocked.MANAGEMENT : null;
+        return new Plan(ending, admin, coordinator, blocked);
     }
 
     public Preview preview(AccountPrincipal who, UUID id) {
@@ -109,8 +104,7 @@ public class TeacherDeactivation {
             Plan p = plan(who, t);
             boolean shows = p.admin() != null && who.role() == Role.COORDINATOR && p.blockedBy() != Blocked.INACTIVE;
             return new Preview(teachers.headClasses(id), teachers.assistantClasses(id), p.blockedBy() == null, p.blockedBy(),
-                    shows ? teachers.unitRefs(p.admin().units()) : List.of(), shows && t.accountId() == null ? p.admin().accountName() : null,
-                    shows ? teachers.unitRefs(p.withoutAdministrator()) : List.of(), p.coordinator());
+                    shows, shows && t.accountId() == null ? p.admin().accountName() : null, p.coordinator());
         });
     }
 
@@ -125,7 +119,6 @@ public class TeacherDeactivation {
             Teachers.Basic t = teachers.find(who, id);
             Plan p = plan(who, t);
             if (p.blockedBy() == Blocked.INACTIVE) throw new ApiStatusException(ErrorCode.CONFLICT);
-            if (p.blockedBy() == Blocked.LAST_ADMINISTRATOR) staff.requireOtherAdministrators(who, p.admin().id(), p.admin().units());
             if (p.blockedBy() != null) throw new AccessDeniedException("Units out of reach or management to end");
             // Tudo é validado e gravado na mesma transação: um erro de campo desfaz até a troca de titular já feita.
             List<Teachers.DeactivationClass> heads = teachers.headClasses(id);

@@ -53,11 +53,11 @@ class PermissionControllerIT extends PostgresIT {
         org();
         long audit = auditRows();
         var coordinator = call(Role.COORDINATOR, orgId, Set.of());
-        assertThat(coordinator.path("ALL_UNITS_CONSOLIDATED").asText()).isEqualTo("READ");
+        assertThat(coordinator.path("EXPORT_FULL").asText()).isEqualTo("FULL");
         assertThat(coordinator.path("ORGANIZATION_SETTINGS").asText()).isEqualTo("FULL");
         var administrator = call(Role.ADMINISTRATOR, orgId, Set.of(unitId));
         assertThat(administrator.path("ORGANIZATION_SETTINGS").asText()).isEqualTo("READ");
-        assertThat(administrator.path("UNITS").asText()).isEqualTo("NONE");
+        assertThat(administrator.path("EXPORT_FULL").asText()).isEqualTo("NONE");
         assertThat(administrator.path("SUBSCRIPTION").asText()).isEqualTo("NOTICE");
         var teacher = call(Role.TEACHER, orgId, Set.of(unitId));
         assertThat(teacher.path("COLLECTIONS").asText()).isEqualTo("NONE");

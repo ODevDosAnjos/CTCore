@@ -6,7 +6,7 @@ final class UnitTimezone {
 
     private UnitTimezone() {}
 
-    /** CEP com os 8 dígitos (como sai de {@link NewUnit#validated()}) ou nulo. */
+    /** CEP com os 8 dígitos (como sai de {@link ContactData#validated()}) ou nulo. */
     static String of(String cep) {
         if (cep == null) return BRASILIA;
         int n = Integer.parseInt(cep);

@@ -100,22 +100,25 @@ class StudentSimpleListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA32 (R22): a gestão chama a mesma rota com o alcance de unidade: Coordenador em qualquer unidade, Administrador só na dele (outra unidade 404)")
+    @DisplayName("CA32 (R22): a gestão chama a mesma rota com o alcance da academia: Coordenador e Administrador dela veem; Administrador sem academia no vínculo, 404")
     void management() throws Exception {
         Tenant t = tenant();
-        UUID unitB = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", unitB, t.orgId(), "u" + unitB.toString().substring(0, 12));
         UUID teacher = EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), null);
         UUID bjj = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0);
-        UUID inA = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), bjj, teacher), inB = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), unitB, bjj, teacher);
+        UUID inA = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), bjj, teacher), inB = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), bjj, teacher);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(t, "Aluno A"), t.unitId(), "ACTIVE", bjj, inA, null, teacher);
-        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(t, "Aluno B"), unitB, "ACTIVE", bjj, inB, null, teacher);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(t, "Aluno B"), t.unitId(), "ACTIVE", bjj, inB, null, teacher);
 
         assertThat(names("?classId=" + inA, who(t, Role.COORDINATOR))).containsExactly("Aluno A");
         assertThat(names("?classId=" + inB, who(t, Role.COORDINATOR))).containsExactly("Aluno B");
         AccountPrincipal admin = account(t, Role.ADMINISTRATOR, t.unitId());
         assertThat(names("?classId=" + inA, admin)).containsExactly("Aluno A");
-        assertThat(get("?classId=" + inB, admin).getStatus()).isEqualTo(404);
-        assertThat(names("?lessonId=" + lesson(t, inA, teacher), admin)).containsExactly("Aluno A");
+        assertThat(names("?classId=" + inB, admin)).containsExactly("Aluno B");
+        UUID lessonA = lesson(t, inA, teacher);
+        assertThat(names("?lessonId=" + lessonA, admin)).containsExactly("Aluno A");
+        AccountPrincipal noUnit = account(t, Role.ADMINISTRATOR);
+        assertThat(get("?classId=" + inA, noUnit).getStatus()).isEqualTo(404);
+        assertThat(get("?classId=" + inB, noUnit).getStatus()).isEqualTo(404);
+        assertThat(get("?lessonId=" + lessonA, noUnit).getStatus()).isEqualTo(404);
     }
 }

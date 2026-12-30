@@ -22,7 +22,7 @@ test.describe("início do portal a 360 px", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`@critical aluno vê a próxima aula e as seções na ordem, filtra por modalidade e unidade e passa no axe (${scheme})`, async ({ page }) => {
+    test(`@critical aluno vê a próxima aula e as seções na ordem, filtra por modalidade e passa no axe (${scheme})`, async ({ page }) => {
       await page.clock.install({ time: new Date("2026-11-24T12:00:00") });
       await page.emulateMedia({ colorScheme: scheme });
       await login(page, "termo@exemplo.com");
@@ -37,8 +37,8 @@ test.describe("início do portal a 360 px", () => {
       expect(await noOverflow(page)).toBe(true);
       expect(await violations(page)).toEqual([]);
 
-      await page.getByRole("button", { name: /Modalidade e unidade/i }).click();
-      await page.getByRole("option", { name: "Judô · Unidade Norte" }).click();
+      await page.getByRole("button", { name: /^Modalidade/i }).click();
+      await page.getByRole("option", { name: "Judô", exact: true }).click();
       await expect(page.getByText("Judô Adulto")).toBeVisible();
       await expect(page.getByRole("main").getByText("Jiu-Jitsu Adulto")).toHaveCount(0);
       await expect(page.getByText("Azul, grau 2")).toHaveCount(0);
@@ -66,7 +66,7 @@ test.describe("início do portal a 360 px", () => {
     await expect(page.getByText("Vencida", { exact: true })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await page.getByRole("button", { name: "Pagar Mensalidade em atraso" }).click();
-    await expect(page.getByRole("dialog", { name: "Pix na Chave da Unidade" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Pix na Chave da Academia" })).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
   });
 });

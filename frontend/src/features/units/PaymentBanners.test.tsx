@@ -6,8 +6,8 @@ import { axeViolations } from "@/test/axe";
 import { PaymentBanners } from "./PaymentBanners";
 import { notifyPaymentConnection } from "./paymentConnectionEvents";
 
-const unit = (id: string, name: string, paymentAccount: string, active = true) => ({ id, name, shortName: name, city: null, active, paymentAccount });
-const mine = (list: unknown[]) => server.use(http.get("/api/v1/units/mine", () => HttpResponse.json(list)));
+const unit = (paymentAccount: string | null) => ({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount });
+const current = (body: unknown) => server.use(http.get("/api/v1/units/current", () => HttpResponse.json(body as object)));
 const show = (coordinator = true) =>
   render(
     <MemoryRouter>
@@ -16,34 +16,43 @@ const show = (coordinator = true) =>
   );
 
 describe("PaymentBanners (RF-PAG-01)", () => {
-  it("uma faixa por unidade desconectada ou com acesso expirado, com Reconectar na aba da organização", async () => {
-    mine([unit("u1", "Tijuca", "TOKEN_EXPIRED"), unit("u2", "Barra", "CONNECTED"), unit("u3", "Centro", "DISCONNECTED"), unit("u4", "Lapa", "NOT_CONNECTED"), unit("u5", "Velha", "DISCONNECTED", false)]);
+  it.each([
+    ["TOKEN_EXPIRED", "Mercado Pago com acesso expirado."],
+    ["DISCONNECTED", "Mercado Pago desconectado."],
+  ])("conta %s: faixa com Reconectar na aba da organização", async (state, title) => {
+    current(unit(state));
     const { container } = show();
-    expect(await screen.findByText("Mercado Pago com acesso expirado.")).toBeInTheDocument();
-    expect(screen.getByText("Mercado Pago desconectado.")).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: "Reconectar" });
-    expect(links.map((l) => l.getAttribute("href"))).toEqual(Array(2).fill("/configuracoes/organizacao?aba=recebimento"));
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reconectar" })).toHaveAttribute("href", "/configuracoes/academia?aba=recebimento");
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("CA13: o Administrador lê Fale com o Coordenador, sem link", async () => {
-    mine([unit("u1", "Tijuca", "DISCONNECTED")]);
+  it.each(["CONNECTED", "NOT_CONNECTED", "NOT_USED", null])("conta %s: não mostra nada", async (state) => {
+    let asked = false;
+    server.use(http.get("/api/v1/units/current", () => ((asked = true), HttpResponse.json(unit(state)))));
+    const { container } = show();
+    await waitFor(() => expect(asked).toBe(true));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("CA13: o Administrador lê Fale com o Dono, sem link", async () => {
+    current(unit("DISCONNECTED"));
     show(false);
-    expect(await screen.findByText("Fale com o Coordenador")).toBeInTheDocument();
+    expect(await screen.findByText("Fale com o Dono")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("some ao reconectar, sem recarregar a página", async () => {
-    mine([unit("u1", "Tijuca", "DISCONNECTED")]);
+    current(unit("DISCONNECTED"));
     show();
     expect(await screen.findByRole("link", { name: "Reconectar" })).toBeInTheDocument();
-    mine([unit("u1", "Tijuca", "CONNECTED")]);
+    current(unit("CONNECTED"));
     notifyPaymentConnection();
     await waitFor(() => expect(screen.queryByRole("link", { name: "Reconectar" })).not.toBeInTheDocument());
   });
 
   it("sem permissão ou com erro, não mostra nada", async () => {
-    server.use(http.get("/api/v1/units/mine", () => new HttpResponse(null, { status: 403 })));
+    server.use(http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 403 })));
     const { container } = show();
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });

@@ -24,7 +24,6 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
   version: 0,
   lastChange: null,
   about: null,
-  instagram: null,
   openingHours: [],
   coverPhoto: null,
   photos: [],

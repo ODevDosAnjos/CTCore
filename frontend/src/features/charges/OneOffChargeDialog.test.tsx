@@ -41,10 +41,11 @@ function setup(opts: { post?: () => Response | Promise<Response>; modalities?: R
 const fill = async (user: ReturnType<typeof userEvent.setup>, description = "Kimono A2") => {
   await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
   await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
-  await screen.findByText("Unidade: Centro");
-  await user.type(screen.getByLabelText(/Descrição/), description);
+  await user.type(await screen.findByLabelText(/Descrição/), description);
   await user.type(screen.getByLabelText(/Valor/), "25000");
   fireEvent.change(screen.getByLabelText(/Vencimento/), { target: { value: DUE } });
+  // A unidade vem da matrícula do aluno: o botão só libera quando ela chega.
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Criar cobrança$/i })).toBeEnabled());
 };
 
 describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
@@ -85,7 +86,6 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     expect(screen.getByText("Avulsa não conta para o bloqueio por atraso.")).toBeInTheDocument();
     expect(screen.getByText("0 de 80 caracteres · aparece no portal e no recibo")).toBeInTheDocument();
     expect(screen.queryByText(/Cria uma cobrança única/)).toBeNull();
-    await screen.findByText("Unidade: Centro");
   });
 
   it("CA15: valor zero ou acima de R$ 100.000,00 deixa Criar cobrança desabilitado", async () => {
@@ -112,20 +112,6 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     expect(submit).toBeEnabled();
   });
 
-  it("com mais de uma unidade pede a escolha; sem escolher não envia", async () => {
-    const user = userEvent.setup();
-    setup({ modalities: [modalityRow(), modalityRow({ id: "m2", unit: { id: "u2", name: "Norte" } })] });
-    await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
-    await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
-    await user.type(await screen.findByLabelText(/Descrição/), "Exame");
-    await user.type(screen.getByLabelText(/Valor/), "5000");
-    fireEvent.change(screen.getByLabelText(/Vencimento/), { target: { value: DUE } });
-    expect(screen.getByRole("button", { name: /^Criar cobrança$/i })).toBeDisabled();
-    await user.selectOptions(screen.getByLabelText("Unidade"), "u2");
-    await user.click(screen.getByRole("button", { name: /^Criar cobrança$/i }));
-    await waitFor(() => expect(sent[0]?.body).toMatchObject({ unitId: "u2", amountCents: 5000 }));
-  });
-
   it("a descrição para em 80 caracteres e vencimento no passado não envia", async () => {
     const user = userEvent.setup();
     setup();
@@ -137,8 +123,8 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
   });
 
   it.each([
-    [422, "O aluno precisa de matrícula na unidade"],
-    [404, "Aluno ou unidade fora do seu alcance"],
+    [422, "O aluno precisa de matrícula"],
+    [404, "Aluno fora do seu alcance"],
     [409, "Feche a janela e abra de novo"],
   ])("erro %s aparece em texto, a janela continua aberta e os dados ficam", async (status, text) => {
     const user = userEvent.setup();
@@ -180,7 +166,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     setup({ modalities: [] });
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
     await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
-    expect(await screen.findByText("Este aluno não tem matrícula em nenhuma unidade.")).toBeInTheDocument();
+    expect(await screen.findByText("Este aluno não tem matrícula.")).toBeInTheDocument();
     server.use(http.get("/api/v1/students/:id/enrollment", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(screen.getByRole("button", { name: /Trocar/ }));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "ma");

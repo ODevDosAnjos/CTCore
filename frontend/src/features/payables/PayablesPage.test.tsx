@@ -63,16 +63,15 @@ const counts = { payable: 5, overdue: 2, paidThisMonth: 3, all: 11 };
 
 let calls: URLSearchParams[];
 
-function setup(opts: { role?: string; items?: Payable[]; list?: () => Response | Promise<Response>; permissions?: Record<string, string>; units?: number } = {}) {
+function setup(opts: { role?: string; items?: Payable[]; list?: () => Response | Promise<Response>; permissions?: Record<string, string> } = {}) {
   queryClient.clear();
   calls = [];
   const role = opts.role ?? "COORDINATOR";
   window.history.replaceState(null, "", "/contas-a-pagar");
-  const units = [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }].slice(0, opts.units ?? 2);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/payables", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
       if (opts.list) return opts.list();
@@ -90,11 +89,6 @@ function setup(opts: { role?: string; items?: Payable[]; list?: () => Response |
     </ThemeProvider>,
   );
 }
-const pickUnit = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
-  await user.click(screen.getByRole("button", { name }));
-};
-
 describe("PayablesPage (RF-CPG-02)", () => {
   afterEach(() => {
     setDeviceNarrow(false);
@@ -139,7 +133,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
   });
 
   it("CA4: colunas, valor à direita, A confirmar com o valor anterior, Sistema em Criado por e categoria com o texto de Outro e o professor", async () => {
-    setup({ units: 1 });
+    setup();
     const table = within(await screen.findByRole("table"));
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean)).toEqual(["Descrição", "Categoria", "Vencimento", "Valor", "Tipo", "Situação", "Criado por", "Ações"]);
     expect(screen.getByRole("columnheader", { name: "Valor" }).className).toMatch(/text-right|text-end/);
@@ -156,20 +150,11 @@ describe("PayablesPage (RF-CPG-02)", () => {
     expect(table.getByText("Cancelada")).toBeInTheDocument();
   });
 
-  it("CA5 e CA9: em Todas as unidades há a coluna Unidade, não há Nova conta e o menu só traz Ver Histórico; com uma unidade, é o contrário", async () => {
-    const user = userEvent.setup();
+  it("CA5 e CA9: sem coluna Unidade, há Nova conta e a consulta não leva unidade", async () => {
     setup();
     await screen.findByText("Aluguel do tatame");
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).toContain("Unidade");
-    expect(screen.queryByRole("button", { name: /^Nova conta$/i })).toBeNull();
-    for (const name of ["Aluguel do tatame", "Tatames novos", "Limpeza em duplicidade"]) {
-      await user.click(screen.getByRole("button", { name: `Ações de ${name}` }));
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Ver Histórico"]);
-      await user.keyboard("{Escape}");
-    }
-    await pickUnit(user, "Tijuca");
-    await waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).not.toContain("Unidade"));
-    expect(calls.at(-1)!.get("unitId")).toBe("u1");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).not.toContain("Academia");
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(screen.getByRole("button", { name: /^Nova conta$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Ações de Aluguel do tatame$/ })).toBeInTheDocument();
   });
@@ -178,7 +163,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-15T15:00:00Z"));
     const user = userEvent.setup();
-    setup({ units: 1 });
+    setup();
     await screen.findByText("Aluguel do tatame");
     const dialog = await openFilters(user);
     await check(user, dialog, "Categoria", "Aluguel");
@@ -208,7 +193,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
 
   it("CA10: o menu traz só as ações da situação, Cancelar por último, com o nome acessível Ações de <descrição>", async () => {
     const user = userEvent.setup();
-    setup({ units: 1 });
+    setup();
     await screen.findByText("Aluguel do tatame");
     const names = async (label: string) => {
       await user.click(screen.getByRole("button", { name: `Ações de ${label}` }));
@@ -225,7 +210,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
 
   it("CA10: conta paga com recorrência ativa: desfazer, histórico e parar a recorrência, nessa ordem", async () => {
     const user = userEvent.setup();
-    setup({ units: 1, items: [payable({ id: "p9", description: "Internet", status: "PAID", paidOn: "2026-12-02" })] });
+    setup({ items: [payable({ id: "p9", description: "Internet", status: "PAID", paidOn: "2026-12-02" })] });
     await screen.findByText("Internet");
     await user.click(screen.getByRole("button", { name: "Ações de Internet" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Desfazer Pagamento", "Ver Histórico", "Parar Recorrência"]);
@@ -239,7 +224,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
       http.post("/api/v1/payables/p4/undo-payment", async ({ request }) => (posted.push(await request.json()), HttpResponse.json(paid))),
       http.get("/api/v1/payables/p4", () => HttpResponse.json({ ...paid, undonePayments: [] })),
     );
-    setup({ units: 1, items: [paid] });
+    setup({ items: [paid] });
     await screen.findByText("Tatames novos");
     const before = calls.length;
     await user.click(screen.getByRole("button", { name: "Ações de Tatames novos" }));
@@ -264,7 +249,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
         return HttpResponse.json(payable({ recurrenceActive: false }));
       }),
     );
-    setup({ units: 1 });
+    setup();
     await screen.findByText("Aluguel do tatame");
     const before = calls.length;
     await user.click(screen.getByRole("button", { name: "Ações de Aluguel do tatame" }));
@@ -300,7 +285,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
   it("CA14: a 390 px sai em cartões, sem tabela, com a ação Nova conta", async () => {
     setDeviceNarrow(true);
     window.innerWidth = 390;
-    setup({ units: 1 });
+    setup();
     const card = (await screen.findByText("Conta de energia")).closest("li")!;
     expect(screen.queryByRole("table")).toBeNull();
     expect(within(card).getByText(/A confirmar/)).toBeInTheDocument();
@@ -315,7 +300,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
   ])("CA14: a 360 px não tem violações no axe no tema %s", async (_n, dark) => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
-    const { container } = setup({ units: 1 });
+    const { container } = setup();
     await screen.findByText("Aluguel do tatame");
     expect(await axeViolations(container)).toEqual([]);
   });

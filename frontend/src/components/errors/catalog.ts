@@ -8,8 +8,8 @@ export const UNEXPECTED = ["INTERNAL_ERROR", "MALFORMED_REQUEST", "METHOD_NOT_AL
 
 /** Códigos que se resolvem em outra tela; o atalho só aparece para quem pode abri-la, os demais ficam com os passos. */
 export const ROUTES: Record<string, { route: string; search?: string }> = {
-  MODALITY_NOT_ACTIVE: { route: "organizationSettings", search: "?aba=modalidades" },
-  PAYMENT_ACCOUNT_NOT_CONNECTED: { route: "organizationSettings", search: "?aba=recebimento" },
+  MODALITY_NOT_ACTIVE: { route: "academySettings", search: "?aba=modalidades" },
+  PAYMENT_ACCOUNT_NOT_CONNECTED: { route: "academySettings", search: "?aba=recebimento" },
   SUBSCRIPTION_READ_ONLY: { route: "subscription" },
   SUBSCRIPTION_SUSPENDED: { route: "subscription" },
   TWO_FACTOR_SETUP_REQUIRED: { route: "account", search: "?aba=seguranca" },

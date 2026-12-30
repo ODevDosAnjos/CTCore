@@ -38,7 +38,7 @@ class SupportModeIT extends SupportBase {
             assertThat(left.getResponse().getStatus()).isEqualTo(200);
             assertThat(body(left).path("support").isNull()).isTrue();
             assertThat(body(left).path("links")).isEmpty();
-            assertThat(status(HttpMethod.GET, "/api/v1/units", session)).isEqualTo(403);
+            assertThat(status(HttpMethod.GET, "/api/v1/units/current", session)).isEqualTo(403);
         }
         assertThat(count("select count(*) from account_link")).isZero();
         assertThat(actions(org)).containsExactlyInAnyOrder("support.entered", "support.left", "support.entered", "support.left");
@@ -66,13 +66,13 @@ class SupportModeIT extends SupportBase {
     void isolation() throws Exception {
         UUID alfa = subscribed("Alfa");
         UUID beta = subscribed("Beta");
-        UUID inAlfa = unit(alfa);
-        UUID inBeta = unit(beta);
+        UUID inAlfa = academyUnit(alfa);
+        UUID inBeta = academyUnit(beta);
         Cookie session = staff("SUPPORT");
-        assertThat(status(HttpMethod.GET, "/api/v1/units", session)).isEqualTo(403);
+        assertThat(status(HttpMethod.GET, "/api/v1/units/current", session)).isEqualTo(403);
         call(HttpMethod.POST, ENTER, Map.of("organizationId", alfa), session);
 
-        var list = call(HttpMethod.GET, "/api/v1/units/reachable", null, session);
+        var list = call(HttpMethod.GET, "/api/v1/units/current", null, session);
         assertThat(list.getResponse().getStatus()).isEqualTo(200);
         assertThat(list.getResponse().getContentAsString()).contains(inAlfa.toString()).doesNotContain(inBeta.toString());
         assertThat(status(HttpMethod.GET, "/api/v1/units/" + inBeta, session)).isEqualTo(404);
@@ -80,25 +80,26 @@ class SupportModeIT extends SupportBase {
         assertThat(status(HttpMethod.GET, "/api/v1/notifications", session)).isEqualTo(200);
 
         admin.update("update platform_staff set active = false");
-        assertThat(status(HttpMethod.GET, "/api/v1/units", session)).isEqualTo(403);
+        assertThat(status(HttpMethod.GET, "/api/v1/units/current", session)).isEqualTo(403);
     }
 
     @Test
     @DisplayName("RN-PNL-02, issue 133 CA4: assinatura suspensa ou cancelada e termos pendentes não impedem a consulta")
     void readsAnySituation() throws Exception {
         UUID org = subscribed("Alfa");
+        academyUnit(org);
         Cookie session = supporting(org);
         for (String situation : List.of("SUSPENDED", "CANCELED")) {
             admin.update("update subscription set status = ? where organization_id = ?", situation, org);
-            assertThat(status(HttpMethod.GET, "/api/v1/units", session)).as(situation).isEqualTo(200);
+            assertThat(status(HttpMethod.GET, "/api/v1/units/current", session)).as(situation).isEqualTo(200);
         }
         admin.update("update subscription set status = 'ACTIVE' where organization_id = ?", org);
         admin.update("insert into platform_document (kind, version, body, published_by_account_id) values ('TERMS', 99, 'Termos novos da plataforma.', ?)",
                 UUID.randomUUID());
         try {
             Cookie coordinator = member("COORDINATOR", org);
-            assertThat(code(call(HttpMethod.GET, "/api/v1/units", null, coordinator))).isEqualTo("PLATFORM_TERMS_PENDING");
-            assertThat(status(HttpMethod.GET, "/api/v1/units", session)).isEqualTo(200);
+            assertThat(code(call(HttpMethod.GET, "/api/v1/units/current", null, coordinator))).isEqualTo("PLATFORM_TERMS_PENDING");
+            assertThat(status(HttpMethod.GET, "/api/v1/units/current", session)).isEqualTo(200);
         } finally {
             admin.update("delete from platform_document where version = 99");
         }
@@ -125,16 +126,24 @@ class SupportModeIT extends SupportBase {
     @DisplayName("RN-PNL-02, issue 133 CA10: cada caminho consultado é registrado uma vez por entrada, sem a consulta digitada")
     void viewedOncePerEntry() throws Exception {
         UUID org = subscribed("Alfa");
+        academyUnit(org);
         Cookie session = supporting(org);
-        get("/api/v1/units", session);
-        get("/api/v1/units?q=nome", session);
+        get("/api/v1/units/current", session);
+        get("/api/v1/units/current?q=nome", session);
         clock.now = clock.now.plusSeconds(60);
-        assertThat(count("select count(*) from audit_log where action = 'support.viewed' and entity_id = '/api/v1/units'")).isEqualTo(1);
+        assertThat(count("select count(*) from audit_log where action = 'support.viewed' and entity_id = '/api/v1/units/current'")).isEqualTo(1);
         call(HttpMethod.DELETE, ENTER, null, session);
         clock.now = clock.now.plusSeconds(60);
         call(HttpMethod.POST, ENTER, Map.of("organizationId", org), session);
-        get("/api/v1/units", session);
-        assertThat(count("select count(*) from audit_log where action = 'support.viewed' and entity_id = '/api/v1/units'")).isEqualTo(2);
+        get("/api/v1/units/current", session);
+        assertThat(count("select count(*) from audit_log where action = 'support.viewed' and entity_id = '/api/v1/units/current'")).isEqualTo(2);
         assertThat(count("select count(*) from audit_log where action = 'support.viewed' and (after_data::text like '%nome%')")).isZero();
+    }
+
+    /** GET /units/current só acha a unidade que tem as configurações, como toda unidade criada pelo sistema. */
+    private UUID academyUnit(UUID org) {
+        UUID id = unit(org);
+        admin.update("insert into unit_settings (organization_id, unit_id) values (?, ?)", org, id);
+        return id;
     }
 }

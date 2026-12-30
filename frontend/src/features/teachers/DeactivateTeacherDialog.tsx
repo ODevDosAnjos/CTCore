@@ -8,8 +8,7 @@ import { Banner } from "@/components/ui/banner";
 import { Select } from "@/components/ui/field";
 import { ActionError } from "@/components/errors/ActionError";
 
-const KNOWN = ["FORBIDDEN", "CONFLICT", "LAST_UNIT_ADMINISTRATOR"];
-const names = (units: { name: string }[]) => new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(units.map((u) => u.name));
+const KNOWN = ["FORBIDDEN", "CONFLICT"];
 
 // RF-PRO-04: mostra as turmas que ficarão sem titular e confirma; o servidor reconfere alcance e situação.
 export function DeactivateTeacherDialog({ teacher, onClose, onDone }: { teacher: TeacherDetail | null; onClose: () => void; onDone: () => void }) {
@@ -98,7 +97,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
                 <tbody>
                   {preview.headClasses.map((c) => (
                     <tr key={c.id} className="border-t border-divider align-middle">
-                      <td className="break-words py-2 pr-2">{t("teachers.panel.classWithUnit", { name: c.name, unit: c.unitName })}</td>
+                      <td className="break-words py-2 pr-2">{c.name}</td>
                       <td className="py-2 pr-2">{t("teachers.panel.classRoles.HEAD")}</td>
                       <td className="py-2">
                         <Select
@@ -119,7 +118,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
                   ))}
                   {preview.assistantClasses.map((c) => (
                     <tr key={c.id} className="border-t border-divider align-middle">
-                      <td className="break-words py-2 pr-2">{t("teachers.panel.classWithUnit", { name: c.name, unit: c.unitName })}</td>
+                      <td className="break-words py-2 pr-2">{c.name}</td>
                       <td className="py-2 pr-2">{t("teachers.panel.classRoles.ASSISTANT")}</td>
                       <td className="py-2 text-muted-foreground">{t("teachers.panel.deactivateDialog.leavesClass")}</td>
                     </tr>
@@ -127,17 +126,17 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
                 </tbody>
               </table>
             )}
-            {preview.canDeactivate && preview.managementUnits.length > 0 && (
+            {preview.canDeactivate && preview.endsManagement && (
               <Banner tone="warn">
                 {preview.managementName
-                  ? t("teachers.panel.deactivateDialog.managementEndsOf", { name: preview.managementName, units: names(preview.managementUnits) })
-                  : t("teachers.panel.deactivateDialog.managementEnds", { units: names(preview.managementUnits) })}
+                  ? t("teachers.panel.deactivateDialog.managementEndsOf", { name: preview.managementName })
+                  : t("teachers.panel.deactivateDialog.managementEnds")}
               </Banner>
             )}
             {preview.canDeactivate && preview.coordinator && <Banner tone="info">{t("teachers.panel.deactivateDialog.staysCoordinator")}</Banner>}
             {!preview.canDeactivate && (
               <Banner tone="danger">
-                {t(`teachers.panel.deactivateDialog.blocked.${preview.blockedBy ?? "OUT_OF_REACH"}`, { count: preview.unitsWithoutAdministrator.length, units: names(preview.unitsWithoutAdministrator) })}
+                {t(`teachers.panel.deactivateDialog.blocked.${preview.blockedBy ?? "OUT_OF_REACH"}`)}
               </Banner>
             )}
           </>

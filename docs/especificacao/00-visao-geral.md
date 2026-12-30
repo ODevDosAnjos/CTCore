@@ -17,9 +17,9 @@ Versão 1.2 · 09/10/2026 · Dono do produto: Nathan.
 
 Plataforma de gestão para academias e equipes de artes marciais, vendida por assinatura. Começa pelo Jiu-Jitsu, mas o núcleo é genérico: modalidades vêm de um catálogo e as particularidades (graduação, por exemplo) são opcionais por modalidade.
 
-A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própria conta do Mercado Pago (uma para todas as unidades ou uma por unidade, RN-PAG-01). A única receita da plataforma é a assinatura mensal das organizações.
+A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própria conta do Mercado Pago (uma por academia, RN-PAG-01). A única receita da plataforma é a assinatura mensal das organizações.
 
-> **Uma unidade por academia (decisão do dono de 29/12/2026).** No lançamento, cada academia tem uma unidade só, com um Dono (hoje "Coordenador") e os Auxiliares dela (hoje "Administrador"). Quem tem duas academias usa um login para cada uma, sem ligação entre elas. As regras deste repositório que falam de várias unidades ("Todas as unidades", seletor, transferência, treinar em outra unidade, várias contas de recebimento, vaga por unidade) descrevem o código atual e saem com a issue da retirada. **Até lá, nenhum item novo cria ou amplia função entre unidades.** Como funcionava: `docs/historico/varias-unidades.md`.
+> **Uma unidade por academia (decisão do dono de 29/12/2026; retirada na issue #1268).** Cada academia tem uma unidade só, com um Dono (o perfil Coordenador) e os Auxiliares dela (o perfil Administrador). Quem tem duas academias usa um login para cada uma, sem ligação entre elas. Nas telas, organização e unidade são "academia"; a especificação chama de **organização** o cliente e de **unidade** o registro que existe por dentro, um por organização. Como funcionavam as várias unidades: `docs/historico/varias-unidades.md`.
 
 > **Revisão das regras (decisão do dono de 29/12/2026).** As regras marcadas com essa data já valem como destino, mas **o código ainda segue a versão anterior até a issue de cada uma ser feita**. Um item que não é o dessa mudança não a antecipa nem é reprovado por ela: respeita o que o código faz hoje e não cria nada novo em cima do que vai sair. A lista está na decisão 87 de `docs/auditoria/decisoes-canvas.md`.
 
@@ -39,25 +39,25 @@ A plataforma não toca no dinheiro dos alunos: a academia recebe 100% na própri
 | Portal | `app.ctcore.com.br/portal` | Aluno, Responsável |
 | Painel da plataforma | `app.ctcore.com.br/plataforma` | Equipe da plataforma |
 
-O domínio é exemplo até a escolha do nome definitivo. `{unidade}` é o identificador da unidade na URL pública; a unidade não tem nome curto próprio (RN-ORG-15 saiu em 10/12/2026, decisão 64). Hoje a página da aula experimental usa um identificador gerado do nome da unidade, sem campo para editá-lo; o formato definitivo está em aberto na issue #1239.
+O domínio é exemplo até a escolha do nome definitivo. `{unidade}` é o identificador da academia na URL pública; a unidade não tem nome curto próprio (RN-ORG-15 saiu em 10/12/2026, decisão 64). Hoje a página da aula experimental usa um identificador gerado do nome da academia, sem campo para editá-lo; o formato definitivo está em aberto na issue #1239.
 
 ## 3. Glossário
 
 | Termo | Significado |
 | --- | --- |
 | Plataforma | O produto e a empresa que o opera |
-| Organização | O cliente que assina. Uma academia ou uma equipe com várias unidades. Na interface, com uma unidade só, aparece como "academia" |
-| Unidade | Cada estabelecimento da organização |
-| Vínculo | Ligação entre uma conta, uma organização, um papel e, quando se aplica, unidades |
-| Coordenador | Dono da organização. Um por organização |
-| Administrador | Gere as unidades a que está ligado |
+| Organização | O cliente que assina: uma academia. Nas telas, "academia" |
+| Unidade | O registro do estabelecimento, um por organização (RN-ORG-04). Não aparece nas telas |
+| Vínculo | Ligação entre uma conta, uma organização e um papel |
+| Coordenador | Dono da academia (nas telas, "Dono"). Um por academia |
+| Administrador | Ajuda o Dono na gestão (nas telas, "Auxiliar") |
 | Professor | Dá aula. Vê só as próprias turmas |
 | Aluno | Pessoa matriculada. Menor de idade não tem conta |
 | Responsável | Adulto ligado a um aluno menor. Tem a conta do portal |
 | Modalidade | Arte marcial do catálogo da plataforma (Jiu-Jitsu, Judô, Muay Thai…) |
 | Matrícula | O vínculo do aluno com a organização. Uma por aluno |
-| Modalidade da matrícula | Cada modalidade que o aluno faz, com unidade, turma, plano e cobrança próprios |
-| Turma | Grupo com modalidade, professor e horários em uma unidade |
+| Modalidade da matrícula | Cada modalidade que o aluno faz, com turma, plano e cobrança próprios |
+| Turma | Grupo com modalidade, professor e horários |
 | Aula | Um encontro de uma turma em uma data. Nasce dos horários da turma |
 | Plano | Valor de uma modalidade, por mês, trimestre, semestre ou ano |
 | Dia de vencimento | O dia em que o aluno foi cadastrado, um só por aluno (RN-MAT-03) |
@@ -75,9 +75,9 @@ O domínio é exemplo até a escolha do nome definitivo. `{unidade}` é o identi
 | --- | --- |
 | Equipe da plataforma · Dono | Todas as organizações. Preços, planos, catálogo, cancelar organização |
 | Equipe da plataforma · Suporte | Consulta organizações e chamados. Altera só com liberação do Coordenador |
-| Coordenador | Organização inteira: assinatura, unidades, configurações da organização, visão consolidada. Para operar uma unidade, entra nela |
-| Administrador | Tudo dentro das unidades a que está ligado. Cada unidade é uma vaga paga da assinatura (`16`) |
-| Professor | Suas turmas: alunos e aulas. Quatro permissões ligáveis por unidade, a ficha do aluno desligada por padrão |
+| Coordenador | A academia inteira: assinatura, todas as configurações e toda a operação |
+| Administrador | A operação da academia; o que é só do Dono fica em consulta ou não aparece. Está incluído na assinatura (`16`) |
+| Professor | Suas turmas: alunos e aulas. Quatro permissões ligáveis pela academia, a ficha do aluno desligada por padrão |
 | Aluno | Próprios dados no portal |
 | Responsável | Dados dos alunos menores ligados a ele, no portal |
 
@@ -160,11 +160,11 @@ Conexão externa é todo serviço de terceiro que uma funcionalidade usa para fu
 
 | Conexão | Usada em | Versão simulada | Sem esta conexão |
 | --- | --- | --- | --- |
-| **Pagamento online** (Mercado Pago, `11`) | Pagar na página do Mercado Pago, reflexo do estorno feito lá, conciliação, fatura da assinatura | Simulador de pagamento: aprovar, recusar, expirar, estornar, contestar e repetir o aviso | O aluno paga no balcão ou por Pix na chave da unidade com comprovante (RN-COB-12, RN-COB-13); estornos são marcados à mão (RN-PAG-15); a fatura da assinatura é paga por Pix na chave da plataforma e baixada pelo Dono no painel |
+| **Pagamento online** (Mercado Pago, `11`) | Pagar na página do Mercado Pago, reflexo do estorno feito lá, conciliação, fatura da assinatura | Simulador de pagamento: aprovar, recusar, expirar, estornar, contestar e repetir o aviso | O aluno paga no balcão ou por Pix na chave da academia com comprovante (RN-COB-12, RN-COB-13); estornos são marcados à mão (RN-PAG-15); a fatura da assinatura é paga por Pix na chave da plataforma e baixada pelo Dono no painel |
 | **E-mail** | Convites, nova senha, cobranças, lembretes, recibos, comunicados, resumo da equipe (ainda não feito, RN-NOT-01, issue #1241) | Caixa de saída | A gestão copia o link do convite ou da nova senha e envia por conta própria; os avisos ficam só no portal e no sino. Na prática, o caso real é trocar de fornecedor |
 | **Push** | Cobrança vencendo, pagamento confirmado, aviso novo e aula cancelada no app instalado | Caixa de saída | Os avisos seguem por e-mail e portal |
 | **Desafio invisível** (Cloudflare Turnstile) | Login, recuperação de senha, cadastro e formulários públicos | Sempre aprova | Ficam o limite por IP e o bloqueio por tentativas |
-| **Mapa e localização** | Coordenadas do endereço da unidade, busca por CEP e mapa do diretório | Coordenadas fixas para os CEPs do script de dados | O diretório busca por cidade e bairro, em lista, sem mapa nem distância |
+| **Mapa e localização** | Coordenadas do endereço da academia, busca por CEP e mapa do diretório | Coordenadas fixas para os CEPs do script de dados | O diretório busca por cidade e bairro, em lista, sem mapa nem distância |
 | **Endereço pelo CEP** (ViaCEP) | Preencher rua, bairro, cidade e estado a partir do CEP na matrícula (RN-MAT-24). **Exceção à regra de que as conexões só entram na Entrega 2:** liberada já na Sprint 11.5, por ser gratuita e sem chave; entra pela porta (RNF-39), com versão simulada nos testes (Decisão do dono de 10/12/2026) | Endereços fixos para os CEPs do script de dados | O endereço é digitado à mão, sem erro para quem usa |
 | **Métricas de uso** (Plausible ou Umami) | Uso do site e da gestão | Nada é enviado | O painel usa só os próprios contadores do cadastro (RF-PNL-01) |
 
@@ -199,7 +199,7 @@ Monorepo `ODevDosAnjos/ctcore`, com as pastas `backend/`, `frontend/`, `infra/` 
 
 ### Desempenho
 
-- **RNF-01.** Telas e listas em até 2 segundos, medidas com a organização de referência: 10 unidades, 2.000 alunos, 5 anos de cobranças, num banco com 200 organizações.
+- **RNF-01.** Telas e listas em até 2 segundos, medidas com a organização de referência: uma unidade, 2.000 alunos, 5 anos de cobranças, num banco com 200 organizações.
 - **RNF-02.** Listas paginadas em 25, com opção de 50 ou 100, mostrando o total. Filtros e página ficam no endereço da tela, para voltar à mesma posição e compartilhar o link. Nenhuma tela carrega todos os registros.
 - **RNF-03.** O site público carrega a primeira parte em até 2,5 segundos no celular e não carrega código da gestão nem do portal.
 
@@ -230,20 +230,20 @@ Monorepo `ODevDosAnjos/ctcore`, com as pastas `backend/`, `frontend/`, `infra/` 
 - **RNF-19.** Gestão, portal e site responsivos, de 360 px a telas grandes. Chrome, Edge, Firefox e Safari nas duas últimas versões; Android 10+ e iOS 15+.
 - **RNF-20.** Acessibilidade AA: uso só com teclado, foco visível, rótulos para leitor de tela, situação nunca só por cor, zoom de 200% sem quebrar, alvos de toque de 44 px.
 - **RNF-21.** Tema claro e escuro, seguindo o aparelho, com botão para trocar. Cada tela é conferida nos dois.
-- **RNF-22.** A marca da organização (nome e logo) aparece no portal, na carteirinha, nos recibos e nos e-mails ao aluno, com "feito com ctcore" no rodapé. Cores, ícones e o resto do visual seguem só a identidade do ctcore: não existe cor por organização nem por unidade. (Alterado em 19/11/2026: antes havia cor principal da organização com contraste AA.)
+- **RNF-22.** A marca da organização (nome e logo) aparece no portal, na carteirinha, nos recibos e nos e-mails ao aluno, com "feito com ctcore" no rodapé. Cores, ícones e o resto do visual seguem só a identidade do ctcore: não existe cor por academia. (Alterado em 19/11/2026: antes havia cor principal da organização com contraste AA.)
 - **RNF-23.** Formatos brasileiros: 08/10/2026, 19h30, R$ 1.250,00, telefone com DDD, no fuso da unidade. Notificações e histórico usam "hoje", "ontem", "há 3 dias", com a data exata ao passar o mouse ou tocar.
 - **RNF-24.** Textos tratam por "você", com frases curtas e cordiais, sem gíria e sem "prezado". Erros dizem o que aconteceu, o que foi ou não alterado e o que fazer. Cobrança nunca em tom de ameaça. Erro de campo na API é 400 com o código `VALIDATION_ERROR` e o campo.
 - **RNF-25.** Toda tela tem os estados carregando, vazio (com uma frase e a ação principal), erro (com "Tentar de novo") e sem permissão. Nenhuma conta nova vem com dados de exemplo.
-- **RNF-26.** Ações com efeito abrem uma janela com o resumo do que vai acontecer e pedem motivo quando a regra exige. Confirmação digitada para cancelar assinatura, transferir coordenação, anonimizar aluno e desativar unidade.
+- **RNF-26.** Ações com efeito abrem uma janela com o resumo do que vai acontecer e pedem motivo quando a regra exige. Confirmação digitada para cancelar assinatura, transferir coordenação e anonimizar aluno.
 - **RNF-27.** Padrões de tela: lista (filtros e tabela), ficha (registro com abas, tela própria com trilha), formulário (tela com Salvar e Cancelar fixos), gaveta (consulta rápida de um bloco; tela cheia no celular), janela, etapas (processos longos) e cartões. Qual usar em cada caso é a RNF-59. (Reescrita em 28/11/2026.)
 - **RNF-28.** E-mails em uma coluna, fonte grande e botão largo, conferidos em Gmail e Outlook no celular.
 - **RNF-43.** Navegação sem recarregar: trocar de item ou subitem do menu, de aba ou de tela dentro da gestão e do portal nunca recarrega a página inteira; só a área central muda. A página só recarrega ao entrar, ao sair ou ao abrir algo fora do aplicativo (arquivo, link externo). (Decisão do dono de 20/11/2026.)
 - **RNF-44.** Movimento e retorno: o menu recolhe e abre com transição suave, a rolagem é suave e janelas, painéis e menus entram e saem com animação curta (150 a 250 ms). Toda ação com efeito mostra um aviso no canto inferior (sucesso, erro ou atenção), que some sozinho e pode ser fechado. Carregamento tem indicador: barra fina no topo ao trocar de tela, esqueleto nas listas e no conteúdo, e o botão que salva mostra que está trabalhando. Com "reduzir movimento" ligado no aparelho, as animações são cortadas. (Decisão do dono de 20/11/2026.)
-- **RNF-45.** Cabeçalho das telas: título e, quando houver, ações e filtros. Não há subtítulo com o nome da unidade (que já está no seletor do menu lateral), contagens soltas nem frases que explicam regra interna (como "valores guardados em centavos" ou "sem juros, multa ou pagamento parcial"). Uma explicação de regra só aparece onde a pessoa precisa dela para decidir, curta, junto do campo. (Decisão do dono de 20/11/2026.) Data e hora ficam em colunas separadas nas listas e juntas nos históricos. (Decisão do dono de 10/12/2026, decisão 66.)
+- **RNF-45.** Cabeçalho das telas: título e, quando houver, ações e filtros. Não há subtítulo com o nome da academia (que já está no alto do menu lateral), contagens soltas nem frases que explicam regra interna (como "valores guardados em centavos" ou "sem juros, multa ou pagamento parcial"). Uma explicação de regra só aparece onde a pessoa precisa dela para decidir, curta, junto do campo. (Decisão do dono de 20/11/2026.) Data e hora ficam em colunas separadas nas listas e juntas nos históricos. (Decisão do dono de 10/12/2026, decisão 66.)
 - **RNF-46.** Quem fez: o responsável por uma ação é sempre a pessoa logada; nenhuma tela pede para escolher outra pessoa da gestão como "decidido por" ou "lançado por". Listas e painéis de registros (cobranças, cobranças avulsas, pagamentos, benefícios, comunicados, recessos, eventos) mostram quem criou ("Sistema" para o que o sistema gera) e, quando houver, quem cancelou, renegociou ou alterou, com a data. (Decisão do dono de 20/11/2026.)
 - **RNF-47.** Motivos: todo campo de motivo é uma lista de motivos daquele contexto mais "Outro", que abre um texto de 3 a 200 caracteres. Vale para cancelar cobrança, renegociar, isentar taxa de matrícula, estornar, conceder e encerrar benefício, cancelar aula, recesso, inativar aluno ou professor, recusar pedido ou comprovante, pular etapa, corrigir graduação e desligar as duas etapas de uma conta. (Decisão do dono de 20/11/2026.)
 - **RNF-48.** Campos de valor e número: dinheiro sempre com máscara e "R$ 0,00" no campo vazio, só dígitos, e o limite do contexto (um desconto nunca passa o valor do plano); percentual só inteiro, de 1 a 100, com "%" no campo; números com mínimo e máximo do contexto, sem vazio, negativo ou zero quando não fazem sentido; grau como contador com "−" e "+", de "Nenhum" até o grau máximo do nível. (Decisão do dono de 20/11/2026.)
-- **RNF-49.** Campos que dependem de outro: a lista de um campo é filtrada pela escolha anterior (turmas pela modalidade, modalidades pela unidade, planos pela unidade e modalidade). Unidade, modalidade, turma, plano e pessoa são escolhidos de uma lista, nunca digitados. O campo que aparece por causa de uma opção surge logo abaixo dela. (Decisão do dono de 20/11/2026.)
+- **RNF-49.** Campos que dependem de outro: a lista de um campo é filtrada pela escolha anterior (turmas e planos pela modalidade). Modalidade, turma, plano e pessoa são escolhidos de uma lista, nunca digitados. O campo que aparece por causa de uma opção surge logo abaixo dela. (Decisão do dono de 20/11/2026.)
 - **RNF-50.** Validação: o erro de um campo só aparece depois que a pessoa sai dele ou tenta avançar, e some assim que o valor fica válido. Campo opcional, ou que só vale depois de outra escolha, não acusa erro antes de ser usado. (Decisão do dono de 20/11/2026.)
 - **RNF-51.** Listas: os registros mais recentes vêm primeiro (pela criação), salvo filas de conferência (o mais antigo primeiro) e agendas (pela data). Os filtros ficam num botão "Filtros", como "Colunas", com escolha múltipla em cada filtro; período com os atalhos Hoje, Ontem, 7 dias, 15 dias, 30 dias e "Escolher datas". Com mais de uma ação por linha, elas ficam num menu "⋯". A tabela fica numa superfície com contraste em relação ao fundo, nos dois temas. O estado vazio só aparece quando a tela inteira não tem nada. Totais e valores alinhados à direita, no formato brasileiro (RNF-23). (Decisão do dono de 20/11/2026.)
 - **RNF-52.** Depois de uma ação numa lista (aprovar, recusar, salvar, cancelar), a pessoa continua na mesma tela e vê o aviso do resultado (RNF-44). Se a ação precisa de mais dados, eles vêm numa janela sobre a lista. (Decisão do dono de 20/11/2026.)
@@ -252,7 +252,7 @@ Monorepo `ODevDosAnjos/ctcore`, com as pastas `backend/`, `frontend/`, `infra/` 
 - **RNF-55.** Textos seguem `docs/design/textos.md`: inicial maiúscula em tudo o que não é frase (títulos, menu, abas, colunas, botões, rótulos de campo, opções e selos, como "Contas a Pagar"), com artigos e preposições curtos em minúsculas; frases em maiúscula só no começo; botões curtos quando a tela ou a janela já diz o que é ("Enviar" na janela "Novo Comunicado"), com o `aria-label` completo; frases de no máximo duas orações e, de preferência, até 15 palavras; erros que terminam com "Nada foi salvo." quando nada mudou; e um só termo para cada coisa (Inativar pessoa, Desativar coisa, Encerrar matrícula ou benefício, Cancelar cobrança, aula ou comunicado). Vale para gestão, portal, telas públicas, e-mails e PDFs. (Decisão do dono de 20/11/2026.)
 - **RNF-56.** Navegação e endereço: quem usa vê o menu e a barra fixos ao trocar de tela, e só a área central muda (RNF-43). O endereço guarda o estado da tela: filtros, busca, página, ordem, registro aberto e aba ativa; voltar, avançar, recarregar ou enviar o link reencontram a mesma tela (RNF-27). Endereço que não existe mostra "página não encontrada" dentro da moldura, com botão para o Início, e trocar de vínculo leva ao Início do vínculo novo. (Decisão do dono de 20/11/2026.)
 - **RNF-57.** O que não funciona não aparece: nenhum botão, aba, item de menu ou cartão fica visível e desabilitado com "Em breve", **nem texto de ajuda, rótulo ou opção que fale de função que a 1.0 não tem** (taxa repassada, inscrição em seminário). O que está previsto aparece só em Novidades › Em breve (RF-AJU-04). (Decisão do dono de 28/11/2026; ampliada pela regra R10 de tela, decisão do dono de 10/12/2026.)
-- **RNF-58.** A unidade escolhida no seletor do alto do menu lateral (RF-ORG-05) é o contexto do sistema: com uma unidade escolhida, telas, listas, filtros, sino e resumos mostram só ela, e o filtro "Unidade" não aparece; em "Todas as unidades" (Coordenador), mostram todas, com o nome da unidade em cada item. (Decisão do dono de 28/11/2026; o seletor saiu da barra do topo para o menu lateral em 09/12/2026, sem mudar a regra.)
+- **RNF-58.** Saiu em 30/12/2026 (issue #1268): não há unidade para escolher; telas, listas, filtros, sino e resumos são da academia. O código fica para as issues antigas acharem a regra.
 - **RNF-59.** Modelos de tela: registro com abas é tela própria com trilha; consulta rápida de um bloco é gaveta; ação curta é janela; formulário longo é tela com Salvar e Cancelar fixos. Nunca uma janela ou gaveta por cima de outra. Uma ação principal visível, as outras no menu "⋯", a destrutiva por último. Nenhuma ação depende de passar o mouse: o que é clicável parece clicável. (Decisão do dono de 28/11/2026.)
 - **RNF-60.** O padrão do sistema (`docs/design/README.md` e a vitrine de componentes) vale mais que o canvas, que passa a ser só histórico. Componente base não recebe cor nem espaçamento da tela; variação vira variante do componente. (Decisão do dono de 28/11/2026.)
 - **RNF-61.** Erros pelo tamanho do problema, iguais do computador ao celular e ao tablet:
@@ -293,15 +293,15 @@ Fluxos críticos de ponta a ponta: login com duas etapas; convite e criação de
 
 | Item | Limite |
 | --- | --- |
-| Unidades por organização | 10 (acima, só pelo suporte) |
+| Unidades por organização | 1 (RN-ORG-04) |
 | Usuários da gestão por organização | 200 (acima, só pelo suporte) |
 | Modalidades ativas por aluno | 10 |
 | Nome de pessoa | 120 caracteres |
-| Nome de plano e unidade | 60 caracteres (o nome da turma é gerado, RN-TUR-01) |
+| Nome de plano | 60 caracteres (o nome da turma é gerado, RN-TUR-01) |
 | Motivo "Outro" | 3 a 200 caracteres (RNF-47) |
 | Apresentação do professor | 300 caracteres |
 | Descrição de cobrança avulsa | 80 caracteres |
-| Comunicado | 2.000 caracteres; 20 por dia por unidade |
+| Comunicado | 2.000 caracteres; 20 por dia por academia |
 | Termo da organização | 20.000 caracteres |
 | Arquivo enviado | 5 MB. Fotos (aluno, professor, logo) em JPG, PNG ou WebP, cortadas em quadrado e reduzidas para 512 px no envio. PDF só para termos e documentos não médicos |
 | Importação | 5.000 linhas e 5 MB por arquivo |
@@ -329,7 +329,7 @@ Campos de texto mostram um contador perto do limite.
 
 1. CNPJ da empresa titular, antes da primeira cobrança real e da conta da plataforma no Mercado Pago.
 2. Revisão de advogado: Termos de uso, contrato de tratamento de dados, política de privacidade, reembolso de 7 dias (Decreto 7.962/2013), prazos de 30 dias após cancelamento e 60 dias de encerramento da plataforma.
-3. Confirmar na documentação do Mercado Pago, antes da conexão real: conexão por autorização (OAuth) em nome da unidade, cartão de débito, Checkout Pro (link, meios excluídos e validade), webhooks, consulta de estorno parcial. Se algum item não existir, a regra correspondente muda ou a conexão é retirada (§9 Conexões externas).
+3. Confirmar na documentação do Mercado Pago, antes da conexão real: conexão por autorização (OAuth) em nome da academia, cartão de débito, Checkout Pro (link, meios excluídos e validade), webhooks, consulta de estorno parcial. Se algum item não existir, a regra correspondente muda ou a conexão é retirada (§9 Conexões externas).
 4. Nome definitivo e domínio (o domínio é preciso para autenticar o remetente dos e-mails).
 5. Fornecedores de infraestrutura: hospedagem, arquivos, monitoramento. Decisão do dono em 13/10/2026: tudo o que depende dele fica no fim do plano; a contratação e a publicação automática foram para a Sprint 22 (issues #192 e #193). Até lá, o projeto roda com o docker-compose e o CI do GitHub.
 6. Fornecedores das conexões externas, antes da Entrega 2: e-mail, mapa e localização, métricas (Plausible ou Umami).

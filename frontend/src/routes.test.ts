@@ -24,7 +24,7 @@ describe("mapa de rotas (CA4)", () => {
         expect(findRoute(to.split("?")[0]), to).toBeDefined();
       }
     }
-    expect(notificationTarget({ type: "MP_DISCONNECTED", refType: null, refId: null, unitId: "u1" })).toBe("/configuracoes/unidades/u1?aba=payments");
+    expect(notificationTarget({ type: "MP_DISCONNECTED", refType: null, refId: null, unitId: "u1" })).toBe("/configuracoes/academia?aba=recebimento");
     expect(notificationTarget({ type: "EMAIL_PROBLEM", refType: "student", refId: "7" })).toBe("/alunos/7");
     // RF-ASS-04 (D4): a notificação de assinatura leva à tela onde se paga.
     for (const type of types.filter((x) => x.startsWith("SUBSCRIPTION_"))) expect(notificationTarget({ type, refType: null, refId: null })).toBe("/configuracoes/assinatura");
@@ -42,7 +42,6 @@ describe("mapa de rotas (CA4)", () => {
     expect(findRoute("/alunos/12/editar")?.id).toBe("studentEdit");
     expect(findRoute("/alunos/12/editar")?.trail).toBe("students.edit.title");
     expect(findRoute("/alunos/nova-matricula")?.id).toBe("enrollment");
-    expect(findRoute("/configuracoes/unidades/nova")?.trail).toBe("units.new.title");
     expect(findRoute("/cobrancas/previa")?.id).toBe("chargePreview");
     expect(findRoute("/cobrancas/c1")?.id).toBe("chargePanel");
     expect(findRoute("/contas-a-pagar/resumo")?.id).toBe("payablesSummary");
@@ -53,12 +52,11 @@ describe("mapa de rotas (CA4)", () => {
     expect(activeItemOf(findRoute("/cobrancas/previa"))).toBe("upcomingCharges");
     expect(activeItemOf(findRoute("/configuracoes"))).toBe("");
     expect(activeItemOf(findRoute("/agenda/aulas/3/alunos/4"))).toBe("agenda");
-    expect(findRoute("/configuracoes/unidades/u1/permissoes")?.trail).toBe("permissionsTable.title");
-    expect(findRoute("/configuracoes/unidades/u1")?.id).toBe("unitSettings");
-    expect(findRoute("/configuracoes/unidades/nova")?.id).toBe("newUnit");
-    expect(activeItemOf(findRoute("/configuracoes/unidades/u1"))).toBe("units");
-    expect(findRoute("/configuracoes/unidade")?.id).toBe("unitLegacy");
-    expect(findRoute("/configuracoes/unidade/permissoes")?.id).toBe("permissionsTableLegacy");
+    // Issue 1268: a academia tem uma área só; os endereços de unidade levam a ela.
+    expect(findRoute("/configuracoes/academia/permissoes")?.trail).toBe("permissionsTable.title");
+    expect(activeItemOf(findRoute("/configuracoes/academia/permissoes"))).toBe("academySettings");
+    expect(findRoute("/configuracoes/unidades/u1")?.id).toBe("unitSettingsOld");
+    expect(findRoute("/configuracoes/unidades/nova")?.id).toBe("newUnitOld");
     expect(findRoute("/nao-existe")).toBeUndefined();
     expect(hrefOf("students")).toBe("/alunos");
   });
@@ -85,17 +83,19 @@ describe("mapa de rotas (CA4)", () => {
   it("CA6: endereço que mudou tem redirecionamento no mapa", () => {
     expect(routeById("plansList").redirect).toBe("/planos");
     expect(routeById("staffUsers").redirect).toBe("/administradores");
-    expect(routeById("permissionsTableOld").redirect).toBe("/configuracoes/unidade/permissoes");
+    // issue 1268: Organização e Unidade viraram a Academia; os endereços antigos levam a ela.
+    for (const id of ["organizationSettingsOld", "unitsOld", "newUnitOld", "unitOld", "unitSettingsOld"]) expect(routeById(id).redirect, id).toBe("/configuracoes/academia");
+    for (const id of ["permissionsTableOld", "permissionsTableUnit", "permissionsTableUnitId"]) expect(routeById(id).redirect, id).toBe("/configuracoes/academia/permissoes");
     // issue 909 (CA10): Feriados e Recessos saiu do menu; os dois endereços antigos levam à Agenda.
     expect(routeById("noClassDaysOld").redirect).toBe("/agenda");
     expect(routeById("noClassDaysOlder").redirect).toBe("/agenda");
     expect(findRoute("/feriados-e-recessos")?.id).toBe("noClassDaysOld");
     expect(findRoute("/dias-sem-aula")?.id).toBe("noClassDaysOlder");
     expect(menuCatalog.flatMap((g) => g.items).map((i) => i.id)).not.toContain("noClassDays");
-    // #747: as telas que viraram abas de Organização, sem item no menu.
+    // #747: as telas que viraram abas, sem item no menu.
     for (const [id, tab] of [["modalities", "modalidades"], ["ageRanges", "faixas-etarias"], ["terms", "termos"]]) {
-      expect(routeById(id).redirect).toBe(`/configuracoes/organizacao?aba=${tab}`);
-      expect(activeItemOf(findRoute(routeById(id).path))).toBe("organizationSettings");
+      expect(routeById(id).redirect).toBe(`/configuracoes/academia?aba=${tab}`);
+      expect(activeItemOf(findRoute(routeById(id).path))).toBe("academySettings");
       expect(menuCatalog.flatMap((g) => g.items).map((i) => i.id)).not.toContain(id);
     }
   });
@@ -111,7 +111,7 @@ const ALL = ["COORDINATOR", "ADMINISTRATOR", "TEACHER"];
 const GESTAO = ["COORDINATOR", "ADMINISTRATOR"];
 const legacy: Record<string, string[]> = {
   agenda: ALL, lesson: ALL, agendaEvent: ALL, teacherRecord: ["TEACHER"], teacherNotices: ["TEACHER"], newAnnouncement: GESTAO,
-  newUnit: ["COORDINATOR"], administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: GESTAO,
+  administrators: ["COORDINATOR"], administratorPanel: ["COORDINATOR"], administratorEdit: ["COORDINATOR"], dataSecurity: GESTAO,
 };
 
 describe("equivalência do acesso por permissão com a lista de perfis de hoje (CA5, D1)", () => {
@@ -129,8 +129,8 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
     expect(canAccess(routeById("home"), undefined, undefined)).toBe(false);
   });
 
-  it("#747 CA6: perfil do portal não entra em Organização nem nos endereços antigos", () => {
-    for (const id of ["organizationSettings", "modalities", "ageRanges", "terms"]) {
+  it("#747 CA6: perfil do portal não entra na Academia nem nos endereços antigos", () => {
+    for (const id of ["academySettings", "organizationSettingsOld", "modalities", "ageRanges", "terms"]) {
       expect(canAccess(routeById(id), "STUDENT", mockPermissions("STUDENT")), id).toBe(false);
     }
   });
@@ -159,9 +159,9 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
     expect(teacherGoesHome(routeById("newAnnouncement"), "TEACHER")).toBe(true);
   });
 
-  it("CA5: sem a chave do servidor a rota nega (Professor sem comunicados, Administrador sem Organização)", () => {
+  it("CA5: sem a chave do servidor a rota nega (Professor sem comunicados, Administrador sem a Academia)", () => {
     expect(canAccess(routeById("announcements"), "TEACHER", { ...mockPermissions("TEACHER"), ANNOUNCEMENTS: "NONE" })).toBe(false);
-    expect(canAccess(routeById("organizationSettings"), "ADMINISTRATOR", { ...mockPermissions("ADMINISTRATOR"), ORGANIZATION_SETTINGS: "NONE" })).toBe(false);
+    expect(canAccess(routeById("academySettings"), "ADMINISTRATOR", { ...mockPermissions("ADMINISTRATOR"), UNIT_SETTINGS: "NONE" })).toBe(false);
   });
 });
 
@@ -191,7 +191,7 @@ describe("aviso de conexão da unidade (issue 954 CA10)", () => {
     for (const p of ["/", "/cobrancas", "/cobrancas/atrasados", "/cobrancas/recebimentos", "/cobrancas/abc", "/cobrancas/conferencia", "/planos", "/planos/abc", "/beneficios"]) expect(shows(p), p).toBe(true);
   });
   it("não aparece nas demais telas", () => {
-    for (const p of ["/alunos", "/alunos/abc", "/professores", "/turmas", "/agenda", "/operacao/pedidos", "/configuracoes/unidades", "/configuracoes/organizacao", "/conta"]) expect(shows(p), p).toBe(false);
+    for (const p of ["/alunos", "/alunos/abc", "/professores", "/turmas", "/agenda", "/operacao/pedidos", "/configuracoes/academia", "/configuracoes/assinatura", "/conta"]) expect(shows(p), p).toBe(false);
     expect(showsConnectionNotice(undefined)).toBe(false);
   });
 });

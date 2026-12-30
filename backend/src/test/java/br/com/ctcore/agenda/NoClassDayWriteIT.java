@@ -38,7 +38,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
         UUID manual = lesson(t, s.a(), s.teacher(), day, "21:00", "22:00", true, false);
         adminJdbc().update("update lesson set cancel_reason_code = 'ACADEMY_EVENT', cancel_reason = 'Evento' where id = ?", manual);
         UUID done = lesson(t, s.a(), s.teacher(), TODAY, "00:00", "00:01", false, false); // já terminou hoje
-        Map<String, Object> b = body(TODAY.toString(), day.toString(), "Feriado de teste", t.unitId());
+        Map<String, Object> b = body(TODAY.toString(), day.toString(), "Feriado de teste");
         b.put("holiday", true);
 
         JsonNode r = body(post(b, who(t, Role.COORDINATOR)), 201);
@@ -64,59 +64,51 @@ class NoClassDayWriteIT extends NoClassDayBase {
         var s = setup();
         var t = s.t();
         var coord = who(t, Role.COORDINATOR);
-        var first = body(post(body(TODAY.plusDays(2).toString(), TODAY.plusDays(2).toString(), "VACATION", t.unitId()), coord), 201).get(0);
+        var first = body(post(body(TODAY.plusDays(2).toString(), TODAY.plusDays(2).toString(), "VACATION"), coord), 201).get(0);
         assertThat(first.get("origin").asText()).isEqualTo("COORDINATOR");
         // RNF-46: quem lançou é a conta da sessão, a mesma da auditoria.
         assertThat(first.get("createdBy").get("id").asText()).isEqualTo(coord.accountId().toString());
         assertThat(adminJdbc().queryForObject("select actor_id from audit_log where action = 'no_class_day.created' and entity_id = ?", UUID.class, first.get("id").asText()))
                 .isEqualTo(coord.accountId());
-        assertThat(body(post(body(TODAY.plusDays(5).toString(), TODAY.plusDays(5).toString(), "VACATION", t.unitId()), admin(t, t.unitId())), 201).get(0)
+        assertThat(body(post(body(TODAY.plusDays(5).toString(), TODAY.plusDays(5).toString(), "VACATION"), admin(t, t.unitId())), 201).get(0)
                 .get("origin").asText()).isEqualTo("UNIT");
     }
 
     @Test
-    @DisplayName("RN-AGE-09: CA3: várias unidades criam um dia por unidade; outra organização 404; sobreposição 409; nada gravado")
-    void severalUnits() throws Exception {
+    @DisplayName("RN-AGE-09: CA3: o recesso é um dia na unidade da academia; unidade mandada no corpo não muda o destino (issue 1268); sobreposição 409")
+    void academyUnitOnly() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
-        var u3 = secondUnit(t);
         var other = tenant();
-        UUID c2 = klass(u2, "Turma Z", s.judo(), s.teacher(), "ACTIVE");
+        UUID beto = teacher(other, "Beto", null);
+        UUID c2 = klass(other, "Turma Z", modality(other, "Judô"), beto, "ACTIVE");
         UUID l1 = future(t, s.a(), s.teacher(), 4);
-        UUID l2 = future(u2, c2, s.teacher(), 4);
-        UUID c3 = klass(u3, "Turma Y", s.judo(), s.teacher(), "ACTIVE");
-        UUID l3 = future(u3, c3, s.teacher(), 4);
+        UUID l2 = future(other, c2, beto, 4);
         var coord = who(t, Role.COORDINATOR);
         String d = TODAY.plusDays(4).toString();
 
-        assertThat(post(body(d, d, "Recesso", t.unitId(), other.unitId()), coord).getStatus()).isEqualTo(404);
-        assertThat(days(t)).isZero();
-        var created = body(post(body(d, d, "Recesso", t.unitId(), u2.unitId()), coord), 201);
-        assertThat(created).hasSize(2);
-        assertThat(created.findValuesAsText("unitsInBatch")).containsExactly("2", "2");
-        assertThat(adminJdbc().queryForObject("select count(distinct batch_id) from no_class_day where organization_id = ? and batch_id is not null", Integer.class,
-                t.orgId())).isEqualTo(1);
-        assertThat(days(t)).isEqualTo(2);
+        Map<String, Object> b = body(d, d, "Recesso");
+        b.put("unitIds", java.util.List.of(other.unitId().toString()));
+        var created = body(post(b, coord), 201);
+        assertThat(created).hasSize(1);
+        assertThat(created.get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
+        assertThat(created.get(0).get("unitsInBatch").asInt()).isEqualTo(1);
+        assertThat(days(t)).isEqualTo(1);
+        assertThat(days(other)).isZero();
         assertThat(status(l1)).isEqualTo("CANCELLED");
-        assertThat(status(l2)).isEqualTo("CANCELLED");
-        assertThat(status(l3)).isEqualTo("SCHEDULED");
+        assertThat(status(l2)).isEqualTo("SCHEDULED");
 
-        assertThat(post(body(d, d, "Outra", u2.unitId(), u3.unitId()), coord).getStatus()).isEqualTo(409); // sobrepõe a de u2
-        assertThat(days(t)).isEqualTo(2);
-        assertThat(status(l3)).isEqualTo("SCHEDULED");
-        assertThat(post(body(d, d, "Outra", t.unitId()), who(t, Role.COORDINATOR)).getStatus()).isEqualTo(409);
-        assertThat(post(body(TODAY.plusDays(3).toString(), TODAY.plusDays(4).toString(), "Outra", t.unitId()), coord).getStatus()).isEqualTo(409);
+        assertThat(post(body(d, d, "Outra"), coord).getStatus()).isEqualTo(409);
+        assertThat(post(body(TODAY.plusDays(3).toString(), TODAY.plusDays(4).toString(), "Outra"), coord).getStatus()).isEqualTo(409);
+        assertThat(days(t)).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("CA4: turmas: só uma unidade, ativa e da unidade (422); outra organização 404; turma válida cancela só as dela")
+    @DisplayName("CA4: turmas: ativa e da unidade (422); outra organização 404; turma válida cancela só as dela")
     void classes() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
         var other = tenant();
-        UUID foreign = klass(u2, "Turma Z", s.judo(), s.teacher(), "ACTIVE");
         UUID off = klass(t, "Turma Off", s.judo(), s.teacher(), "INACTIVE");
         UUID otherClass = klass(other, "Turma O", modality(other, "Judô"), teacher(other, "Beto", null), "ACTIVE");
         UUID la = future(t, s.a(), s.teacher(), 6);
@@ -124,23 +116,18 @@ class NoClassDayWriteIT extends NoClassDayBase {
         var coord = who(t, Role.COORDINATOR);
         String d = TODAY.plusDays(6).toString();
 
-        for (UUID bad : new UUID[] {foreign, off}) {
-            Map<String, Object> b = body(d, d, "VACATION", t.unitId());
-            b.put("classIds", java.util.List.of(bad.toString()));
-            var r = post(b, coord);
-            assertThat(r.getStatus()).isEqualTo(422);
-            assertThat(field(r)).isEqualTo("classIds");
-        }
-        Map<String, Object> two = body(d, d, "VACATION", t.unitId(), u2.unitId());
-        two.put("classIds", java.util.List.of(s.a().toString()));
-        assertThat(post(two, coord).getStatus()).isEqualTo(422);
-        Map<String, Object> o = body(d, d, "VACATION", t.unitId());
+        Map<String, Object> inactive = body(d, d, "VACATION");
+        inactive.put("classIds", java.util.List.of(off.toString()));
+        var refused = post(inactive, coord);
+        assertThat(refused.getStatus()).isEqualTo(422);
+        assertThat(field(refused)).isEqualTo("classIds");
+        Map<String, Object> o = body(d, d, "VACATION");
         o.put("classIds", java.util.List.of(otherClass.toString()));
         assertThat(post(o, coord).getStatus()).isEqualTo(404);
         assertThat(days(t)).isZero();
         assertThat(cancelled(t)).isZero();
 
-        Map<String, Object> ok = body(d, d, "Só A", t.unitId());
+        Map<String, Object> ok = body(d, d, "Só A");
         ok.put("classIds", java.util.List.of(s.a().toString()));
         JsonNode r = body(post(ok, coord), 201);
         assertThat(r.get(0).get("allClasses").asBoolean()).isFalse();
@@ -166,16 +153,15 @@ class NoClassDayWriteIT extends NoClassDayBase {
                 new Case("sem data", "startsOn", null, "startsOn"),
                 new Case("fim antes do início", "endsOn", TODAY.plusDays(2).toString(), "endsOn"),
                 new Case("início no passado", "startsOn", TODAY.minusDays(1).toString(), "startsOn"),
-                new Case("sem unidade", "unitIds", java.util.List.of(), "unitIds"),
         };
         for (Case c : cases) {
-            Map<String, Object> b = body(d, d, "Motivo", t.unitId());
+            Map<String, Object> b = body(d, d, "Motivo");
             b.put(c.key(), c.value());
             var r = post(b, coord);
             assertThat(r.getStatus()).as(c.name()).isEqualTo(400);
             assertThat(field(r)).as(c.name()).isEqualTo(c.field());
         }
-        var r = post(body(TODAY.toString(), TODAY.plusDays(90).toString(), "Longo", t.unitId()), coord);
+        var r = post(body(TODAY.toString(), TODAY.plusDays(90).toString(), "Longo"), coord);
         assertThat(r.getStatus()).isEqualTo(400);
         assertThat(field(r)).isEqualTo("endsOn");
         assertThat(days(t)).isZero();
@@ -184,21 +170,24 @@ class NoClassDayWriteIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA13: perfis sem permissão 403, sem sessão 401, Administrador fora do alcance 404 ou com várias unidades 400; RLS recusa sem escopo")
+    @DisplayName("CA13: perfis sem permissão 403, sem sessão 401, Administrador sem unidade 403 e unidade do corpo ignorada (issue 1268); RLS recusa sem escopo")
     void access() throws Exception {
         var s = setup();
         var t = s.t();
-        var u2 = secondUnit(t);
+        var other = tenant();
         String d = TODAY.plusDays(3).toString();
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(post(body(d, d, "VACATION", t.unitId()), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
+            assertThat(post(body(d, d, "VACATION"), who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
         }
-        assertThat(post(body(d, d, "VACATION", t.unitId()), null).getStatus()).isEqualTo(401);
-        var admin = admin(t, t.unitId());
-        assertThat(post(body(d, d, "VACATION", u2.unitId()), admin).getStatus()).isEqualTo(404);
-        assertThat(post(body(d, d, "VACATION", t.unitId(), u2.unitId()), admin).getStatus()).isEqualTo(400);
-        assertThat(post(body(d, d, "VACATION", t.unitId(), u2.unitId()), admin(t, t.unitId(), u2.unitId())).getStatus()).isEqualTo(400);
+        assertThat(post(body(d, d, "VACATION"), null).getStatus()).isEqualTo(401);
+        assertThat(post(body(d, d, "VACATION"), admin(t)).getStatus()).isEqualTo(403); // sem unidade no vínculo nunca vale "todas"
         assertThat(days(t)).isZero();
+        Map<String, Object> elsewhere = body(d, d, "VACATION");
+        elsewhere.put("unitIds", java.util.List.of(other.unitId().toString()));
+        var mine = body(post(elsewhere, admin(t, t.unitId())), 201);
+        assertThat(mine.get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
+        assertThat(days(t)).isEqualTo(1);
+        assertThat(days(other)).isZero();
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);
@@ -233,7 +222,7 @@ class NoClassDayWriteIT extends NoClassDayBase {
         adminJdbc().execute("create trigger ncd_fail before insert on audit_log for each row when (new.action = 'no_class_day.created') execute function ncd_fail()");
         try {
             String d = TODAY.plusDays(3).toString();
-            assertThat(post(body(d, d, "VACATION", t.unitId()), who(t, Role.COORDINATOR)).getStatus()).isGreaterThanOrEqualTo(500);
+            assertThat(post(body(d, d, "VACATION"), who(t, Role.COORDINATOR)).getStatus()).isGreaterThanOrEqualTo(500);
             assertThat(days(t)).isZero();
             assertThat(status(l)).isEqualTo("SCHEDULED");
             assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'no_class_day.created'", Integer.class)).isZero();

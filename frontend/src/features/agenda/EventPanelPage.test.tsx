@@ -27,7 +27,7 @@ function setup(path: string, opts: { status?: number; canEdit?: boolean } = {}) 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/agenda", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro" }], unit: { id: "u1", name: "Centro" }, teachers: [], modalities: [], lessons: [], noClassDays: [], events: [event] })),
     http.get("/api/v1/agenda/events/e1", () => (opts.status ? HttpResponse.json({ code: "X" }, { status: opts.status }) : HttpResponse.json({ ...event, canEdit: opts.canEdit ?? true }))),
     http.delete("/api/v1/agenda/events/e1", () => {

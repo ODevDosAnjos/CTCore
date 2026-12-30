@@ -98,7 +98,6 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">{t("portalPayment.unit", { unit: data.unit.name })}</p>
           <div className="flex flex-col gap-1">
             <span className="text-sm text-muted-foreground">{t("portalPayment.total")}</span>
             <span className="font-heading text-4xl font-semibold">{value}</span>

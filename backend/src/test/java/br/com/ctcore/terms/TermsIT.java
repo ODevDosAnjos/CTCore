@@ -75,11 +75,9 @@ class TermsIT extends OrganizationBase {
                 java.util.UUID.randomUUID(), t.orgId(), student, kind, version, account);
     }
 
-    private java.util.UUID unit(Tenant t, String name, String legalName, String cnpj, String address, String city, String postalCode) {
-        java.util.UUID id = java.util.UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, legal_name, cnpj, address, city, postal_code) values (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                id, t.orgId(), name, id.toString(), legalName, cnpj, address, city, postalCode);
-        return id;
+    private void unitData(Tenant t, String name, String legalName, String cnpj, String address, String city, String postalCode) {
+        adminJdbc().update("update unit set name = ?, legal_name = ?, cnpj = ?, address = ?, city = ?, postal_code = ? where id = ?",
+                name, legalName, cnpj, address, city, postalCode, t.unitId());
     }
 
     private static JsonNode byName(JsonNode view, String name) {
@@ -111,7 +109,7 @@ class TermsIT extends OrganizationBase {
         String old = "TERMO\n\nUnidade: {unidade}\nCNPJ ou CPF: {cnpj}\n\nDeclaro matrícula na {unidade}, de {razao_social}.";
         adminJdbc().update("insert into terms_version (id, organization_id, kind, version, body, reaccept, published_by_account_id) values (gen_random_uuid(), ?, 'ENROLLMENT', 1, ?, false, ?)",
                 t.orgId(), old, c.accountId());
-        String shown = "TERMO\n\nDeclaro matrícula na unidade, de contratante.";
+        String shown = "TERMO\n\nDeclaro matrícula na academia, de contratante.";
         var view = body(send(read("ENROLLMENT"), c));
         assertThat(view.get("current").get("body").asText()).isEqualTo(shown);
         assertThat(view.get("versions").get(0).get("body").asText()).isEqualTo(old);
@@ -121,38 +119,47 @@ class TermsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("769 CA2, CA6, CA10: units traz o cabeçalho por unidade (própria, titular, não informado), só as ativas ao alcance e da organização; o modelo não tem chaves")
+    @DisplayName("769 CA2, CA6, CA10: units traz o cabeçalho da unidade (própria, titular, não informado), só ativa, ao alcance e da organização; o modelo não tem chaves")
     void previewUnits() throws Exception {
         var t = tenant();
         var other = tenant();
         var c = account(t, Role.COORDINATOR);
-        unit(t, "Com CNPJ", "Alfa Sede Ltda", "11222333000181", "Rua Fictícia, 10", "Rio de Janeiro", "20000000");
-        unit(t, "Sem CNPJ", "Razão Que Não Sai", null, null, "Niterói", null);
-        unit(t, "Sem Razão", null, "11222333000181", null, null, null);
-        var inactive = unit(t, "Inativa", null, null, null, null, null);
-        adminJdbc().update("update unit set active = false where id = ?", inactive);
-        unit(other, "De Outra", null, null, null, null, null);
+        unitData(other, "De Outra", null, null, null, null, null);
         adminJdbc().update("update organization set holder_name = 'Titular Fictício', holder_document = '52998224725' where id = ?", t.orgId());
 
+        unitData(t, "Com CNPJ", "Alfa Sede Ltda", "11222333000181", "Rua Fictícia, 10", "Rio de Janeiro", "20000000");
         var view = body(send(read("ENROLLMENT"), c));
-        assertThat(view.get("units").findValuesAsText("name")).containsExactly("Com CNPJ", "Sem CNPJ", "Sem Razão", "Unit");
+        assertThat(view.get("units").findValuesAsText("name")).containsExactly("Com CNPJ");
         assertThat(view.get("current").get("body").asText()).doesNotContain("{");
         assertThat(byName(view, "Com CNPJ").get("header").asText()).isEqualTo(
-                "Unidade: Com CNPJ\nRazão social: Alfa Sede Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 10, Rio de Janeiro, CEP 20000-000");
+                "Academia: Com CNPJ\nRazão social: Alfa Sede Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 10, Rio de Janeiro, CEP 20000-000");
         assertThat(byName(view, "Com CNPJ").get("missing")).isEmpty();
-        assertThat(byName(view, "Sem CNPJ").get("header").asText())
-                .isEqualTo("Unidade: Sem CNPJ\nRazão social: Titular Fictício\nCNPJ ou CPF: 529.982.247-25\nEndereço: Niterói");
-        var noName = byName(view, "Sem Razão");
+
+        unitData(t, "Sem CNPJ", "Razão Que Não Sai", null, null, "Niterói", null);
+        assertThat(byName(body(send(read("ENROLLMENT"), c)), "Sem CNPJ").get("header").asText())
+                .isEqualTo("Academia: Sem CNPJ\nRazão social: Titular Fictício\nCNPJ ou CPF: 529.982.247-25\nEndereço: Niterói");
+
+        unitData(t, "Sem Razão", null, "11222333000181", null, null, null);
+        var noName = byName(body(send(read("ENROLLMENT"), c)), "Sem Razão");
         assertThat(noName.get("header").asText()).contains("Razão social: não informado", "Endereço: não informado");
         assertThat(noName.get("missing").toString()).isEqualTo("[\"razao_social\",\"endereco\"]");
+
+        unitData(t, "Sem CNPJ", "Razão Que Não Sai", null, null, "Niterói", null);
         adminJdbc().update("update organization set holder_name = null, holder_document = '11222333000181' where id = ?", t.orgId());
         var cnpjHolder = byName(body(send(read("ENROLLMENT"), c)), "Sem CNPJ");
         assertThat(cnpjHolder.get("header").asText()).contains("CNPJ ou CPF: 11.222.333/0001-81");
         assertThat(cnpjHolder.get("missing").toString()).isEqualTo("[\"razao_social\"]");
 
         var admin = body(send(read("ENROLLMENT"), account(t, Role.ADMINISTRATOR)));
-        assertThat(admin.get("units").findValuesAsText("name")).containsExactly("Unit");
+        assertThat(admin.get("units").findValuesAsText("name")).containsExactly("Sem CNPJ");
+        var reached = account(t, Role.ADMINISTRATOR);
+        var nowhere = new br.com.ctcore.identity.AccountPrincipal(reached.accountId(), reached.sessionId(), reached.activeLinkId(), t.orgId(), Role.ADMINISTRATOR,
+                java.util.Set.of());
+        assertThat(body(send(read("ENROLLMENT"), nowhere)).get("units")).isEmpty();
         assertThat(body(send(read("IMAGE_USE"), c)).get("units")).isEmpty();
+
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(body(send(read("ENROLLMENT"), c)).get("units")).isEmpty();
     }
 
     @Test

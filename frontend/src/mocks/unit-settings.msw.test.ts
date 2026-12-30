@@ -6,12 +6,12 @@ import { parse } from "yaml";
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
 const FIRST = "00000000-0000-0000-0000-000000000021";
-const SECOND = "00000000-0000-0000-0000-000000000022";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
 const login = async (email: string, linkId?: string) => {
   await fetch("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password: "segredo123" }) });
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
-const mine = () => fetch("/api/v1/units/mine");
+const current = () => fetch("/api/v1/units/current");
 const read = (id: string) => fetch(`/api/v1/units/${id}`);
 // Sem versão explícita lê a atual (RNF-15); null omite o If-Match.
 const put = async (id: string, body: unknown, ifMatch?: string | null) => {
@@ -21,10 +21,10 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { name: string; cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
+type Body = { cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
-    name: "Unidade Centro",
+    email: "contato@unidade.example", // difere da unidade recém-criada: a primeira gravação sempre muda algo
     settings: {
       dueDay: 15,
       enrollmentFeeEnabled: true,
@@ -54,21 +54,23 @@ const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) =>
 
 describe("configurações da unidade x OpenAPI (CA22)", () => {
   it("sem sessão as três rotas respondem o 401 do contrato", async () => {
-    expect((await mine()).status).toBe(401);
+    expect((await current()).status).toBe(401);
     expect((await read(FIRST)).status).toBe(401);
     expect((await put(FIRST, body())).status).toBe(401);
-    for (const [path, method] of [["/units/mine", "get"], ["/units/{id}", "get"], ["/units/{id}", "put"]] as const) expect(declared(path, method)).toContain("401");
+    for (const [path, method] of [["/units/current", "get"], ["/units/{id}", "get"], ["/units/{id}", "put"]] as const) expect(declared(path, method)).toContain("401");
   });
 
-  it("Coordenador: lista e leitura trazem as chaves do contrato e o PUT guarda, ordena e não toca no que é só leitura", async () => {
+  it("Coordenador: a unidade atual e a leitura trazem as chaves do contrato e o PUT guarda, ordena e não toca no que é só leitura", async () => {
     await login("ana@exemplo.com");
-    const choices = await (await mine()).json();
-    expect(choices).toHaveLength(2);
-    expect(Object.keys(choices[0]).sort()).toEqual(keys("UnitChoice"));
+    const unit = await (await current()).json();
+    expect(unit.id).toBe(FIRST);
+    expect(Object.keys(unit).sort()).toEqual(keys("CurrentUnit"));
     const detail = await (await read(FIRST)).json();
     expect(Object.keys(detail).sort()).toEqual(keys("UnitDetail"));
     expect(Object.keys(detail.settings).sort()).toEqual(keys("UnitSettingsView"));
     expect(detail.settings).not.toHaveProperty("feesCents");
+    // Padrões: limite de aulas experimentais (RN-AEX-02), pedidos pelo portal ligados (RN-MAT-16a) e Pix de contingência (RN-PAG-17a).
+    expect(detail.settings).toMatchObject({ trialLimit: 2, portalRequests: { classChange: true, newModality: true, planChange: true }, pixKeyFallbackEnabled: true });
 
     const saved = await put(FIRST, body((b) => Object.assign(b, { timezone: "Europe/Lisbon", cnpj: "11.222.333/0001-81", postalCode: "01001-000" })));
     expect(saved.status).toBe(200);
@@ -83,20 +85,17 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(next.settings.paymentAccount).toBe("NOT_CONNECTED");
     expect(await (await read(FIRST)).json()).toEqual(next);
     expect((await (await put(FIRST, body((b) => (b.settings.enrollmentFeeEnabled = false)))).json()).settings.enrollmentFeeCents).toBe(0);
-    // RN-AEX-02: o limite é de cada unidade.
+    // RN-AEX-02: o limite.
     expect((await (await put(FIRST, body((b) => (b.settings.trialLimit = 3)))).json()).settings.trialLimit).toBe(3);
-    expect((await (await read(SECOND)).json()).settings.trialLimit).toBe(2);
-    // RN-MAT-16a: chaves dos pedidos pelo portal, de cada unidade, ligadas por padrão.
+    // RN-MAT-16a: chaves dos pedidos pelo portal.
     expect(Object.keys(next.settings.portalRequests).sort()).toEqual(keys("PortalRequestSwitches"));
     const off = { classChange: true, newModality: false, planChange: true };
     expect((await (await put(FIRST, body((b) => (b.settings.portalRequests = off)))).json()).settings.portalRequests).toEqual(off);
-    expect((await (await read(SECOND)).json()).settings.portalRequests).toEqual({ classChange: true, newModality: true, planChange: true });
-    // RN-PAG-04a e 17a: meios online e chave Pix de contingência, de cada unidade.
+    // RN-PAG-04a e 17a: meios online e chave Pix de contingência.
     expect(Object.keys(next.settings.onlineMethods).sort()).toEqual(keys("OnlineMethodSwitches"));
     const onlinePix = { pix: true, creditCard: false, debitCard: false, bankSlip: true };
     const withOnline = await (await put(FIRST, body((b) => { b.settings.onlineMethods = onlinePix; b.settings.pixKeyFallbackEnabled = false; }))).json();
     expect(withOnline.settings).toMatchObject({ onlineMethods: onlinePix, pixKeyFallbackEnabled: false });
-    expect((await (await read(SECOND)).json()).settings).toMatchObject({ pixKeyFallbackEnabled: true });
   });
 
   it("#638 CA4: os limites 1, 30 e 60 passam", async () => {
@@ -114,7 +113,6 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
   it("400 com o campo, 404 para unidade que não existe; ambos estão no contrato", async () => {
     await login("ana@exemplo.com");
     const cases: [(b: Body) => void, string][] = [
-      [(b) => (b.name = " "), "name"],
       [(b) => (b.cnpj = "11.222.333/0001-82"), "cnpj"],
       [(b) => (b.settings.dueDay = 4), "settings.dueDay"],
       [(b) => (b.settings.dueDay = 29), "settings.dueDay"],
@@ -158,22 +156,39 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect((await put("00000000-0000-0000-0000-0000000000ff", body())).status).toBe(404);
   });
 
-  it("Administrador vê só a sua unidade; na dos outros e Professor e portal, 403", async () => {
+  it("Administrador vê a unidade da academia; id de fora dela 404; Professor e portal 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    const own = await (await mine()).json();
-    expect(own.map((u: { id: string }) => u.id)).toEqual([FIRST]);
+    const own = await (await current()).json();
+    expect(own.id).toBe(FIRST);
     expect((await read(FIRST)).status).toBe(200);
     expect((await put(FIRST, body())).status).toBe(200);
-    for (const res of [await read(SECOND), await put(SECOND, body())]) {
-      expect(res.status).toBe(403);
-      expect((await res.json()).code).toBe("FORBIDDEN");
+    for (const res of [await read(FOREIGN_UNIT), await put(FOREIGN_UNIT, body())]) {
+      expect(res.status).toBe(404);
+      expect((await res.json()).code).toBe("NOT_FOUND");
     }
     expect(declared("/units/{id}", "get")).toContain("403");
     for (const link of ["00000000-0000-0000-0000-000000000012", "00000000-0000-0000-0000-000000000013"]) {
       await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: link }) });
-      for (const res of [await mine(), await read(FIRST), await put(FIRST, body())]) expect(res.status).toBe(403);
+      for (const res of [await read(FIRST), await put(FIRST, body())]) expect(res.status).toBe(403);
     }
-    expect(declared("/units/mine", "get")).toContain("403");
+    await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: "00000000-0000-0000-0000-000000000012" }) });
+    expect((await current()).status).toBe(403);
+    expect(declared("/units/current", "get")).toContain("403");
+  });
+});
+
+describe("nome único da academia (issue 1268)", () => {
+  it("o PUT da unidade ignora name e instagram; o PATCH da organização muda o nome da unidade junto", async () => {
+    await login("ana@exemplo.com");
+    const before = await (await read(FIRST)).json();
+    const saved = await (await put(FIRST, body((b) => Object.assign(b, { name: "Invadida", instagram: "https://instagram.com/x" })))).json();
+    expect(saved.name).toBe(before.name);
+    expect(saved).not.toHaveProperty("instagram");
+    const organization = await (await fetch("/api/v1/organization")).json();
+    const renamed = await fetch("/api/v1/organization", { method: "PATCH", headers: { ...json, "If-Match": String(organization.version) }, body: JSON.stringify({ name: "Academia Nova" }) });
+    expect(renamed.status).toBe(200);
+    expect((await (await read(FIRST)).json()).name).toBe("Academia Nova");
+    expect((await (await current()).json()).name).toBe("Academia Nova");
   });
 });
 
@@ -203,15 +218,15 @@ describe("última alteração e versão da unidade x OpenAPI (RF-ORG-08, RNF-15)
     expect(saved.lastChange).toEqual({ at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), by: "Ana" });
     expect(await (await put(FIRST, body())).json()).toEqual(saved);
 
-    const stale = await put(FIRST, body((b) => (b.name = "Outro")), "0");
+    const stale = await put(FIRST, body((b) => (b.about = "Outro")), "0");
     expect(stale.status).toBe(409);
     expect((await stale.json()).code).toBe("EDIT_CONFLICT");
     for (const header of [null, "x"]) {
-      const res = await put(FIRST, body((b) => (b.name = "Outro")), header);
+      const res = await put(FIRST, body((b) => (b.about = "Outro")), header);
       expect(res.status).toBe(428);
       expect((await res.json()).code).toBe("PRECONDITION_REQUIRED");
     }
-    expect((await (await read(FIRST)).json()).name).toBe("Unidade Centro");
+    expect((await (await read(FIRST)).json()).about).toBeNull();
     expect(declared("/units/{id}", "put")).toEqual(expect.arrayContaining(["409", "428"]));
   });
 });
@@ -224,19 +239,18 @@ describe("dados públicos e fotos da unidade x OpenAPI (issue 627)", () => {
   const cover = () => fetch(`/api/v1/units/${FIRST}/photos/cover`, { method: "PUT", ...multipart() });
   const add = (unit = FIRST) => fetch(`/api/v1/units/${unit}/photos`, { method: "POST", ...multipart() });
 
-  it("CA4 / CA5 / CA6: apresentação, Instagram e horário gravam em ordem; 301, URL inválida, sobreposição e 5 no dia dão 400 no campo; encostados passam", async () => {
+  it("CA4 / CA5 / CA6: apresentação e horário gravam em ordem; 301, sobreposição e 5 no dia dão 400 no campo; encostados passam", async () => {
     await login("ana@exemplo.com");
     const hours = [
       { weekday: 1, start: "16:00", end: "22:00" },
       { weekday: 1, start: "06:00", end: "12:00" },
     ];
-    const saved = await put(FIRST, body((b) => Object.assign(b, { about: " Dojo ", instagram: "https://instagram.com/unidade", openingHours: hours })));
+    const saved = await put(FIRST, body((b) => Object.assign(b, { about: " Dojo ", openingHours: hours })));
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({ about: "Dojo", instagram: "https://instagram.com/unidade", openingHours: [hours[1], hours[0]] });
+    expect(await saved.json()).toMatchObject({ about: "Dojo", openingHours: [hours[1], hours[0]] });
     const p = (weekday: number, start: string, end: string) => ({ weekday, start, end });
     const cases: [Record<string, unknown>, string][] = [
       [{ about: "x".repeat(301) }, "about"],
-      [{ instagram: "instagram.com/x" }, "instagram"],
       [{ openingHours: [p(1, "12:00", "12:00")] }, "openingHours[0]"],
       [{ openingHours: [p(1, "08:00", "09:00"), p(1, "25:00", "26:00")] }, "openingHours[1]"],
       [{ openingHours: [p(8, "08:00", "09:00")] }, "openingHours[0]"],
@@ -285,9 +299,9 @@ describe("dados públicos e fotos da unidade x OpenAPI (issue 627)", () => {
     }
   });
 
-  it("CA11: Administrador na unidade dos outros e Professor recebem 403", async () => {
+  it("CA11: Administrador em id de fora da academia recebe 404; Professor, 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await add(SECOND)).status).toBe(403);
+    expect((await add(FOREIGN_UNIT)).status).toBe(404);
     expect((await add(FIRST)).status).toBe(201);
     await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId: "00000000-0000-0000-0000-000000000012" }) });
     expect((await add(FIRST)).status).toBe(403);

@@ -20,12 +20,11 @@ export function useOverdueReference() {
 }
 
 function useStudentLine(row: OverdueCharge) {
-  const { t } = useTranslation();
   const reference = useOverdueReference();
-  return t("charges.overdue.studentLine", { modality: row.modality?.name ?? reference(row), unit: row.unit.name });
+  return row.modality?.name ?? reference(row);
 }
 
-// Aluno com "Modalidade · Unidade" embaixo (a cobrança avulsa mostra o tipo no lugar da modalidade).
+// Aluno com a modalidade embaixo (a cobrança avulsa mostra o tipo no lugar dela).
 export function Student({ row }: { row: OverdueCharge }) {
   return <Person name={row.student.name} size="sm" secondary={useStudentLine(row)} />;
 }

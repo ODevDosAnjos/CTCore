@@ -186,12 +186,12 @@ class ReadOnlyPaymentsIT extends PortalRequestBaseAccess {
     }
 
     @Test
-    @DisplayName("RN-ASS-28: em Somente leitura, outra organização e unidade fora do alcance recebem 404; Professor, Aluno e Responsável recebem 403")
+    @DisplayName("RN-ASS-28: em Somente leitura, outra organização e Administrador sem a academia no vínculo recebem 404; Professor, Aluno e Responsável recebem 403")
     void isolationAndProfiles() throws Exception {
         Fx f = fixture("isolado@portal.example"), foreign = fixture("vizinho@portal.example");
         var outsiders = new AccountPrincipal[] {
                 staff(foreign.t(), Role.COORDINATOR, foreign.t().unitId()),
-                staff(f.t(), Role.ADMINISTRATOR, secondUnit(f.t()))};
+                staff(f.t(), Role.ADMINISTRATOR)};
         for (var who : outsiders) {
             assertThat(register(who, f.open()).getStatus()).isEqualTo(404);
             assertThat(confirm(who, f.confirmProof()).getStatus()).isEqualTo(404);

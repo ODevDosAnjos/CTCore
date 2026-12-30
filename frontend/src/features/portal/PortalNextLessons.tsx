@@ -28,7 +28,7 @@ function useShortWhen() {
 }
 
 // D4: a modalidade aparece uma vez só, na linha de baixo quando o título não a traz.
-const place = (l: HomeLesson) => (l.title.includes(l.modality.name) ? l.unit.name : `${l.unit.name} · ${l.modality.name}`);
+const extra = (l: HomeLesson) => (l.title.includes(l.modality.name) ? null : l.modality.name);
 
 type Level = { heading?: "h2" | "h3"; labelledBy?: string };
 
@@ -70,7 +70,7 @@ export function PortalNextLesson({ lesson, agenda, heading = "h2", labelledBy }:
       </div>
       <p className="mt-1 break-words font-medium">{lesson.title}</p>
       <p className="break-words text-sm text-muted-foreground">
-        {lesson.teacherName ?? t("agenda.teacherPending")} · {place(lesson)}
+        {[lesson.teacherName ?? t("agenda.teacherPending"), extra(lesson)].filter(Boolean).join(" · ")}
       </p>
     </Card>
   );
@@ -90,7 +90,7 @@ export function PortalNextLessons({ items, heading = "h2", labelledBy }: { items
               <span className="w-20 shrink-0 font-heading text-xl font-semibold">{cancelled ? t("portalHome.lessons.noLesson") : when(l)}</span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className={`break-words font-medium ${cancelled ? "line-through" : ""}`}>{l.title}</p>
-                <p className="break-words text-sm text-muted-foreground">{place(l)}</p>
+                {extra(l) && <p className="break-words text-sm text-muted-foreground">{extra(l)}</p>}
                 {cancelled && l.cancelReason && <p className="break-words text-sm">{t("portalHome.lessons.reason", { reason: l.cancelReason })}</p>}
               </div>
               <Tags lesson={l} />

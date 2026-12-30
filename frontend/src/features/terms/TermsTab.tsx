@@ -9,37 +9,23 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Tabs } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { useTabParam } from "@/components/ui/useTabParam";
-import { Field, Select, Textarea } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
 import { useTerms, type TermsKind, type TermsUnitPreview } from "./useTerms";
 import { ActionError } from "@/components/errors/ActionError";
 
 const KINDS: TermsKind[] = ["ENROLLMENT", "IMAGE_USE"];
 
-// RN-MAT-21: o cabeçalho de cada unidade vem pronto do servidor; a tela só mostra.
+// RN-MAT-21: o cabeçalho da academia vem pronto do servidor; a tela só mostra.
 function Header({ units }: { units: TermsUnitPreview[] }) {
   const { t } = useTranslation();
-  const [unitId, setUnitId] = useState<string>();
-  const unit = units.find((u) => u.id === unitId) ?? units[0];
+  const unit = units[0];
   return (
     <Card heading="h2" title={t("terms.header.title")}>
       {!unit ? (
         <p className="text-sm text-muted-foreground">{t("terms.header.empty")}</p>
       ) : (
         <div className="flex flex-col gap-3">
-          {units.length > 1 && (
-            <Field label={t("terms.header.unit")}>
-              {(control) => (
-                <Select {...control} value={unit.id} onChange={(e) => setUnitId(e.target.value)}>
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </Field>
-          )}
           {unit.missing.length > 0 && (
             <Banner tone="info">{t("terms.header.missing", { fields: unit.missing.map((f) => t(`terms.fields.names.${f}`)).join(", ") })}</Banner>
           )}

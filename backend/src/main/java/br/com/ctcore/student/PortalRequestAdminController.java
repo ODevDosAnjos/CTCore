@@ -30,9 +30,9 @@ class PortalRequestAdminController {
 
     @GetMapping
     PortalRequests.RequestList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String status, @RequestParam(required = false) java.util.List<String> kind,
-            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return requests.list(who, status, kind, unitId, from, to, PageRequest.of(page, size, null, Set.of()));
+        return requests.list(who, status, kind, from, to, PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/{id}")

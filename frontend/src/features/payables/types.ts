@@ -106,7 +106,6 @@ export interface PayableSummary {
   month: string;
   currentMonth: string;
   since: string;
-  unitId: string | null;
   current: MonthTotals;
   /** Nulo quando o mês anterior é anterior à criação da unidade. */
   previous: MonthTotals | null;

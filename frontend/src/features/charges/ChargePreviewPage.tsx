@@ -11,7 +11,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useReadOnly } from "@/features/subscription/ReadOnlyContext";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { DayLink, LineActions, StudentLink, useSigned } from "./ChargePreviewRows";
 import type { PreviewDay, PreviewLine, PreviewSkipped } from "./types";
@@ -26,7 +25,6 @@ const plain = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").t
 function Content() {
   const { t, i18n } = useTranslation();
   const signed = useSigned();
-  const { unitId } = useSelectedUnit();
   const { permissions } = usePermissions();
   const readOnly = useReadOnly();
   const canAdjust = permissions?.COLLECTIONS === "FULL" && !readOnly;
@@ -41,7 +39,7 @@ function Content() {
   const fetchPage = useCallback(
     async (q: Query): Promise<Page<Row>> => {
       void version;
-      const data = await fetchChargePreview(unitId ?? null);
+      const data = await fetchChargePreview();
       const skippedOnly = view === "days" && data.count === 0 && data.skipped.length > 0;
       // Sem nada a gerar e com alguém fora: a lista dos não cobrados é o que há para ver, e o cartão continua à mão.
       if (skippedOnly) set({ lista: SKIPPED }, true);
@@ -61,10 +59,9 @@ function Content() {
         },
       };
     },
-    [unitId, view, dia, version, set],
+    [view, dia, version, set],
   );
 
-  const unit: Column<Row>[] = unitId ? [] : [{ key: "unit", label: t("charges.preview.columns.unit"), render: (r) => (r as PreviewLine).unit }];
   const student: Column<Row> = {
     key: "student",
     label: t("charges.preview.columns.student"),
@@ -86,7 +83,6 @@ function Content() {
     ],
     lines: [
       student,
-      ...unit,
       modality,
       { key: "plan", label: t("charges.preview.columns.plan"), render: (r) => (r as PreviewLine).plan },
       { key: "discount", label: t("charges.preview.columns.discount"), align: "end", render: (r) => <span className="whitespace-nowrap tabular-nums">{discount((r as PreviewLine).discountCents)}</span> },
@@ -102,7 +98,7 @@ function Content() {
         ),
       },
     ],
-    skipped: [student, ...unit, modality, { key: "reason", label: t("charges.preview.columns.reason"), render: (r) => reason((r as PreviewSkipped).reason) }],
+    skipped: [student, modality, { key: "reason", label: t("charges.preview.columns.reason"), render: (r) => reason((r as PreviewSkipped).reason) }],
   };
 
   const card = (r: Row) => {
@@ -121,7 +117,7 @@ function Content() {
       );
     }
     const l = r as PreviewLine;
-    const where = unitId ? l.modality : `${l.modality} · ${l.unit}`;
+    const where = l.modality;
     return (
       <RowCard
         title={<StudentLink id={l.studentId} name={l.student} />}

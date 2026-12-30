@@ -92,9 +92,9 @@ public class StudentGuardians {
         if (name.length() < 2 || name.length() > 80) throw new ApiValidationException("guardians.name", "de 2 a 80 caracteres");
         String cpf = StudentRegistration.cpf("guardians.cpf", in.cpf());
         if (cpf == null) throw new ApiValidationException("guardians.cpf", "obrigatório");
-        String mail = br.com.ctcore.organization.NewUnit.email("guardians.email", in.email() == null || in.email().isBlank() ? null : in.email().strip());
+        String mail = br.com.ctcore.organization.ContactData.email("guardians.email", in.email() == null || in.email().isBlank() ? null : in.email().strip());
         if (mail == null) throw new ApiValidationException("guardians.email", "obrigatório");
-        String phone = br.com.ctcore.organization.NewUnit.phone("guardians.phone", in.phone());
+        String phone = br.com.ctcore.organization.ContactData.phone("guardians.phone", in.phone());
         if (phone == null) throw new ApiValidationException("guardians.phone", "obrigatório");
         return new Clean(name, cpf, mail, phone, financial);
     }

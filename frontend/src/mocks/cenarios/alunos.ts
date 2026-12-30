@@ -4,7 +4,6 @@ import type { MockClass, MockEnrollment, MockPlan } from "../handlers";
 // Cenário de pessoas e turmas (#449, R2 a R4 e R14): dados fictícios puros; os ids existentes entram por `ctx`.
 export type Ctx = {
   centro: string;
-  norte: string;
   modalities: { id: string; name: string }[];
   teachers: { ana: string; joao: string; marcos: string };
   dayShift: (days: number) => string;
@@ -12,7 +11,6 @@ export type Ctx = {
 
 // Ids do cenário, para as outras partes (cobranças, portal) ligarem seus dados aos mesmos alunos.
 export const ID = {
-  sul: "00000000-0000-0000-0000-000000000023",
   bruno: "00000000-0000-0000-0000-000000000721",
   carla: "00000000-0000-0000-0000-000000000722",
   diego: "00000000-0000-0000-0000-000000000723",
@@ -23,8 +21,8 @@ export const ID = {
   isadora: "00000000-0000-0000-0000-000000000728",
   joao: "00000000-0000-0000-0000-000000000729",
   lucas: "00000000-0000-0000-0000-00000000072a",
-  planSul: "00000000-0000-0000-0000-000000000605",
-  classSul: "00000000-0000-0000-0000-000000000604",
+  planJiu3x: "00000000-0000-0000-0000-000000000605",
+  classNoite: "00000000-0000-0000-0000-000000000604",
   classMuay: "00000000-0000-0000-0000-000000000605",
   classJuvenil: "00000000-0000-0000-0000-000000000606",
 };
@@ -86,8 +84,7 @@ export function alunosCenario(ctx: Ctx) {
   // Quem já aceitou o termo; Fábio (matrícula nova) fica pendente.
   const aceitos = students.filter((s) => s.id !== ID.fabio).map((s) => s.id);
 
-  const sul = { id: ID.sul, name: "Unidade Sul", shortName: "alfa-sul", shortNameAdjusted: false, city: "Niterói" as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
-  const planSul: MockPlan = { id: ID.planSul, unitId: ID.sul, unitName: "Unidade Sul", modalityIndex: 3, name: "Jiu-Jitsu Sul Mensal", valueCents: 18000, ageRangeId: null, weeklyFrequency: 3, validOtherUnits: false, status: "ACTIVE" };
+  const planJiu3x: MockPlan = { id: ID.planJiu3x, unitId: centro, unitName: "Academia Alfa", modalityIndex: 3, name: "Jiu-Jitsu 3x", valueCents: 18000, ageRangeId: null, weeklyFrequency: 3, status: "ACTIVE" };
   const klass = (id: string, name: string, unitId: string, modalityId: string, ageRange: string | null, schedule: MockClass["schedule"], head: string, extra: Partial<MockClass> = {}): MockClass => ({
     id, name, unitId, modalityId, ageRange, schedule, head, assistants: [], status: "ACTIVE", ...extra,
   });
@@ -96,12 +93,12 @@ export function alunosCenario(ctx: Ctx) {
     // Jiu-Jitsu Adulto (601) passa a ter 31 alunos e cinco no painel.
     jiuAdulto: { activeStudents: 31, roster },
     novas: [
-      klass(ID.classSul, "Jiu-Jitsu Sul", ID.sul, jiu, "Adulto", [[2, "19:00", "20:00"], [4, "19:00", "20:00"]], ctx.teachers.ana),
+      klass(ID.classNoite, "Jiu-Jitsu Noite", centro, jiu, "Adulto", [[2, "19:00", "20:00"], [4, "19:00", "20:00"]], ctx.teachers.ana),
       klass(ID.classMuay, "Muay Thai Noite", centro, mod("Muay Thai"), null, [[2, "20:00", "21:00"]], ctx.teachers.joao),
       klass(ID.classJuvenil, "Judô Juvenil", centro, judo, "Juvenil", [[3, "17:00", "18:00"], [5, "17:00", "18:00"]], ctx.teachers.joao),
     ],
   };
   // Faixa atual na lista (issue 899): [aluno, modalidade, nível, grau]; Lucas fica sem graduação no Judô e quem não está aqui, sem graduação.
   const belts: [string, string, string, number][] = [[ID.bruno, jiu, "Azul", 2], [ID.carla, judo, "Branca", 1], [ID.diego, jiu, "Branca", 0], [ID.joao, jiu, "Roxa", 3], [ID.lucas, jiu, "Azul", 0]];
-  return { students, guardianCpfs, enrollments, aceitos, sul, planSul, classes, belts };
+  return { students, guardianCpfs, enrollments, aceitos, planJiu3x, classes, belts };
 }

@@ -51,11 +51,11 @@ class PortalTermsIT extends PortalTermBase {
 
     private static final String FIELDS_TERM = "Contratante: {unidade} | {razao_social} | {cnpj} | {endereco}.";
 
-    private UUID unit(Tenant t, String name, String legalName, String cnpj, String address) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, legal_name, cnpj, address, city, postal_code) values (?, ?, ?, ?, ?, ?, ?, 'Cidade Fictícia', '20000000')",
-                id, t.orgId(), name, id.toString(), legalName, cnpj, address);
-        return id;
+    /** Preenche os dados da academia do tenant e devolve o id dela. */
+    private UUID academy(Tenant t, String name, String legalName, String cnpj, String address) {
+        adminJdbc().update("update unit set name = ?, legal_name = ?, cnpj = ?, address = ?, city = 'Cidade Fictícia', postal_code = '20000000' where id = ?",
+                name, legalName, cnpj, address, t.unitId());
+        return t.unitId();
     }
 
     private void publishFields(Tenant t) {
@@ -82,20 +82,22 @@ class PortalTermsIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("769 CA1, CA3: cada aluno lê e aceita o texto da própria unidade; o gravado é o mostrado e não muda com a unidade nem com o titular")
+    @DisplayName("769 CA1, CA3: cada aluno lê e aceita o texto da própria academia; o gravado é o mostrado e não muda com a academia nem com o titular")
     void filledPerUnit() throws Exception {
-        Tenant t = tenant();
-        publishFields(t);
-        publish(t, "IMAGE_USE", 1, true);
-        UUID north = unit(t, "Norte", "Norte Ltda", "11222333000181", "Rua Norte, 1"), south = unit(t, "Sul", "Sul Ltda", "11444777000161", "Rua Sul, 2");
+        Tenant n = tenant(), s = tenant();
+        for (Tenant t : new Tenant[] {n, s}) {
+            publishFields(t);
+            publish(t, "IMAGE_USE", 1, true);
+        }
+        UUID north = academy(n, "Norte", "Norte Ltda", "11222333000181", "Rua Norte, 1"), south = academy(s, "Sul", "Sul Ltda", "11444777000161", "Rua Sul, 2");
         UUID accN = account("norte@portal.example"), accS = account("sul@portal.example");
-        UUID a = enrolledAt(t, "Aluno Norte", accN, north), b = enrolledAt(t, "Aluno Sul", accS, south);
-        var expected = java.util.Map.of(a, "Unidade: Norte\nRazão social: Norte Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Norte, 1, Cidade Fictícia, CEP 20000-000\n\n"
+        UUID a = enrolledAt(n, "Aluno Norte", accN, north), b = enrolledAt(s, "Aluno Sul", accS, south);
+        var expected = java.util.Map.of(a, "Academia: Norte\nRazão social: Norte Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Norte, 1, Cidade Fictícia, CEP 20000-000\n\n"
                 + "Contratante: Norte | Norte Ltda | 11.222.333/0001-81 | Rua Norte, 1, Cidade Fictícia, CEP 20000-000.",
-                b, "Unidade: Sul\nRazão social: Sul Ltda\nCNPJ ou CPF: 11.444.777/0001-61\nEndereço: Rua Sul, 2, Cidade Fictícia, CEP 20000-000\n\n"
+                b, "Academia: Sul\nRazão social: Sul Ltda\nCNPJ ou CPF: 11.444.777/0001-61\nEndereço: Rua Sul, 2, Cidade Fictícia, CEP 20000-000\n\n"
                         + "Contratante: Sul | Sul Ltda | 11.444.777/0001-61 | Rua Sul, 2, Cidade Fictícia, CEP 20000-000.");
         for (var entry : java.util.Map.of(a, accN, b, accS).entrySet()) {
-            var who = portal(t, entry.getValue(), Role.STUDENT);
+            var who = portal(entry.getKey().equals(a) ? n : s, entry.getValue(), Role.STUDENT);
             var shown = term(who);
             assertThat(shown.get("body").asText()).isEqualTo(expected.get(entry.getKey()));
             assertThat(post(who, entry.getKey(), "{\"version\":1,\"imageUse\":true,\"hash\":\"" + shown.get("hash").asText() + "\"}").getStatus()).isEqualTo(201);
@@ -106,9 +108,9 @@ class PortalTermsIT extends PortalTermBase {
                 .doesNotContain("Contratante", "Norte Ltda", "11.222.333");
 
         adminJdbc().update("update unit set name = 'Outro', legal_name = 'Outra Ltda', cnpj = null, address = 'Outra Rua' where id = ?", north);
-        adminJdbc().update("update organization set holder_name = 'Novo Titular' where id = ?", t.orgId());
+        adminJdbc().update("update organization set holder_name = 'Novo Titular' where id = ?", n.orgId());
         assertThat(stored(a)).isEqualTo(expected.get(a));
-        assertThat(post(portal(t, accN, Role.STUDENT), a, "{\"version\":1,\"hash\":\"antigo\"}").getStatus()).isEqualTo(200);
+        assertThat(post(portal(n, accN, Role.STUDENT), a, "{\"version\":1,\"hash\":\"antigo\"}").getStatus()).isEqualTo(200);
         assertThat(count("student_id = ? and kind = 'ENROLLMENT'", a)).isEqualTo(1);
         assertThat(stored(a)).isEqualTo(expected.get(a));
     }
@@ -117,7 +119,7 @@ class PortalTermsIT extends PortalTermBase {
     @DisplayName("769 CA2, CA10: sem CNPJ vale o titular; em branco sai não informado e o aceite funciona; o modelo (versão 0) vem preenchido")
     void holderAndMissing() throws Exception {
         Tenant t = tenant();
-        UUID noCnpj = unit(t, "Filial", "Razão Que Não Sai", null, "Rua Filial, 3");
+        UUID noCnpj = academy(t, "Filial", "Razão Que Não Sai", null, "Rua Filial, 3");
         UUID acc = account("filial@portal.example");
         UUID s = enrolledAt(t, "Aluno Filial", acc, noCnpj);
         var who = portal(t, acc, Role.STUDENT);
@@ -125,7 +127,7 @@ class PortalTermsIT extends PortalTermBase {
 
         var model = term(who);
         assertThat(model.get("version").asInt()).isZero();
-        assertThat(model.get("body").asText()).contains("Unidade: Filial", "Razão social: Titular Fictício", "CNPJ ou CPF: 529.982.247-25", "Endereço: Rua Filial, 3")
+        assertThat(model.get("body").asText()).contains("Academia: Filial", "Razão social: Titular Fictício", "CNPJ ou CPF: 529.982.247-25", "Endereço: Rua Filial, 3")
                 .doesNotContain("{", "Razão Que Não Sai");
 
         adminJdbc().update("update organization set holder_name = null, holder_document = null where id = ?", t.orgId());
@@ -137,28 +139,24 @@ class PortalTermsIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("769 CA8: vale a modalidade ativa mais antiga; todas encerradas, a unidade de cadastro; mudar de unidade depois não reabre o termo")
+    @DisplayName("769 CA8: vale o texto da academia com a modalidade ativa ou encerrada; reativar depois não reabre o termo")
     void enrollmentUnit() throws Exception {
         Tenant t = tenant();
         publishFields(t);
-        UUID older = unit(t, "Antiga", null, null, null), newer = unit(t, "Recente", null, null, null);
+        academy(t, "Centro", null, null, null);
         UUID acc = account("duas@portal.example");
         UUID s = student(t, "Aluno Duas", "1990-01-01", acc);
-        var first = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, newer, "ACTIVE", 0, null);
-        var second = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, older, "ACTIVE", 1, null);
-        adminJdbc().update("update enrollment_modality set started_at = now() - interval '30 days' where id = ?", second.row());
+        var row = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ACTIVE", 0, null);
         var who = portal(t, acc, Role.STUDENT);
-        assertThat(term(who).get("body").asText()).contains("Contratante: Antiga |");
+        assertThat(term(who).get("body").asText()).contains("Contratante: Centro |");
 
-        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", second.row());
-        assertThat(term(who).get("body").asText()).contains("Contratante: Recente |");
-        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", first.row());
-        assertThat(term(who).get("body").asText()).contains("Contratante: Unit |");
+        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", row.row());
+        assertThat(term(who).get("body").asText()).contains("Contratante: Centro |");
 
         assertThat(post(who, s, acceptance(1, term(who))).getStatus()).isEqualTo(201);
-        adminJdbc().update("update enrollment_modality set status = 'ACTIVE', ended_at = null where id = ?", second.row());
+        adminJdbc().update("update enrollment_modality set status = 'ACTIVE', ended_at = null where id = ?", row.row());
         assertThat(body(get(who, "/term"))).isEmpty();
-        assertThat(stored(s)).contains("Contratante: Unit |");
+        assertThat(stored(s)).contains("Contratante: Centro |");
     }
 
     @Test
@@ -167,7 +165,7 @@ class PortalTermsIT extends PortalTermBase {
         Tenant t = tenant();
         publishFields(t);
         publish(t, "IMAGE_USE", 1, true);
-        UUID u = unit(t, "Centro Fictício", "Centro Ltda", "11222333000181", "Rua Um, 1");
+        UUID u = academy(t, "Centro Fictício", "Centro Ltda", "11222333000181", "Rua Um, 1");
         UUID acc = account("mudou@portal.example"), acc2 = account("semhash@portal.example");
         UUID s = enrolledAt(t, "Aluno Mudou", acc, u), s2 = enrolledAt(t, "Aluno Sem Hash", acc2, u);
         var who = portal(t, acc, Role.STUDENT);

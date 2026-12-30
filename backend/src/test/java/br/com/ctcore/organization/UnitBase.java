@@ -23,16 +23,8 @@ abstract class UnitBase extends OrganizationBase {
         truncateCascade(adminJdbc(), "organization", "account");
     }
 
-    protected static MockHttpServletRequestBuilder list() {
-        return MockMvcRequestBuilders.get("/api/v1/units");
-    }
-
-    protected static MockHttpServletRequestBuilder create(String json) {
-        return MockMvcRequestBuilders.post("/api/v1/units").contentType("application/json").content(json);
-    }
-
-    protected static MockHttpServletRequestBuilder mine() {
-        return MockMvcRequestBuilders.get("/api/v1/units/mine");
+    protected static MockHttpServletRequestBuilder current() {
+        return MockMvcRequestBuilders.get("/api/v1/units/current");
     }
 
     protected static MockHttpServletRequestBuilder read(UUID unitId) {
@@ -46,7 +38,7 @@ abstract class UnitBase extends OrganizationBase {
     /** Corpo completo e válido do PUT, com os valores padrão da unidade; cada teste muda o que precisa. */
     protected ObjectNode payload() {
         ObjectNode n = json.createObjectNode();
-        n.put("name", "Unidade");
+        n.put("email", "contato@unidade.example"); // difere da unidade recém-criada: a primeira gravação sempre muda algo
         ObjectNode s = n.putObject("settings");
         s.put("dueDay", 10);
         s.put("enrollmentFeeEnabled", false).put("enrollmentFeeCents", 0);
@@ -67,13 +59,6 @@ abstract class UnitBase extends OrganizationBase {
 
     protected int unitCount(Tenant t) {
         return adminJdbc().queryForObject("select count(*) from unit where organization_id = ?", Integer.class, t.orgId());
-    }
-
-    protected UUID addUnit(Tenant t, String name, String shortName, String city) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, city) values (?, ?, ?, ?, ?)", id, t.orgId(), name, shortName, city);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
     }
 
     /** Administrador com o status do vínculo dado, ligado às unidades dadas. */

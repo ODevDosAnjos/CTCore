@@ -1,105 +1,47 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Modal } from "@/components/Modal";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { ReauthDialog } from "@/features/auth/ReauthDialog";
+import { SwitchRow } from "@/features/units/SwitchRow";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { usePaymentAccounts, type PaymentAccount } from "./usePaymentAccounts";
 import { ActionError } from "@/components/errors/ActionError";
 
-const FORM = "payment-account-form";
+type Asked = "connect" | "change" | "disconnect" | "online-off" | "online-on";
 
-function ConnectDialog({ connect, onClose }: { connect: (nickname: string) => Promise<void>; onClose: () => void }) {
-  const { t } = useTranslation();
-  const toast = useToast();
-  const [nickname, setNickname] = useState("");
-  const [error, setError] = useState<string>();
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    if (!nickname.trim()) return setError(t("organization.payments.nicknameRequired"));
-    setBusy(true);
-    setError(undefined);
-    try {
-      await connect(nickname.trim());
-      toast.success(t("unitSettings.connectDone"));
-      onClose();
-    } catch (err) {
-      const field = err instanceof ApiError ? err.fields.find((f) => f.field === "nickname") : undefined;
-      if (field) setError(field.message);
-      else toast.error(err instanceof ApiError && err.code === "PAYMENT_UNAVAILABLE" ? t("unitSettings.connectUnavailable") : <ActionError plain error={err} />);
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={t("organization.payments.connect")}
-      size="sm"
-      footer={
-        <>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" form={FORM} loading={busy}>
-            {t("unitSettings.connect")}
-          </Button>
-        </>
-      }
-    >
-      <form id={FORM} noValidate onSubmit={submit}>
-        <Field label={t("organization.payments.nickname")} hint={t("organization.payments.nicknameHint")} error={error}>
-          {(c) => <Input {...c} value={nickname} maxLength={60} autoComplete="off" onChange={(e) => setNickname(e.target.value)} />}
-        </Field>
-      </form>
-    </Modal>
-  );
-}
-
-// RF-PAG-01 (RN-PAG-01, 01a): as contas que recebem pela organização. A aba é só do Coordenador.
+// RF-PAG-01 (RN-PAG-01, 01a): a conta que recebe pela academia e a chave "Usar pagamento online". A aba é só do Coordenador.
 export function PaymentAccountsTab() {
   const { t } = useTranslation();
   const toast = useToast();
   const api = usePaymentAccounts();
-  const [connecting, setConnecting] = useState(false);
-  const [leaving, setLeaving] = useState<PaymentAccount>();
+  const [asked, setAsked] = useState<Asked>();
   const [reauth, setReauth] = useState<PaymentAccount>();
-  const [busy, setBusy] = useState<string>();
+  const [busy, setBusy] = useState(false);
 
   if (api.status === "loading") return <LoadingState />;
   if (api.status === "forbidden") return <ForbiddenState />;
   if (api.status === "error") return <ErrorState onRetry={api.retry} />;
+  const { account, online } = api;
+  const connected = account?.status === "CONNECTED";
 
-  async function run(id: string, work: () => Promise<void>, done: string) {
-    setBusy(id);
+  async function run(work: () => Promise<void>, done: string) {
+    setBusy(true);
     try {
       await work();
       toast.success(t(done));
     } catch (e) {
       toast.error(e instanceof ApiError && e.code === "PAYMENT_UNAVAILABLE" ? t("unitSettings.connectUnavailable") : <ActionError plain error={e} />);
     } finally {
-      setBusy(undefined);
+      setBusy(false);
     }
   }
-
-  const connectButton = (
-    <Button writes type="button" className="min-h-11" onClick={() => setConnecting(true)}>
-      <Plus aria-hidden="true" />
-      {t("organization.payments.connect")}
-    </Button>
-  );
 
   const situation = (a: PaymentAccount) => {
     const date = formatDate(a.statusAt);
@@ -108,86 +50,89 @@ export function PaymentAccountsTab() {
     return a.connectedBy ? t("unitSettings.connectedBy", { date, name: a.connectedBy }) : t("unitSettings.connectedOn", { date });
   };
 
+  const connectButton = (
+    <Button writes type="button" className="min-h-11" loading={busy} onClick={() => setAsked("connect")}>
+      <Plus aria-hidden="true" />
+      {t("organization.payments.connect")}
+    </Button>
+  );
+
+  const confirmations = {
+    connect: { title: "connectTitle", summary: "connectSummary", confirm: "connectConfirm", run: () => run(api.connect, "unitSettings.connectDone") },
+    change: { title: "changeTitle", summary: "changeSummary", confirm: "changeConfirm", run: () => run(api.connect, "organization.payments.changeDone") },
+    "online-off": { title: "offTitle", summary: "offSummary", confirm: "offConfirm", run: () => run(() => api.setOnline(false), "organization.payments.offDone") },
+    "online-on": { title: "onTitle", summary: "onSummary", confirm: "onConfirm", run: () => run(() => api.setOnline(true), "organization.payments.onDone") },
+  } as const;
+  const confirmation = asked && asked !== "disconnect" ? confirmations[asked] : undefined;
+
   return (
     <div className="flex flex-col gap-4">
-      {api.accounts.length === 0 ? (
+      {!account ? (
         <EmptyState title={t("organization.payments.emptyTitle")} text={t("organization.payments.emptyText")} action={connectButton} />
       ) : (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">{t("organization.payments.help")}</p>
-            {connectButton}
+        <Card>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 basis-60">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="break-words text-base font-semibold">{account.nickname}</h2>
+                <Badge tone={connected ? "ok" : "danger"}>{t(connected ? "unitSettings.connected" : account.status === "TOKEN_EXPIRED" ? "unitSettings.tokenExpired" : "unitSettings.disconnected")}</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">{situation(account)}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {!connected && (
+                <Button writes type="button" className="min-h-11" loading={busy} onClick={() => void run(() => api.reconnect(account.id), "unitSettings.connectDone")}>
+                  {t("unitSettings.reconnect")}
+                </Button>
+              )}
+              <Button writes type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setAsked("change")}>
+                {t("organization.payments.change")}
+              </Button>
+              {connected && (
+                <Button writes type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setAsked("disconnect")}>
+                  {t("unitSettings.disconnect")}
+                </Button>
+              )}
+            </div>
           </div>
-          <ul className="flex flex-col gap-3">
-            {api.accounts.map((a) => {
-              const connected = a.status === "CONNECTED";
-              return (
-                <li key={a.id}>
-                  <Card>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1 basis-60">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="break-words text-base font-semibold">{a.nickname}</h2>
-                          <Badge tone={connected ? "ok" : "danger"}>{t(connected ? "unitSettings.connected" : a.status === "TOKEN_EXPIRED" ? "unitSettings.tokenExpired" : "unitSettings.disconnected")}</Badge>
-                          {a.isDefault && <Badge tone="info">{t("organization.payments.default")}</Badge>}
-                        </div>
-                        <p className="text-sm text-muted-foreground">{situation(a)}</p>
-                        <p className="break-words text-sm">
-                          {a.units.length ? t("organization.payments.usedBy", { units: a.units.map((u) => u.name).join(", ") }) : t("organization.payments.unused")}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {connected && !a.isDefault && (
-                          <Button
-                            writes
-                            type="button"
-                            variant="outline"
-                            className="min-h-11"
-                            loading={busy === a.id}
-                            aria-label={t("organization.payments.makeDefaultOf", { name: a.nickname })}
-                            onClick={() => void run(a.id, () => api.makeDefault(a.id), "organization.payments.defaultDone")}
-                          >
-                            {t("organization.payments.makeDefault")}
-                          </Button>
-                        )}
-                        {connected ? (
-                          <Button writes type="button" variant="outline" className="min-h-11" disabled={busy === a.id} aria-label={t("organization.payments.disconnectOf", { name: a.nickname })} onClick={() => setLeaving(a)}>
-                            {t("unitSettings.disconnect")}
-                          </Button>
-                        ) : (
-                          <Button
-                            writes
-                            type="button"
-                            className="min-h-11"
-                            loading={busy === a.id}
-                            aria-label={t("organization.payments.reconnectOf", { name: a.nickname })}
-                            onClick={() => void run(a.id, () => api.reconnect(a.id), "unitSettings.connectDone")}
-                          >
-                            {t("unitSettings.reconnect")}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+        </Card>
       )}
 
-      {connecting && <ConnectDialog connect={api.connect} onClose={() => setConnecting(false)} />}
-      {leaving && (
+      <Card heading="h2" title={t("organization.payments.onlineTitle")}>
+        <SwitchRow
+          label={t("organization.payments.online")}
+          description={t(online ? "organization.payments.onlineHelp" : "organization.payments.offlineHelp")}
+          checked={online}
+          disabled={busy}
+          onChange={(on) => setAsked(on ? "online-on" : "online-off")}
+        />
+      </Card>
+
+      {confirmation && (
+        <ConfirmDialog
+          open
+          onOpenChange={(o) => !o && setAsked(undefined)}
+          title={t(`organization.payments.${confirmation.title}`)}
+          summary={t(`organization.payments.${confirmation.summary}`)}
+          confirmLabel={t(`organization.payments.${confirmation.confirm}`)}
+          onConfirm={() => {
+            setAsked(undefined);
+            void confirmation.run();
+          }}
+        />
+      )}
+      {asked === "disconnect" && account && (
         <ConfirmDialog
           open
           tone="danger"
-          onOpenChange={(o) => !o && setLeaving(undefined)}
-          title={t("organization.payments.disconnectTitle", { name: leaving.nickname })}
-          summary={t("organization.payments.pending", { count: leaving.pendingPayments })}
-          summaryLabel={t(leaving.units.length ? "organization.payments.affected" : "organization.payments.unused")}
-          summaryItems={leaving.units.length ? leaving.units.map((u) => u.name) : undefined}
+          onOpenChange={(o) => !o && setAsked(undefined)}
+          title={t("organization.payments.disconnectTitle", { name: account.nickname })}
+          summary={t("organization.payments.pending", { count: account.pendingPayments })}
           confirmLabel={t("organization.payments.disconnectConfirm")}
-          onConfirm={() => setReauth(leaving)}
+          onConfirm={() => {
+            setAsked(undefined);
+            setReauth(account);
+          }}
         />
       )}
       {reauth && (
@@ -198,7 +143,7 @@ export function PaymentAccountsTab() {
           onConfirmed={(token) => {
             const { id } = reauth;
             setReauth(undefined);
-            void run(id, () => api.disconnect(id, token), "unitSettings.disconnectDone");
+            void run(() => api.disconnect(id, token), "unitSettings.disconnectDone");
           }}
         />
       )}

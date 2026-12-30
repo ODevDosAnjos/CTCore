@@ -8,14 +8,13 @@ import { useStudentFilterOptions } from "./useStudents";
 const SEALS = ["INCOMPLETE_REGISTRATION", "EMAIL_PROBLEM", "BIRTHDAY_TODAY", "NEW", "SCHOLARSHIP", "TERM_PENDING"];
 
 // Filtros de Pessoas › Alunos (RF-ALU-01, RNF-51): cada um aceita vários valores no endereço (`?ageRangeId=a,b`), salvo selo e nível, que a rota
-// recebe um por vez. Unidade só em "Todas as unidades" (RNF-58). O nível depende de uma modalidade só.
-export function useStudentSections(get: (k: string) => string, showUnit: boolean): FilterSection[] {
+// recebe um por vez. O nível depende de uma modalidade só.
+export function useStudentSections(get: (k: string) => string): FilterSection[] {
   const { t } = useTranslation();
-  const { units, ageRanges, modalities, classes } = useStudentFilterOptions();
+  const { ageRanges, modalities, classes } = useStudentFilterOptions();
   const modalityIds = csv(get("modalityId"));
   const graduation = useGraduation(modalityIds.length === 1 ? modalityIds[0] : null);
   return [
-    ...(showUnit ? [{ key: "unitId", label: t("students.filters.unit"), options: units }] : []),
     { key: "ageRangeId", label: t("students.filters.ageRange"), options: ageRanges },
     { key: "seal", label: t("students.filters.seal"), options: SEALS.map((id) => ({ id, name: t(`students.seals.${id}`) })), single: true },
     { key: "modalityId", label: t("students.filters.modality"), options: modalities, clears: ["levelId"] },

@@ -1,7 +1,5 @@
 package br.com.ctcore.search;
 
-import br.com.ctcore.api.error.ApiStatusException;
-import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -68,18 +66,13 @@ public class GlobalSearch {
         return "%" + s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
-    public Result search(AccountPrincipal who, String q, UUID unitId) {
+    public Result search(AccountPrincipal who, String q) {
         if (who == null || who.organizationId() == null || who.role() != Role.COORDINATOR && who.role() != Role.ADMINISTRATOR) {
             throw new AccessDeniedException("Permission denied");
         }
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         return transactions.execute(() -> {
-            if (unitId != null) {
-                boolean found = jdbc.sql("select count(*) from unit where organization_id = :org and id = :id").param("org", who.organizationId())
-                        .param("id", unitId).query(Long.class).single() > 0;
-                if (!found || admin && !reach.contains(unitId)) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-            }
             String term = q == null ? "" : Modalities.normalize(q);
             if (term.length() < 2 || admin && reach.isEmpty()) return EMPTY;
             Map<Permission, Access> access = permissions.effective(who);
@@ -91,7 +84,6 @@ public class GlobalSearch {
             p.put("cpf", digits == null ? "-" : digits + "%");
             p.put("phone", digits == null ? "-" : like(digits));
             if (admin) p.put("reach", reach);
-            if (unitId != null) p.put("unit", unitId);
 
             List<Person> people = List.of();
             long peopleTotal = 0;
@@ -104,8 +96,7 @@ public class GlobalSearch {
             if (!parts.isEmpty()) {
                 String union = String.join(" union all ", parts);
                 peopleTotal = jdbc.sql("select count(*) from (" + union + ") x").params(p).query(Long.class).single();
-                String order = (unitId == null ? "" : "(case when unit_id = :unit then 0 else 1 end), ") + "name_key, id";
-                people = jdbc.sql("select * from (" + union + ") x order by " + order + " limit " + LIMIT).params(p)
+                people = jdbc.sql("select * from (" + union + ") x order by name_key, id limit " + LIMIT).params(p)
                         .query((rs, n) -> new Person(rs.getString("type"), rs.getObject("id", UUID.class), rs.getString("name"), photo(rs.getString("type"), rs.getString("photo")),
                                 rs.getString("unit_name"), (Integer) rs.getObject("age"), rs.getObject("student_id", UUID.class), rs.getString("student_name")))
                         .list();
@@ -117,8 +108,7 @@ public class GlobalSearch {
                 String from = " from training_class c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id join modality m on m.id = c.modality_id "
                         + "where c.organization_id = :org and c.name_key like :name escape '\\'" + (admin ? " and c.unit_id in (:reach)" : "");
                 classesTotal = jdbc.sql("select count(*)" + from).params(p).query(Long.class).single();
-                classes = jdbc.sql("select c.id, c.name, u.name, m.name" + from + " order by " + (unitId == null ? "" : "(case when c.unit_id = :unit then 0 else 1 end), ")
-                        + "c.name_key, c.id limit " + LIMIT).params(p)
+                classes = jdbc.sql("select c.id, c.name, u.name, m.name" + from + " order by c.name_key, c.id limit " + LIMIT).params(p)
                         .query((rs, n) -> new ClassItem(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4))).list();
             }
 
@@ -134,8 +124,8 @@ public class GlobalSearch {
                         + "or regexp_replace(coalesce(st.phone, ''), '\\D', '', 'g') like :phone or regexp_replace(coalesce(g.phone, ''), '\\D', '', 'g') like :phone)"
                         + (admin ? " and c.unit_id in (:reach)" : "");
                 chargesTotal = jdbc.sql("select count(*)" + from).params(p).query(Long.class).single();
-                charges = jdbc.sql("select c.id, st.name, c.description, c.reference_month, c.due_on, c.amount_cents, " + Charges.SITUATION + ", u.name" + from + " order by "
-                        + (unitId == null ? "" : "(case when c.unit_id = :unit then 0 else 1 end), ") + "c.due_on desc, c.id limit " + LIMIT).params(p)
+                charges = jdbc.sql("select c.id, st.name, c.description, c.reference_month, c.due_on, c.amount_cents, " + Charges.SITUATION + ", u.name" + from
+                        + " order by c.due_on desc, c.id limit " + LIMIT).params(p)
                         .query((rs, n) -> new ChargeItem(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, LocalDate.class),
                                 rs.getObject(5, LocalDate.class), rs.getLong(6), rs.getString(7), rs.getString(8))).list();
             }

@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,8 +23,8 @@ class PaymentCasesController {
     }
 
     @GetMapping("/api/v1/billing/payment-cases")
-    PaymentCases.Listing open(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return cases.open(who, unitId);
+    PaymentCases.Listing open(@AuthenticationPrincipal AccountPrincipal who) {
+        return cases.open(who);
     }
 
     @PostMapping("/api/v1/billing/payment-cases/{id}/resolve")

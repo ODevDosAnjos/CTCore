@@ -36,15 +36,15 @@ const failure = (status: number, code: string, fields: { field: string; message:
 let previews: AnnouncementDraft[];
 let puts: AnnouncementDraft[];
 
-type Options = { current?: Partial<AnnouncementEditable>; get?: () => Response | Promise<Response>; put?: () => Response; units?: { id: string; name: string }[] };
-function setup({ current, get, put, units = [] }: Options = {}) {
+type Options = { current?: Partial<AnnouncementEditable>; get?: () => Response | Promise<Response>; put?: () => Response };
+function setup({ current, get, put }: Options = {}) {
   queryClient.clear();
   previews = [];
   puts = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/announcements/targets", () => HttpResponse.json(targets)),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates })),
     http.get("/api/v1/announcements/:id", () => get?.() ?? HttpResponse.json({ ...saved, ...current })),
@@ -84,7 +84,7 @@ describe("EditAnnouncementPage (RN-COM-06, issue 1112)", () => {
     expect(await title()).toHaveValue("Seminário");
     expect(screen.getByRole("heading", { name: "Editar Comunicado", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: /^Menu Principal$/i, hidden: true })).toBeInTheDocument();
-    expect(combo("Unidade")).toHaveValue("u1");
+    expect(screen.queryByRole("combobox", { name: "Academia" })).toBeNull();
     expect(combo("Modalidade")).toHaveValue("m1");
     expect(combo("Turma")).toHaveValue("k1");
     expect(screen.getByDisplayValue("Sábado às 10h.")).toBeInTheDocument();
@@ -131,9 +131,9 @@ describe("EditAnnouncementPage (RN-COM-06, issue 1112)", () => {
     expect(await title()).toHaveValue("Seminário!");
   });
 
-  it("CA6: com uma unidade na barra, o limite diário manda escolher outro dia", async () => {
+  it("CA6: na edição, o limite diário manda escolher outro dia, sem falar em hoje", async () => {
     const user = userEvent.setup();
-    setup({ units: [{ id: "u1", name: "Unidade Centro" }], put: () => failure(409, "ANNOUNCEMENT_DAILY_LIMIT") });
+    setup({ put: () => failure(409, "ANNOUNCEMENT_DAILY_LIMIT") });
     await user.type(await title(), "!");
     await user.click(save());
     expect(await screen.findByText(/Escolha outro dia/)).toBeInTheDocument();
@@ -145,20 +145,20 @@ describe("EditAnnouncementPage (RN-COM-06, issue 1112)", () => {
     setup({ current: { classId: "desativada" } });
     await title();
     expect(screen.getByText(/O destino deste comunicado não está mais disponível/)).toBeInTheDocument();
-    expect(combo("Unidade")).toHaveValue("");
+    expect(combo("Modalidade")).toHaveValue("");
     expect(save()).toBeDisabled();
-    await user.selectOptions(combo("Unidade"), "u1");
+    await user.selectOptions(combo("Modalidade"), "m1");
     expect(save()).toBeEnabled();
     expect(screen.queryByText(/não está mais disponível/)).toBeNull();
   });
 
-  it("CA8: alunos selecionados mostram a quantidade e a unidade, sem cascata, e vão iguais no PUT", async () => {
+  it("CA8: alunos selecionados mostram a quantidade, sem unidade nem cascata, e vão iguais no PUT", async () => {
     const user = userEvent.setup();
     setup({ current: { targetKind: "STUDENTS", classId: null, studentIds: ["s1", "s2"] } });
     await title();
     expect(screen.getByText("2 alunos selecionados")).toBeInTheDocument();
-    expect(screen.getByText("Unidade Centro")).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Unidade" })).toBeNull();
+    expect(screen.queryByText("Unidade Centro")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Modalidade" })).toBeNull();
     await user.click(save());
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0]).toMatchObject({ targetKind: "STUDENTS", unitId: "u1", studentIds: ["s1", "s2"] });

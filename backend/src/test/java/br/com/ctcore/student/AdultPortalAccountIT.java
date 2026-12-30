@@ -122,12 +122,11 @@ class AdultPortalAccountIT extends AdultPortalBase {
         UUID first = student(enrollAdult(c, o, "Primeira Pessoa", email));
         String code = codes(email).getLast();
 
-        // Quem matricula é o Administrador de outra unidade: a resposta não traz nome, id nem unidade do dono do e-mail (RN-ALU-06).
-        UUID unit2 = otherUnit(t);
-        var admin2 = as(t, Role.ADMINISTRATOR, unit2);
-        var second = enrollAdult(admin2, offer(t, unit2), "Segunda Pessoa", email.toUpperCase(java.util.Locale.ROOT));
+        // Quem matricula é um Administrador: a resposta não traz nome nem id do dono do e-mail (RN-ALU-06).
+        var admin2 = as(t, Role.ADMINISTRATOR, t.unitId());
+        var second = enrollAdult(admin2, offer(t, t.unitId()), "Segunda Pessoa", email.toUpperCase(java.util.Locale.ROOT));
         assertThat(invite(second)).isEqualTo("EMAIL_IN_USE");
-        assertThat(second.toString()).doesNotContain("Primeira Pessoa", first.toString(), t.unitId().toString());
+        assertThat(second.toString()).doesNotContain("Primeira Pessoa", first.toString());
         assertThat(codes(email)).containsExactly(code);
         assertThat(linked(student(second))).isNull();
         assertThat(access(admin2, student(second))).isNull();

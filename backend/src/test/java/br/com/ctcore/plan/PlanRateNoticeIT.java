@@ -117,7 +117,6 @@ class PlanRateNoticeIT extends OrganizationBase {
         b.put("modalityId", adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, s.plan()));
         b.put("valueCents", value);
         b.put("weeklyFrequency", frequency);
-        b.put("validOtherUnits", false);
         b.put("unpaidCharges", unpaid);
         var coordinator = who(s.t(), Role.COORDINATOR); // conta de verdade: quem reajusta assina o cancelamento da mensalidade zerada
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", coordinator.accountId(), "coord-" + coordinator.accountId() + "@example.com");

@@ -27,12 +27,11 @@ export interface TrainingClass {
 }
 
 // Query da tela (RNF-27) -> GET /classes. A ordem "name" ou "-name" vira sort=name,asc|desc; erro sobe com o status (403 vira "sem permissão").
-export async function fetchClasses(q: Query, unitId?: string): Promise<Page<TrainingClass> & { counts: { active: number; inactive: number } }> {
+export async function fetchClasses(q: Query): Promise<Page<TrainingClass> & { counts: { active: number; inactive: number } }> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
   if (q.q) p.set("q", q.q);
   if (q.ordem) p.set("sort", q.ordem.startsWith("-") ? "name,desc" : "name,asc");
   for (const [k, v] of Object.entries(q.filtros)) p.set(k, v);
-  if (unitId) p.set("unitId", unitId);
   const data = await api<{ items: TrainingClass[]; total: number; counts: { active: number; inactive: number } }>(`/classes?${p}`);
   return { rows: data.items, total: data.total, counts: data.counts };
 }

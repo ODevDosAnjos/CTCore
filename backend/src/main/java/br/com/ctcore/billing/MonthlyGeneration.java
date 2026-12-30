@@ -169,16 +169,14 @@ public class MonthlyGeneration {
 
     private record Unit(UUID id, String name) {}
 
-    /** RF-COB-03: as mensalidades que nascem no próximo dia 1º (mês seguinte ao corrente, no fuso da unidade), sem gravar nada. Sem unidade: todas ao alcance. */
-    public Preview preview(AccountPrincipal who, UUID unitId) {
+    /** RF-COB-03: as mensalidades que nascem no próximo dia 1º (mês seguinte ao corrente, no fuso da unidade), sem gravar nada, nas unidades ao alcance. */
+    public Preview preview(AccountPrincipal who) {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
         LocalDate fallback = LocalDate.now(clock).withDayOfMonth(1).plusMonths(1);
-        if (unitId != null && permissions.grant(who, Permission.COLLECTIONS, unitId) == Access.NONE) return new Preview(fallback, List.of(), 0, 0, 0, List.of());
         return transactions.execute(() -> {
-            List<Unit> units = jdbc.sql("select id, name from unit where organization_id = :org and " + (unitId == null ? "active" : "id = :unit") + " order by name, id")
-                    .params(unitId == null ? Map.of("org", who.organizationId()) : Map.of("org", who.organizationId(), "unit", unitId))
-                    .query((rs, n) -> new Unit(rs.getObject(1, UUID.class), rs.getString(2))).list();
-            if (unitId == null) units = units.stream().filter(u -> permissions.grant(who, Permission.COLLECTIONS, u.id()) != Access.NONE).toList();
+            List<Unit> units = jdbc.sql("select id, name from unit where organization_id = :org and active order by name, id").param("org", who.organizationId())
+                    .query((rs, n) -> new Unit(rs.getObject(1, UUID.class), rs.getString(2))).list().stream()
+                    .filter(u -> permissions.grant(who, Permission.COLLECTIONS, u.id()) != Access.NONE).toList();
             LocalDate month = fallback;
             Map<LocalDate, List<Line>> lines = new TreeMap<>();
             Map<LocalDate, Long> previousByDay = new HashMap<>();

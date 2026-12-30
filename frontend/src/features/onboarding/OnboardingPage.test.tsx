@@ -31,11 +31,11 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     await login();
     const user = userEvent.setup();
     const first = show();
-    expect(await stepHeading("Organização")).toBeInTheDocument();
+    expect(await stepHeading("Academia")).toBeInTheDocument();
     await click(user, "Pular");
     expect(await stepHeading("Modalidades")).toBeInTheDocument();
     await click(user, "Voltar");
-    expect(await stepHeading("Organização")).toBeInTheDocument();
+    expect(await stepHeading("Academia")).toBeInTheDocument();
     await click(user, "Pular");
     await stepHeading("Modalidades");
     await click(user, "Continuar Depois");
@@ -51,7 +51,7 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     await login();
     const user = userEvent.setup();
     const first = show();
-    await stepHeading("Organização");
+    await stepHeading("Academia");
     for (const name of ["Modalidades", "Faixas Etárias", "Professores e Turmas"]) {
       await click(user, "Pular");
       await stepHeading(name);
@@ -69,14 +69,14 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     await stepHeading("Pagamento");
     expect(screen.getByText(/Etapas puladas:.*Professores e Turmas, Planos, Alunos/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pular" })).not.toBeInTheDocument();
-    const pix = await screen.findByLabelText("Chave Pix da Unidade");
+    const pix = await screen.findByLabelText("Chave Pix da Academia");
     await user.clear(pix);
     await user.type(pix, "pix@exemplo.test");
     await click(user, "Voltar");
     await stepHeading("Alunos");
     await click(user, "Salvar e Continuar");
     await stepHeading("Pagamento");
-    expect(await screen.findByLabelText("Chave Pix da Unidade")).toHaveValue("pix@exemplo.test");
+    expect(await screen.findByLabelText("Chave Pix da Academia")).toHaveValue("pix@exemplo.test");
     await click(user, "Concluir e Ir para o Início");
     expect(await screen.findByRole("heading", { name: "Olá, Ana" })).toBeInTheDocument();
     first.unmount();
@@ -97,7 +97,7 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     await user.type(cep, "123");
     await click(user, "Salvar e Continuar");
     expect(screen.getByText("Informe o CEP com 8 dígitos.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Organização" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Academia" })).toBeInTheDocument();
 
     await user.type(name, "Academia Nova");
     await user.clear(cep);

@@ -46,7 +46,7 @@ test.describe("financeiro do portal a 360 px", () => {
 
       await expect(open.getByRole("button", { name: /^Pagar R\$\s80,00$/ })).toBeVisible(); // issue 98: pagar online ao lado do Pix na chave
       await open.getByRole("button", { name: "Enviar Comprovante de Pix" }).click();
-      const dialog = page.getByRole("dialog", { name: "Pix na Chave da Unidade" });
+      const dialog = page.getByRole("dialog", { name: "Pix na Chave da Academia" });
       await expect(dialog.getByText("pix@alfa.example")).toBeVisible();
       await expect(dialog.getByText(/R\$\s80,00/).first()).toBeVisible();
       expect(await violations(page)).toEqual([]);

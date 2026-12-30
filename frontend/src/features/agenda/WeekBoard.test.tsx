@@ -25,10 +25,10 @@ describe("WeekBoard (issue 908)", () => {
     expect(screen.getAllByText("Sem aulas")).toHaveLength(7);
   });
 
-  it("CA1, CA4, CA5: ordem de horário, nome sem dias e horário, unidade só quando vem, cancelada riscada", () => {
+  it("CA1, CA4, CA5: ordem de horário, nome sem dias e horário, cancelada riscada", () => {
     show({
       items: [
-        item({ id: "b", startsAt: "19:00", endsAt: "20:30", name: "Seminário", unit: "Centro", cancelled: true }),
+        item({ id: "b", startsAt: "19:00", endsAt: "20:30", name: "Seminário", cancelled: true }),
         item({}),
       ],
     });
@@ -36,11 +36,9 @@ describe("WeekBoard (issue 908)", () => {
     expect(within(first).getByText("Jiu-Jitsu · Adulto")).toBeInTheDocument();
     expect(within(first).getByText("7h–8h")).toBeInTheDocument();
     expect(within(first).getByText("Ana Souza")).toBeInTheDocument();
-    expect(within(first).queryByText("Centro")).toBeNull();
     expect(within(second).getByText("19h–20h30")).toBeInTheDocument();
     expect(within(second).getByText("Seminário")).toHaveClass("line-through");
     expect(within(second).getByText("Cancelada")).toBeInTheDocument();
-    expect(within(second).getByText("Centro")).toBeInTheDocument();
   });
 
   it("CA3, CA6: a faixa de dia sem aula vem no topo; só a que tem destino é link; o cartão com destino é link não arrastável", () => {

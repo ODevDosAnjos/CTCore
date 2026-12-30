@@ -52,7 +52,7 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
   await panel.getByRole("button", { name: "Registrar Pagamento" }).click();
   const dialog = page.getByRole("dialog", { name: "Registrar Pagamento" });
   await expect(dialog.getByLabel("Valor")).toHaveValue("R$ 200,00");
-  await dialog.getByRole("radio", { name: "Pix na Chave da Unidade" }).check();
+  await dialog.getByRole("radio", { name: "Pix na Chave da Academia" }).check();
   await dialog.getByLabel("Observação (Opcional)").fill("Pago no balcão");
   await dialog.getByRole("button", { name: "Registrar Pagamento" }).click();
   await expect(dialog.getByText("Recibo Número 1")).toBeVisible();

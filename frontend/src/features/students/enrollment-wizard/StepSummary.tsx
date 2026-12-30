@@ -87,17 +87,13 @@ function usePreview(studentId: string | undefined, request: ConclusionRequest, r
 
 function UnitBlock({
   unitId,
-  name,
   draft,
   errors,
   preview,
   loading,
-  showName,
   onChange,
 }: {
-  showName: boolean;
   unitId: string;
-  name: string;
   draft: UnitDraft;
   errors: Record<string, string>;
   preview: EnrollmentPreview | undefined;
@@ -123,8 +119,7 @@ function UnitBlock({
     else if (u.feeCents > 0) rows.push({ key: "fee", label: t(`${k}feeRow`), due: formatDate(u.firstDueOn), cents: u.feeCents });
   }
   return (
-    <section aria-label={name} className="flex flex-col gap-4">
-      {showName && <h3 className="text-sm font-medium">{name}</h3>}
+    <div className="flex flex-col gap-4">
       {info.status === "error" && <ErrorState onRetry={info.reload} />}
       <div className="flex flex-col gap-3 rounded-lg border p-4">
         <h2 className="font-medium">{t(`${k}firstCharge`)}</h2>
@@ -145,7 +140,7 @@ function UnitBlock({
             checked={draft.feeExempt}
             onCheckedChange={(v) => set({ feeExempt: v })}
             label={t(`${k}exempt`)}
-            description={t(`${k}feeHelp`, { unit: name, value: formatMoney(settings.enrollmentFeeCents) })}
+            description={t(`${k}feeHelp`, { unit: info.data!.name, value: formatMoney(settings.enrollmentFeeCents) })}
           />
           {draft.feeExempt && <ReasonSelect context="FEE_EXEMPT" label={t(`${k}exemptReason`)} value={draft.feeExemptReason} onChange={(v) => set({ feeExemptReason: v })} note={t(`${k}exemptReasonHelp`)} error={errors.feeExemptReason} textError={errors.feeExemptReasonText} />}
         </div>
@@ -157,7 +152,7 @@ function UnitBlock({
           <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -203,7 +198,6 @@ function ModalityCard({
   draft,
   planName,
   planCents,
-  unitName,
   warnings,
   onAgeConfirm,
   onEdit,
@@ -211,7 +205,6 @@ function ModalityCard({
   draft: ModalityDraft;
   planName: string;
   planCents: number;
-  unitName: string;
   /** Turmas desta modalidade fora da faixa etária, vindas da prévia. */
   warnings: AgeConfirmation[];
   onAgeConfirm: (confirmations: AgeConfirmation[]) => void;
@@ -219,7 +212,7 @@ function ModalityCard({
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.summary.";
-  const classes = useClassChoices(draft.unitId, draft.modalityId);
+  const classes = useClassChoices(draft.modalityId);
   const graduation = useResource<{ levels: { id: string; name: string }[] }>(
     draft.origin.on ? `/modalities/${draft.modalityId}/graduation` : null,
   );
@@ -242,10 +235,7 @@ function ModalityCard({
     <Card title={t(`${k}modality`)} onEdit={onEdit}>
       <Rows
         rows={[
-          [
-            t(`${k}modality`),
-            [klass?.name, unitName].filter(Boolean).join(" · "),
-          ],
+          [t(`${k}modality`), klass?.name],
           [t(`${k}plan`), `${planName} · ${formatMoney(planCents)}`],
           [t(`${k}benefit`), benefit],
           [
@@ -277,7 +267,7 @@ export function StepSummary({
   detail,
   request,
   modalities,
-  units,
+  unitIds,
   drafts,
   ready,
   errors,
@@ -295,7 +285,7 @@ export function StepSummary({
   detail: PersonInfo | undefined;
   request: ConclusionRequest & { birthDate?: string };
   modalities: ModalityDraft[];
-  units: { id: string; name: string }[];
+  unitIds: string[];
   drafts: Record<string, UnitDraft>;
   /** A isenção está completa: só então a prévia é pedida de novo. */
   ready: boolean;
@@ -338,8 +328,6 @@ export function StepSummary({
       ].filter(Boolean).join(" · ")
     : undefined;
   const emergency = [detail?.emergencyName, detail?.emergencyRelationship, detail?.emergencyPhone && formatPhoneDisplay(detail.emergencyPhone)].filter(Boolean).join(" · ");
-  const unitName = (id: string) =>
-    preview.units.find((u) => u.unitId === id)?.unitName ?? "";
   return (
     <div className="flex flex-col gap-4">
       {preview.openDebt.count > 0 && (
@@ -387,7 +375,6 @@ export function StepSummary({
             draft={m}
             planName={preview.modalities[i]?.planName ?? ""}
             planCents={preview.modalities[i]?.planCents ?? 0}
-            unitName={unitName(m.unitId)}
             warnings={ageWarnings.filter((w) => w.classId === m.primaryClassId || m.otherClassIds.includes(w.classId))}
             onAgeConfirm={(next) => onAgeConfirm(m.key, next)}
             onEdit={onEditModalities}
@@ -395,17 +382,15 @@ export function StepSummary({
         ))}
       </div>
       <section aria-label={t(`${k}charges`)} className="flex flex-col gap-4">
-        {units.map((u) => (
+        {unitIds.map((id) => (
           <UnitBlock
-            key={u.id}
-            unitId={u.id}
-            name={u.name}
-            showName={units.length > 1}
-            draft={drafts[u.id]}
+            key={id}
+            unitId={id}
+            draft={drafts[id]}
             errors={shown}
             preview={preview}
             loading={state.status === "loading"}
-            onChange={(d) => onUnitChange(u.id, d)}
+            onChange={(d) => onUnitChange(id, d)}
           />
         ))}
       </section>

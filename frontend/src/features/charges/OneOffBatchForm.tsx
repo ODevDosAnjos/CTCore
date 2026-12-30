@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Checkbox } from "@/components/ui/checkbox";
 import { classLabel, type ClassChoice } from "@/features/students/modalityDialogSummary";
 import { PickSelect } from "@/features/students/ModalityPickers";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 
 const k = "charges.creation.group.";
 
@@ -42,29 +41,14 @@ function Waiting({ of }: { of: Resource }) {
   return null;
 }
 
-/** Alvo "Uma turma": a unidade (a do topo; em "Todas", escolhida aqui), a turma ativa e o estado da lista de alunos dela. */
+/** Alvo "Uma turma": a turma ativa da academia e o estado da lista de alunos dela. */
 export function ClassTarget({ classId, onClass, roster, empty }: { classId: string; onClass: (id: string) => void; roster: Resource; empty: boolean }) {
   const { t } = useTranslation();
-  const top = useSelectedUnit().unitId;
-  const { units } = useUnitScope();
-  const [chosen, setChosen] = useState("");
-  const unitId = top ?? chosen;
-  const classes = useResource<{ items: ClassChoice[] }>(unitId ? `/classes?unitId=${unitId}&status=ACTIVE&size=100` : null);
+  const { unitId } = useSelectedUnit();
+  const classes = useResource<{ items: ClassChoice[] }>(unitId ? "/classes?status=ACTIVE&size=100" : null);
   const options = (classes.data?.items ?? []).map((c) => ({ id: c.id, name: classLabel(t, c) }));
   return (
     <>
-      {!top && (
-        <PickSelect
-          label={t("charges.creation.unit")}
-          required
-          value={chosen}
-          onChange={(v) => {
-            setChosen(v);
-            onClass("");
-          }}
-          options={units}
-        />
-      )}
       <Waiting of={classes} />
       {classes.status === "ready" &&
         (options.length === 0 ? (

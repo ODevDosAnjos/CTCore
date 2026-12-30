@@ -81,9 +81,9 @@ describe("cobrança, pagamento e recibo x OpenAPI (RN-COB-12, RN-COB-16, #71)", 
   });
 
   it("prévia da geração: formato do contrato, sem sessão 401", async () => {
-    expect((await send("GET", `/billing/generation-preview?unitId=${CENTRO}`)).status).toBe(401);
+    expect((await send("GET", "/billing/generation-preview")).status).toBe(401);
     await login("ana@exemplo.com");
-    const ok = await send("GET", `/billing/generation-preview?unitId=${CENTRO}`);
+    const ok = await send("GET", "/billing/generation-preview");
     expect(ok.status).toBe(200);
     expect(Object.keys(await ok.json()).sort()).toEqual([...openapi.components.schemas.GenerationPreview.required].sort());
   });

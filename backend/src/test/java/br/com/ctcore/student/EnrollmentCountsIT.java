@@ -15,7 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
- * R12 e R13 (CA19, CA20): as contagens de alunos de modalidade, unidade e turma leem a matrícula (RN-MOD-06, RN-ORG-11, RN-TUR-02 a 04),
+ * R12 e R13 (CA19, CA20): as contagens de alunos de modalidade e turma leem a matrícula (RN-MOD-06, RN-TUR-02 a 04),
  * contam alunos distintos com modalidade ativa e ficam por organização.
  */
 class EnrollmentCountsIT extends OrganizationBase {
@@ -61,7 +61,7 @@ class EnrollmentCountsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA19, CA20 (RN-MOD-06, RN-ORG-11, RN-TUR-02, RN-TUR-03, RN-TUR-04): contagens reais de modalidade, unidade e turma, só de modalidade ativa e da própria organização")
+    @DisplayName("CA19, CA20 (RN-MOD-06, RN-TUR-02, RN-TUR-03, RN-TUR-04): contagens reais de modalidade e turma, só de modalidade ativa e da própria organização")
     void counts() throws Exception {
         Tenant t = tenant(), other = tenant();
         UUID bjj = modality(t);
@@ -84,8 +84,6 @@ class EnrollmentCountsIT extends OrganizationBase {
         assertThat(call(MockMvcRequestBuilders.post("/api/v1/classes/" + x + "/deactivate"), coordinator).getResponse().getStatus()).isEqualTo(409);
         assertThat(call(MockMvcRequestBuilders.post("/api/v1/classes/" + z + "/deactivate"), coordinator).getResponse().getStatus()).isEqualTo(200);
 
-        assertThat(get("/api/v1/units/" + t.unitId() + "/deactivation-check", coordinator).get("activeStudents").asInt()).isEqualTo(2);
-        assertThat(get("/api/v1/units", coordinator).findValues("activeStudents").stream().map(JsonNode::asInt)).containsExactly(2);
         var refused = call(MockMvcRequestBuilders.put("/api/v1/modalities/" + bjj + "/activation").contentType("application/json").content("{\"active\":false}"), coordinator).getResponse();
         assertThat(refused.getStatus()).isEqualTo(409);
         assertThat(refused.getContentAsString()).contains("MODALITY_IN_USE").contains("{\"field\":\"activeStudents\",\"message\":\"2\"}");
@@ -94,8 +92,6 @@ class EnrollmentCountsIT extends OrganizationBase {
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id in (?, ?)", rowA, rowB);
         adminJdbc().update("update training_class set status = 'INACTIVE' where organization_id = ?", t.orgId());
         assertThat(get("/api/v1/classes/" + y, coordinator).get("activeStudents").asInt()).isZero();
-        assertThat(get("/api/v1/units/" + t.unitId() + "/deactivation-check", coordinator).get("activeStudents").asInt()).isZero();
-        assertThat(get("/api/v1/units", coordinator).findValues("activeStudents").stream().map(JsonNode::asInt)).containsExactly(0);
         assertThat(call(MockMvcRequestBuilders.put("/api/v1/modalities/" + bjj + "/activation").contentType("application/json").content("{\"active\":false}"), coordinator)
                 .getResponse().getStatus()).isEqualTo(200);
     }

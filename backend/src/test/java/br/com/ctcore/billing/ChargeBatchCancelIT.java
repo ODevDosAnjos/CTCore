@@ -8,7 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
-/** Issue 799 (CA10, CA11): cancelar em lote, tudo ou nada, permissão, unidade e isolamento entre organizações. */
+/** Issue 799 (CA10, CA11): cancelar em lote, tudo ou nada, permissão, alcance e isolamento entre organizações. */
 class ChargeBatchCancelIT extends ChargeActionsBase {
     private static String body(UUID... ids) {
         return "{\"chargeIds\":" + ids(ids) + ",\"reason\":\"DUPLICATE\"}";
@@ -48,17 +48,15 @@ class ChargeBatchCancelIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA11: Professor 403; unidade fora do alcance e outra organização 404, sem cancelar nada")
+    @DisplayName("CA11: Professor 403; Administrador sem a academia no vínculo e outra organização 404, sem cancelar nada")
     void permissions() throws Exception {
         Tenant t = tenant(), other = tenant();
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", unit, t.orgId(), "u" + unit.toString().substring(0, 12));
         UUID s = student(t);
-        UUID mine = open(t, s, 1000), outside = charge(t, unit, s, today(), 1000, "OPEN"), theirs = open(other, student(other), 1000);
+        UUID mine = open(t, s, 1000), second = open(t, s, 1000), theirs = open(other, student(other), 1000);
         var admin = account(t, Role.ADMINISTRATOR);
         ok(send(HttpMethod.POST, "/charges/cancel", body(mine), account(t, Role.TEACHER)), 403);
-        ok(send(HttpMethod.POST, "/charges/cancel", body(mine, outside), admin), 404);
+        ok(send(HttpMethod.POST, "/charges/cancel", body(mine, second), withoutUnit(t)), 404);
         ok(send(HttpMethod.POST, "/charges/cancel", body(mine, theirs), admin), 404);
-        assertThat(status(mine) + status(outside) + status(theirs)).isEqualTo("OPENOPENOPEN");
+        assertThat(status(mine) + status(second) + status(theirs)).isEqualTo("OPENOPENOPEN");
     }
 }

@@ -13,7 +13,7 @@ import type { EnrollmentModality } from "./types";
 export function ChangeClassDialog({ studentId, row, initial, request, onClose, onDone }: { studentId: string; row: EnrollmentModality; initial?: string; request?: DecisionRequest; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const k = "students.record.enrollment.";
-  const classes = useClassChoices(row.unit.id, row.modality.id);
+  const classes = useClassChoices(row.modality.id);
   const [primary, setPrimary] = useState(initial ?? "");
   const [others, setOthers] = useState(row.otherClasses.map((c) => c.id).filter((id) => id !== initial));
   const [reason, setReason] = useState(EMPTY_REASON);

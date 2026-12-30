@@ -30,12 +30,6 @@ class StudentListEnrollmentIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private AccountPrincipal admin(Tenant t, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", p.accountId(), p.accountId() + "@gestao.example");
@@ -96,16 +90,15 @@ class StudentListEnrollmentIT extends OrganizationBase {
     void filters() throws Exception {
         Tenant t = tenant(), other = tenant();
         var c = who(t, Role.COORDINATOR);
-        UUID b2 = unit(t);
-        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia"), caio = student(t, b2, "Caio"), ended = student(t, t.unitId(), "Dani");
+        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia"), caio = student(t, t.unitId(), "Caio"), ended = student(t, t.unitId(), "Dani");
         UUID m0 = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0), m1 = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 1);
         UUID teacher = EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), null);
         UUID k0 = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), m0, teacher), k1 = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), m1, teacher);
-        UUID kb = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), b2, m1, teacher);
+        UUID kb = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), m1, teacher);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), ana, t.unitId(), "ACTIVE", m0, k0, null, teacher);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), bia, t.unitId(), "ACTIVE", m0, k0, null, teacher);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), bia, t.unitId(), "ACTIVE", m1, k1, null, teacher);
-        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), caio, b2, "ACTIVE", m1, kb, null, teacher);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), caio, t.unitId(), "ACTIVE", m1, kb, null, teacher);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), ended, t.unitId(), "ENDED", m0, k0, null, teacher);
         // Outro horário: Ana também treina na turma k0b da mesma modalidade, como outro horário da linha dela.
         UUID k0b = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), m0, teacher);
@@ -117,7 +110,6 @@ class StudentListEnrollmentIT extends OrganizationBase {
         assertThat(names(body("?classId=" + k0, c))).containsExactly("Ana", "Bia");
         assertThat(names(body("?classId=" + k0b, c))).containsExactly("Ana");
         assertThat(names(body("?classId=" + k1, c))).containsExactly("Bia");
-        assertThat(names(body("?modalityId=" + m1 + "&unitId=" + b2, c))).containsExactly("Caio");
         assertThat(names(body("?modalityId=" + m0 + "&classId=" + k1, c))).isEmpty();
         assertThat(names(body("?modalityId=" + m0 + "&q=an", c))).containsExactly("Ana");
         assertThat(body("?modalityId=" + m1, c).get("total").asLong()).isEqualTo(2);
@@ -128,7 +120,7 @@ class StudentListEnrollmentIT extends OrganizationBase {
                 EnrollmentFixtures.teacher(adminJdbc(), other.orgId(), null));
         assertThat(get("?classId=" + foreignClass, c).getStatus()).isEqualTo(404);
         assertThat(get("?classId=" + UUID.randomUUID(), c).getStatus()).isEqualTo(404);
-        assertThat(get("?unitId=" + other.unitId(), c).getStatus()).isEqualTo(404);
+        assertThat(names(body("?modalityId=" + m0 + "&unitId=" + other.unitId(), c))).containsExactly("Ana", "Bia"); // unidade alheia na URL não muda nada
         assertThat(get("?status=OUTRO", c).getStatus()).isEqualTo(400);
     }
 
@@ -218,16 +210,16 @@ class StudentListEnrollmentIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA29 (R20): counts de Ativos e Ex-alunos coerentes com a lista, sem o filtro rápido; o Administrador conta só o alcance; filtro rápido filtra")
+    @DisplayName("CA29 (R20): counts de Ativos e Ex-alunos coerentes com a lista, sem o filtro rápido; o Administrador conta só o alcance (sem academia no vínculo, zero) e outra academia não soma; filtro rápido filtra")
     void counts() throws Exception {
-        Tenant t = tenant();
-        UUID b2 = unit(t);
+        Tenant t = tenant(), other = tenant();
         UUID a1 = student(t, t.unitId(), "Ativo A1"), a2 = student(t, t.unitId(), "Ativo A2"), f1 = student(t, t.unitId(), "Ex A1"), none = student(t, t.unitId(), "Sem A"),
-                inB = student(t, b2, "Ativo B");
+                inB = student(t, t.unitId(), "Ativo B"), foreign = student(other, other.unitId(), "De Fora");
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), a1, t.unitId(), "ACTIVE", 0, null);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), a2, t.unitId(), "ACTIVE", 0, null);
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), f1, t.unitId(), "ENDED", 0, null);
-        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), inB, b2, "ACTIVE", 0, null);
+        EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), inB, t.unitId(), "ACTIVE", 0, null);
+        EnrollmentFixtures.enroll(adminJdbc(), other.orgId(), foreign, other.unitId(), "ACTIVE", 0, null);
         assertThat(none).isNotNull();
         var c = who(t, Role.COORDINATOR);
 
@@ -242,15 +234,19 @@ class StudentListEnrollmentIT extends OrganizationBase {
         JsonNode former = body("?status=FORMER", c);
         assertThat(names(former)).containsExactly("Ex A1");
         assertThat(former.get("counts").get("active").asLong()).isEqualTo(3);
-        // A unidade entra na conta; a busca por nome, não.
-        JsonNode inUnitB = body("?unitId=" + b2 + "&q=zzz", c);
-        assertThat(inUnitB.get("counts").get("active").asLong()).isEqualTo(1);
-        assertThat(inUnitB.get("counts").get("former").asLong()).isZero();
-        // Administrador da A conta só o seu alcance.
+        // A busca por nome não entra na conta.
+        JsonNode searched = body("?q=zzz", c);
+        assertThat(searched.get("counts").get("active").asLong()).isEqualTo(3);
+        assertThat(searched.get("counts").get("former").asLong()).isEqualTo(1);
+        // Administrador conta só o seu alcance.
         JsonNode adminA = body("", admin(t, t.unitId()));
-        assertThat(adminA.get("counts").get("active").asLong()).isEqualTo(2);
+        assertThat(adminA.get("counts").get("active").asLong()).isEqualTo(3);
         assertThat(adminA.get("counts").get("former").asLong()).isEqualTo(1);
-        assertThat(body("?unitId=" + b2, admin(t, t.unitId())).get("counts").get("active").asLong()).isZero();
+        assertThat(body("?unitId=" + other.unitId(), admin(t, t.unitId())).get("counts").get("active").asLong()).isEqualTo(3); // a outra academia não soma
+        JsonNode noUnit = body("", admin(t));
+        assertThat(noUnit.get("counts").get("active").asLong()).isZero();
+        assertThat(noUnit.get("counts").get("former").asLong()).isZero();
+        assertThat(noUnit.get("total").asLong()).isZero();
         // Professor e Aluno continuam sem a lista.
         assertThat(get("", who(t, Role.TEACHER)).getStatus()).isEqualTo(403);
         assertThat(get("", who(t, Role.STUDENT)).getStatus()).isEqualTo(403);

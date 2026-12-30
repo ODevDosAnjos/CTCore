@@ -36,12 +36,6 @@ class PlanSummaryIT extends OrganizationBase {
         return adminJdbc().queryForObject("select id from modality where name = ?", UUID.class, name);
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     /** Cada plano ganha uma faixa etária própria: a unidade tem um só ativo por modalidade, frequência e faixa (RN-PLA-07, #653). */
     private UUID plan(Tenant t, UUID unit, String name, long cents, String status) {
         UUID id = UUID.randomUUID();
@@ -83,22 +77,21 @@ class PlanSummaryIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA4: alcance do Administrador por unidade; demais perfis 403; anônimo 401")
+    @DisplayName("CA3, CA4: alcance do Administrador; demais perfis 403; anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
+        var other = tenant();
         plan(t, t.unitId(), "Minha", 10000, "ACTIVE");
-        plan(t, second, "Alheia", 20000, "ACTIVE");
-        plan(t, second, "Alheia 2", 30000, "ACTIVE");
+        plan(other, other.unitId(), "Alheia", 20000, "ACTIVE");
+        plan(other, other.unitId(), "Alheia 2", 30000, "ACTIVE");
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(body(get("", admin)).get("plans").get("active").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + t.unitId(), admin)).get("plans").get("active").asInt()).isEqualTo(1);
-        var other = body(get("?unitId=" + second, admin));
-        assertThat(other.get("plans").get("active").asInt()).isZero();
-        assertThat(other.get("plans").get("minValueCents").isNull()).isTrue();
+        var crafted = body(get("?unitId=" + other.unitId(), admin)).get("plans");
+        assertThat(crafted.get("active").asInt()).isEqualTo(1);
+        assertThat(crafted.get("maxValueCents").asLong()).isEqualTo(10000);
         var coord = who(t, Role.COORDINATOR);
-        assertThat(body(get("", coord)).get("plans").get("active").asInt()).isEqualTo(3);
-        assertThat(body(get("?unitId=" + second, coord)).get("plans").get("active").asInt()).isEqualTo(2);
+        assertThat(body(get("", coord)).get("plans").get("active").asInt()).isEqualTo(1);
+        assertThat(body(get("", who(other, Role.COORDINATOR))).get("plans").get("active").asInt()).isEqualTo(2);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -108,37 +101,44 @@ class PlanSummaryIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA9: benefícios do resumo contam só ativos não vencidos (sem benefício alto, #654); Administrador conta só a unidade dele")
+    @DisplayName("CA9: benefícios do resumo contam só ativos não vencidos (sem benefício alto, #654) e só da academia; Administrador sem ela no vínculo conta zero")
     void benefitCounts() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
+        var other = tenant();
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, "sum-" + account + "@example.com");
-        UUID teacher = UUID.randomUUID();
+        UUID teacher = UUID.randomUUID(), otherTeacher = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', 'professor')", teacher, t.orgId());
+        adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', 'professor')", otherTeacher, other.orgId());
         String[][] specs = {{"PERCENT", "30", "null", "ACTIVE", "0"}, {"PERCENT", "60", "null", "ACTIVE", "0"}, {"AMOUNT", "9000", "null", "ACTIVE", "0"},
                 {"PERCENT", "80", "(current_date - 2)", "ACTIVE", "0"}, {"PERCENT", "80", "null", "ENDED", "0"}, {"PERCENT", "90", "null", "ACTIVE", "1"}};
         UUID modality = modality("Judô");
-        adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), modality);
+        for (var x : java.util.List.of(t, other)) {
+            adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", x.orgId(), modality);
+        }
         for (String[] s : specs) {
-            UUID unit = s[4].equals("1") ? second : t.unitId(), plan = plan(t, unit, "P" + UUID.randomUUID(), 15000, "ACTIVE");
+            var owner = s[4].equals("1") ? other : t;
+            UUID unit = owner.unitId(), plan = plan(owner, unit, "P" + UUID.randomUUID(), 15000, "ACTIVE");
             UUID klass = UUID.randomUUID(), student = UUID.randomUUID(), enrollment = UUID.randomUUID(), row = UUID.randomUUID();
-            adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), unit, modality);
+            adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", owner.orgId(), unit, modality);
             adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
-                    klass, t.orgId(), unit, "T" + klass, "t" + klass, modality, teacher);
+                    klass, owner.orgId(), unit, "T" + klass, "t" + klass, modality, s[4].equals("1") ? otherTeacher : teacher);
             adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
-                    + "values (?, ?, ?, 'Aluno', 'aluno', date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", student, t.orgId(), unit);
-            adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
+                    + "values (?, ?, ?, 'Aluno', 'aluno', date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", student, owner.orgId(), unit);
+            adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, owner.orgId(), student);
             adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at) "
-                    + "values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
+                    + "values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", row, owner.orgId(), enrollment, student, unit, modality, klass, plan);
             adminJdbc().update("insert into benefit (id, organization_id, enrollment_modality_id, student_id, unit_id, type, value, reason, granted_by_account_id, valid_until, status, ended_at) "
                     + "values (gen_random_uuid(), ?, ?, ?, ?, ?, ?, 'Motivo', ?, " + s[2] + ", ?, case when ? = 'ENDED' then now() end)",
-                    t.orgId(), row, student, unit, s[0], Long.parseLong(s[1]), account, s[3], s[3]);
+                    owner.orgId(), row, student, unit, s[0], Long.parseLong(s[1]), account, s[3], s[3]);
         }
         var coord = body(get("", who(t, Role.COORDINATOR))).get("benefits");
-        assertThat(coord.get("active").asInt()).isEqualTo(4);
+        assertThat(coord.get("active").asInt()).isEqualTo(3);
         var admin = body(get("", who(t, Role.ADMINISTRATOR))).get("benefits");
         assertThat(admin.get("active").asInt()).isEqualTo(3);
+        var noUnits = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        assertThat(body(get("", noUnits)).get("benefits").get("active").asInt()).isZero();
+        assertThat(body(get("", who(other, Role.COORDINATOR))).get("benefits").get("active").asInt()).isEqualTo(1);
     }
 
     @Test
@@ -151,7 +151,7 @@ class PlanSummaryIT extends OrganizationBase {
         var plans = body(get("", who(a, Role.COORDINATOR))).get("plans");
         assertThat(plans.get("active").asInt()).isEqualTo(1);
         assertThat(plans.get("maxValueCents").asLong()).isEqualTo(10000);
-        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("plans").get("active").asInt()).isZero();
+        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("plans").get("maxValueCents").asLong()).isEqualTo(10000);
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);

@@ -1,8 +1,6 @@
 package br.com.ctcore.payable;
 
 import br.com.ctcore.api.Dates;
-import br.com.ctcore.api.error.ApiStatusException;
-import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -36,7 +34,7 @@ public class PayableSummaries {
     public record MonthTotals(String month, long receivedCents, long refundedCents, int receivedCount, long paidCents, int paidCount, List<Category> paidByCategory,
             long resultCents, long toPayCents, int toPayCount, int toConfirmCount) {}
 
-    public record Summary(String month, String currentMonth, String since, UUID unitId, MonthTotals current, MonthTotals previous) {}
+    public record Summary(String month, String currentMonth, String since, MonthTotals current, MonthTotals previous) {}
 
     private record Unit(UUID id, String timezone, OffsetDateTime createdAt) {}
 
@@ -57,30 +55,23 @@ public class PayableSummaries {
         this.clock = clock;
     }
 
-    public Summary summary(AccountPrincipal who, UUID unitId, String month) {
+    public Summary summary(AccountPrincipal who, String month) {
         payables.requireManager(who);
         return transactions.execute(() -> {
             List<Unit> all = jdbc.sql("select id, timezone, created_at from unit where organization_id = :org").param("org", who.organizationId())
                     .query((rs, n) -> new Unit(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class))).list();
-            List<Unit> scope;
-            if (unitId != null) {
-                // Unidade de outra organização não existe para a sessão (404); do Administrador, fora do alcance: 403.
-                if (all.stream().noneMatch(u -> u.id().equals(unitId))) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-                permissions.require(who, Permission.REVENUE, unitId); // RN-ACE-32
-                scope = all.stream().filter(u -> u.id().equals(unitId)).toList();
-            } else {
-                Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-                scope = who.role() == Role.ADMINISTRATOR ? all.stream().filter(u -> reach.contains(u.id())).toList() : all;
-                if (scope.isEmpty() || permissions.effective(who).get(Permission.REVENUE) == Access.NONE) throw new AccessDeniedException("Permission denied");
-            }
+            Set<UUID> reach = who.units() == null ? Set.of() : who.units();
+            List<Unit> scope = who.role() == Role.ADMINISTRATOR ? all.stream().filter(u -> reach.contains(u.id())).toList() : all;
+            // RN-ACE-32: o efetivo já leva em conta a chave de faturamento do Administrador.
+            if (scope.isEmpty() || permissions.effective(who).get(Permission.REVENUE) == Access.NONE) throw new AccessDeniedException("Permission denied");
             YearMonth current = scope.stream().map(u -> YearMonth.from(clock.instant().atZone(ZoneId.of(u.timezone())))).max(Comparator.naturalOrder()).orElseThrow();
             YearMonth since = scope.stream().map(u -> YearMonth.from(u.createdAt().atZoneSameInstant(ZoneId.of(u.timezone())))).min(Comparator.naturalOrder()).orElseThrow();
             YearMonth wanted = month == null || month.isBlank() ? current : parse(month);
             if (wanted.isAfter(current)) throw PayableRules.rule("month", "não pode ser futuro");
-            if (wanted.isBefore(since)) throw PayableRules.rule("month", "anterior à criação da unidade");
+            if (wanted.isBefore(since)) throw PayableRules.rule("month", "anterior à criação da academia");
             List<UUID> ids = scope.stream().map(Unit::id).toList();
             YearMonth before = wanted.minusMonths(1);
-            return new Summary(wanted.toString(), current.toString(), since.toString(), unitId, totals(who.organizationId(), ids, wanted),
+            return new Summary(wanted.toString(), current.toString(), since.toString(), totals(who.organizationId(), ids, wanted),
                     before.isBefore(since) ? null : totals(who.organizationId(), ids, before));
         });
     }

@@ -14,7 +14,6 @@ const plan = (students: number): PlanRow => ({
   name: "Adulto livre",
   valueCents: 22000,
   weeklyFrequency: null,
-  validOtherUnits: true,
   studentsUsing: students,
   status: "ACTIVE",
 });
@@ -43,7 +42,7 @@ describe("DeactivatePlanDialog (RN-PLA-06)", () => {
     expect(d.getByText("Resumo")).toBeInTheDocument();
     expect(d.getByText("Nada muda nas cobranças já geradas.")).toBeInTheDocument();
     expect(d.getByText("Plano desativado não é editável: para mudar algo, reative antes.")).toBeInTheDocument();
-    expect(d.getByText("Você reativa quando quiser, se não houver outro plano ativo com a mesma modalidade, frequência e faixa etária na unidade.")).toBeInTheDocument();
+    expect(d.getByText("Você reativa quando quiser, se não houver outro plano ativo com a mesma modalidade, frequência e faixa etária na academia.")).toBeInTheDocument();
     await user.click(d.getByRole("button", { name: "Cancelar" }));
     expect(onClose).toHaveBeenCalled();
     expect(calls).toEqual([]);

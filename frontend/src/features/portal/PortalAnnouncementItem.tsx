@@ -9,7 +9,7 @@ const short = (date: string) => formatDate(date).slice(0, 5);
 export function PortalAnnouncementItem({ item, onOpen }: { item: AnnouncementItem; onOpen: (id: string) => void }) {
   const { t } = useTranslation();
   const date = short(item.sentAt);
-  const where = item.destination.kind === "CLASS" || item.destination.kind === "CLASSES" ? item.destination.names.join(", ") : item.unit;
+  const where = item.destination.kind === "CLASS" || item.destination.kind === "CLASSES" ? item.destination.names.join(", ") : null;
   // O aviso automático não tem autor nem turma: no celular, sem modalidade, vale a categoria.
   const author = item.origin === "AUTOMATIC" ? null : (item.author ?? t("format.system"));
   const support = [item.modality, where, author, item.summary].filter(Boolean).join(" · ");

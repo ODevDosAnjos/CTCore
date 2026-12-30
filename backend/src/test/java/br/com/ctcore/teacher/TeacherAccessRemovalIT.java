@@ -37,13 +37,6 @@ class TeacherAccessRemovalIT extends OrganizationBase {
         return new AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, true)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     /** Professor ativo, com conta, vínculo de Professor no estado dado e nas unidades dadas (todas também em teacher_unit). */
     private Prof teacher(Tenant t, String linkStatus, UUID... units) {
         UUID id = UUID.randomUUID(), account = UUID.randomUUID(), link = UUID.randomUUID();
@@ -93,11 +86,10 @@ class TeacherAccessRemovalIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA1, CA5, CA8: Coordenador remove em todas as unidades; cadastro, status e turma ficam; sessões de gestão saem e o vínculo de aluno segue; auditoria sem sessão")
+    @DisplayName("CA1, CA5, CA8: Coordenador remove o acesso; cadastro, status e turma ficam; sessões de gestão saem e o vínculo de aluno segue; auditoria sem sessão")
     void coordinatorRemovesAll() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "Zona Sul");
-        var p = teacher(t, "ACTIVE", t.unitId(), b);
+        var p = teacher(t, "ACTIVE", t.unitId());
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, 'STUDENT', 'ACTIVE')", p.account(), t.orgId());
         session(p.account(), p.link());
         var r = remove(p.id(), manager(t, Role.COORDINATOR));
@@ -107,7 +99,7 @@ class TeacherAccessRemovalIT extends OrganizationBase {
         assertThat(linkStatus(p.link())).isEqualTo("ENDED");
         assertThat(adminJdbc().queryForObject("select status from teacher where id = ?", String.class, p.id())).isEqualTo("ACTIVE");
         assertThat(adminJdbc().queryForObject("select account_id from teacher where id = ?", UUID.class, p.id())).isEqualTo(p.account());
-        assertThat(adminJdbc().queryForObject("select count(*) from teacher_unit where teacher_id = ?", Integer.class, p.id())).isEqualTo(2);
+        assertThat(adminJdbc().queryForObject("select count(*) from teacher_unit where teacher_id = ?", Integer.class, p.id())).isEqualTo(1);
         assertThat(sessions(p.account())).isZero();
         assertThat(adminJdbc().queryForObject("select status from account_link where account_id = ? and role = 'STUDENT'", String.class, p.account())).isEqualTo("ACTIVE");
         var log = adminJdbc().queryForList("select coalesce(after_data::text, '') from audit_log where organization_id = ? and action = 'teacher.access_removed'",
@@ -118,28 +110,19 @@ class TeacherAccessRemovalIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA2, CA3, CA4: Administrador tira só as unidades dele; sessões ficam; sem sobra o vínculo encerra; o outro Administrador ainda alcança")
-    void administratorPartial() throws Exception {
+    @DisplayName("CA2, CA3, CA4: sem unidade no vínculo o Administrador não alcança; o da unidade remove, o vínculo encerra e as sessões de gestão saem")
+    void administratorRemoves() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "B"), c = unit(t, "C");
-        var p = teacher(t, "ACTIVE", t.unitId(), b, c);
+        var p = teacher(t, "ACTIVE", t.unitId());
         session(p.account(), p.link());
-        var x = manager(t, Role.ADMINISTRATOR, t.unitId());
-        var y = manager(t, Role.ADMINISTRATOR, b);
-        var r = remove(p.id(), x);
-        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-        assertThat(body(r).get("access").asText()).isEqualTo("ACTIVE");
+        assertThat(remove(p.id(), manager(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
         assertThat(linkStatus(p.link())).isEqualTo("ACTIVE");
-        assertThat(linkUnits(p.link())).containsExactlyInAnyOrder(b, c);
         assertThat(sessions(p.account())).isEqualTo(1);
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + p.id()), y).getResponse().getStatus()).isEqualTo(200);
-        // Y tira a sua (B); sobra C
-        assertThat(remove(p.id(), y).getStatus()).isEqualTo(200);
-        assertThat(linkUnits(p.link())).containsExactly(c);
-        // CA3: vínculo só em uma unidade e Administrador dela encerra
-        var only = teacher(t, "ACTIVE", b);
-        assertThat(remove(only.id(), y).getStatus()).isEqualTo(200);
-        assertThat(linkStatus(only.link())).isEqualTo("ENDED");
+        var r = remove(p.id(), manager(t, Role.ADMINISTRATOR, t.unitId()));
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        assertThat(body(r).get("access").asText()).isEqualTo("ENDED");
+        assertThat(linkStatus(p.link())).isEqualTo("ENDED");
+        assertThat(sessions(p.account())).isZero();
     }
 
     @Test
@@ -177,47 +160,45 @@ class TeacherAccessRemovalIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: sem unidade em comum 404, outra organização 404, vínculo fora do alcance 409, perfis sem TEACHERS 403, anônimo 401; nada muda")
+    @DisplayName("CA7: sem unidade no vínculo 404, outra organização 404, vínculo sem unidade 409, perfis sem TEACHERS 403, anônimo 401; nada muda")
     void scopeAndPermissions() throws Exception {
         var a = tenant();
         var other = tenant();
-        UUID b = unit(a, "B"), far = unit(a, "Longe");
-        var p = teacher(a, "ACTIVE", a.unitId(), b);
-        assertThat(remove(p.id(), manager(a, Role.ADMINISTRATOR, far)).getStatus()).isEqualTo(404);
+        var p = teacher(a, "ACTIVE", a.unitId());
+        assertThat(remove(p.id(), manager(a, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
         assertThat(remove(p.id(), manager(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(remove(p.id(), manager(other, Role.ADMINISTRATOR, other.unitId())).getStatus()).isEqualTo(404);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(remove(p.id(), manager(a, role, a.unitId())).getStatus()).as(role.name()).isEqualTo(403);
             assertThat(preview(p.id(), manager(a, role, a.unitId())).getStatus()).as(role.name()).isEqualTo(403);
         }
         assertThat(remove(p.id(), null).getStatus()).isEqualTo(401);
-        // professor alcançado por teacher_unit, mas o vínculo só tem unidade fora do alcance do Administrador
-        var odd = teacher(a, "ACTIVE", b);
-        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", a.orgId(), odd.id(), far);
-        assertThat(remove(odd.id(), manager(a, Role.ADMINISTRATOR, far)).getStatus()).isEqualTo(409);
+        // professor alcançado por teacher_unit, mas o vínculo não tem unidade no alcance do Administrador
+        var odd = teacher(a, "ACTIVE");
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", a.orgId(), odd.id(), a.unitId());
+        assertThat(remove(odd.id(), manager(a, Role.ADMINISTRATOR, a.unitId())).getStatus()).isEqualTo(409);
         assertThat(linkStatus(p.link())).isEqualTo("ACTIVE");
-        assertThat(linkUnits(p.link())).containsExactlyInAnyOrder(a.unitId(), b);
+        assertThat(linkUnits(p.link())).containsExactly(a.unitId());
         assertThat(linkStatus(odd.link())).isEqualTo("ACTIVE");
         assertThat(audits(a)).isZero();
     }
 
     @Test
-    @DisplayName("CA9: o resumo do Administrador separa removidas e mantidas, o do Coordenador remove todas; nada muda")
+    @DisplayName("CA9: o resumo do Administrador e o do Coordenador mostram a unidade removida e o fim do acesso; sem unidade no vínculo 404; nada muda")
     void preview() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "B");
-        var p = teacher(t, "ACTIVE", t.unitId(), b);
-        var r = preview(p.id(), manager(t, Role.ADMINISTRATOR, t.unitId()));
-        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
-        assertThat(body(r).get("removed")).hasSize(1);
-        assertThat(body(r).get("removed").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
-        assertThat(body(r).get("kept").get(0).get("id").asText()).isEqualTo(b.toString());
-        assertThat(body(r).get("endsAccess").asBoolean()).isFalse();
-        var c = body(preview(p.id(), manager(t, Role.COORDINATOR)));
-        assertThat(c.get("removed")).hasSize(2);
-        assertThat(c.get("kept")).isEmpty();
-        assertThat(c.get("endsAccess").asBoolean()).isTrue();
+        var p = teacher(t, "ACTIVE", t.unitId());
+        for (var who : new AccountPrincipal[] {manager(t, Role.ADMINISTRATOR, t.unitId()), manager(t, Role.COORDINATOR)}) {
+            var r = preview(p.id(), who);
+            assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+            assertThat(body(r).get("removed")).hasSize(1);
+            assertThat(body(r).get("removed").get(0).get("id").asText()).isEqualTo(t.unitId().toString());
+            assertThat(body(r).get("kept")).isEmpty();
+            assertThat(body(r).get("endsAccess").asBoolean()).isTrue();
+        }
+        assertThat(preview(p.id(), manager(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
         assertThat(linkStatus(p.link())).isEqualTo("ACTIVE");
-        assertThat(linkUnits(p.link())).hasSize(2);
+        assertThat(linkUnits(p.link())).hasSize(1);
         assertThat(audits(t)).isZero();
     }
 

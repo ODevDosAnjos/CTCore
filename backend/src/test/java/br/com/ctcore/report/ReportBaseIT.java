@@ -46,28 +46,20 @@ class ReportBaseIT extends OrganizationBase {
         return new AccountPrincipal(id, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, units.length == 0 ? Set.of(t.unitId()) : Set.of(units));
     }
 
-    private UUID unit(Tenant t, String name, String timezone, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, timezone, active) values (?, ?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "r" + id.toString().substring(0, 12), timezone, active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     private static <T> T as(AccountPrincipal who, Supplier<T> work) {
         try (var ignored = OrganizationContext.open(who)) {
             return work.get();
         }
     }
 
-    private ReportScope.Resolved resolve(AccountPrincipal who, UUID unitId) {
-        return as(who, () -> scope.resolve(who, unitId));
+    private ReportScope.Resolved resolve(AccountPrincipal who) {
+        return as(who, () -> scope.resolve(who));
     }
 
-    private void record(AccountPrincipal who, UUID unitId) {
+    private void record(AccountPrincipal who) {
         var period = ReportPeriod.of("2026-09-01", "2026-09-30", LocalDate.of(2026, 10, 26));
         as(who, () -> {
-            exports.record(who, "financial", period, unitId, 7, "192.0.2.10");
+            exports.record(who, "financial", period, 7, "192.0.2.10");
             return null;
         });
     }
@@ -81,67 +73,62 @@ class ReportBaseIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: o Coordenador soma as ativas ou vê uma; o Administrador vê uma das suas")
+    @DisplayName("CA7: o Coordenador e o Administrador somam a unidade da academia; sem unidade no vínculo ou com a unidade inativa, 403")
     void units() {
         var t = tenant();
-        UUID second = unit(t, "Zeta", "America/Sao_Paulo", true);
-        UUID inactive = unit(t, "Antiga", "America/Sao_Paulo", false);
         var coordinator = staff(t, Role.COORDINATOR);
-        var all = resolve(coordinator, null);
-        assertThat(all.consolidated()).isTrue();
-        assertThat(all.units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId(), second);
-        var one = resolve(coordinator, second);
-        assertThat(one.consolidated()).isFalse();
-        assertThat(one.units()).extracting(ReportScope.Unit::id).containsExactly(second);
+        assertThat(resolve(coordinator).units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId());
 
-        var single = staff(t, Role.ADMINISTRATOR, second);
-        assertThat(resolve(single, null).units()).extracting(ReportScope.Unit::id).containsExactly(second);
-        assertThat(resolve(single, null).consolidated()).isFalse();
-        assertThat(resolve(single, second).units()).hasSize(1);
-        assertThat(catchThrowable(() -> resolve(single, t.unitId()))).isInstanceOf(AccessDeniedException.class);
-        assertThat(catchThrowable(() -> resolve(single, inactive))).isInstanceOf(AccessDeniedException.class);
-        var several = staff(t, Role.ADMINISTRATOR, t.unitId(), second);
-        assertThat(code(catchThrowable(() -> resolve(several, null)))).isEqualTo(ErrorCode.UNPROCESSABLE);
-        assertThat(resolve(several, t.unitId()).units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId());
+        var single = staff(t, Role.ADMINISTRATOR);
+        assertThat(resolve(single).units()).extracting(ReportScope.Unit::id).containsExactly(t.unitId());
+        var loose = new AccountPrincipal(single.accountId(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        assertThat(catchThrowable(() -> resolve(loose))).isInstanceOf(AccessDeniedException.class);
+
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(catchThrowable(() -> resolve(coordinator))).isInstanceOf(AccessDeniedException.class);
+        assertThat(catchThrowable(() -> resolve(single))).isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    @DisplayName("CA7: hoje é a maior data entre os fusos das unidades")
+    @DisplayName("CA7: hoje é a data no fuso da unidade ao alcance")
     void today() {
         var t = tenant();
-        UUID east = unit(t, "Zeta", "Europe/Lisbon", true);
-        var coordinator = staff(t, Role.COORDINATOR);
-        assertThat(resolve(coordinator, t.unitId()).today()).isEqualTo("2026-10-26");
-        assertThat(resolve(coordinator, east).today()).isEqualTo("2026-10-27");
-        assertThat(resolve(coordinator, null).today()).isEqualTo("2026-10-27");
+        var east = tenant();
+        adminJdbc().update("update unit set timezone = 'Europe/Lisbon' where id = ?", east.unitId());
+        assertThat(resolve(staff(t, Role.ADMINISTRATOR)).today()).isEqualTo("2026-10-26");
+        assertThat(resolve(staff(t, Role.COORDINATOR)).today()).isEqualTo("2026-10-26");
+        assertThat(resolve(staff(east, Role.ADMINISTRATOR)).today()).isEqualTo("2026-10-27");
+        assertThat(resolve(staff(east, Role.COORDINATOR)).today()).isEqualTo("2026-10-27");
     }
 
     @Test
-    @DisplayName("CA7 e CA10: outra organização é 404; Professor, Aluno e Responsável são 403 e nada é gravado")
+    @DisplayName("CA7 e CA10: nada de outra organização; Professor, Aluno e Responsável são 403 e nada é gravado")
     void isolation() {
         var x = tenant();
         var y = tenant();
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
-            var who = staff(x, role);
-            assertThat(code(catchThrowable(() -> resolve(who, y.unitId())))).as(role.toString()).isEqualTo(ErrorCode.NOT_FOUND);
-            assertThat(code(catchThrowable(() -> record(who, y.unitId())))).as(role.toString()).isEqualTo(ErrorCode.NOT_FOUND);
-            assertThat(resolve(who, null).units()).extracting(ReportScope.Unit::id).containsExactly(x.unitId());
+            assertThat(resolve(staff(x, role)).units()).extracting(ReportScope.Unit::id).containsExactly(x.unitId());
+            // Unidade alheia no vínculo não entra: não há nada a somar.
+            if (role == Role.ADMINISTRATOR) {
+                var forged = staff(x, role, y.unitId());
+                assertThat(catchThrowable(() -> resolve(forged))).isInstanceOf(AccessDeniedException.class);
+                assertThat(catchThrowable(() -> record(forged))).isInstanceOf(AccessDeniedException.class);
+            }
         }
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             var who = staff(x, role);
-            assertThat(catchThrowable(() -> resolve(who, x.unitId()))).as(role.toString()).isInstanceOf(AccessDeniedException.class);
-            assertThat(catchThrowable(() -> record(who, x.unitId()))).as(role.toString()).isInstanceOf(AccessDeniedException.class);
+            assertThat(catchThrowable(() -> resolve(who))).as(role.toString()).isInstanceOf(AccessDeniedException.class);
+            assertThat(catchThrowable(() -> record(who))).as(role.toString()).isInstanceOf(AccessDeniedException.class);
         }
         assertThat(exported()).isZero();
     }
 
     @Test
-    @DisplayName("CA10: a exportação grava conta, perfil, IP, relatório, período, unidade e linhas")
+    @DisplayName("CA10: a exportação grava conta, perfil, IP, relatório, período, linhas e, fora do Coordenador, a unidade")
     void records() {
         var t = tenant();
-        unit(t, "Zeta", "America/Sao_Paulo", true);
         var coordinator = staff(t, Role.COORDINATOR);
-        record(coordinator, null);
+        record(coordinator);
         var row = adminJdbc().queryForMap("select actor_id, actor_profile, host(ip::inet) as ip, unit_id, after_data ->> 'report' as report, "
                 + "after_data ->> 'from' as since, after_data ->> 'to' as until, after_data ->> 'rows' as total, after_data ->> 'unitId' as unit "
                 + "from audit_log where action = 'report.exported'");
@@ -150,7 +137,7 @@ class ReportBaseIT extends OrganizationBase {
                 .containsEntry("total", "7").containsEntry("unit", null);
 
         var admin = staff(t, Role.ADMINISTRATOR);
-        record(admin, null);
+        record(admin);
         assertThat(adminJdbc().queryForObject("select unit_id from audit_log where action = 'report.exported' and actor_id = ?", UUID.class, admin.accountId()))
                 .isEqualTo(t.unitId());
         assertThat(exported()).isEqualTo(2);

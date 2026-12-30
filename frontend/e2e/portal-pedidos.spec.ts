@@ -67,7 +67,7 @@ test.describe("pedido desligado na unidade a 360 px", () => {
     await page.getByLabel("E-mail").fill("varios@exemplo.com");
     await page.getByLabel("Senha").fill("segredo123");
     await page.getByRole("button", { name: "Entrar" }).click();
-    await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+    await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
     await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
     await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], headTeacherId: ANA, assistantIds: [] });
     await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
@@ -117,7 +117,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await page.getByLabel("E-mail").fill("varios@exemplo.com");
       await page.getByLabel("Senha").fill("segredo123");
       await page.getByRole("button", { name: "Entrar" }).click();
-      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+      await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
       await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
       await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], headTeacherId: ANA, assistantIds: [] });
       await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
@@ -151,7 +151,7 @@ test.describe("pedidos do portal a 360 px", () => {
       await expect(page.getByText(/→ Jiu-Jitsu · Ter 19h/)).toBeVisible();
 
       // Gestão: recusa o encerramento com mensagem e aprova a troca de turma.
-      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+      await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
       await open(page, "/operacao/pedidos");
       await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
       await expect(page.getByText("Troca de Turma").first()).toBeVisible();

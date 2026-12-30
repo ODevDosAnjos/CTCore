@@ -16,7 +16,6 @@ const row = (id: string, key: string, area: Area, grants: Grants = STAFF): Matri
 
 export const MATRIX: MatrixRow[] = [
   row("home", "HOME", "operation", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES"]),
-  row("consolidated", "ALL_UNITS_CONSOLIDATED", "operation", ["READ/ALL", "NONE", "NONE"]),
   row("studentsSimple", "STUDENT_VIEW", "students", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES"]),
   row("studentRecord", "STUDENT_RECORD", "students", ["FULL/ALL", "FULL/UNITS", "FULL/CLASSES#4"]),
   row("studentContacts", "STUDENT_CONTACTS", "students", ["FULL/ALL", "FULL/UNITS", "READ/CLASSES#2"]),
@@ -39,7 +38,6 @@ export const MATRIX: MatrixRow[] = [
   row("staffUsers", "STAFF_USERS", "people", COORD_ONLY),
   row("unitSettings", "UNIT_SETTINGS", "settings"),
   row("orgSettings", "ORGANIZATION_SETTINGS", "settings", ["FULL/ALL", "READ/ALL", "NONE"]),
-  row("units", "UNITS", "settings", COORD_ONLY),
   row("subscription", "SUBSCRIPTION", "settings", ["FULL/ALL", "NOTICE/ALL", "NONE"]),
   row("audit", "AUDIT", "settings"),
   row("reports", "REPORTS", "operation", ["FULL/ALL", "FULL/UNITS", "OWN/CLASSES"]),

@@ -272,7 +272,7 @@ export function ChargePanel({ id, onClose, onChanged, studentLink = true }: { id
                 ) : (
                   <span className="break-words text-sm font-medium">{charge.student.name}</span>
                 )}
-                <span className="break-words text-xs text-muted-foreground">{t("charges.panel.subtitle", { unit: charge.unit.name, payer })}</span>
+                <span className="break-words text-xs text-muted-foreground">{t("charges.panel.subtitle", { payer })}</span>
               </div>
             </div>
           )

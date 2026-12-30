@@ -29,26 +29,24 @@ const SWITCH = { CLASS_CHANGE: "classChange", NEW_MODALITY: "newModality", PLAN_
 
 // Uma janela para os quatro tipos de pedido (RF-MAT-04, canvas); o pedido nunca altera a matrícula (RN-MAT-16).
 // Com mais de uma modalidade ativa, "Modalidade" é seletor (R9); com encerramento aberto na modalidade, troca de turma e de plano viram só o aviso (RN-MAT-18).
-// Pedido desligado na unidade escolhida (RN-MAT-16a, issue 639): "Fale com a academia" com o contato dela, sem enviar; o encerramento não tem chave.
+// Pedido desligado na unidade (RN-MAT-16a, issue 639): "Fale com a academia" com o contato dela, sem enviar; o encerramento não tem chave.
 export function PortalRequestDialog({ studentId, kind, modalities, offers, units: unitSwitches, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
   const [rowId, setRowId] = useState(modalities.length === 1 ? modalities[0].modalityRowId : "");
   const [pick, setPick] = useState("");
-  const [unit, setUnit] = useState("");
   const [note, setNote] = useState("");
   const [why, setWhy] = useState(EMPTY_REASON);
   const noteId = useId();
   const [now] = useState(() => Date.now());
   const mod = modalities.find((m) => m.modalityRowId === rowId);
+  // Pedido de modalidade nova vai para a unidade da academia, a única.
+  const unit = offers[0]?.unitId ?? unitSwitches[0]?.unitId ?? "";
   const own = kind !== "NEW_MODALITY";
   const blocked = (kind === "CLASS_CHANGE" || kind === "PLAN_CHANGE") && !!mod?.closureRequestedAt;
   const where = own ? mod?.unitId : unit;
   const off = kind === "CLOSURE" ? undefined : unitSwitches.find((u) => u.unitId === where && !u[SWITCH[kind]]);
   const closed = blocked || !!off;
-  const chosen = (m: ModalityOption) => t(`${k}modalityLine`, { modality: m.modality, unit: m.unit });
-
-  const units = [...new Map(offers.map((o) => [o.unitId, { id: o.unitId, name: o.unit }])).values()];
   const ofUnit = offers.filter((o) => o.unitId === unit).map((o) => ({ id: o.modalityId, name: o.modality }));
 
   const work = () => {
@@ -58,9 +56,9 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
   };
 
   const modalityField = !own ? null : modalities.length === 1 ? (
-    <ReadOnlyField label={t(`${k}modality`)} value={chosen(modalities[0])} />
+    <ReadOnlyField label={t(`${k}modality`)} value={modalities[0].modality} />
   ) : (
-    <PickSelect label={t(`${k}modality`)} value={rowId} onChange={(v) => { setRowId(v); setPick(""); }} options={modalities.map((m) => ({ id: m.modalityRowId, name: chosen(m) }))} required />
+    <PickSelect label={t(`${k}modality`)} value={rowId} onChange={(v) => { setRowId(v); setPick(""); }} options={modalities.map((m) => ({ id: m.modalityRowId, name: m.modality }))} required />
   );
   // Observação opcional do aluno (não é motivo): mesmo campo com contador de antes, só sem o asterisco.
   const message = (error?: string) => (
@@ -98,7 +96,7 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
     ready = false;
     body = () => (
       <>
-        {own ? modalityField : <PickSelect label={t(`${k}NEW_MODALITY.unit`)} value={unit} onChange={(v) => { setUnit(v); setPick(""); }} options={units} required />}
+        {modalityField}
         <Banner tone="info">
           <p className="font-medium">{t(`${k}off.title`)}</p>
           <p>{t(`${k}off.text`, { unit: off.unit })}</p>
@@ -152,9 +150,8 @@ export function PortalRequestDialog({ studentId, kind, modalities, offers, units
     summary = ["choose", "confirm", "free"].map((x) => t(`${k}NEW_MODALITY.summary.${x}`));
     body = (e) => (
       <>
-        <PickSelect label={t(`${k}NEW_MODALITY.unit`)} value={unit} onChange={(v) => { setUnit(v); setPick(""); }} options={units} required error={e.targetUnitId} />
         <div className="flex flex-col gap-1">
-          <PickSelect label={t(`${k}NEW_MODALITY.field`)} value={pick} onChange={setPick} options={ofUnit} required error={e.targetModalityId} />
+          <PickSelect label={t(`${k}NEW_MODALITY.field`)} value={pick} onChange={setPick} options={ofUnit} required error={e.targetModalityId ?? e.targetUnitId} />
           <p className="text-xs text-muted-foreground">{t(`${k}NEW_MODALITY.help`)}</p>
         </div>
         {message(e.note)}

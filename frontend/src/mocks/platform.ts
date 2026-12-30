@@ -27,13 +27,13 @@ const org = (
   name: string,
   coordinatorName: string | null,
   city: string | null,
-  o: { units?: number; administrators?: number; discount?: { kind: "PERCENT" | "FIXED"; value: number } | null; invoiceCents?: number | null; status?: string | null; courtesyUntil?: string | null; mp?: [string, string | null]; lastAccessAt?: string | null; joinedAt?: string; reasons?: Reason[]; incomplete?: boolean } = {},
+  o: { noUnit?: boolean; administrators?: number; discount?: { kind: "PERCENT" | "FIXED"; value: number } | null; invoiceCents?: number | null; status?: string | null; courtesyUntil?: string | null; mp?: [string, string | null]; lastAccessAt?: string | null; joinedAt?: string; reasons?: Reason[]; incomplete?: boolean } = {},
 ) => ({
   id: `00000000-0000-0000-0000-0000000e${String(n).padStart(4, "0")}`,
   name,
   coordinatorName,
   city,
-  units: o.units ?? 1,
+  noUnit: o.noUnit ?? false,
   administrators: o.administrators ?? 0,
   discount: o.discount ?? null,
   invoiceCents: o.invoiceCents === undefined ? 15000 : o.invoiceCents,
@@ -46,13 +46,13 @@ const org = (
   incomplete: o.incomplete ?? false,
 });
 const organizations = [
-  org(1, "Team Rocha", "Marcos Rocha", "Rio de Janeiro", { units: 3, administrators: 2, discount: { kind: "PERCENT", value: 20 }, invoiceCents: 28000 }),
-  org(2, "Academia Dragão", "Paula Torres", "Niterói", { units: 2, administrators: 1, invoiceCents: 22000, status: "OVERDUE", reasons: ["OVERDUE"] }),
+  org(1, "Team Rocha", "Marcos Rocha", "Rio de Janeiro", { administrators: 2, discount: { kind: "PERCENT", value: 20 }, invoiceCents: 28000 }),
+  org(2, "Academia Dragão", "Paula Torres", "Niterói", { administrators: 1, invoiceCents: 22000, status: "OVERDUE", reasons: ["OVERDUE"] }),
   org(3, "Ação Marcial Sul", "Renato Silveira", "Curitiba", { administrators: 1, invoiceCents: 15000, status: "COURTESY", courtesyUntil: "2027-01-10" }),
   org(4, "Dojo Aurora", "Helena Brandão", "São Paulo", { administrators: 1, mp: ["DISCONNECTED", "2026-12-01T12:00:00Z"], reasons: ["MERCADO_PAGO"] }),
   org(5, "Fight Club Norte", "Caio Mendes", "Manaus", { administrators: 2, lastAccessAt: "2026-11-20T12:00:00Z", reasons: ["NO_ACCESS", "STUDENTS_DROP"] }),
-  org(6, "Judô Tradição", "Iara Campos", "Porto Alegre", { units: 2, administrators: 1, invoiceCents: 25000, status: "READ_ONLY", reasons: ["OVERDUE"] }),
-  org(7, "Nova Academia", null, null, { units: 0, invoiceCents: null, status: null, mp: ["NOT_CONNECTED", null], lastAccessAt: null, joinedAt: "2026-12-14T12:00:00Z", incomplete: true }),
+  org(6, "Judô Tradição", "Iara Campos", "Porto Alegre", { administrators: 1, invoiceCents: 25000, status: "READ_ONLY", reasons: ["OVERDUE"] }),
+  org(7, "Nova Academia", null, null, { noUnit: true, invoiceCents: null, status: null, mp: ["NOT_CONNECTED", null], lastAccessAt: null, joinedAt: "2026-12-14T12:00:00Z", incomplete: true }),
   org(8, "Studio Zen", "Lúcia Prado", "Belo Horizonte", { administrators: 1, mp: ["NOT_CONNECTED", null], incomplete: true }),
 ];
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -85,7 +85,7 @@ export function platformOrganizationList(params: URLSearchParams): { status: num
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     return (x < y ? -1 : x > y ? 1 : 0) * (dir === "desc" ? -1 : 1);
   });
-  const items = rows.slice((page - 1) * size, page * size).map((o) => ({ ...o, incomplete: undefined }));
+  const items = rows.slice((page - 1) * size, page * size).map((o) => ({ ...o, noUnit: undefined, incomplete: undefined }));
   return {
     status: 200,
     body: {
@@ -112,11 +112,12 @@ export const platformAdminId = (id: string) => `a${id.slice(-4)}`;
 
 export function platformOrganizationDetail(id: string): { status: number; body: Record<string, unknown> } {
   const found = organizations.find((o) => o.id === id);
-  if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Organização não encontrada." } };
+  if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Academia não encontrada." } };
   const p = platformPatchOf(id);
-  const organization = { ...found, incomplete: undefined };
+  const organization = { ...found, noUnit: undefined, incomplete: undefined };
   const n = organizations.indexOf(found) + 1;
-  const names = Array.from({ length: found.units }, (_, i) => `Unidade ${["Centro", "Norte", "Sul"][i] ?? i + 1}`);
+  // Issue 1268: uma unidade, com o nome da academia; o cadastro incompleto ainda não a tem.
+  const names = found.noUnit ? [] : [found.name];
   const admins = Array.from({ length: found.administrators }, (_, i) => `Administrador${i ? ` ${i + 1}` : ""} de ${found.name.split(" ")[0]}`);
   const sub = found.subscriptionStatus;
   // A fatura mostra o valor antes do desconto (total mais desconto), também nas emitidas antes do preço único (issue 1266).
@@ -132,17 +133,11 @@ export function platformOrganizationDetail(id: string): { status: number; body: 
     body: {
       organization,
       document: n === 1 ? { kind: "CNPJ", masked: "12.345.678/0001-99" } : n === 2 ? { kind: "CPF", masked: "***.***.***-12" } : null,
-      units: names.map((name, i) => ({
-        name,
-        city: found.city,
-        active: true,
-        paymentAccount: i === 0 ? found.paymentAccount : { state: "CONNECTED", since: null },
-        administrators: i < admins.length ? admins : [],
-      })),
+      units: names.map((name) => ({ name, city: found.city, active: true, paymentAccount: found.paymentAccount, administrators: admins })),
       people: [
         ...(found.coordinatorName ? [{ accountId: "c" + id.slice(-4), name: found.coordinatorName, role: "COORDINATOR", status: n === 8 ? "PENDING" : "ACTIVE", lastAccessAt: found.lastAccessAt, units: [] }] : []),
         ...admins.map((name, i) => ({ accountId: platformAdminId(id) + (i ? `-${i + 1}` : ""), name, role: "ADMINISTRATOR", status: "ACTIVE", lastAccessAt: found.lastAccessAt, units: names })),
-        ...(n === 1 ? [{ accountId: "p" + id.slice(-4), name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: [names[1]] }] : []),
+        ...(n === 1 ? [{ accountId: "p" + id.slice(-4), name: people[6], role: "ADMINISTRATOR", status: "PENDING", lastAccessAt: null, units: names }] : []),
       ],
       subscription: sub === null ? null : { status: p.canceled ? "CANCELED" : p.suspended ? "SUSPENDED" : sub, suspendedAt: p.suspended ? "2026-12-17T12:00:00Z" : null, cycleStart: "2026-12-01", cycleEnd: "2027-01-01", courtesyUntil: found.courtesyUntil, cancelRequestedAt: n === 5 ? "2026-12-12T12:00:00Z" : null, invoiceCents: found.invoiceCents },
       activeDiscount: (p.discount === undefined ? found.discount : p.discount) ? { id: "d" + id.slice(-4), ...(p.discount ?? found.discount!), cyclesUsed: 1, cyclesTotal: p.discount ? p.discount.cyclesTotal : n === 1 ? 3 : null, source: n === 1 && !p.discount ? "COUPON" : "PANEL" } : null,

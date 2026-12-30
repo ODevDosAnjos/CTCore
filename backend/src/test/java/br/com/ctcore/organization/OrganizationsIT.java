@@ -120,19 +120,18 @@ class OrganizationsIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RN-ORG-10: organization settings are shared; due dates and payments belong to each unit")
+    @DisplayName("RN-ORG-10: organization settings belong to the organization; due dates and payments belong to its unit")
     void settingsOwnershipAndConstraints() {
         var org = input();
         organizations.initialize(org, Organizations.Defaults.standard());
-        UUID unit2 = UUID.randomUUID();
-        jdbc.update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Second', ?)", unit2, org.id(), unit2.toString());
-        jdbc.update("insert into unit_settings (organization_id, unit_id, due_day, pix_key) values (?, ?, 28, 'synthetic-key')", org.id(), unit2);
-        assertThat(unitSettings(org.id(), unit2).orElseThrow()).containsEntry("pix_key", "synthetic-key");
-        assertThat(unitSettings(org.id(), org.unitId()).orElseThrow()).containsEntry("pix_key", null);
-        assertThat(jdbc.queryForObject("select count(*) from unit u join organization_settings s on s.organization_id = u.organization_id where u.organization_id = ?", Integer.class, org.id())).isEqualTo(2);
         var other = input();
         organizations.initialize(other, Organizations.Defaults.standard());
-        assertThatThrownBy(() -> jdbc.update("update unit_settings set organization_id = ? where unit_id = ?", other.id(), unit2))
+        jdbc.update("update unit_settings set due_day = 28, pix_key = 'synthetic-key' where unit_id = ?", other.unitId());
+        assertThat(unitSettings(other.id(), other.unitId()).orElseThrow()).containsEntry("pix_key", "synthetic-key");
+        assertThat(unitSettings(org.id(), org.unitId()).orElseThrow()).containsEntry("pix_key", null);
+        assertThat(unitSettings(org.id(), other.unitId())).isEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from unit u join organization_settings s on s.organization_id = u.organization_id where u.organization_id = ?", Integer.class, org.id())).isEqualTo(1);
+        assertThatThrownBy(() -> jdbc.update("update unit_settings set organization_id = ? where unit_id = ?", other.id(), org.unitId()))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         for (String assignment : new String[]{"deactivation_days = 14", "deactivation_days = 91",
                 "child_min_age = -1", "child_max_age = 2", "youth_min_age = 10", "youth_max_age = 1", "adult_min_age = 15",

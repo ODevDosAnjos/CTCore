@@ -46,7 +46,7 @@ function setup(path = "/", over: { role?: string; shell?: (info: { request: Requ
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("link", { name: /^Unidade Centro$/i });
+const ready = () => screen.findByRole("link", { name: /^Academia Alfa$/i });
 // #754 CA3: nenhuma cor de organização chega à página; aba, contadores e marca usam o token brand.
 const expectNoOrgColor = (container: HTMLElement) => {
   expect(container.innerHTML).not.toMatch(/--org/i);
@@ -59,7 +59,7 @@ const current = () => tabs().filter((a) => a.getAttribute("aria-current") === "p
 const account = () => screen.getByRole("button", { name: /Menu da conta/i });
 
 describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
-  it("CA1 (issue 954): mostra a unidade (foto ou iniciais), nunca a organização, e o papel (Aluno e Responsável); sem logo não há imagem", async () => {
+  it("CA1 (issue 954), RF-ORG-05: mostra a academia (nome e imagem ou iniciais), sem seletor, e o papel (Aluno e Responsável)", async () => {
     const { container, unmount } = setup("/", { data: shell({ units: [{ id: "u1", name: "Unidade Centro", coverUrl: "data:image/png;base64,AAAA" }] }) });
     await ready();
     expect(container.querySelector("header img")).toHaveAttribute("src", "data:image/png;base64,AAAA");
@@ -72,20 +72,6 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     expectNoOrgColor(guardian.container);
     expect(account()).toHaveTextContent("ASAna SilvaResponsável");
     expect(guardian.container.querySelector("header img")).toBeNull();
-  });
-
-  it("issue 954 D8: a unidade escolhida na barra é guardada por vínculo e volta depois de recarregar", async () => {
-    const user = userEvent.setup();
-    const two = shell({ units: [{ id: "u1", name: "Unidade Centro", coverUrl: null }, { id: "u2", name: "Unidade Norte", coverUrl: null }] });
-    const first = setup("/", { data: two });
-    await user.click(await screen.findByRole("button", { name: /^Unidade ativa: Unidade Centro$/i }));
-    await user.click(screen.getByRole("button", { name: "Unidade Norte" }));
-    first.unmount(); queryClient.clear();
-    const asked: (string | null)[] = [];
-    setup("/", { shell: ({ request }) => { asked.push(new URL(request.url).searchParams.get("unitId")); return HttpResponse.json(two); } });
-    expect(await screen.findByRole("button", { name: /^Unidade ativa: Unidade Norte$/i })).toBeInTheDocument();
-    expect(asked[0]).toBe("u2");
-    localStorage.removeItem("ctcore.portalUnit.l1");
   });
 
   it("CA2: as quatro abas na ordem, como links, com a atual marcada", async () => {
@@ -135,7 +121,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     setup("/", { data: shell({ reduced: true, unreadAnnouncements: 0 }) });
     await screen.findByRole("heading", { name: /^Olá/, level: 1 });
     expect(within(screen.getByRole("navigation", { name: /^Portal, abas$/i })).getAllByRole("link").map((a) => a.textContent)).toEqual(["Financeiro"]);
-    expect(screen.getByRole("link", { name: /^Unidade Centro$/i })).toHaveAttribute("href", "/portal/financeiro");
+    expect(screen.getByRole("link", { name: /^Academia Alfa$/i })).toHaveAttribute("href", "/portal/financeiro");
   });
 
   it("CA11: \"Ir para o conteúdo\" leva o foco ao main", async () => {
@@ -212,7 +198,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     const bar = container.querySelector("header")!;
     await userEvent.setup().click(screen.getAllByRole("link", { name: /^Financeiro$/i })[0]);
     expect(await within(screen.getByRole("main")).findByRole("status")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Unidade Centro$/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Academia Alfa$/i })).toBeInTheDocument();
     expect(bar.isConnected).toBe(true);
     release();
     await screen.findByRole("alert");
@@ -258,7 +244,7 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
       await user.tab();
       seen.push(document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? "");
     }
-    expect(seen.slice(0, 6)).toEqual(["Ir para o Conteúdo", "Unidade Centro", "Início", "Agenda", "Financeiro", "Avisos 22 não lidos"]);
+    expect(seen.slice(0, 6)).toEqual(["Ir para o Conteúdo", "Academia Alfa", "Início", "Agenda", "Financeiro", "Avisos 22 não lidos"]);
     expect(seen[6]).toMatch(/^Menu da conta/i);
   });
 
@@ -339,7 +325,6 @@ describe("PortalShell: Professor na moldura do portal (#789)", () => {
     expect(account()).toHaveTextContent("Professor");
     expect(screen.queryByRole("navigation", { name: /^Menu Principal$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Notificações/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Unidade ativa/i })).toBeNull();
   });
 
   it("CA2: o Professor não tem a aba de envio, no alto nem embaixo, nem com a permissão antiga ligada", async () => {

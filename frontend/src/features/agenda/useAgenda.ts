@@ -51,7 +51,6 @@ export interface AgendaData {
 export interface AgendaQuery {
   from: string;
   to: string;
-  unitId: string;
   teacherId: string;
   modalityId: string;
 }
@@ -59,7 +58,7 @@ export interface AgendaQuery {
 // GET /agenda. O servidor decide o alcance: 403 vira "sem permissão". Os dados anteriores ficam para os filtros não sumirem enquanto carrega.
 export function useAgenda(q: AgendaQuery) {
   const params = new URLSearchParams({ from: q.from, to: q.to });
-  for (const k of ["unitId", "teacherId", "modalityId"] as const) if (q[k]) params.set(k, q[k]);
+  for (const k of ["teacherId", "modalityId"] as const) if (q[k]) params.set(k, q[k]);
   const r = useApiQuery<AgendaData>(`/agenda?${params}`, true);
   return {
     status: r.status === "ready" ? ("ready" as const) : r.status === "forbidden" ? ("forbidden" as const) : r.status === "loading" ? ("loading" as const) : ("error" as const),

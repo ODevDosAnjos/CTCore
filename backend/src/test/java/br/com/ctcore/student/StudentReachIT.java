@@ -18,19 +18,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
- * RN-ALU-07 (R14, R15, CA21, CA22): o alcance do Administrador sobre o aluno é ter modalidade numa unidade dele (ativa ou encerrada); sem
- * nenhuma modalidade vale a unidade de cadastro; o Coordenador alcança todos. Lista, filtro de unidade, ficha, matrícula e aniversariantes.
+ * RN-ALU-07 (R14, R15, CA21, CA22): o alcance do Administrador sobre o aluno é ter modalidade na academia dele (ativa ou encerrada); sem
+ * nenhuma modalidade vale a academia de cadastro; vínculo sem academia não vê nenhum; o Coordenador alcança todos da academia. Lista, ficha e matrícula.
  */
 class StudentReachIT extends OrganizationBase {
     @Autowired ObjectMapper json;
-
-    private UUID unit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
 
     private UUID student(Tenant t, UUID registered, String name, String cpf) {
         UUID id = UUID.randomUUID();
@@ -80,58 +72,61 @@ class StudentReachIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA21 (RN-ALU-07): lista, filtro de unidade e ficha seguem a modalidade na unidade; sem modalidade vale a unidade de cadastro; Coordenador vê todos")
+    @DisplayName("CA21 (RN-ALU-07): lista e ficha seguem a academia da modalidade ou, sem modalidade, a de cadastro; sem academia no vínculo, nada; Coordenador vê todos da sua")
     void reach() throws Exception {
         Tenant t = tenant(), other = tenant();
-        UUID a = t.unitId(), b = unit(t);
-        UUID onlyB = student(t, a, "Só na B", "52998224725"), both = student(t, a, "Nas duas", "11144477735"), none = student(t, a, "Sem modalidade A", "39053344705"),
-                noneB = student(t, b, "Sem modalidade B", "16899535009"), formerB = student(t, a, "Ex na B", "11222333000");
-        enroll(t, onlyB, b, "ACTIVE", 0);
-        enroll(t, both, a, "ACTIVE", 0);
-        enroll(t, both, b, "ENDED", 0);
-        enroll(t, formerB, b, "ENDED", 0);
-        student(other, other.unitId(), "De outra organização", "98765432100");
-        AccountPrincipal adminA = admin(t, a), adminB = admin(t, b), adminAB = admin(t, a, b), coordinator = who(t, Role.COORDINATOR);
+        UUID a = t.unitId(), b = other.unitId();
+        UUID active = student(t, a, "Com modalidade", "52998224725"), former = student(t, a, "Ex-aluno", "11222333000"),
+                none = student(t, a, "Sem modalidade", "39053344705");
+        UUID theirs = student(other, b, "Na outra", "11144477735"), theirsNone = student(other, b, "Na outra sem modalidade", "16899535009");
+        enroll(t, active, a, "ACTIVE", 0);
+        enroll(t, former, a, "ENDED", 0);
+        enroll(other, theirs, b, "ACTIVE", 0);
+        AccountPrincipal adminA = admin(t, a), adminB = admin(other, b), noUnit = admin(t), coordinator = who(t, Role.COORDINATOR);
 
-        assertThat(names("", adminA)).containsExactly("Nas duas", "Sem modalidade A");
-        assertThat(names("", adminB)).containsExactly("Ex na B", "Nas duas", "Sem modalidade B", "Só na B");
-        assertThat(names("", adminAB)).hasSize(5);
-        assertThat(names("", coordinator)).hasSize(5).doesNotContain("De outra organização");
-        // Filtro de unidade: só quem tem modalidade nela (ou, sem nenhuma, a unidade de cadastro).
-        assertThat(names("?unitId=" + b, coordinator)).containsExactly("Ex na B", "Nas duas", "Sem modalidade B", "Só na B");
-        assertThat(names("?unitId=" + a, coordinator)).containsExactly("Nas duas", "Sem modalidade A");
-        assertThat(names("?unitId=" + b, adminA)).isEmpty();
+        assertThat(names("", adminA)).containsExactly("Com modalidade", "Ex-aluno", "Sem modalidade");
+        assertThat(names("", adminB)).containsExactly("Na outra", "Na outra sem modalidade");
+        assertThat(names("", coordinator)).containsExactly("Com modalidade", "Ex-aluno", "Sem modalidade");
+        // Unidade alheia na URL não amplia o alcance.
+        assertThat(names("?unitId=" + b, adminA)).containsExactly("Com modalidade", "Ex-aluno", "Sem modalidade");
+        assertThat(names("", noUnit)).isEmpty();
 
         // Ficha: fora do alcance, o mesmo 404 de quem não existe.
-        assertThat(get("/" + onlyB, adminA).getStatus()).isEqualTo(404);
-        assertThat(get("/" + onlyB + "/record", adminA).getStatus()).isEqualTo(404);
-        assertThat(get("/" + onlyB + "/enrollment", adminA).getStatus()).isEqualTo(404);
-        assertThat(get("/" + onlyB, adminB).getStatus()).isEqualTo(200);
-        assertThat(get("/" + formerB, adminB).getStatus()).isEqualTo(200);
+        for (UUID out : new UUID[] {theirs, theirsNone}) assertThat(get("/" + out, adminA).getStatus()).isEqualTo(404);
+        for (UUID out : new UUID[] {active, former, none}) {
+            assertThat(get("/" + out, noUnit).getStatus()).isEqualTo(404);
+            assertThat(get("/" + out, adminB).getStatus()).isEqualTo(404);
+        }
+        assertThat(get("/" + theirs + "/record", adminA).getStatus()).isEqualTo(404);
+        assertThat(get("/" + theirs + "/enrollment", adminA).getStatus()).isEqualTo(404);
+        assertThat(get("/" + active + "/record", noUnit).getStatus()).isEqualTo(404);
+        assertThat(get("/" + active + "/enrollment", noUnit).getStatus()).isEqualTo(404);
+        assertThat(get("/" + theirs, adminB).getStatus()).isEqualTo(200);
+        assertThat(get("/" + former, adminA).getStatus()).isEqualTo(200);
         assertThat(get("/" + none, adminA).getStatus()).isEqualTo(200);
-        assertThat(get("/" + none, adminB).getStatus()).isEqualTo(404);
-        assertThat(get("/" + noneB, adminA).getStatus()).isEqualTo(404);
-        assertThat(get("/" + onlyB, coordinator).getStatus()).isEqualTo(200);
-        assertThat(get("/" + onlyB, who(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(get("/" + active, coordinator).getStatus()).isEqualTo(200);
+        assertThat(get("/" + theirs, coordinator).getStatus()).isEqualTo(404);
+        assertThat(get("/" + active, who(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
     }
 
     @Test
-    @DisplayName("CA22 (RN-ALU-07): aluno com modalidade na A e na B: o Administrador da A vê as duas, só a da A é editável, a troca na B é 403 e os dados pessoais ele edita")
+    @DisplayName("CA22 (RN-ALU-07): aluno com duas modalidades: o Administrador da academia vê e edita as duas e os dados pessoais; sem academia no vínculo, 404")
     void viewsBothEditsOwn() throws Exception {
         Tenant t = tenant();
-        UUID a = t.unitId(), b = unit(t);
+        UUID a = t.unitId();
         UUID s = student(t, a, "Nas duas", "52998224725");
         UUID rowA = enroll(t, s, a, "ACTIVE", 0);
-        // Outro tipo de modalidade na B, ativa (D3: um tipo ativo por aluno).
-        UUID rowB = enroll(t, s, b, "ACTIVE", 1);
-        AccountPrincipal adminA = admin(t, a);
+        // Outro tipo de modalidade, ativa (D3: um tipo ativo por aluno).
+        UUID rowB = enroll(t, s, a, "ACTIVE", 1);
+        AccountPrincipal adminA = admin(t, a), noUnit = admin(t);
 
         JsonNode enrollment = json.readTree(get("/" + s + "/enrollment", adminA).getContentAsString());
         assertThat(enrollment.get("modalities")).hasSize(2);
-        for (JsonNode m : enrollment.get("modalities")) assertThat(m.get("canEdit").asBoolean()).isEqualTo(m.get("unit").get("id").asText().equals(a.toString()));
+        for (JsonNode m : enrollment.get("modalities")) assertThat(m.get("canEdit").asBoolean()).isTrue();
+        assertThat(get("/" + s + "/enrollment", noUnit).getStatus()).isEqualTo(404);
         var denied = call(MockMvcRequestBuilders.put("/api/v1/students/" + s + "/modalities/" + rowB + "/plan").contentType("application/json")
-                .content("{\"planId\":\"" + adminJdbc().queryForObject("select plan_id from enrollment_modality where id = ?", UUID.class, rowB) + "\"}"), adminA).getResponse();
-        assertThat(denied.getStatus()).isEqualTo(403);
+                .content("{\"planId\":\"" + adminJdbc().queryForObject("select plan_id from enrollment_modality where id = ?", UUID.class, rowB) + "\"}"), noUnit).getResponse();
+        assertThat(denied.getStatus()).isEqualTo(404);
         assertThat(rowA).isNotEqualTo(rowB);
 
         var edit = call(MockMvcRequestBuilders.put("/api/v1/students/" + s).contentType("application/json").content(

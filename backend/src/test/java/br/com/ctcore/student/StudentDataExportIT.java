@@ -103,7 +103,7 @@ class StudentDataExportIT extends StudentDataExportBase {
     }
 
     @Test
-    @DisplayName("CA5: o Coordenador baixa o aluno pela ficha, igual ao do portal; o Administrador só o da sua unidade")
+    @DisplayName("CA5: o Coordenador baixa o aluno pela ficha, igual ao do portal; o Administrador da academia também, o sem academia no vínculo não")
     void ficha() throws Exception {
         Tenant a = tenant();
         UUID acc = account("aluno@pad.example");
@@ -116,27 +116,25 @@ class StudentDataExportIT extends StudentDataExportBase {
         assertThat(students(r)).hasSize(1);
         assertThat(students(r)).isEqualTo(students(download(PORTAL, portal(a, acc, Role.STUDENT))));
         assertThat(ficha(student, staff(a, Role.ADMINISTRATOR, a.unitId())).getStatus()).isEqualTo(200);
-        assertThat(ficha(student, staff(a, Role.ADMINISTRATOR, secondUnit(a))).getStatus()).isEqualTo(404);
+        assertThat(ficha(student, staff(a, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
     }
 
     @Test
-    @DisplayName("CA5: aluno em duas unidades: o Administrador de uma recebe só as cobranças e os pagamentos dela; o Coordenador e o portal, as duas")
-    void fichaTwoUnits() throws Exception {
+    @DisplayName("CA5: todas as cobranças e os pagamentos do aluno saem para o Administrador da academia, o Coordenador e o portal; sem academia no vínculo, 404")
+    void fichaAllCharges() throws Exception {
         Tenant a = tenant();
         UUID acc = account("aluno@pad.example");
-        UUID student = full(a, "Aluno Sintético", acc), unitB = secondUnit(a);
-        UUID chargeB = charge(a, student, "PAID", 9900);
-        adminJdbc().update("update charge set unit_id = ? where id = ?", unitB, chargeB);
+        UUID student = full(a, "Aluno Sintético", acc);
+        UUID extra = charge(a, student, "PAID", 9900);
         adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
-                + "values (?, ?, ?, ?, ?, 9900, 'PIX_MP', 'PORTAL', now())", UUID.randomUUID(), a.orgId(), chargeB, student, unitB);
+                + "values (?, ?, ?, ?, ?, 9900, 'PIX_MP', 'PORTAL', now())", UUID.randomUUID(), a.orgId(), extra, student, a.unitId());
 
-        JsonNode admin = students(ficha(student, staff(a, Role.ADMINISTRATOR, a.unitId()))).get(0);
-        assertThat(admin.path("charges").findValuesAsText("amountCents")).containsExactly("15000", "15000");
-        assertThat(admin.path("payments").findValuesAsText("amountCents")).containsExactly("15000");
-        for (JsonNode whole : List.of(students(ficha(student, staff(a, Role.COORDINATOR, a.unitId()))).get(0), students(download(PORTAL, portal(a, acc, Role.STUDENT))).get(0))) {
+        for (JsonNode whole : List.of(students(ficha(student, staff(a, Role.ADMINISTRATOR, a.unitId()))).get(0),
+                students(ficha(student, staff(a, Role.COORDINATOR, a.unitId()))).get(0), students(download(PORTAL, portal(a, acc, Role.STUDENT))).get(0))) {
             assertThat(whole.path("charges").findValuesAsText("amountCents")).containsExactlyInAnyOrder("15000", "15000", "9900");
             assertThat(whole.path("payments").findValuesAsText("amountCents")).containsExactlyInAnyOrder("15000", "9900");
         }
+        assertThat(ficha(student, staff(a, Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
     }
 
     @Test

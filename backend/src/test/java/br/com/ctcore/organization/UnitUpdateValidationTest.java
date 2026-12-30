@@ -32,15 +32,15 @@ class UnitUpdateValidationTest {
     }
 
     private static UnitUpdate valid(UnaryOperator<Settings> change) {
-        return new UnitUpdate("Unidade", null, null, null, null, null, null, null, null, null, change.apply(settings()), null, null, null);
+        return new UnitUpdate(null, null, null, null, null, null, null, null, null, change.apply(settings()), null, null);
     }
 
-    private static UnitUpdate data(String name, String cep, Double lat, Double lon, String phone, String email, String cnpj) {
-        return new UnitUpdate(name, cep, null, null, lat, lon, phone, email, cnpj, null, settings(), null, null, null);
+    private static UnitUpdate data(String cep, Double lat, Double lon, String phone, String email, String cnpj) {
+        return new UnitUpdate(cep, null, null, lat, lon, phone, email, cnpj, null, settings(), null, null);
     }
 
     private static UnitUpdate legal(String legalName) {
-        return new UnitUpdate("A", null, null, null, null, null, null, null, null, legalName, settings(), null, null, null);
+        return new UnitUpdate(null, null, null, null, null, null, null, null, legalName, settings(), null, null);
     }
 
     @Test
@@ -54,26 +54,24 @@ class UnitUpdateValidationTest {
         refuses(legal("x".repeat(161)), "legalName");
     }
 
-    private static UnitUpdate publicData(String about, String instagram, List<OpeningHours.Period> hours) {
-        return new UnitUpdate("A", null, null, null, null, null, null, null, null, null, settings(), about, instagram, hours);
+    private static UnitUpdate publicData(String about, List<OpeningHours.Period> hours) {
+        return new UnitUpdate(null, null, null, null, null, null, null, null, null, settings(), about, hours);
     }
 
     @Test
-    @DisplayName("#627 CA4: apresentação aparada até 300 e Instagram com URL válida passam; 301 aponta about e URL inválida aponta instagram")
-    void aboutAndInstagram() {
-        var ok = publicData("  " + "x".repeat(300) + " ", " https://instagram.com/unidade ", null).validated();
+    @DisplayName("#627 CA4: apresentação aparada até 300 passa; 301 aponta about")
+    void about() {
+        var ok = publicData("  " + "x".repeat(300) + " ", null).validated();
         assertThat(ok.about()).hasSize(300);
-        assertThat(ok.instagram()).isEqualTo("https://instagram.com/unidade");
         assertThat(ok.openingHours()).isEmpty();
-        assertThat(publicData("   ", "", null).validated().about()).isNull();
-        refuses(publicData("x".repeat(301), null, null), "about");
-        refuses(publicData(null, "instagram.com/unidade", null), "instagram");
+        assertThat(publicData("   ", null).validated().about()).isNull();
+        refuses(publicData("x".repeat(301), null), "about");
     }
 
     @Test
     @DisplayName("#627 CA6: horário inválido no PUT aponta openingHours[i]")
     void openingHoursRefused() {
-        refuses(publicData(null, null, List.of(new OpeningHours.Period(1, "08:00", "12:00"), new OpeningHours.Period(1, "11:00", "14:00"))),
+        refuses(publicData(null, List.of(new OpeningHours.Period(1, "08:00", "12:00"), new OpeningHours.Period(1, "11:00", "14:00"))),
                 "openingHours[1]");
     }
 
@@ -88,19 +86,17 @@ class UnitUpdateValidationTest {
     }
 
     @Test
-    @DisplayName("CA6: nome, e-mail, CEP, telefone, CNPJ e coordenadas inválidos apontam o campo; CNPJ com máscara guarda só dígitos")
+    @DisplayName("CA6: e-mail, CEP, telefone, CNPJ e coordenadas inválidos apontam o campo; CNPJ com máscara guarda só dígitos")
     void data() {
-        refuses(data(" ", null, null, null, null, null, null), "name");
-        refuses(data("x".repeat(121), null, null, null, null, null, null), "name");
-        refuses(data("A", null, null, null, null, "ruim", null), "email");
-        refuses(data("A", "12", null, null, null, null, null), "postalCode");
-        refuses(data("A", null, null, null, "123", null, null), "phone");
-        refuses(data("A", null, null, null, null, null, "11.222.333/0001-82"), "cnpj");
-        refuses(data("A", null, null, null, null, null, "529.982.247-25"), "cnpj");
-        refuses(data("A", null, 1.0, null, null, null, null), "longitude");
-        refuses(data("A", null, 91.0, 0.0, null, null, null), "latitude");
-        assertThat(data("A", null, null, null, null, null, "11.222.333/0001-81").validated().cnpj()).isEqualTo("11222333000181");
-        refuses(new UnitUpdate("A", null, null, null, null, null, null, null, null, null, null, null, null, null), "settings");
+        refuses(data(null, null, null, null, "ruim", null), "email");
+        refuses(data("12", null, null, null, null, null), "postalCode");
+        refuses(data(null, null, null, "123", null, null), "phone");
+        refuses(data(null, null, null, null, null, "11.222.333/0001-82"), "cnpj");
+        refuses(data(null, null, null, null, null, "529.982.247-25"), "cnpj");
+        refuses(data(null, 1.0, null, null, null, null), "longitude");
+        refuses(data(null, 91.0, 0.0, null, null, null), "latitude");
+        assertThat(data(null, null, null, null, null, "11.222.333/0001-81").validated().cnpj()).isEqualTo("11222333000181");
+        refuses(new UnitUpdate(null, null, null, null, null, null, null, null, null, null, null, null), "settings");
     }
 
     @Test

@@ -15,12 +15,11 @@ import { isOpen, ModalitySituation } from "./modalitySituation";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { SituationCard } from "./SituationCard";
 import type { ChargeRow } from "@/features/charges/types";
-import { TransferDialog } from "./TransferDialog";
 import type { useEnrollment } from "./useStudentRecord";
 import type { Enrollment, EnrollmentModality } from "./types";
 
 export const MAX_ACTIVE = 10;
-type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality };
+type Action = { kind: "class" | "plan" | "end" | "benefit"; row: EnrollmentModality };
 
 // Turma principal e, embaixo, os outros horários; plano e, embaixo, o próximo.
 function Classes({ row }: { row: EnrollmentModality }) {
@@ -64,12 +63,12 @@ function Situation({ row }: { row: EnrollmentModality }) {
 function Actions({ row, onAction, canGrant }: { row: EnrollmentModality; onAction: (a: Action) => void; canGrant: boolean }) {
   const { t } = useTranslation();
   if (!isOpen(row) || !row.canEdit) return null;
-  const all: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "transfer", "end"] : ["class", "plan", "transfer", "end"];
+  const all: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "end"] : ["class", "plan", "end"];
   const kinds: Action["kind"][] = row.status === "ACTIVE" ? all : ["end"];
   return (
     <RowMenu
       always
-      label={t("record.actionsOf", { name: `${row.modality.name}, ${row.unit.name}` })}
+      label={t("record.actionsOf", { name: row.modality.name })}
       actions={kinds.map((kind) => ({ key: kind, label: t(`students.record.enrollment.actions.${kind}`), danger: kind === "end", onSelect: () => onAction({ kind, row }) }))}
     />
   );
@@ -104,7 +103,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   const dueDay = (row: EnrollmentModality) => t(`${k}enrollment.dueDayValue`, { day: row.dueDay });
   const columns: Column<EnrollmentModality>[] = [
     { key: "modality", label: t(`${k}summary.modalityCol`), render: (m) => <span className="font-medium">{m.modality.name}</span> },
-    { key: "unit", label: t(`${k}enrollment.unit`), render: (m) => m.unit.name },
     { key: "class", label: t(`${k}summary.classCol`), render: (m) => <Classes row={m} /> },
     { key: "plan", label: t(`${k}enrollment.planLabel`), render: (m) => <Plan row={m} /> },
     { key: "due", label: t(`${k}enrollment.dueDay`), render: dueDay },
@@ -127,7 +125,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
                   title={m.modality.name}
                   meta={
                     <>
-                      <span>{m.unit.name}</span>
                       <span>
                         <Classes row={m} />
                       </span>
@@ -154,12 +151,11 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
       {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} />}
       {action?.kind === "benefit" && (
         <GrantBenefitDialog
-          fixed={{ studentId, studentName, modalityRowId: action.row.id, modalityName: action.row.modality.name, unitName: action.row.unit.name }}
+          fixed={{ studentId, studentName, modalityRowId: action.row.id, modalityName: action.row.modality.name }}
           onClose={props.onClose}
           onDone={done}
         />
       )}
-      {action?.kind === "transfer" && <TransferDialog {...props} row={action.row} />}
       {action?.kind === "end" && <EndModalityDialog {...props} studentName={studentName} row={action.row} others={data.modalities.filter((m) => isOpen(m) && m.id !== action.row.id).map((m) => m.modality.name)} />}
     </>
   );

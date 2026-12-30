@@ -81,7 +81,7 @@ describe("PlatformOrganizationActions (RF-PNL-04)", () => {
   it("Support só vê a transferência de coordenação e os recursos só como leitura", async () => {
     setup(ID(1), "SUPPORT");
     await screen.findByRole("heading", { name: "Team Rocha", level: 1 });
-    expect(await screen.findByRole("button", { name: "Transferir coordenação" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Transferir para outro Dono" })).toBeInTheDocument();
     for (const name of ["Suspender", "Conceder cortesia", "Cancelar assinatura", "Registrar reembolso", "Conceder desconto", "Trocar desconto"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(platformAction("SUPPORT", "POST", "00000000-0000-0000-0000-0000000e0001", "suspension", { reason: "motivo ok" }, null).status).toBe(403);

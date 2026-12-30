@@ -36,8 +36,7 @@ class AnnouncementsRouteIT extends AnnouncementBase {
         UUID id = scheduledToUnit(a, coordinatorA, "Da A");
         scheduledToUnit(b, coordinatorB, "Da B");
         assertThat(titles("", coordinatorB)).containsExactly("Da B");
-        assertThat(titles("?unitId=" + b.unitId(), coordinatorB)).containsExactly("Da B");
-        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + a.unitId(), coordinatorB).getStatus()).isEqualTo(404);
+        assertThat(titles("?unitId=" + a.unitId(), coordinatorB)).containsExactly("Da B"); // unidade alheia na URL não muda nada
         assertThat(send(HttpMethod.DELETE, "/announcements/" + id, coordinatorB).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + UUID.randomUUID(), coordinatorB).getStatus()).isEqualTo(404);
         assertThat(count("select count(*) from announcement where id = ?", id)).isEqualTo(1);
@@ -45,17 +44,15 @@ class AnnouncementsRouteIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("Issue 658 CA6: /announcements/authors no alcance da lista: Coordenador só a própria organização; Administrador só as unidades dele; Professor só o que vê; sem permissão 403; anônimo 401")
+    @DisplayName("Issue 658 CA6: /announcements/authors no alcance da lista: Coordenador só a própria organização; Administrador só a academia dele, e nada sem unidade; Professor só o que vê; sem permissão 403; anônimo 401")
     void authors() throws Exception {
         Tenant a = tenant(), b = tenant();
-        UUID second = secondUnit(a);
         AccountPrincipal coordinator = account(a, Role.COORDINATOR), other = account(b, Role.COORDINATOR);
         AccountPrincipal teacherAccount = accountIn(a, Role.TEACHER, a.unitId());
         adminJdbc().update("update account set name = 'Bruna Coordenadora' where id = ?", coordinator.accountId());
         adminJdbc().update("update account set name = ' ' where id = ?", teacherAccount.accountId());
         announcement(a, coordinator, "UNIT", a.unitId(), null, "GENERAL", "Na unidade", null, "2026-10-01T15:00:00Z");
-        announcement(a, coordinator, "UNIT", second, null, "GENERAL", "Na segunda", null, "2026-10-01T15:00:00Z");
-        announcement(a, teacherAccount, "UNIT", second, null, "GENERAL", "Do professor", null, "2026-10-02T15:00:00Z");
+        announcement(a, teacherAccount, "UNIT", a.unitId(), null, "GENERAL", "Do professor", null, "2026-10-02T15:00:00Z");
         announcement(b, other, "UNIT", b.unitId(), null, "GENERAL", "Da B", null, "2026-10-01T15:00:00Z");
 
         assertThat(authorIds(coordinator)).containsExactly(teacherAccount.accountId().toString(), coordinator.accountId().toString());
@@ -63,7 +60,8 @@ class AnnouncementsRouteIT extends AnnouncementBase {
         assertThat(items.get(0).get("name").asText()).startsWith("ann-");
         assertThat(items.get(1).get("name").asText()).isEqualTo("Bruna Coordenadora");
         assertThat(authorIds(other)).containsExactly(other.accountId().toString());
-        assertThat(authorIds(accountIn(a, Role.ADMINISTRATOR, a.unitId()))).containsExactly(coordinator.accountId().toString());
+        assertThat(authorIds(accountIn(a, Role.ADMINISTRATOR, a.unitId()))).containsExactly(teacherAccount.accountId().toString(), coordinator.accountId().toString());
+        assertThat(authorIds(accountIn(b, Role.ADMINISTRATOR, b.unitId()))).containsExactly(other.accountId().toString());
         assertThat(authorIds(accountIn(a, Role.ADMINISTRATOR))).isEmpty();
         for (AccountPrincipal who : new AccountPrincipal[] {teacherAccount, account(a, Role.STUDENT), account(a, Role.GUARDIAN)}) {
             assertThat(send(HttpMethod.GET, "/announcements/authors", who).getStatus()).as(who.role().name()).isEqualTo(403);

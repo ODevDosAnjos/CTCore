@@ -52,11 +52,6 @@ public class TeacherPay {
                 .query((rs, n) -> new Remuneration(rs.getString(1), rs.getObject(2, Long.class), rs.getObject(3, Integer.class), rs.getObject(4, UUID.class))).single();
     }
 
-    /** A unidade que paga; nulo para quem não recebe. */
-    public UUID payingUnit(UUID org, UUID teacher) {
-        return read(org, teacher).unitId();
-    }
-
     /** RN-PRO-10: encerra a geração; as contas já criadas ficam. */
     public void stop(AccountPrincipal who, UUID teacher, String ip) {
         save(who, teacher, NONE, ip);
@@ -128,7 +123,7 @@ public class TeacherPay {
         int found = jdbc.sql("select count(*) from teacher_unit tu join unit u on u.organization_id = tu.organization_id and u.id = tu.unit_id "
                 + "where tu.organization_id = :org and tu.teacher_id = :teacher and tu.unit_id = :unit and u.active")
                 .param("org", org).param("teacher", teacher).param("unit", in.unitId(), java.sql.Types.OTHER).query(Integer.class).single();
-        if (found == 0) throw new ApiValidationException("remuneration.unitId", "escolha uma unidade ativa do professor");
+        if (found == 0) throw new ApiValidationException("remuneration.unitId", "escolha a academia do professor");
         return in;
     }
 

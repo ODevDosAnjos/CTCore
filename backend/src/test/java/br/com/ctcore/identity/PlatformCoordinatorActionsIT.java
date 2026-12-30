@@ -87,7 +87,7 @@ class PlatformCoordinatorActionsIT extends PlatformActionsBase {
     }
 
     @Test
-    @DisplayName("CA11: Administrador único de uma unidade ativa, 409 LAST_UNIT_ADMINISTRATOR e nada muda; sem Coordenador, 409")
+    @DisplayName("CA11 (issue 1268, D7): o Administrador único da academia vira Coordenador; sem Coordenador, 409")
     void blocked() throws Exception {
         var owner = staff("OWNER");
         UUID org = subscribed("Delta"), unit = unit(org);
@@ -96,11 +96,10 @@ class PlatformCoordinatorActionsIT extends PlatformActionsBase {
         UUID l = link(only, org, "ADMINISTRATOR", "ACTIVE");
         admin.update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", l, org, unit);
         var r = call(HttpMethod.POST, url(org, "/coordination-transfer"), Map.of("accountId", only.toString(), "proof", PROOF), owner);
-        assertThat(r.getResponse().getStatus()).isEqualTo(409);
-        assertThat(body(r).path("code").asText()).isEqualTo("LAST_UNIT_ADMINISTRATOR");
-        assertThat(role(coordinator, org)).isEqualTo("COORDINATOR:ACTIVE");
-        assertThat(role(only, org)).isEqualTo("ADMINISTRATOR:ACTIVE");
-        assertThat(audits(org, "organization.coordination_transferred")).isZero();
+        assertThat(r.getResponse().getStatus()).isEqualTo(204);
+        assertThat(role(only, org)).isEqualTo("COORDINATOR:ACTIVE");
+        assertThat(admin.queryForObject("select status from account_link where account_id = ? and organization_id = ?", String.class, coordinator, org)).isEqualTo("ENDED");
+        assertThat(audits(org, "organization.coordination_transferred")).isEqualTo(1);
 
         UUID headless = subscribed("Eps");
         UUID adm = account("adm@x.test");

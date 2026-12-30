@@ -9,7 +9,7 @@ Trazer gente nova para a academia por dois caminhos separados. (Decisão do dono
 - **Aula experimental:** o visitante acha a academia no mapa do site e marca a aula sozinho. Não cria conta.
 - **Autocadastro:** quem vai treinar na academia preenche os próprios dados, por um link que só a academia gera.
 
-Nomes usados aqui: **academia** é a unidade; **Dono** é o Coordenador; **Auxiliar** é o Administrador. Os nomes antigos continuam no código e nas telas prontas até a issue que os trocar.
+Nomes usados aqui: **academia** é a organização com a sua unidade; **Dono** é o Coordenador; **Auxiliar** é o Administrador (`00`, Glossário).
 
 ## Aula experimental
 

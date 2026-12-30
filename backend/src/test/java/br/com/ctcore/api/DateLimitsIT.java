@@ -81,7 +81,7 @@ class DateLimitsIT extends OrganizationBase {
         refused("/payables", payable(HUGE), "payable", "dueOn");
         refused("/agenda/events", map("unitId", t.unitId(), "kind", "SEMINAR", "title", "Seminário", "date", HUGE, "startsAt", "10:00", "endsAt", "12:00"), "agenda_event", "date");
         refused("/agenda/lessons", map("unitId", t.unitId(), "modalityId", modality, "date", HUGE, "startsAt", "10:00", "endsAt", "11:30", "teacherId", teacher), "lesson", "date");
-        refused("/no-class-days", map("unitIds", List.of(t.unitId()), "startsOn", HUGE, "endsOn", HUGE, "reason", "OTHER", "reasonText", "Obra"), "no_class_day", "startsOn");
+        refused("/no-class-days", map("startsOn", HUGE, "endsOn", HUGE, "reason", "OTHER", "reasonText", "Obra"), "no_class_day", "startsOn");
         refused("/benefits", map("studentId", student, "modalityRowId", row, "type", "PERCENT", "value", 10, "reason", "FAMILY", "validUntil", HUGE), "benefit", "validUntil");
         refused("/students", newStudent(HUGE), "student", "birthDate");
     }

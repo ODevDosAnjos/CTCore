@@ -145,13 +145,12 @@ class PortalRequestsIT extends PortalRequestBase {
     @DisplayName("CA14: troca de turma avisa os Administradores da unidade; encerramento avisa a Coordenação (com e-mail) e os Administradores; sem nome nem texto")
     void notifications() throws Exception {
         Tenant t = tenant();
-        UUID unitB = secondUnit(t);
         UUID acc = account("aluno@portal.example");
         UUID s = student(t, "Aluno Sigiloso", "1990-01-01", acc);
         Setup m = setup(t, s, 0);
         accepted(t, s, acc);
         var adminA = manager(t, Role.ADMINISTRATOR, t.unitId());
-        var adminB = manager(t, Role.ADMINISTRATOR, unitB);
+        var adminB = manager(t, Role.ADMINISTRATOR); // vínculo sem academia
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
         var who = portal(t, acc, Role.STUDENT);
 

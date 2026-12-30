@@ -6,23 +6,19 @@ import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Text } from "@/features/units/Text";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
-import { UnitChecks } from "./UnitChecks";
 import { inviteUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const KNOWN = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN"];
-type Errors = { email?: string; name?: string; units?: string; form?: string };
+type Errors = { email?: string; name?: string; form?: string };
 
 // RF-ACE-06: o Coordenador convida Administrador. O convite não muda o preço da assinatura (RN-ASS-20).
 export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
-  const { units } = useUnitScope();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [unitIds, setUnitIds] = useState<string[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
@@ -30,7 +26,6 @@ export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onC
   function close() {
     setEmail("");
     setName("");
-    setUnitIds([]);
     setErrors({});
     form.reset();
     onClose();
@@ -40,7 +35,6 @@ export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onC
     const found: Errors = {};
     if (!EMAIL.test(email.trim())) found.email = t("administrators.invite.emailInvalid");
     if (!name.trim()) found.name = t("administrators.invite.nameRequired");
-    if (unitIds.length === 0) found.units = t("administrators.invite.unitsRequired");
     return found;
   }
 
@@ -55,7 +49,7 @@ export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onC
     setBusy(true);
     setFailure(null);
     try {
-      await inviteUser({ email: email.trim(), name: name.trim(), unitIds });
+      await inviteUser({ email: email.trim(), name: name.trim() });
     } catch (e) {
       const code = e instanceof ApiError && KNOWN.includes(e.code) ? e.code : "generic";
       if (code === "generic") setFailure(e);
@@ -102,7 +96,6 @@ export function InviteUserDialog({ open, onClose, onDone }: { open: boolean; onC
           <Text label={t("administrators.invite.name")} required value={name} onChange={setName} error={errors.name} autoComplete="off" />
           <Text label={t("administrators.invite.email")} required type="email" value={email} onChange={setEmail} error={errors.email} autoComplete="off" />
         </div>
-        <UnitChecks units={units} value={unitIds} onChange={setUnitIds} error={errors.units} />
         <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.notice")}</p>
         <p className="text-[13px] leading-normal text-muted-foreground">{t("administrators.invite.noticePermissions")}</p>
         {failure != null && <ActionError error={failure} />}

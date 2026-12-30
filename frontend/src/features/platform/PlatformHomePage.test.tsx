@@ -60,8 +60,8 @@ describe("PlatformHomePage (RF-PNL-01)", () => {
     expect(screen.getByRole("heading", { name: "Plataforma › Início", level: 1 })).toBeInTheDocument();
     expect(within(stat("Receita mensal prevista")).getByText(/R\$\s31\.480,00/)).toBeInTheDocument();
     expect(within(stat("Receita mensal prevista")).getByText(/▲ 6% sobre o mês anterior/)).toBeInTheDocument();
-    expect(within(stat("Organizações pagantes")).getByText("142")).toBeInTheDocument();
-    expect(within(stat("Organizações pagantes")).getByText("9 cadastros · 3 cancelamentos")).toBeInTheDocument();
+    expect(within(stat("Academias pagantes")).getByText("142")).toBeInTheDocument();
+    expect(within(stat("Academias pagantes")).getByText("9 cadastros · 3 cancelamentos")).toBeInTheDocument();
     const rows = screen.getAllByRole("row").slice(1).map((r) => r.textContent);
     expect(rows).toEqual(["Aberturas da demonstração1.284100%", "Cliques em “Criar minha academia”21216,5%", "Cadastros614,8%", "Pagos383%"]);
     expect(within(stat("Erros por hora")).getByText("0,4")).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe("PlatformHomePage (RF-PNL-01)", () => {
     setup();
     await ready();
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
-    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Início", "Organizações", "Avisos e Novidades", "Cupons", "Preços", "Catálogo", "Modelos", "Sugestões", "Equipe"]);
+    expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual(["Início", "Academias", "Avisos e Novidades", "Cupons", "Preços", "Catálogo", "Modelos", "Sugestões", "Equipe"]);
     await user.click(screen.getAllByRole("button", { name: /Menu da Conta/ })[0]);
     expect(screen.queryByRole("menuitem", { name: "Minha Conta" })).not.toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: /Sair da Conta/ })).toBeInTheDocument();

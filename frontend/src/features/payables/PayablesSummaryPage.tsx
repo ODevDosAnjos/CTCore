@@ -7,7 +7,6 @@ import { Field, Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat } from "@/components/ui/stat";
 import type { Tone } from "@/components/ui/status-tone";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, signedMoney } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { isQuiet, monthLabel, monthOptions, validMonth } from "./summaryFormat";
@@ -77,11 +76,10 @@ function Body({ data }: { data: PayableSummary }) {
 // RF-CPG-03: Financeiro › Contas a pagar › Resumo do mês, irmã da lista e sem item de menu próprio (D1). O mês fica em `?mes=`; a barreira de dados é o servidor.
 export function PayablesSummaryPage() {
   const { t } = useTranslation();
-  const { unitId } = useSelectedUnit();
   const params = useQueryParams();
   const location = useLocation();
   const mes = validMonth(params.get("mes"));
-  const { status, data, stale, reload } = useSummary(unitId, mes);
+  const { status, data, stale, reload } = useSummary(mes);
   // "Voltar" pela trilha leva à lista com os filtros que ela tinha (o botão da lista os traz no estado da navegação).
   const search = (location.state as { listSearch?: string } | null)?.listSearch ?? "";
   useScreenTrail({ list: { pathname: hrefOf("payables"), search }, parts: [{ label: t("payables.summary.trail") }] });

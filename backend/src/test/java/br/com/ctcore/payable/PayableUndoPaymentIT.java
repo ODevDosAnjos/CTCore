@@ -151,16 +151,19 @@ class PayableUndoPaymentIT extends PayableBase {
     @DisplayName("A conta reaberta é Vencida ou A pagar pela data da unidade: vencimento ontem vence; hoje e amanhã não; em UTC+14 o dia 08 já venceu")
     void overdueByTheUnitDate() throws Exception {
         var t = tenant();
-        var ahead = secondUnit(t);
+        var ahead = tenant();
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati' where id = ?", ahead.unitId());
-        var who = staff(t, Role.COORDINATOR, t.unitId(), ahead.unitId());
+        var who = staff(t, Role.COORDINATOR);
+        var whoAhead = staff(ahead, Role.COORDINATOR);
+        UUID inAhead = payable(ahead, "ONE_TIME", 100L, "2026-12-08", "PAID");
         var cases = Map.of(payable(t, "ONE_TIME", 100L, "2026-12-07", "PAID"), "OVERDUE", payable(t, "ONE_TIME", 100L, "2026-12-08", "PAID"), "PAYABLE",
-                payable(t, "ONE_TIME", 100L, "2026-12-09", "PAID"), "PAYABLE", payable(ahead, "ONE_TIME", 100L, "2026-12-08", "PAID"), "OVERDUE");
+                payable(t, "ONE_TIME", 100L, "2026-12-09", "PAID"), "PAYABLE", inAhead, "OVERDUE");
         for (var entry : cases.entrySet()) {
             UUID id = entry.getKey();
+            var actor = id.equals(inAhead) ? whoAhead : who;
             // Conta paga direto no banco, sem paid_at: o pedido manda o que a tela recebeu (nulo).
-            assertThat(detail(id, who).get("paidAt").isNull()).isTrue();
-            assertThat(ok(undo(id, null, "PAID_WRONG_ACCOUNT", who), 200).get("status").asText()).isEqualTo(entry.getValue());
+            assertThat(detail(id, actor).get("paidAt").isNull()).isTrue();
+            assertThat(ok(undo(id, null, "PAID_WRONG_ACCOUNT", actor), 200).get("status").asText()).isEqualTo(entry.getValue());
         }
     }
 

@@ -20,7 +20,6 @@ export interface GrantTarget {
   studentName: string;
   modalityRowId: string;
   modalityName: string;
-  unitName?: string;
 }
 
 // Aluno por busca de nome (sem rota nova) e as modalidades ativas que a pessoa pode alterar, quando a janela não vem da ficha.
@@ -30,7 +29,7 @@ export function useStudentModalities(query: string, studentId: string) {
   return { students, enrollment };
 }
 
-// RF-BEN-02: conceder benefício a uma modalidade da matrícula, com aluno, unidade, modalidade e plano em cascata (RNF-49). O resumo vem do servidor; a barreira é dele.
+// RF-BEN-02: conceder benefício a uma modalidade da matrícula, com aluno, modalidade e plano em cascata (RNF-49). O resumo vem do servidor; a barreira é dele.
 // RN-BEN-01: com benefício na modalidade, "Conceder" fica indisponível e "Editar o benefício atual" troca esta janela pela de editar (RNF-59).
 export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTarget; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
@@ -38,19 +37,15 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
   const k = "benefits.grant.";
   const [query, setQuery] = useState("");
   const [studentId, setStudentId] = useState(fixed?.studentId ?? "");
-  const [unitId, setUnitId] = useState("");
   const [rowId, setRowId] = useState(fixed?.modalityRowId ?? "");
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [editing, setEditing] = useState<BenefitRow>();
   const { students, enrollment } = useStudentModalities(query, fixed ? "" : studentId);
 
   const modalities = (enrollment.data?.modalities ?? []).filter((m) => m.status === "ACTIVE" && m.canEdit);
-  const unitOptions = [...new Map(modalities.map((m) => [m.unit.id, m.unit])).values()];
-  // D5: com uma opção só, unidade e modalidade já vêm escolhidas (o campo continua à vista).
-  const unit = unitId || (unitOptions.length === 1 ? unitOptions[0].id : "");
-  const unitModalities = modalities.filter((m) => m.unit.id === unit);
-  const row = fixed ? fixed.modalityRowId : rowId || (unitModalities.length === 1 ? unitModalities[0].id : "");
-  const modalityRow = unitModalities.find((m) => m.id === row);
+  // D5: com uma opção só, a modalidade já vem escolhida (o campo continua à vista).
+  const row = fixed ? fixed.modalityRowId : rowId || (modalities.length === 1 ? modalities[0].id : "");
+  const modalityRow = modalities.find((m) => m.id === row);
 
   // O plano e o benefício atual vêm ao escolher a modalidade, antes do valor (a prévia com 1% só pergunta pela modalidade).
   const check = useBenefitPreview(studentId, row, "PERCENT", row ? 1 : null);
@@ -89,7 +84,6 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
             {fixed ? (
               <>
                 <ReadOnlyField label={t(`${k}student`)} value={fixed.studentName} />
-                {fixed.unitName && <ReadOnlyField label={t(`${k}unit`)} value={fixed.unitName} />}
                 <ReadOnlyField label={t(`${k}modality`)} value={fixed.modalityName} />
               </>
             ) : (
@@ -99,43 +93,21 @@ export function GrantBenefitDialog({ fixed, onClose, onDone }: { fixed?: GrantTa
                   onQuery={(q) => {
                     setQuery(q);
                     setStudentId("");
-                    setUnitId("");
                     setRowId("");
                   }}
                   students={students}
                   studentId={studentId}
                   onPick={(v) => {
                     setStudentId(v);
-                    setUnitId("");
                     setRowId("");
                   }}
                   error={errors.studentId}
                 />
-                <Field label={t(`${k}unit`)}>
-                  {(c) => (
-                    <Select
-                      {...c}
-                      disabled={!studentId || unitOptions.length === 0}
-                      value={unit}
-                      onChange={(e) => {
-                        setUnitId(e.target.value);
-                        setRowId("");
-                      }}
-                    >
-                      <option value="">{studentId ? t("students.record.enrollment.choose") : t(`${k}unitChoose`)}</option>
-                      {unitOptions.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name}
-                        </option>
-                      ))}
-                    </Select>
-                  )}
-                </Field>
                 <Field label={t(`${k}modality`)} error={errors.modalityRowId}>
                   {(c) => (
-                    <Select {...c} disabled={!unit} value={row} onChange={(e) => setRowId(e.target.value)}>
-                      <option value="">{unit ? t("students.record.enrollment.choose") : t(`${k}modalityChoose`)}</option>
-                      {unitModalities.map((m) => (
+                    <Select {...c} disabled={!studentId || modalities.length === 0} value={row} onChange={(e) => setRowId(e.target.value)}>
+                      <option value="">{studentId ? t("students.record.enrollment.choose") : t(`${k}modalityChoose`)}</option>
+                      {modalities.map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.modality.name}
                         </option>

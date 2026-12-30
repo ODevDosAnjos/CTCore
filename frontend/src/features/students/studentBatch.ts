@@ -7,7 +7,7 @@ function common<T extends { id: string }>(rows: StudentRow[], of: (m: StudentRow
   return first ? [...first.values()].filter((v) => rest.every((other) => other.has(v.id))) : [];
 }
 
-export type CommonModality = { id: string; name: string; unitId: string; modalityId: string };
+export type CommonModality = { id: string; name: string; modalityId: string };
 
 /** RN-INA-06: há o que inativar quando algum marcado tem modalidade não bloqueada. */
 export const hasActive = (rows: StudentRow[]) => rows.some((r) => r.modalities.some((m) => !m.blocked));
@@ -16,4 +16,4 @@ export const commonUnits = (rows: StudentRow[]) => common(rows, (m) => m.unit);
 /** RN-COB-11: unidades em que todos os marcados podem receber cobrança avulsa. */
 export const chargeUnits = (rows: StudentRow[]) => common(rows, (m) => m.unit, true);
 export const commonModalities = (rows: StudentRow[]): CommonModality[] =>
-  common(rows, (m) => ({ id: `${m.unit.id}:${m.modality.id}`, name: `${m.modality.name} · ${m.unit.name}`, unitId: m.unit.id, modalityId: m.modality.id }));
+  common(rows, (m) => ({ id: `${m.unit.id}:${m.modality.id}`, name: m.modality.name, modalityId: m.modality.id }));

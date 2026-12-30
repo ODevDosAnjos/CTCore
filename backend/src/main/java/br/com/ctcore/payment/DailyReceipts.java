@@ -88,7 +88,7 @@ public class DailyReceipts {
             if (to.isBefore(from)) throw new ApiValidationException("to", "anterior ao início");
             if (from.isAfter(today)) throw new ApiValidationException("from", "não pode ser futura");
             if (to.isAfter(today)) throw new ApiValidationException("to", "não pode ser futura");
-            if (from.isBefore(since)) throw new ApiValidationException("from", "anterior à criação da unidade");
+            if (from.isBefore(since)) throw new ApiValidationException("from", "anterior à criação da academia");
             if (ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) throw new ApiValidationException("to", "intervalo de no máximo " + MAX_DAYS + " dias");
             // Uma linha por lançador e meio, somada no banco (issue 112); a ordem é a do pagamento mais recente de cada par.
             List<ReceivedMoney.Line> lines = money.lines(who.organizationId(), unitId, from, to);

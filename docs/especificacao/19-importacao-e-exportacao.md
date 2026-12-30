@@ -23,7 +23,7 @@ Turma e plano são indicados pelo nome que o sistema gera (RN-TUR-01, RN-PLA-07)
 
 ### Regras
 
-- **RN-IMP-01.** Uma unidade por vez. Modelos em XLSX e CSV. Até 5.000 linhas e 5 MB por arquivo.
+- **RN-IMP-01.** Modelos em XLSX e CSV. Até 5.000 linhas e 5 MB por arquivo.
 - **RN-IMP-02.** Etapas: baixar o modelo, enviar, relacionar colunas (cada coluna a um campo ou "Não importar"), prévia com erros linha a linha, confirmar. Nada é gravado antes da confirmação.
 - **RN-IMP-03.** Linhas válidas entram mesmo com erro em outras. As linhas com erro saem num relatório para baixar, corrigir e reenviar.
 - **RN-IMP-04.** Aluno já existente na organização (mesmo CPF) ganha só a nova modalidade. Sem CPF, nome e nascimento iguais aparecem como possível duplicado para decidir.
@@ -41,7 +41,7 @@ Turma e plano são indicados pelo nome que o sistema gera (RN-TUR-01, RN-PLA-07)
 ### Regras
 
 - **RN-EXP-01.** Listas e relatórios têm "Exportar CSV", respeitando os filtros e as colunas visíveis. Se o arquivo leva dado pessoal (CPF, telefone, e-mail, endereço, nascimento), a tela avisa antes.
-- **RN-EXP-02.** O Administrador exporta listas das suas unidades. O Professor não exporta.
+- **RN-EXP-02.** O Administrador exporta listas. O Professor não exporta.
 - **RN-EXP-03.** Pacote completo (só Coordenador): pede a senha (e o código de duas etapas) de novo, no máximo 1 por hora, gerado em segundo plano com e-mail quando fica pronto. O link vale 7 dias. Contém uma planilha por tipo: alunos e responsáveis, matrículas, turmas, aulas, planos, benefícios, cobranças, pagamentos, graduações, comunicados, aceites.
 - **RN-EXP-04.** Toda exportação vai para a auditoria, com o que saiu.
 

@@ -79,14 +79,14 @@ public class PortalShell {
     }
 
     /** Quem chama já conferiu o perfil de portal e o aceite do termo. */
-    public View view(AccountPrincipal who, UUID unitId) {
+    public View view(AccountPrincipal who) {
         OrganizationProfile.Brand brand = organization.brand(who);
         return transactions.execute(() -> {
             boolean reduced = isReduced(who);
             int unread = reduced ? 0 : jdbc.sql("select count(*) " + UNREAD_FROM).param("org", who.organizationId()).param("acc", who.accountId()).query(Integer.class).single()
                     + reader.unreadCount(who.organizationId(), who.accountId());
             Map<UUID, Row> rows = unitRows(who, reduced);
-            Row shown = unitId != null && rows.containsKey(unitId) ? rows.get(unitId) : rows.values().stream().findFirst().orElse(null);
+            Row shown = rows.values().stream().findFirst().orElse(null);
             List<UnitChoice> units = rows.entrySet().stream().map(e -> new UnitChoice(e.getKey(), e.getValue().unit().name(), unitScope.coverUrl(e.getValue().cover()))).toList();
             return new View(brand, reduced, unread, shown == null ? null : shown.unit(), units);
         });
@@ -99,11 +99,11 @@ public class PortalShell {
                 + "join unit u on u.organization_id = tu.organization_id and u.id = tu.unit_id where t.organization_id = :org and t.account_id = :acc and u.active order by u.name, u.id")
                 .param("org", who.organizationId()).param("acc", who.accountId())
                 .query((rs, n) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), unitScope.coverUrl(rs.getString(3)))).list());
-        return new View(brand, false, (int) notifications.unreadCount(who, null), null, units);
+        return new View(brand, false, (int) notifications.unreadCount(who), null, units);
     }
 
     // Reduzido: unidade de cadastro dos alunos ligados (a do contato de Minhas informações). Completo: unidades das modalidades ativas.
-    // Em ordem de nome da unidade; a primeira é a do rodapé quando não há escolha. Dentro de uma transação da organização.
+    // Em ordem de nome da unidade; a primeira é a do rodapé. Dentro de uma transação da organização.
     private record Row(Unit unit, String cover) {}
 
     private Map<UUID, Row> unitRows(AccountPrincipal who, boolean reduced) {

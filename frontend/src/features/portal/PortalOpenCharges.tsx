@@ -18,7 +18,7 @@ import type { FinanceCharge } from "./usePortalFinance";
 type Props = { items: FinanceCharge[]; showStudent: boolean; onChanged: () => void };
 
 // RF-POR-05, RN-POR-02: cobranças em aberto (vencidas primeiro, ordem do servidor) em tabela com seleção. A barra "N selecionadas" paga online
-// (RF-PAG-02, issue 98; cai no Pix na chave com o online fora) ou manda o Pix na chave com comprovante. Só da mesma unidade; em conferência não se marca (RN-COB-13).
+// (RF-PAG-02, issue 98; cai no Pix na chave com o online fora) ou manda o Pix na chave com comprovante. Em conferência não se marca (RN-COB-13).
 function Group({ items, showStudent, onChanged }: Props) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
@@ -26,7 +26,6 @@ function Group({ items, showStudent, onChanged }: Props) {
   const [paying, setPaying] = useState<string[]>();
   const [payingOnline, setPayingOnline] = useState<string[]>();
   const chosen = items.filter((c) => c.canPay && picked.includes(c.id));
-  const mixed = new Set(chosen.map((c) => c.unit.id)).size > 1;
   const total = formatCurrency(chosen.reduce((n, c) => n + c.amountCents, 0));
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const what = (c: FinanceCharge) => (showStudent ? `${c.referenceLabel} · ${c.studentName}` : c.referenceLabel);
@@ -90,16 +89,11 @@ function Group({ items, showStudent, onChanged }: Props) {
           <p role="status" className="font-medium">
             {t("portalFinance.open.selected", { count: chosen.length, value: total })}
           </p>
-          {mixed && (
-            <p role="alert" className="text-sm text-danger-foreground">
-              {t("portalFinance.open.mixedUnits")}
-            </p>
-          )}
           <div className="flex flex-wrap items-center gap-3">
-            <Button className="min-h-11" disabled={mixed} onClick={() => setPayingOnline(chosen.map((c) => c.id))}>
+            <Button className="min-h-11" onClick={() => setPayingOnline(chosen.map((c) => c.id))}>
               {t("portalFinance.open.pay", { value: total })}
             </Button>
-            <Button variant="outline" className="min-h-11" disabled={mixed} onClick={() => setPaying(chosen.map((c) => c.id))}>
+            <Button variant="outline" className="min-h-11" onClick={() => setPaying(chosen.map((c) => c.id))}>
               {t("portalFinance.open.sendProof")}
             </Button>
           </div>
@@ -134,21 +128,10 @@ function Group({ items, showStudent, onChanged }: Props) {
 
 export function PortalOpenCharges({ items, showStudent, onChanged }: Props) {
   const { t } = useTranslation();
-  // Na visão da família o pagamento é por unidade: um grupo (com resumo e botões) para cada uma.
-  const units = showStudent ? [...new Map(items.map((c) => [c.unit.id, c.unit])).values()] : [];
   return (
     <Card heading="h2" titleClassName="text-2xl uppercase" title={t("portalFinance.open.title")}>
       {items.length === 0 ? (
         <EmptyState title={t("portalFinance.open.emptyTitle")} text={t("portalFinance.open.emptyText")} />
-      ) : units.length > 1 ? (
-        <div className="flex flex-col gap-6">
-          {units.map((u) => (
-            <section key={u.id} aria-label={t("portalFinance.open.unit", { unit: u.name })} className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-muted-foreground">{t("portalFinance.open.unit", { unit: u.name })}</h3>
-              <Group items={items.filter((c) => c.unit.id === u.id)} showStudent={showStudent} onChanged={onChanged} />
-            </section>
-          ))}
-        </div>
       ) : (
         <Group items={items} showStudent={showStudent} onChanged={onChanged} />
       )}

@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { PeriodFilter, todayInUnit } from "@/components/query/PeriodFilter";
 import { TotalsCards } from "@/components/query/TotalsCards";
@@ -9,7 +8,7 @@ import { useBelowSm } from "@/components/query/useBelowSm";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { useOptionalPermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate, signedMoney } from "@/lib/format";
 import { keyOf, longDate, methodRows, onlyMethod, registrarRows, type MethodRow, type RegistrarRow } from "./receiptRows";
 import type { DailyReceipts } from "./types";
@@ -166,13 +165,10 @@ function Content() {
   const { t } = useTranslation();
   const scope = useUnitScope();
   const { get, set } = useQueryParams();
-  const [picked, setPicked] = useState("");
   const [bounds, setBounds] = useState<Bounds>();
   // RN-ACE-32 (D1): sem a liberação de faturamento, só o dia de hoje: não há filtro de período e as datas do endereço não valem.
   const todayOnly = useOptionalPermissions()?.permissions?.REVENUE === "NONE";
-  // Com "todas as unidades" a rota não tem o que consultar; a pessoa escolhe uma da lista ao alcance.
-  const all = scope.selected === ALL;
-  const unitId = all ? picked || null : scope.selected;
+  const unitId = scope.unit?.id ?? null;
   // R8: sem datas no endereço vale Hoje; o servidor responde com o hoje da unidade e os limites do calendário.
   const today = bounds?.today ?? todayInUnit();
   const asked = todayOnly ? { from: "", to: "" } : { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };
@@ -190,7 +186,8 @@ function Content() {
   if (scope.status === "loading") body = <LoadingState variant="card" />;
   else if (scope.status === "forbidden") body = <ForbiddenState variant="card" />;
   else if (scope.status === "error") body = <ErrorState variant="card" onRetry={scope.retry} secondary={<SupportLink />} />;
-  else if (!unitId) body = <EmptyState variant="card" title={t("charges.daily.pickUnit")} text={t("charges.daily.pickUnitText")} />;
+  // Sem unidade ao alcance não há recebimentos a ver.
+  else if (!unitId) body = <ForbiddenState variant="card" />;
   else if (refused) body = null;
   else if (status === "loading" || status === "idle") body = <LoadingState variant="card" />;
   else if (status === "forbidden") body = <ForbiddenState variant="card" />;
@@ -207,27 +204,6 @@ function Content() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("charges.daily.title")} subtitle={from === to ? t("charges.daily.subtitle", { date: longDate(from) }) : t("charges.daily.subtitleRange", { from: formatDate(from), to: formatDate(to) })} />
-      {all && (
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          {t("charges.daily.unit")}
-          <Select
-            className="w-auto"
-            value={picked}
-            onChange={(e) => {
-              setPicked(e.target.value);
-              setBounds(undefined);
-              set({ from: "", to: "", meio: "" });
-            }}
-          >
-            <option value="">{t("charges.daily.chooseUnit")}</option>
-            {scope.units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-      )}
       {unitId && (
         <>
           {!todayOnly && <PeriodFilter from={from} to={to} onChange={(f, e) => set({ from: f, to: e, meio: "" })} />}
@@ -245,6 +221,5 @@ function Content() {
 
 // RF-COB-08: recebimentos da unidade no período, sem caixa (RN-COB-12); a barreira de dados é o servidor.
 export function DailyReceiptsPage() {
-  // Trocar de unidade na barra recomeça do hoje dela, com os limites dela.
-  return <Content key={useUnitScope().selected} />;
+  return <Content />;
 }

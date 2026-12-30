@@ -35,10 +35,10 @@ class AnnouncementController {
     @GetMapping("/api/v1/announcements")
     Announcements.AnnouncementList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String from, @RequestParam(required = false) String to,
             @RequestParam(required = false) java.util.List<UUID> classId, @RequestParam(required = false) java.util.List<String> type,
-            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) java.util.List<UUID> authorId,
+            @RequestParam(required = false) java.util.List<UUID> authorId,
             @RequestParam(required = false) java.util.List<UUID> modalityId,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
-        return announcements.list(who, new Announcements.Filter(from, to, classId, type, unitId, authorId, modalityId), PageRequest.of(page, size, sort, Announcements.SORT_FIELDS));
+        return announcements.list(who, new Announcements.Filter(from, to, classId, type, authorId, modalityId), PageRequest.of(page, size, sort, Announcements.SORT_FIELDS));
     }
 
     /** D5 (issue 658): os autores que a pessoa pode filtrar, no alcance da lista. */
@@ -48,8 +48,8 @@ class AnnouncementController {
     }
 
     @GetMapping("/api/v1/announcements/daily-limit")
-    Announcements.DailyLimit dailyLimit(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return announcements.dailyLimit(who, unitId);
+    Announcements.DailyLimit dailyLimit(@AuthenticationPrincipal AccountPrincipal who) {
+        return announcements.dailyLimit(who);
     }
 
     @GetMapping("/api/v1/announcements/targets")

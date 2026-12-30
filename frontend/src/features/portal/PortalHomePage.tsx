@@ -105,11 +105,10 @@ function StudentBlock({ data, reload, labelledBy }: { data: PortalHomeData; relo
   const level = labelledBy ? "h3" : "h2";
   const card = { heading: level, labelledBy } as const;
 
-  // RN-POR-04: etiqueta e filtro só com mais de uma combinação de modalidade e unidade (a faixa filtra pela modalidade).
-  const option = (modality: string, unit: string) => t("portalHome.filter.option", { modality, unit });
+  // RN-POR-04: etiqueta e filtro só com mais de uma modalidade (a chave leva a unidade, que o dado traz).
   const combos = new Map<string, string>();
-  for (const c of data.charges.items) if (c.modality) combos.set(key(c.modality.id, c.unit.id), option(c.modality.name, c.unit.name));
-  for (const l of data.lessons) combos.set(key(l.modality.id, l.unit.id), option(l.modality.name, l.unit.name));
+  for (const c of data.charges.items) if (c.modality) combos.set(key(c.modality.id, c.unit.id), c.modality.name);
+  for (const l of data.lessons) combos.set(key(l.modality.id, l.unit.id), l.modality.name);
   const many = combos.size > 1;
   const active = many && combos.has(filter) ? filter : ALL;
   const fits = (modality: string | undefined, unit: string) => active === ALL || modality === undefined || key(modality, unit) === active;

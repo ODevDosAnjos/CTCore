@@ -12,7 +12,7 @@ const login = async (email: string, linkId?: string) => {
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1/no-class-days${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
-const day = (over: Record<string, unknown> = {}) => ({ unitIds: [UNIT], startsOn: addDays(todayIso(), 3), endsOn: addDays(todayIso(), 3), reason: "VACATION", ...over });
+const day = (over: Record<string, unknown> = {}) => ({ startsOn: addDays(todayIso(), 3), endsOn: addDays(todayIso(), 3), reason: "VACATION", ...over });
 const keys = (o: object) => Object.keys(o).sort();
 
 // Data fixa: quinta, 01/04/2027, meio-dia em São Paulo; Tiradentes (quarta, 21/04) cai dentro dos 56 dias da Agenda. Só Date, para não parar o MSW.
@@ -51,7 +51,7 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
   it("Agenda traz o feriado automático com id e origem HOLIDAY (RN-AGE-09); ele não tem painel, não se edita nem se desfaz", async () => {
     await login("ana@exemplo.com");
     // Tiradentes (quarta, 21/04/2027) cancela a aula de turma com o código HOLIDAY e sombreia o dia.
-    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24&unitId=${UNIT}`)).json();
+    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24`)).json();
     const lesson = agenda.lessons.find((l: { date: string }) => l.date === "2027-04-21");
     expect(lesson).toMatchObject({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", cancelReason: "Tiradentes" });
     const holiday = agenda.noClassDays.find((d: { startsOn: string }) => d.startsOn === "2027-04-21");
@@ -63,7 +63,7 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
 
   it("Dar Aula Mesmo Assim: a aula volta a Agendada; 409 na segunda vez; Professor 403", async () => {
     await login("ana@exemplo.com");
-    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24&unitId=${UNIT}`)).json();
+    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24`)).json();
     const { id } = agenda.lessons.find((l: { date: string }) => l.date === "2027-04-21");
     const teach = () => fetch(`/api/v1/agenda/lessons/${id}/teach-anyway`, { method: "POST" });
     const detail = await (await fetch(`/api/v1/agenda/lessons/${id}`)).json();
@@ -78,23 +78,23 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
     expect((await teach()).status).toBe(403);
   });
 
-  it("prévia traz as aulas por unidade e o POST seguinte cancela o mesmo número, sem gravar antes; o aviso já sai na criação", async () => {
+  it("prévia traz as aulas e o POST seguinte cancela o mesmo número, sem gravar antes; o aviso já sai na criação", async () => {
     await login("ana@exemplo.com");
     const start = addDays(todayIso(), 1);
     const end = addDays(todayIso(), 7);
-    const q = `?unitIds=${UNIT}&startsOn=${start}&endsOn=${end}`;
+    const q = `?startsOn=${start}&endsOn=${end}`;
     const preview = await (await send("GET", `/preview${q}`)).json();
     expect(keys(preview)).toEqual([...schemas.NoClassDayPreview.required].sort());
     const lessons = preview.units[0].lessons;
     expect(lessons.length).toBeGreaterThan(0);
     expect(keys(lessons[0])).toEqual([...schemas.NoClassDayPreviewLesson.required].sort());
-    const before = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
+    const before = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}`)).json();
     expect(before.noClassDays.some((d: { origin: string }) => d.origin === "COORDINATOR")).toBe(false);
     const [created] = await (await send("POST", "", day({ startsOn: start, endsOn: end }))).json();
     expect(created.cancelledLessons).toBe(lessons.length);
     expect(created.origin).toBe("COORDINATOR");
     expect(created.notice.status).toBe("SENT");
-    const agenda = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
+    const agenda = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}`)).json();
     expect(agenda.noClassDays.some((d: { reason: string; id: string }) => d.reason === "Férias" && d.id === created.id)).toBe(true);
     expect(agenda.lessons.filter((l: { status: string }) => l.status === "CANCELLED")).toHaveLength(lessons.length);
     expect(JSON.stringify(created)).not.toMatch(/espera|presen|frequ/i);
@@ -110,26 +110,29 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
       [{ endsOn: addDays(todayIso(), 1) }, "endsOn"],
       [{ startsOn: addDays(todayIso(), -1) }, "startsOn"],
       [{ endsOn: addDays(todayIso(), 95) }, "endsOn"],
-      [{ unitIds: [] }, "unitIds"],
     ];
     for (const [over, field] of cases) {
       const res = await send("POST", "", day(over));
       expect(res.status, field).toBe(400);
       expect((await res.json()).fields[0].field).toBe(field);
     }
-    expect((await send("POST", "", day({ unitIds: ["00000000-0000-0000-0000-0000000009ff"] }))).status).toBe(404);
+    // issue 1268: unidade no corpo é ignorada; o recesso vai para a da academia.
+    const far = addDays(todayIso(), 10);
+    const [ignored] = await (await send("POST", "", day({ unitIds: ["00000000-0000-0000-0000-0000000009ff"], startsOn: far, endsOn: far }))).json();
+    expect(ignored.unit.id).toBe(UNIT);
     expect((await send("POST", "", day({ classIds: ["00000000-0000-0000-0000-000000000603"] }))).status).toBe(422);
     expect((await send("POST", "", day({ classIds: ["00000000-0000-0000-0000-0000000009ff"] }))).status).toBe(404);
     expect((await send("POST", "", day())).status).toBe(201);
     expect((await send("POST", "", day())).status).toBe(409);
   });
 
-  it("Administrador lança só a unidade dele, com origem UNIT; várias unidades 400", async () => {
+  it("Administrador lança só na unidade dele, com origem UNIT; unidade mandada no corpo não muda o destino (issue 1268)", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await send("POST", "", day({ unitIds: [UNIT, "00000000-0000-0000-0000-000000000022"] }))).status).toBe(400);
-    expect((await send("POST", "", day({ unitIds: ["00000000-0000-0000-0000-000000000022"] }))).status).toBe(404);
-    const [made] = await (await send("POST", "", day())).json();
-    expect(made.origin).toBe("UNIT");
+    const res = await send("POST", "", day({ unitIds: ["00000000-0000-0000-0000-000000000022"] }));
+    expect(res.status).toBe(201);
+    const made = await res.json();
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ unit: { id: UNIT }, origin: "UNIT" });
   });
 
   it("edita e desfaz dia futuro; dia que já começou 409; inexistente 404", async () => {

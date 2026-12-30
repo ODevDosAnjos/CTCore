@@ -56,14 +56,6 @@ class EnrollmentIT extends OrganizationBase {
         return p;
     }
 
-    private UUID unit(Tenant t, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, ?)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12), active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private UUID teacher(Tenant t) {
         UUID account = UUID.randomUUID();
         adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", account, account + "@prof.example");
@@ -182,35 +174,34 @@ class EnrollmentIT extends OrganizationBase {
         Tenant t = tenant(), other = tenant();
         Offer bjj = offer(t, t.unitId(), 0);
         UUID s = student(t, "52998224725", null);
-        UUID second = unit(t, true);
-        Offer elsewhere = offer(t, second, 2);
+        Offer second = offer(t, t.unitId(), 2);
         UUID inactiveClass = klass(t, t.unitId(), bjj.modality(), "Parada", "INACTIVE");
         UUID inactivePlan = plan(t, t.unitId(), bjj.modality(), "Velho", "INACTIVE");
         UUID otherKind = klass(t, t.unitId(), modalityId(t, 3, true, t.unitId(), true), "Boxe", "ACTIVE");
-        UUID foreign = offer(other, other.unitId(), 0).klass();
+        Offer foreign = offer(other, other.unitId(), 0);
 
         for (ObjectNode bad : new ObjectNode[] {
                 input(bjj, 5).put("primaryClassId", inactiveClass.toString()), input(bjj, 5).put("primaryClassId", otherKind.toString()),
-                input(bjj, 5).put("primaryClassId", elsewhere.klass().toString()), input(bjj, 5).put("planId", inactivePlan.toString()),
-                input(bjj, 5).put("planId", elsewhere.plan().toString()), input(bjj, 5).put("otherClassIds", (String) null).set("otherClassIds",
-                        json.createArrayNode().add(bjj.klass().toString())), input(bjj, 5).put("unitId", second.toString()),
+                input(bjj, 5).put("planId", inactivePlan.toString()), input(bjj, 5).put("otherClassIds", (String) null).set("otherClassIds",
+                        json.createArrayNode().add(bjj.klass().toString())),
                 input(bjj, 5).put("modalityId", modalityId(t, 4, false, t.unitId(), true).toString()),
                 input(bjj, 5).put("modalityId", modalityId(t, 5, true, t.unitId(), false).toString())}) {
             MockHttpServletResponse r = enroll(s, body(bad), coordinator(t));
             assertThat(r.getStatus()).as(bad + " " + r.getContentAsString()).isEqualTo(422);
         }
-        assertThat(enroll(s, body(input(bjj, 5).put("primaryClassId", foreign.toString())), coordinator(t)).getStatus()).isEqualTo(404);
+        assertThat(enroll(s, body(input(bjj, 5).put("primaryClassId", foreign.klass().toString())), coordinator(t)).getStatus()).isEqualTo(404);
+        assertThat(enroll(s, body(input(bjj, 5).put("planId", foreign.plan().toString())), coordinator(t)).getStatus()).isEqualTo(404);
+        assertThat(enroll(s, body(input(bjj, 5).put("unitId", other.unitId().toString())), coordinator(t)).getStatus()).isEqualTo(404);
         assertThat(enroll(s, body(input(bjj, 5).put("planId", UUID.randomUUID().toString())), coordinator(t)).getStatus()).isEqualTo(404);
-        UUID closed = unit(t, false);
-        Offer inactiveUnit = new Offer(closed, bjj.modality(), klass(t, closed, bjj.modality(), "Fechada", "ACTIVE"), plan(t, closed, bjj.modality(), "Plano P", "ACTIVE"));
-        adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true)", t.orgId(), closed, bjj.modality());
-        assertThat(enroll(s, body(input(inactiveUnit, 5)), coordinator(t)).getStatus()).isEqualTo(422);
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(enroll(s, body(input(bjj, 5)), coordinator(t)).getStatus()).isEqualTo(422);
+        adminJdbc().update("update unit set active = true where id = ?", t.unitId());
         assertThat(enroll(s, body(), coordinator(t)).getStatus()).isEqualTo(400);
         assertThat(count("select count(*) from enrollment")).isZero();
 
         // Sem dueDay no pedido (#651) a matrícula é aceita.
         ok(enroll(s, body(input(bjj, null)), coordinator(t)), 201);
-        ok(enroll(s, body(input(elsewhere, 10)), coordinator(t)), 201);
+        ok(enroll(s, body(input(second, 10)), coordinator(t)), 201);
     }
 
     @Test
@@ -323,11 +314,11 @@ class EnrollmentIT extends OrganizationBase {
         UUID none = student(t, "52998224725", "sem@ficticia.example"), active = student(t, "11144477735", "ativo@ficticia.example");
         ok(enroll(active, body(input(bjj, 5)), coordinator(t)), 201);
         for (String query : new String[] {"?cpf=52998224725", "?email=SEM@ficticia.example"}) {
-            JsonNode found = ok(send(HttpMethod.GET, "/lookup" + query, null, admin(t, unit(t, true))), 200);
+            JsonNode found = ok(send(HttpMethod.GET, "/lookup" + query, null, admin(t)), 200);
             assertThat(found.get("id").asText()).isEqualTo(none.toString());
             assertThat(found.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "draftStep");
         }
-        JsonNode enrolled = ok(send(HttpMethod.GET, "/lookup?email=ativo@ficticia.example", null, admin(t, unit(t, true))), 200);
+        JsonNode enrolled = ok(send(HttpMethod.GET, "/lookup?email=ativo@ficticia.example", null, admin(t)), 200);
         assertThat(enrolled.get("id").asText()).isEqualTo(active.toString());
         assertThat(enrolled.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "name", "photoUrl", "draftStep");
         assertThat(send(HttpMethod.GET, "/lookup", null, coordinator(t)).getStatus()).isEqualTo(400);
@@ -336,20 +327,19 @@ class EnrollmentIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: aluno de outra organização dá 404 na matrícula; unidade sem alcance do Administrador dá 403")
+    @DisplayName("CA7: aluno de outra organização dá 404 na matrícula; Auxiliar sem academia no vínculo dá 403")
     void readsAndReach() throws Exception {
         Tenant t = tenant(), other = tenant();
         Offer bjj = offer(t, t.unitId(), 0);
-        UUID second = unit(t, true);
-        Offer elsewhere = offer(t, second, 1);
+        Offer second = offer(t, t.unitId(), 1);
         UUID s = student(t, "52998224725", null);
         ok(enroll(s, body(input(bjj, 5)), admin(t, t.unitId())), 201);
-        assertThat(enroll(s, body(input(elsewhere, 5)), admin(t, t.unitId())).getStatus()).isEqualTo(403);
-        ok(enroll(s, body(input(elsewhere, 5)), coordinator(t)), 201);
+        assertThat(enroll(s, body(input(second, 5)), admin(t)).getStatus()).isEqualTo(403);
+        ok(enroll(s, body(input(second, 5)), coordinator(t)), 201);
         for (JsonNode m : ok(send(HttpMethod.GET, "/" + s + "/enrollment", null, admin(t, t.unitId())), 200).get("modalities")) {
-            boolean own = m.get("unit").get("id").asText().equals(t.unitId().toString());
-            assertThat(m.get("canEdit").asBoolean()).as(m.toString()).isEqualTo(own);
+            assertThat(m.get("canEdit").asBoolean()).as(m.toString()).isTrue();
         }
+        assertThat(send(HttpMethod.GET, "/" + s + "/enrollment", null, admin(t)).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/" + s + "/enrollment", null, coordinator(other)).getStatus()).isEqualTo(404);
         assertThat(enroll(s, body(input(bjj, 5)), coordinator(other)).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/" + UUID.randomUUID() + "/enrollment", null, coordinator(t)).getStatus()).isEqualTo(404);

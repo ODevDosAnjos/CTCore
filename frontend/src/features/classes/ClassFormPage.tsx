@@ -15,17 +15,16 @@ import { FormFooter } from "@/components/ui/form-footer";
 import { FormCard } from "@/components/forms/FormPage";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { classNameText, holidaysOn, VARIATIONS } from "./classText";
 import { hrefOf } from "@/routes";
 import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 import { ActionError } from "@/components/errors/ActionError";
 
-type FieldName = "unit" | "variation" | "modality" | "ageRange" | "schedule" | `day${number}` | "head" | "assistants" | "form";
+type FieldName = "variation" | "modality" | "ageRange" | "schedule" | `day${number}` | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 // Campo do servidor -> campo da tela.
-const FIELD: Record<string, FieldName> = { unitId: "unit", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", headTeacherId: "head", assistantIds: "assistants" };
+const FIELD: Record<string, FieldName> = { unitId: "form", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", headTeacherId: "head", assistantIds: "assistants" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 type Hours = { from: string; to: string };
 const FIRST_HOURS: Hours = { from: "19:00", to: "20:00" };
@@ -92,10 +91,8 @@ export function ClassEditPage() {
 
 function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; klass?: ClassDetail; onClose: () => void; onSaved: (saved: ClassDetail) => void }) {
   const { t } = useTranslation();
-  const scope = useUnitScope();
-  // Na criação a unidade vem do escopo da barra; o campo só aparece com "todas" (ou escopo fora das opções).
-  const scoped = options.units.find((u) => u.id === scope.selected);
-  const [unitId, setUnitId] = useState(klass?.unit.id ?? scoped?.id ?? (options.units.length === 1 ? options.units[0].id : ""));
+  // A turma nova é da unidade da academia; na edição vale a dela.
+  const unitId = klass?.unit.id ?? options.units[0]?.id ?? "";
   const unit = options.units.find((u) => u.id === unitId);
   const [variation, setVariation] = useState(klass?.variation ?? "");
   const [ageRangeId, setAgeRangeId] = useState(klass?.ageRange?.id ?? "");
@@ -115,7 +112,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Errors>(
     headGone && klass
-      ? { head: t(headCannotTeach ? "classes.form.headCannotTeach" : "classes.form.headGone", { name: klass.head.name, modality: klass.modality.name, unit: klass.unit.name }) }
+      ? { head: t(headCannotTeach ? "classes.form.headCannotTeach" : "classes.form.headGone", { name: klass.head.name, modality: klass.modality.name }) }
       : {},
   );
   const [busy, setBusy] = useState(false);
@@ -155,16 +152,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   }
   const setHour = (day: number, part: keyof Hours, value: string) => setHours((all) => ({ ...all, [day]: { ...all[day], [part]: value } }));
 
-  function pickUnit(id: string) {
-    setUnitId(id);
-    const next = options.units.find((u) => u.id === id);
-    const modalityKept = !!next?.modalities.some((m) => m.id === modalityId);
-    if (!modalityKept) setModalityId("");
-    const can = (tid: string) => modalityKept && !!next?.teachers.some((x) => x.id === tid && x.modalityIds.includes(modalityId));
-    if (!can(headId)) setHeadId("");
-    setAssistants((a) => a.filter(can));
-  }
-
   // RN-TUR-05: ao trocar a modalidade, titular e auxiliares que não a ensinam saem da escolha.
   function pickModality(id: string) {
     setModalityId(id);
@@ -179,7 +166,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
 
   function validate(): Errors {
     const found: Errors = {};
-    if (!klass && !unitId) found.unit = t("classes.form.unitRequired");
     if (!modalityId) found.modality = t("classes.form.modalityRequired");
     if (!headId) found.head = t("classes.form.headRequired");
     if (compact) return found;
@@ -236,20 +222,6 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
       >
         {compact && <p className="text-sm text-muted-foreground">{t("classes.form.headSwap")}</p>}
         <FormCard title={t("classes.form.sections.data")}>
-        {!klass && !scoped && (
-          <Field label={t("classes.form.unit")} error={errors.unit}>
-            {(c) => (
-              <Select {...c} className="min-h-11" value={unitId} onChange={(e) => pickUnit(e.target.value)}>
-                <option value="">{t("classes.form.choose")}</option>
-                {options.units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        )}
         <div className="flex flex-col gap-1">
           <span id="class-generated-name" className="text-sm font-medium">
             {t("classes.form.name")}

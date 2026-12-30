@@ -48,7 +48,7 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   canChangeIdentity: true,
   status: "ACTIVE",
   modalities: [{ id: "m1", name: "Jiu-Jitsu", levelId: "l1", level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null }],
-  units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }],
+  units: [{ id: "u1", name: "Academia do Cadastro" }],
   classes: [],
   upcomingClasses: [],
   substitutions: [],
@@ -62,7 +62,7 @@ const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   district: null,
   city: null,
   state: null,
-  management: { canChange: true, units: [{ unitId: "u1", name: "Centro", enabled: false, invitePending: false }, { unitId: "u2", name: "Norte", enabled: false, invitePending: false }] },
+  management: { canChange: true, enabled: false, invitePending: false },
   ...over,
 });
 
@@ -81,10 +81,10 @@ function setup(get: () => Response | Promise<Response> = () => HttpResponse.json
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/teachers/t1", () => get()),
     http.post("/api/v1/teachers/t1/access", async ({ request }) => {
-      granted = await request.json();
+      granted = await request.text();
       return HttpResponse.json(detail({ access: "PENDING" }));
     }),
     http.post("/api/v1/teachers/t1/access/resend", () => {
@@ -108,7 +108,7 @@ const ready = () => screen.findByRole("heading", { name: "Ana Souza", level: 1 }
 const TURMAS = "/professores/t1?aba=turmas";
 
 describe("TeacherPanel (RF-PRO-02)", () => {
-  it("CA9: mostra cabeçalho, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
+  it("CA9: mostra cabeçalho sem unidade, contato, graduação, vazios de turmas e aulas e a situação do acesso", async () => {
     setup();
     await ready();
     expect(screen.queryByText(/Diretório/)).toBeNull();
@@ -117,7 +117,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.getByText("ana@alfa.test")).toBeInTheDocument();
     expect(screen.getByText("(11) 91234-5678")).toBeInTheDocument();
     expect(screen.getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
-    expect(screen.getByText(/Professor · Centro, Norte/)).toBeInTheDocument();
+    expect(screen.queryByText(/Academia do Cadastro/)).toBeNull();
     expect(screen.queryByText(/sem acesso$/)).toBeNull();
     expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
   });
@@ -218,13 +218,13 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(await menuItems(userEvent.setup())).toEqual(["Inativar"]);
   });
 
-  it("CA11: Dar acesso abre a janela com as unidades marcadas, envia e passa a mostrar Convite enviado", async () => {
+  it("CA11 (issue 1268): Dar acesso abre a janela sem escolha de unidade, envia sem corpo e passa a mostrar Convite enviado", async () => {
     const user = userEvent.setup();
     let current = detail();
     setup(() => HttpResponse.json(current));
     server.use(
       http.post("/api/v1/teachers/t1/access", async ({ request }) => {
-        granted = await request.json();
+        granted = await request.text();
         current = detail({ access: "PENDING" });
         return HttpResponse.json(current);
       }),
@@ -232,28 +232,22 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     await ready();
     await pick(user, "Dar Acesso");
     const dialog = await screen.findByRole("dialog", { name: "Dar Acesso a Ana Souza" });
-    expect(within(dialog).getByRole("checkbox", { name: "Centro" })).toBeChecked();
-    await user.click(within(dialog).getByRole("checkbox", { name: "Norte" }));
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
+    expect(within(dialog).getByText("O convite será enviado para ana@alfa.test.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
-    await waitFor(() => expect(granted).toEqual({ unitIds: ["u1"] }));
+    await waitFor(() => expect(granted).toBe(""));
     expect(await screen.findByText(/Aguardando o professor aceitar o convite/)).toBeInTheDocument();
     expect(await accessActions()).toEqual(["Reenviar Convite", "Remover Acesso"]);
     expect(await menuItems(user)).toEqual(["Inativar"]);
   });
 
-  it("CA11: sem unidade marcada a janela avisa e não envia; erro 409 do servidor aparece na janela", async () => {
+  it("CA11: o 409 do servidor aparece na janela", async () => {
     const user = userEvent.setup();
     setup();
     server.use(http.post("/api/v1/teachers/t1/access", () => HttpResponse.json({ code: "ALREADY_LINKED" }, { status: 409 })));
     await ready();
     await pick(user, "Dar Acesso");
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
-    await user.click(within(dialog).getByRole("checkbox", { name: "Norte" }));
-    await user.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
-    expect(await within(dialog).findByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
-    expect(granted).toBeUndefined();
-    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
     await user.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("já está ligado a outro cadastro");
   });
@@ -312,7 +306,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
   });
 });
 
-const FREE = { blockedBy: null, managementUnits: [], managementName: null, unitsWithoutAdministrator: [], coordinator: false };
+const FREE = { blockedBy: null, endsManagement: false, managementName: null, coordinator: false };
 describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
   let preview: () => Response | Promise<Response>;
   let deactivated: number;
@@ -366,7 +360,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
           { id: "c1", name: "Jiu-Jitsu Noite", role: "HEAD", unitName: "Centro", candidates: [{ id: "t2", name: "Rafael Duarte" }] },
           { id: "c2", name: "Jiu-Jitsu Kids", role: "HEAD", unitName: "Centro", candidates: [] },
         ],
-        assistantClasses: [{ id: "c3", name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Norte" }],
+        assistantClasses: [{ id: "c3", name: "Jiu-Jitsu Adulto", role: "ASSISTANT", unitName: "Centro" }],
         canDeactivate: true,
         ...FREE,
       });
@@ -374,7 +368,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText("2 turmas ficam sem titular")).toBeInTheDocument();
     for (const h of ["Turma", "Papel", "Novo Titular"]) expect(within(again).getByRole("columnheader", { name: h })).toBeInTheDocument();
-    expect(within(again).getByText("Jiu-Jitsu Noite (Centro)")).toBeInTheDocument();
+    expect(within(again).getByText("Jiu-Jitsu Noite")).toBeInTheDocument();
     expect(within(again).getByText("sai da turma")).toBeInTheDocument();
     expect(within(again).getByText(/O acesso dele como professor é desligado agora/)).toBeInTheDocument();
     // sem motivo o botão não chama a API; com motivo e um novo titular a chamada leva reason e replacements só das turmas escolhidas
@@ -387,26 +381,23 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     expect(body).toEqual({ reason: "RESIGNED", replacements: [{ classId: "c1", teacherId: "t2" }] });
   });
 
-  it("CA9: Administrador fora do alcance vê o aviso e não confirma", async () => {
+  it("CA9: Administrador diante de quem faz gestão vê o aviso e não confirma", async () => {
     const user = userEvent.setup();
     const dialog = await open(user);
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "OUT_OF_REACH" });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "MANAGEMENT" });
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
-    expect(await within(again).findByText(/Só o Coordenador inativa este professor/)).toBeInTheDocument();
+    expect(await within(again).findByText(/também faz gestão\. Só o Dono/)).toBeInTheDocument();
     expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
     expect(deactivated).toBe(0);
   });
 
-  const CENTRO = { id: "u1", name: "Centro" }, NORTE = { id: "u2", name: "Norte" };
   it.each([
-    ["CA1: a gestão que acaba, por unidade", { managementUnits: [CENTRO, NORTE] }, /Ele também deixa de administrar: Centro e Norte\./, true],
-    ["CA7: achado só pelo e-mail, de quem é o acesso", { managementUnits: [CENTRO], managementName: "Caio Lima" }, /de Caio Lima, que tem o mesmo e-mail deste professor, também acaba em: Centro\. Confira se é a mesma pessoa/, true],
-    ["CA4: o Coordenador continua", { coordinator: true }, /Ele continua Coordenador da academia\./, true],
-    ["CA3: o único Administrador", { blockedBy: "LAST_ADMINISTRATOR", managementUnits: [NORTE], unitsWithoutAdministrator: [NORTE] }, /Norte ficaria sem Administrador\. Indique outro em Pessoas › Administradores/, false],
-    ["CA6: quem também faz gestão", { blockedBy: "MANAGEMENT" }, /também faz gestão\. Só o Coordenador/, false],
-    ["quem dá aula fora do alcance", { blockedBy: "OUT_OF_REACH" }, /porque ele também dá aula em outra unidade/, false],
+    ["CA1: a gestão que acaba", { endsManagement: true }, /Ele também deixa de ser Auxiliar\./, true],
+    ["CA7: achado só pelo e-mail, de quem é o acesso", { endsManagement: true, managementName: "Caio Lima" }, /de Caio Lima, que tem o mesmo e-mail deste professor, também acaba\. Confira se é a mesma pessoa/, true],
+    ["CA4: o Coordenador continua", { coordinator: true }, /Ele continua Dono da academia\./, true],
+    ["CA6: quem também faz gestão", { blockedBy: "MANAGEMENT" }, /também faz gestão\. Só o Dono/, false],
     ["já inativo", { blockedBy: "INACTIVE" }, /Este professor já está inativo\./, false],
   ])("issue 1184, %s", async (_n, extra, text, allowed) => {
     const user = userEvent.setup();
@@ -419,16 +410,6 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await pickReason(user, within(again), "RESIGNED");
     if (allowed) expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeEnabled();
     else expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
-  });
-
-  it("issue 1184: o 409 do único Administrador, que surgiu depois da prévia, aparece na janela", async () => {
-    const user = userEvent.setup();
-    const dialog = await open(user);
-    await loaded(dialog);
-    server.use(http.post("/api/v1/teachers/t1/deactivate", () => HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", message: "x", fields: [] }, { status: 409 })));
-    await pickReason(user, within(dialog), "RESIGNED");
-    await user.click(within(dialog).getByRole("button", { name: "Inativar professor" }));
-    expect(await within(dialog).findByText(/ficaria sem Administrador\. Indique outro/)).toBeInTheDocument();
   });
 
   it("CA9: erro da pré-visualização mostra Tentar de novo; 409 e 403 do servidor aparecem na janela", async () => {
@@ -463,9 +444,9 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await loaded(dialog);
     expect(await axeViolations(document.body)).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
-    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "LAST_ADMINISTRATOR", managementUnits: [CENTRO], unitsWithoutAdministrator: [CENTRO] });
+    preview = () => HttpResponse.json({ headClasses: [], assistantClasses: [], canDeactivate: false, ...FREE, blockedBy: "MANAGEMENT" });
     await pick(user, "Inativar");
-    await within(await screen.findByRole("dialog")).findByText(/ficaria sem Administrador/);
+    await within(await screen.findByRole("dialog")).findByText(/também faz gestão/);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 });
@@ -495,7 +476,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
   let removed: number;
   let current: TeacherDetail;
   const loaded = (d: HTMLElement) => waitFor(() => expect(within(d).queryByText("Carregando…")).toBeNull());
-  const full = { removed: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }], kept: [], endsAccess: true };
+  const full = { removed: [{ id: "u1", name: "Centro" }], kept: [], endsAccess: true };
   const open = async (user: ReturnType<typeof userEvent.setup>, teacher = detail({ access: "ACTIVE" }), role = "COORDINATOR") => {
     current = teacher;
     removed = 0;
@@ -519,7 +500,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     await loaded(dialog);
-    expect(within(dialog).getByText("Perde o acesso em: Centro, Norte.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Centro/)).toBeNull();
     expect(within(dialog).getByText(/As sessões abertas dele saem agora/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Sim, remover o acesso" }));
     expect(await screen.findByText("Acesso removido. O cadastro continua ativo.")).toBeInTheDocument();
@@ -527,17 +508,6 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     expect(removed).toBe(1);
     expect(await accessActions()).toEqual(["Dar Acesso"]);
     expect(screen.getByText("Ativo")).toBeInTheDocument(); // o cadastro segue ativo
-  });
-
-  it("CA11: remoção parcial mostra as unidades que ficam e não fala em sessões", async () => {
-    const user = userEvent.setup();
-    const dialog = await open(user, detail({ access: "PENDING" }), "ADMINISTRATOR");
-    summary = () => HttpResponse.json({ removed: [{ id: "u1", name: "Centro" }], kept: [{ id: "u2", name: "Norte" }], endsAccess: false });
-    await user.click(within(dialog).getByRole("button", { name: "Não" }));
-    await pick(user, "Remover Acesso");
-    const again = await screen.findByRole("dialog");
-    expect(await within(again).findByText("Continua com acesso em: Norte.")).toBeInTheDocument();
-    expect(within(again).queryByText(/As sessões abertas/)).toBeNull();
   });
 
   it("CA11: erro do resumo tem Tentar de novo, 403 mostra sem permissão e 409 e 403 do servidor ficam na janela", async () => {
@@ -589,88 +559,91 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
 
 describe("ManagementSwitchDialog (RN-ACE-27)", () => {
   let current: TeacherDetail;
-  let puts: { unit: string; enabled: boolean }[];
-  const row = (enabled = false, invitePending = false) => [{ unitId: "u1", name: "Centro", enabled, invitePending }, { unitId: "u2", name: "Norte", enabled: false, invitePending: false }];
+  let puts: boolean[];
+  let refusal: string | null;
+  const row = (enabled = false, invitePending = false, canChange = true) => ({ canChange, enabled, invitePending });
   const open = async (teacher: TeacherDetail, role = "COORDINATOR") => {
     current = teacher;
     puts = [];
+    refusal = null;
     setup(() => HttpResponse.json(current), role);
     server.use(
-      http.put("/api/v1/teachers/t1/units/:unit/management", async ({ params, request }) => {
+      http.put("/api/v1/teachers/t1/management", async ({ request }) => {
         const { enabled } = (await request.json()) as { enabled: boolean };
-        puts.push({ unit: params.unit as string, enabled });
-        if (params.unit === "u2") return HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", message: "x", fields: [] }, { status: 409 });
-        current = { ...current, management: { ...current.management, units: row(enabled, enabled && current.access === "PENDING") } };
+        puts.push(enabled);
+        if (refusal) return HttpResponse.json({ code: refusal, message: "x", fields: [] }, { status: 409 });
+        current = { ...current, management: row(enabled, enabled && current.access === "PENDING") };
         return HttpResponse.json(current);
       }),
     );
     await ready();
   };
-  const sw = (unit: string) => screen.getByRole("switch", { name: `${unit}: também faz gestão nesta unidade` });
+  const sw = () => screen.getByRole("switch", { name: "Também faz gestão" });
 
-  it("CA1, CA2: o Coordenador vê uma chave por unidade; ligar abre a janela com o que a pessoa poderá fazer e as duas etapas, sem valor, e nada muda ao cancelar", async () => {
+  it("CA1, CA2: o Coordenador vê a chave; ligar abre a janela com o que a pessoa poderá fazer e as duas etapas, sem valor, e nada muda ao cancelar", async () => {
     const user = userEvent.setup();
-    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
-    expect(sw("Centro")).toBeEnabled();
-    expect(sw("Norte")).toHaveAttribute("aria-checked", "false");
-    await user.click(sw("Centro"));
-    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
-    expect(within(dialog).getByText(/poderá fazer nesta unidade tudo o que um Administrador faz\./)).toBeInTheDocument();
+    await open(detail({ access: "ACTIVE", management: row() }));
+    expect(sw()).toBeEnabled();
+    expect(sw()).toHaveAttribute("aria-checked", "false");
+    await user.click(sw());
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão" });
+    expect(within(dialog).getByText(/poderá fazer tudo o que um Auxiliar faz\./)).toBeInTheDocument();
     expect(within(dialog).getByText("O professor terá de ativar a verificação em duas etapas.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere em Auxiliares.")).toBeInTheDocument();
     expect(within(dialog).queryByText(/R\$|devol/)).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Também faz gestão em Centro" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Também faz gestão" })).toBeNull());
     expect(puts).toEqual([]);
-    expect(sw("Centro")).toHaveAttribute("aria-checked", "false");
+    expect(sw()).toHaveAttribute("aria-checked", "false");
   });
 
-  it("CA2: confirmar liga a unidade, avisa e a chave aparece ligada; depois desligar mostra a janela, sem falar em valor", async () => {
+  it("CA2: confirmar liga, avisa e a chave aparece ligada; depois desligar mostra a janela, sem falar em valor", async () => {
     const user = userEvent.setup();
-    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
-    await user.click(sw("Centro"));
-    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
+    await open(detail({ access: "ACTIVE", management: row() }));
+    await user.click(sw());
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão" });
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Sim, ligar" })).toBeEnabled());
     await user.click(within(dialog).getByRole("button", { name: "Sim, ligar" }));
     expect(await screen.findByText("Gestão atualizada.")).toBeInTheDocument();
-    expect(puts).toEqual([{ unit: "u1", enabled: true }]);
-    await waitFor(() => expect(sw("Centro")).toHaveAttribute("aria-checked", "true"));
-    await user.click(sw("Centro"));
-    const off = await screen.findByRole("dialog", { name: "Tirar a gestão de Centro" });
+    expect(puts).toEqual([true]);
+    await waitFor(() => expect(sw()).toHaveAttribute("aria-checked", "true"));
+    await user.click(sw());
+    const off = await screen.findByRole("dialog", { name: "Tirar a gestão" });
     expect(within(off).queryByText(/devolução|R\$/)).toBeNull();
     await user.click(within(off).getByRole("button", { name: "Sim, desligar" }));
-    await waitFor(() => expect(sw("Centro")).toHaveAttribute("aria-checked", "false"));
-    expect(puts).toHaveLength(2);
+    await waitFor(() => expect(sw()).toHaveAttribute("aria-checked", "false"));
+    expect(puts).toEqual([true, false]);
   });
 
   it("CA14: erro do servidor aparece na janela, que segue aberta, e a chave continua como estava", async () => {
     const user = userEvent.setup();
-    await open(detail({ access: "ACTIVE", management: { canChange: true, units: [{ unitId: "u2", name: "Norte", enabled: true, invitePending: false }] } }));
-    await user.click(sw("Norte"));
-    const dialog = await screen.findByRole("dialog", { name: "Tirar a gestão de Norte" });
+    await open(detail({ access: "ACTIVE", management: row(true) }));
+    refusal = "STAFF_LIMIT_REACHED";
+    await user.click(sw());
+    const dialog = await screen.findByRole("dialog", { name: "Tirar a gestão" });
     await user.click(within(dialog).getByRole("button", { name: "Sim, desligar" }));
-    expect(await within(dialog).findByText(/única que administra a unidade/)).toBeInTheDocument();
+    expect(await within(dialog).findByText("A academia atingiu o limite de usuários de gestão. Nada foi salvo.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
-    expect(sw("Norte")).toHaveAttribute("aria-checked", "true");
+    expect(sw()).toHaveAttribute("aria-checked", "true");
   });
 
-  it("CA1: o Administrador vê as chaves desabilitadas, com o estado real", async () => {
-    await open(detail({ access: "ACTIVE", management: { canChange: false, units: row(true) } }), "ADMINISTRATOR");
-    expect(sw("Centro")).toBeDisabled();
-    expect(sw("Centro")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("Só o Coordenador liga ou desliga.")).toBeInTheDocument();
+  it("CA1: o Administrador vê a chave desabilitada, com o estado real", async () => {
+    await open(detail({ access: "ACTIVE", management: row(true, false, false) }), "ADMINISTRATOR");
+    expect(sw()).toBeDisabled();
+    expect(sw()).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Só o Dono liga ou desliga.")).toBeInTheDocument();
   });
 
-  it("CA4: convite pendente mostra Convite enviado ao lado da unidade ligada", async () => {
-    await open(detail({ access: "PENDING", management: { canChange: true, units: row(true, true) } }));
-    expect(sw("Centro")).toHaveAttribute("aria-checked", "true");
+  it("CA4: convite pendente mostra Convite enviado ao lado da chave ligada", async () => {
+    await open(detail({ access: "PENDING", management: row(true, true) }));
+    expect(sw()).toHaveAttribute("aria-checked", "true");
     expect(screen.getAllByText("Convite Enviado").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("D5: professor sem acesso mostra a frase e as chaves desligadas ficam desabilitadas", async () => {
-    await open(detail({ access: "NONE", management: { canChange: true, units: row() } }));
+  it("D5: professor sem acesso mostra a frase e a chave desligada fica desabilitada", async () => {
+    await open(detail({ access: "NONE", management: row() }));
     expect(screen.getByText("Dê acesso ao professor para ligar.")).toBeInTheDocument();
-    expect(sw("Centro")).toBeDisabled();
+    expect(sw()).toBeDisabled();
   });
 
   it.each([
@@ -680,10 +653,10 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
     const user = userEvent.setup();
-    await open(detail({ access: "ACTIVE", management: { canChange: true, units: row() } }));
+    await open(detail({ access: "ACTIVE", management: row() }));
     expect(await axeViolations(document.body)).toEqual([]);
-    await user.click(sw("Centro"));
-    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão em Centro" });
+    await user.click(sw());
+    const dialog = await screen.findByRole("dialog", { name: "Também faz gestão" });
     await within(dialog).findByText(/verificação em duas etapas/);
     expect(await axeViolations(document.body)).toEqual([]);
   });
@@ -709,14 +682,14 @@ describe("issue 954: cartão Acessos e graduações", () => {
     expect(within(within(card).getByText("Jiu-Jitsu").closest("tr") as HTMLElement).getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
   });
 
-  it("CA4: o cartão Acessos tem Portal do professor e Gestão da unidade, sem vaga nem custo; não há cartão Gestão nem situação no subtítulo", async () => {
+  it("CA4: o cartão Acessos tem Portal do professor e Gestão, sem vaga nem custo; não há cartão Gestão nem situação no subtítulo", async () => {
     setup(() => HttpResponse.json(detail({ access: "ACTIVE" })));
     await ready();
     const card = await accessCard();
     expect(within(card).getByRole("heading", { level: 3, name: "Portal do Professor" })).toBeInTheDocument();
     expect(within(card).getByText("Acesso ativo.")).toBeInTheDocument();
-    expect(within(card).getByRole("heading", { level: 3, name: "Gestão da Unidade" })).toBeInTheDocument();
-    expect(within(card).getByText("Nas unidades ligadas, o professor também é Administrador.")).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { level: 3, name: "Gestão" })).toBeInTheDocument();
+    expect(within(card).getByText("Com a chave ligada, o professor também é Auxiliar.")).toBeInTheDocument();
     expect(within(card).queryByText(/vaga|por mês/i)).toBeNull();
     expect(screen.queryByRole("heading", { level: 2, name: "Gestão" })).toBeNull();
     expect(screen.queryByText(/acesso ativo$/)).toBeNull();
@@ -724,7 +697,7 @@ describe("issue 954: cartão Acessos e graduações", () => {
 
   it("CA5: sem poder agir (professor inativo) não há ação de acesso, nada desabilitado (RNF-57)", async () => {
     // professor inativo: a ação de acesso não faz sentido (mesma regra de quem só lê)
-    setup(() => HttpResponse.json(detail({ status: "INACTIVE", access: "NONE", management: { canChange: false, units: [] } })));
+    setup(() => HttpResponse.json(detail({ status: "INACTIVE", access: "NONE", management: { canChange: false, enabled: false, invitePending: false } })));
     await ready();
     const card = await accessCard();
     expect(within(card).queryAllByRole("button")).toEqual([]);

@@ -225,10 +225,9 @@ class AnnouncementCreateIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA11/CA1 (issue 904): Professor não envia (403, com a posição 0 ligada ou não) e nada é gravado; Administrador não envia para ORGANIZATION nem fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
+    @DisplayName("CA11/CA1 (issue 904): Professor não envia (403, com a posição 0 ligada ou não) e nada é gravado; Administrador envia para a academia da sessão e não fora do alcance; Coordenador envia para ORGANIZATION (sem unidade)")
     void permissions() throws Exception {
         Tenant t = tenant();
-        UUID second = secondUnit(t);
         AccountPrincipal teacherAccount = accountIn(t, Role.TEACHER, t.unitId());
         UUID mine = teacher(t, teacherAccount), other = teacher(t, null);
         UUID own = klass(t, "Turma Minha", mine), foreign = klass(t, "Turma Alheia", other);
@@ -250,8 +249,13 @@ class AnnouncementCreateIT extends AnnouncementBase {
         assertThat(adminJdbc().queryForObject("select count(*) from announcement", Long.class)).isEqualTo(before);
 
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(post("/announcements", Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(403);
-        assertThat(post("/announcements", Map.of("targetKind", "UNIT", "unitId", second, "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(403);
+        Tenant foreignAcademy = tenant();
+        ok(post("/announcements", Map.of("targetKind", "ORGANIZATION", "unitId", foreignAcademy.unitId(), "type", "GENERAL", "title", "Academia", "body", "B"), admin), 201);
+        assertThat(count("select count(*) from announcement where title = 'Academia' and unit_id is null and organization_id = ?", t.orgId())).isEqualTo(1);
+        assertThat(count("select count(*) from announcement where organization_id = ?", foreignAcademy.orgId())).isZero();
+        assertThat(post("/announcements", Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "T", "body", "B"), accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
+        assertThat(post("/announcements", Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "GENERAL", "title", "T", "body", "B"), accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
+        assertThat(post("/announcements", Map.of("targetKind", "UNIT", "unitId", foreignAcademy.unitId(), "type", "GENERAL", "title", "T", "body", "B"), admin).getStatus()).isEqualTo(404);
         ok(post("/announcements", Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "GENERAL", "title", "T", "body", "B"), admin), 201);
         ok(post("/announcements", Map.of("targetKind", "MODALITY", "unitId", t.unitId(), "modalityId", modality, "type", "GENERAL", "title", "T", "body", "B"), admin), 201);
 
@@ -261,33 +265,25 @@ class AnnouncementCreateIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA13: o 21º comunicado do dia da unidade é 409 e nada é gravado; outro dia, outra unidade e o limite próprio de ORGANIZATION passam; o dia é o do fuso da unidade")
+    @DisplayName("CA13 (issue 1268): o 21º comunicado do dia da academia é 409 e nada é gravado, qualquer que seja o destino; outro dia e outra academia passam; o dia é o do fuso dela")
     void dailyLimit() throws Exception {
-        Tenant t = tenant();
-        UUID second = secondUnit(t);
+        Tenant t = tenant(), other = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
         // 10 às 12h e 10 às 22h de Brasília (01h UTC do dia seguinte): todos no dia local 10/03.
         for (int i = 0; i < 10; i++) {
             announcement(t, coordinator, "UNIT", t.unitId(), null, "GENERAL", "Dia " + i, "2099-03-10T15:00:00Z", null);
-            announcement(t, coordinator, "UNIT", t.unitId(), null, "GENERAL", "Noite " + i, "2099-03-11T01:00:00Z", null);
+            announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "Noite " + i, "2099-03-11T01:00:00Z", null);
         }
-        Map<String, Object> unit = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "GENERAL", "title", "21", "body", "B"));
-        unit.put("sendAt", "2099-03-10T21:00:00-03:00");
-        var refused = post("/announcements", unit, coordinator);
-        assertThat(refused.getStatus()).isEqualTo(409);
-        assertThat(refused.getContentAsString()).contains("ANNOUNCEMENT_DAILY_LIMIT");
-        assertThat(count("select count(*) from announcement")).isEqualTo(20);
+        Map<String, Object> unit = new HashMap<>(Map.of("targetKind", "UNIT", "unitId", t.unitId(), "type", "GENERAL", "title", "21", "body", "B", "sendAt", "2099-03-10T21:00:00-03:00"));
+        Map<String, Object> academy = new HashMap<>(Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "21", "body", "B", "sendAt", "2099-03-10T21:00:00-03:00"));
+        for (Map<String, Object> body : List.of(unit, academy)) {
+            var refused = post("/announcements", body, coordinator);
+            assertThat(refused.getStatus()).isEqualTo(409);
+            assertThat(refused.getContentAsString()).contains("ANNOUNCEMENT_DAILY_LIMIT");
+        }
+        assertThat(count("select count(*) from announcement where organization_id = ?", t.orgId())).isEqualTo(20);
+        ok(post("/announcements", academy, account(other, Role.COORDINATOR)), 201);
         unit.put("sendAt", "2099-03-11T09:00:00-03:00");
-        ok(post("/announcements", unit, coordinator), 201);
-        unit.put("sendAt", "2099-03-10T21:00:00-03:00");
-        unit.put("unitId", second);
-        ok(post("/announcements", unit, coordinator), 201);
-
-        for (int i = 0; i < 20; i++) announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "Org " + i, "2099-04-10T15:00:00Z", null);
-        Map<String, Object> org = new HashMap<>(Map.of("targetKind", "ORGANIZATION", "type", "GENERAL", "title", "Org 21", "body", "B", "sendAt", "2099-04-10T15:00:00Z"));
-        assertThat(post("/announcements", org, coordinator).getStatus()).isEqualTo(409);
-        unit.put("unitId", t.unitId());
-        unit.put("sendAt", "2099-04-10T15:00:00Z");
         ok(post("/announcements", unit, coordinator), 201);
     }
 }

@@ -16,7 +16,6 @@ import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { RowMenu } from "@/components/query/RowMenu";
 import { RowCard } from "@/components/query/RowCard";
 import type { Column } from "@/components/query/DataTable";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatDate, formatTime } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { useAnnouncementSections } from "./AnnouncementFilters";
@@ -86,14 +85,11 @@ function Content({ tabs }: { tabs: ReactNode }) {
   const cells = useCells();
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
   const [version, setVersion] = useState(0);
-  // A contagem do dia é da unidade escolhida na barra; em "todas as unidades" não há contagem.
-  const scope = useUnitScope();
-  const { unitId } = useSelectedUnit();
-  const sections = useAnnouncementSections(!unitId);
-  const unitName = scope.units.find((u) => u.id === unitId)?.name;
-  const daily = useDailyLimit(unitId);
-  const limit = daily?.unit.limit ?? DEFAULT_LIMIT;
-  const used = daily?.unit.used ?? 0;
+  // A contagem do dia é da academia (RN-COM-07).
+  const sections = useAnnouncementSections();
+  const daily = useDailyLimit(true);
+  const limit = daily?.limit ?? DEFAULT_LIMIT;
+  const used = daily?.used ?? 0;
   const full = used >= limit;
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -141,13 +137,13 @@ function Content({ tabs }: { tabs: ReactNode }) {
   const emptyAction = full ? undefined : newButton;
 
   const left = limit - used;
-  const subtitle = unitName && left > 0 && left <= 5 ? t("announcements.subtitleUsed", { used, limit }) : undefined;
+  const subtitle = left > 0 && left <= 5 ? t("announcements.subtitleUsed", { used, limit }) : undefined;
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t("announcements.title")} subtitle={subtitle} />
       {tabs}
-      {full && unitName && <Banner tone="warn">{t("announcements.limitBanner", { unit: unitName, limit })}</Banner>}
+      {full && <Banner tone="warn">{t("announcements.limitBanner", { limit })}</Banner>}
       <ListPage
         cacheKey="announcements"
         primaryAction={newButton}
@@ -156,7 +152,7 @@ function Content({ tabs }: { tabs: ReactNode }) {
         fetchPage={fetchAnnouncements}
         rowKey={(a) => a.id}
         pagerOnlyIfNeeded
-        filterKeys={["from", "to", "authorId", "unitId", "modalityId", "classId", "type"]}
+        filterKeys={["from", "to", "authorId", "modalityId", "classId", "type"]}
         search={false}
         sections={sections}
         period

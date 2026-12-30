@@ -7,7 +7,7 @@ import { UnitPaymentsTab } from "./UnitPaymentsTab";
 import type { TabProps } from "./unitDraft";
 import { renderTab, unitFixture } from "./unitTabKit";
 
-const stub = { choice: "DEFAULT" as const, accountId: null, name: null, at: null, by: null, assign: async () => {} };
+const stub = { name: null, at: null, by: null };
 // Como Administrador (só leitura): a escolha da conta tem teste próprio em UnitPaymentAccountCard.
 const tab = (connected: boolean, status: UnitAccount["status"] = connected ? "CONNECTED" : "NOT_CONNECTED") => (p: TabProps) => <UnitPaymentsTab {...p} coordinator={false} account={{ ...stub, status }} />;
 
@@ -43,7 +43,7 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(screen.getByText("Desconectado")).toBeInTheDocument();
     const effects = screen.getByRole("heading", { name: "Enquanto Estiver Desconectado" }).closest("section")!;
     expect(effects.querySelectorAll("li")).toHaveLength(4);
-    expect(effects).toHaveTextContent("Ninguém desta unidade é bloqueado por atraso.");
+    expect(effects).toHaveTextContent("Ninguém da academia é bloqueado por atraso.");
   });
 
   it("CA9: conectado mostra Conectado e nenhum cartão de consequências", () => {
@@ -60,9 +60,9 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(screen.getByLabelText("Chave")).toBeInTheDocument();
   });
 
-  it("issue 919 CA6: o cartão Pagamento Online só tem Meio e o interruptor, sem taxa, exemplo, linha do portal nem Outros Meios", () => {
+  it("issue 919 CA6: o cartão Meios do Pagamento Online só tem Meio e o interruptor, sem taxa, exemplo, linha do portal nem Outros Meios", () => {
     renderTab(tab(true));
-    const card = screen.getByRole("heading", { name: "Pagamento Online" }).closest("section")!;
+    const card = screen.getByRole("heading", { name: "Meios do Pagamento Online" }).closest("section")!;
     expect([...card.querySelectorAll("thead th")].map((h) => h.textContent)).toEqual(["Meio", "Aceitar"]);
     expect(card.querySelectorAll("input:not([type=checkbox])")).toHaveLength(0);
     expect(card).not.toHaveTextContent("R$");

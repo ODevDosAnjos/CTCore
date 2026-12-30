@@ -23,8 +23,8 @@ describe("searchScreens", () => {
     const perms = { ...mockPermissions("ADMINISTRATOR"), GRADUATION: "NONE" as const };
     expect(searchScreens("faixa", "ADMINISTRATOR", perms, t).map((h) => h.label)).not.toContain("Graduações");
     // Administradores (STAFF_USERS) é só do Coordenador
-    expect(names("usuarios")).not.toContain("Administradores");
-    expect(names("usuarios", "COORDINATOR")).toContain("Administradores");
+    expect(names("usuarios")).not.toContain("Auxiliares");
+    expect(names("usuarios", "COORDINATOR")).toContain("Auxiliares");
   });
 
   it("'despesas' acha Contas a Pagar só para quem tem acesso (issue 795)", () => {

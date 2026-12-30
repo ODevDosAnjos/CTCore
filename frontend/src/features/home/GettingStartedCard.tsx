@@ -5,7 +5,6 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { hrefOf } from "@/routes";
 
 // Espelha GettingStarted do OpenAPI (RF-CAD-05).
@@ -17,19 +16,18 @@ export interface GettingStartedStep {
   unitId?: string | null;
 }
 
-const organizationTab = (tab: string) => `${hrefOf("organizationSettings")}?aba=${tab}`;
-const unitTab = (unitId: string, tab: string) => `${hrefOf("unitSettings", { id: unitId })}?aba=${tab}`;
+const academyTab = (tab: string) => `${hrefOf("academySettings")}?aba=${tab}`;
 
-const TARGET: Record<GettingStartedStepId, (unitId: string) => string> = {
-  UNIT_DATA: (unitId) => unitTab(unitId, "data"),
-  LOGO: () => organizationTab("geral"),
-  MODALITIES: () => organizationTab("modalidades"),
+const TARGET: Record<GettingStartedStepId, () => string> = {
+  UNIT_DATA: () => academyTab("dados"),
+  LOGO: () => academyTab("dados"),
+  MODALITIES: () => academyTab("modalidades"),
   PLANS: () => hrefOf("plans"),
   TEACHERS: () => hrefOf("teachers"),
   CLASSES: () => hrefOf("classes"),
   STUDENTS: () => hrefOf("enrollment"),
-  PAYMENT_ACCOUNT: () => organizationTab("recebimento"),
-  PIX_KEY: (unitId) => unitTab(unitId, "payments"),
+  PAYMENT_ACCOUNT: () => academyTab("recebimento"),
+  PIX_KEY: () => academyTab("recebimento"),
   ADMINISTRATORS: () => hrefOf("administrators"),
 };
 
@@ -47,7 +45,7 @@ export function GettingStartedList({ title, steps, links = false }: { title: str
               <Badge tone="ok">{t("home.gettingStarted.done")}</Badge>
             ) : links ? (
               <Button asChild variant="secondary" className="h-11">
-                <Link to={TARGET[s.id](s.unitId ?? "")}>{t(`home.gettingStarted.steps.${s.id}.action`)}</Link>
+                <Link to={TARGET[s.id]()}>{t(`home.gettingStarted.steps.${s.id}.action`)}</Link>
               </Button>
             ) : (
               <Badge tone="neutral">{t("home.gettingStarted.pending")}</Badge>
@@ -62,12 +60,8 @@ export function GettingStartedList({ title, steps, links = false }: { title: str
 // RF-CAD-05: o que falta para cobrar o primeiro aluno; com tudo feito (ou sem permissão), não aparece.
 export function GettingStartedCard() {
   const { t } = useTranslation();
-  const { unitId } = useSelectedUnit();
-  const scope = useUnitScope();
-  const { status, data, reload } = useResource<{ steps: GettingStartedStep[] }>(
-    scope.status === "ready" ? `/home/getting-started${unitId ? `?unitId=${unitId}` : ""}` : null,
-  );
-  if (status === "idle" || status === "forbidden") return null;
+  const { status, data, reload } = useResource<{ steps: GettingStartedStep[] }>("/home/getting-started");
+  if (status === "forbidden") return null;
   if (status === "loading") return <LoadingState variant="card" />;
   if (status !== "ready" || !data) return <ErrorState variant="card" onRetry={reload} />;
   if (data.steps.every((s) => s.done)) return null;

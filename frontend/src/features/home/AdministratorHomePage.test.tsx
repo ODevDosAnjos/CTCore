@@ -13,13 +13,8 @@ import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { AdministratorHomeData, AdministratorHomeLesson } from "./AdministratorHomePage";
 
-// RF-INI-02: Início do Administrador com o MSW de duas unidades.
+// RF-INI-02: Início do Administrador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const B = "00000000-0000-0000-0000-0000000012a2";
-const reachable = [
-  { id: A, name: "Barra", shortName: "barra" },
-  { id: B, name: "Tijuca", shortName: "tijuca" },
-];
 const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson => ({
   id: "l1",
   date: "2026-11-11",
@@ -47,9 +42,9 @@ const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData 
   termPendingCount: 0,
   incompleteCount: 1,
   emailProblemCount: 0,
-  units: [unit(A, "Barra", { overdueCount: 17, pendingProofs: 2, blockingSoonCount: 1, incompleteCount: 1 }), unit(B, "Tijuca", { overdueCount: 6, openRequests: 2, incompleteCount: 1 })],
+  units: [unit(A, "Barra", { overdueCount: 23, pendingProofs: 2, blockingSoonCount: 1, openRequests: 2, incompleteCount: 1 })],
   lessonsToday: [
-    lesson({ id: "x1", startsAt: "08:00", cancelled: true, status: "CANCELLED", class: { id: "c2", name: "Judô Kids" }, unit: { id: B, name: "Tijuca" } }),
+    lesson({ id: "x1", startsAt: "08:00", cancelled: true, status: "CANCELLED", class: { id: "c2", name: "Judô Kids" } }),
     lesson({ id: "x2", startsAt: "12:00", status: "COMPLETED", class: null, title: "Seminário", activeStudents: 0 }),
     lesson({ id: "x3", startsAt: "22:00", status: "IN_PROGRESS" }),
     lesson({ id: "x4", startsAt: "23:00", class: { id: "c3", name: "Judô Noite" } }),
@@ -59,7 +54,7 @@ const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData 
 
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.example", name: "Marcos Leão" },
-  links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [A, B] }],
+  links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [A] }],
   activeLinkId: "l1",
   twoFactor: { enabled: false, required: false },
 });
@@ -81,7 +76,7 @@ function setup(role = "ADMINISTRATOR", home: (url: URL) => Response | Promise<Re
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: reachable })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: A, name: "Barra", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/home/administrator", ({ request }) => {
       const url = new URL(request.url);
       calls.push(url.search);
@@ -111,7 +106,6 @@ const row = (text: string) => screen.getByText(text).closest("li") as HTMLElemen
 
 // Quarta-feira, 11/11/2026, meio-dia em São Paulo.
 beforeEach(() => {
-  localStorage.clear();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
 });
@@ -120,7 +114,7 @@ afterEach(() => vi.useRealTimers());
 describe("AdministratorHomePage (RF-INI-02)", () => {
   it("#1185 CA2: turmas sem professor ativo entram no Precisa de Atenção e abrem a lista filtrada", async () => {
     const user = userEvent.setup();
-    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { classesWithoutHeadCount: 1 }), unit(B, "Tijuca")] })));
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { classesWithoutHeadCount: 1 })] })));
     await ready();
     await user.click(screen.getByRole("button", { name: "Turmas sem professor ativo: 1" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/turmas?withoutActiveHead=true");
@@ -171,23 +165,14 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     const card = within(screen.getByRole("region", { name: "Precisa de Atenção" }));
     expect(card.queryByText("Vencimentos de hoje")).toBeNull();
     expect(card.queryByText("Termos pendentes")).toBeNull();
-    // Aluno nas duas unidades: o total vem do servidor, não da soma.
+    // Nos selos o total vem do servidor.
     expect(card.getByRole("button", { name: "Cadastros incompletos: 1" })).toBeInTheDocument();
     expect(card.getByRole("button", { name: "Cobranças em atraso: 23" })).toBeInTheDocument();
     await user.click(card.getByRole("button", { name: "Bloqueios nos próximos 5 dias: 1" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas/atrasados?faixa=BLOCKING_SOON");
   });
 
-  it("CA4: o número da unidade muda o menu e abre a lista", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await user.click(screen.getByRole("button", { name: "Pedidos do portal, Tijuca: 2" }));
-    expect(screen.getByTestId("where")).toHaveTextContent("/pedidos");
-    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
-  });
-
-  it("CA4: com uma unidade não há números por unidade; sem grupo nem caso, o cartão não aparece", async () => {
+  it("CA4: não há números por unidade; sem grupo nem caso, o cartão não aparece", async () => {
     server.use(http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })));
     const first = setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra", { overdueCount: 3 })], incompleteCount: 0 })));
     await ready();
@@ -230,7 +215,6 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     for (const [name, status] of [["Judô Kids", "Cancelada"], ["Seminário", "Concluída"], ["Judô Adulto", "Em Andamento"], ["Judô Noite", "Agendada"]]) {
       expect(within(row(name)).getByText(status)).toBeInTheDocument();
     }
-    expect(within(row("Judô Kids")).getByText("Tijuca")).toBeInTheDocument();
     expect(within(row("Seminário")).getByText("Alunos: 0")).toBeInTheDocument();
     expect(within(row("Judô Adulto")).getByText("Ana Souza")).toBeInTheDocument();
     expect(within(stat("Aulas Hoje")).getByText("3")).toBeInTheDocument();
@@ -253,11 +237,10 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(screen.queryByRole("heading", { name: /^Aulas de hoje$/i })).toBeNull();
   });
 
-  it("com uma unidade escolhida, a chamada leva unitId e a aula não traz o nome da unidade", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", A);
+  it("a chamada não leva unidade e a aula não traz o nome da unidade", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra")], lessonsToday: [lesson({})] })));
     await ready();
-    expect(calls).toEqual([`?unitId=${A}`]);
+    expect(calls).toEqual([""]);
     expect(within(row("Judô Adulto")).queryByText("Barra")).toBeNull();
   });
 
@@ -295,7 +278,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
 
   it("CA11: sem unidade no alcance mostra o vazio", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [], lessonsToday: [] })));
-    expect(await screen.findByText("Nenhuma unidade ativa")).toBeInTheDocument();
+    expect(await screen.findByText("Academia inativa")).toBeInTheDocument();
   });
 
   it("CA11: 403 mostra o sem permissão", async () => {

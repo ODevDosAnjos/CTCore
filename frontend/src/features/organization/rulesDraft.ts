@@ -1,4 +1,4 @@
-import type { CrossUnitTraining, OrganizationRules } from "./useOrganization";
+import type { OrganizationRules } from "./useOrganization";
 
 // RF-ORG-01 (D1): faixas das regras da organização, as mesmas do servidor (OrganizationRules.java).
 export const RANGES = {
@@ -13,7 +13,6 @@ export interface RulesDraft {
   deactivationDays: string;
   formerStudentRetentionMonths: string;
   trialRetentionMonths: string;
-  crossUnitTraining: CrossUnitTraining;
   notifyGraduation: boolean;
 }
 
@@ -21,7 +20,6 @@ export const toDraft = (r: OrganizationRules): RulesDraft => ({
   deactivationDays: String(r.deactivationDays),
   formerStudentRetentionMonths: String(r.formerStudentRetentionMonths),
   trialRetentionMonths: String(r.trialRetentionMonths),
-  crossUnitTraining: r.crossUnitTraining,
   notifyGraduation: r.notifyGraduation,
 });
 
@@ -29,7 +27,6 @@ export const toRules = (d: RulesDraft): OrganizationRules => ({
   deactivationDays: Number(d.deactivationDays),
   formerStudentRetentionMonths: Number(d.formerStudentRetentionMonths),
   trialRetentionMonths: Number(d.trialRetentionMonths),
-  crossUnitTraining: d.crossUnitTraining,
   notifyGraduation: d.notifyGraduation,
 });
 

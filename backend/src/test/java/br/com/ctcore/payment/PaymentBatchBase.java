@@ -27,6 +27,12 @@ abstract class PaymentBatchBase extends OrganizationBase {
         return p;
     }
 
+    /** Administrador sem a academia no vínculo: não alcança nada. */
+    AccountPrincipal withoutUnit(Tenant t) {
+        AccountPrincipal p = account(t, Role.ADMINISTRATOR);
+        return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), p.organizationId(), p.role(), Set.of());
+    }
+
     UUID student(Tenant t, UUID unit, String name) {
         return BillingFixtures.student(adminJdbc(), t.orgId(), unit, name);
     }

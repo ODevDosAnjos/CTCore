@@ -12,9 +12,8 @@ class StaffUsersListIT extends StaffBase {
     @DisplayName("CA1: o Coordenador vê só os Administradores, com unidades, último acesso, situação e canManage")
     void coordinatorSeesAdministrators() throws Exception {
         var t = tenant();
-        var second = addUnit(t, "Zeta", true);
         var coordinator = coordinator(t);
-        var ana = member(t, Role.ADMINISTRATOR, "Ana Admin", "ACTIVE", t.unitId(), second);
+        var ana = member(t, Role.ADMINISTRATOR, "Ana Admin", "ACTIVE", t.unitId());
         member(t, Role.ADMINISTRATOR, "Bruno Admin", "PENDING", t.unitId());
         member(t, Role.TEACHER, "Paulo Prof", "ACTIVE", t.unitId());
         adminJdbc().update("update account set last_access_at = now() where id = ?", ana.account());
@@ -29,7 +28,7 @@ class StaffUsersListIT extends StaffBase {
         var first = rows.get(0);
         assertThat(first.fieldNames()).toIterable().containsExactlyInAnyOrder("linkId", "name", "email", "role", "units", "lastAccessAt",
                 "status", "canManage", "permissions");
-        assertThat(first.path("units").findValuesAsText("name")).containsExactly("Unit", "Zeta");
+        assertThat(first.path("units").findValuesAsText("name")).containsExactly("Unit");
         assertThat(first.path("lastAccessAt").isNull()).isFalse();
         assertThat(first.path("status").asText()).isEqualTo("ACTIVE");
         assertThat(first.path("canManage").asBoolean()).isTrue();

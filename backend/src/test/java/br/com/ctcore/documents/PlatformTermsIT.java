@@ -36,7 +36,7 @@ class PlatformTermsIT extends DocumentsBase {
         assertThat(status(coordinator)).isEqualTo(200);
         assertThat(ok(send(HttpMethod.GET, TERMS, null, coordinator), 200).get("items")).isEmpty();
 
-        ok(publish(owner, "TERMS", null, TEXT, 2), 201);
+        ok(publish(owner, "TERMS", null, TEXT, 3), 201);
         assertThat(ok(send(HttpMethod.GET, ANY, null, coordinator), 403).get("code").asText()).isEqualTo("PLATFORM_TERMS_PENDING");
         assertThat(status(admin)).isNotEqualTo(403);
         assertThat(send(HttpMethod.GET, "/api/v1/permissions", null, coordinator).getStatus()).isEqualTo(200);
@@ -46,14 +46,14 @@ class PlatformTermsIT extends DocumentsBase {
         assertThat(items.get(0).get("body").asText()).isEqualTo(TEXT);
 
         ok(send(HttpMethod.POST, TERMS, Map.of("accepted", Map.of()), coordinator), 400);
-        assertThat(ok(send(HttpMethod.POST, TERMS, accept("TERMS", 2), coordinator), 409).get("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
+        assertThat(ok(send(HttpMethod.POST, TERMS, accept("TERMS", 3), coordinator), 409).get("code").asText()).isEqualTo("TERMS_VERSION_CONFLICT");
         assertThat(count("select count(*) from platform_document_acceptance")).isZero();
-        assertThat(ok(send(HttpMethod.POST, TERMS, accept("TERMS", 3), coordinator), 200).get("items")).isEmpty();
+        assertThat(ok(send(HttpMethod.POST, TERMS, accept("TERMS", 4), coordinator), 200).get("items")).isEmpty();
         assertThat(status(coordinator)).isEqualTo(200);
         var row = adminJdbc().queryForMap("select organization_id, account_id, version, ip, accepted_at from platform_document_acceptance");
         assertThat(row.get("organization_id")).isEqualTo(t.orgId());
         assertThat(row.get("account_id")).isEqualTo(coordinator.accountId());
-        assertThat(row.get("version")).isEqualTo(3);
+        assertThat(row.get("version")).isEqualTo(4);
         assertThat(row.get("ip").toString()).isNotBlank();
         assertThat(row.get("accepted_at")).isNotNull();
         assertThat(count("select count(*) from audit_log where action = 'platform-document.accepted' and organization_id = ?", t.orgId())).isEqualTo(1);
@@ -64,13 +64,13 @@ class PlatformTermsIT extends DocumentsBase {
     void acceptedAtSignup() throws Exception {
         Tenant t = tenant();
         var coordinator = coordinator(t);
-        ok(publish(member("OWNER"), "DPA", null, TEXT, 2), 201);
+        ok(publish(member("OWNER"), "DPA", null, TEXT, 3), 201);
         assertThat(status(coordinator)).isEqualTo(403);
         UUID signup = UUID.randomUUID();
         adminJdbc().update("insert into signup (id, academy_name, holder_document, responsible_name, email, phone, password_hash, city, uf, source, modality_ids, expires_at, organization_id) "
                 + "values (?, 'Academia', ?, 'Pessoa', ?, '11912345678', 'x', 'Cidade', 'SP', 'GOOGLE', '{}', now(), ?)", signup, "11222333000181",
                 signup + "@example.test", t.orgId());
-        adminJdbc().update("insert into signup_acceptance (signup_id, kind, version, accepted_at) values (?, 'DPA', 3, now())", signup);
+        adminJdbc().update("insert into signup_acceptance (signup_id, kind, version, accepted_at) values (?, 'DPA', 4, now())", signup);
         assertThat(status(coordinator)).isEqualTo(200);
         adminJdbc().update("delete from signup_acceptance where signup_id = ?", signup);
         adminJdbc().update("delete from signup where id = ?", signup);
@@ -93,15 +93,15 @@ class PlatformTermsIT extends DocumentsBase {
         Tenant b = tenant();
         var inA = coordinator(a);
         var inB = coordinator(b);
-        ok(publish(member("OWNER"), "TERMS", null, TEXT, 2), 201);
-        ok(send(HttpMethod.POST, TERMS, accept("TERMS", 3), inA), 200);
+        ok(publish(member("OWNER"), "TERMS", null, TEXT, 3), 201);
+        ok(send(HttpMethod.POST, TERMS, accept("TERMS", 4), inA), 200);
         assertThat(status(inB)).isEqualTo(403);
         assertThat(ok(send(HttpMethod.GET, TERMS, null, inB), 200).get("items")).hasSize(1);
         assertThat(runtimeAcceptances(b.orgId())).isZero();
         assertThat(runtimeAcceptances(a.orgId())).isEqualTo(1);
         for (AccountPrincipal who : new AccountPrincipal[] {staff(a, Role.ADMINISTRATOR), staff(a, Role.TEACHER), member("OWNER")}) {
             assertThat(send(HttpMethod.GET, TERMS, null, who).getStatus()).isEqualTo(403);
-            assertThat(send(HttpMethod.POST, TERMS, accept("TERMS", 3), who).getStatus()).isEqualTo(403);
+            assertThat(send(HttpMethod.POST, TERMS, accept("TERMS", 4), who).getStatus()).isEqualTo(403);
         }
         assertThat(send(HttpMethod.GET, TERMS, null, null).getStatus()).isEqualTo(401);
     }

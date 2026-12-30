@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { groupProofs, type ProofGroup } from "./groupProofs";
 import { ConfirmProofDialog, RefuseProofDialog } from "./ProofDialogs";
@@ -22,8 +21,6 @@ function Content() {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const day = useSentDay();
-  const scope = useUnitScope();
-  const { unitId } = useSelectedUnit();
   const [version, setVersion] = useState(0);
   const [featured, setFeatured] = useState<ProofGroup>();
   const [decision, setDecision] = useState<Decision>();
@@ -36,7 +33,7 @@ function Content() {
   const fetchPage = useCallback(
     async (q: Query) => {
       void version;
-      const data = await fetchPendingProofs(q.pagina, q.tamanho, unitId);
+      const data = await fetchPendingProofs(q.pagina, q.tamanho);
       const groups = groupProofs(data.items);
       const top = narrow || q.pagina !== 1 ? undefined : groups[0];
       setFeatured(top);
@@ -44,7 +41,7 @@ function Content() {
       // Só o destaque na fila: a lista fica vazia, sem rodapé.
       return { rows, total: rows.length === 0 && q.pagina === 1 ? 0 : data.total };
     },
-    [version, unitId, narrow],
+    [version, narrow],
   );
 
   const columns: Column<ProofGroup>[] = [
@@ -71,28 +68,26 @@ function Content() {
       <PageHeader title={t("paymentProofs.title")} />
       {!narrow && <p className="text-muted-foreground">{t("paymentProofs.intro")}</p>}
       {featured && <ProofFeatured group={featured} {...handlers} />}
-      {scope.status !== "loading" && (
-        <ListPage
-          cacheKey="payment-proofs"
-          search={false}
-          header={() =>
-            featured ? (
-              <h2 id="proofs-waiting" className="font-heading text-2xl font-semibold uppercase">
-                {t("paymentProofs.waiting")}
-              </h2>
-            ) : null
-          }
-          columns={columns}
-          cards={(g) => <ProofCard group={g} {...handlers} />}
-          fetchPage={fetchPage}
-          rowKey={(g) => g.key}
-          onRowClick={setReviewing}
-          errorTitle={t("charges.errorTitle")}
-          errorText={t("charges.errorText")}
-          errorSecondary={<SupportLink />}
-          texts={{ emptyTitle: featured ? t("paymentProofs.noOthers") : t("paymentProofs.emptyTitle"), emptyText: featured ? undefined : t("paymentProofs.emptyText") }}
-        />
-      )}
+      <ListPage
+        cacheKey="payment-proofs"
+        search={false}
+        header={() =>
+          featured ? (
+            <h2 id="proofs-waiting" className="font-heading text-2xl font-semibold uppercase">
+              {t("paymentProofs.waiting")}
+            </h2>
+          ) : null
+        }
+        columns={columns}
+        cards={(g) => <ProofCard group={g} {...handlers} />}
+        fetchPage={fetchPage}
+        rowKey={(g) => g.key}
+        onRowClick={setReviewing}
+        errorTitle={t("charges.errorTitle")}
+        errorText={t("charges.errorText")}
+        errorSecondary={<SupportLink />}
+        texts={{ emptyTitle: featured ? t("paymentProofs.noOthers") : t("paymentProofs.emptyTitle"), emptyText: featured ? undefined : t("paymentProofs.emptyText") }}
+      />
       {decision?.mode === "confirm" && <ConfirmProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={reload} />}
       {decision?.mode === "refuse" && <RefuseProofDialog proof={decision.proof} onClose={() => setDecision(undefined)} onDone={reload} />}
       {reviewing && <ProofReviewDialog group={reviewing} onClose={() => setReviewing(undefined)} onDone={reload} />}

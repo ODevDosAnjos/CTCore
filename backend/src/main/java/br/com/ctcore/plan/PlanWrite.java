@@ -55,7 +55,7 @@ public class PlanWrite {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
 
-    public record Input(UUID unitId, UUID modalityId, UUID ageRangeId, BigDecimal valueCents, Integer weeklyFrequency, Boolean validOtherUnits,
+    public record Input(UUID unitId, UUID modalityId, UUID ageRangeId, BigDecimal valueCents, Integer weeklyFrequency,
             String unpaidCharges) {}
 
     public record ModalityOption(UUID id, String name, int classDays) {}
@@ -64,11 +64,11 @@ public class PlanWrite {
 
     public record AgeRangeOption(UUID id, String name) {}
 
-    public record Options(String crossUnitTraining, List<UnitOption> units, List<AgeRangeOption> ageRanges) {}
+    public record Options(List<UnitOption> units, List<AgeRangeOption> ageRanges) {}
 
     public record ValueImpact(int studentsAffected, String effectiveFrom, int unpaidCharges) {}
 
-    private record Clean(UUID unitId, UUID modalityId, UUID ageRangeId, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    private record Clean(UUID unitId, UUID modalityId, UUID ageRangeId, long valueCents, Integer weeklyFrequency,
             String unpaidCharges) {}
 
     private final JdbcClient jdbc;
@@ -114,17 +114,7 @@ public class PlanWrite {
         }
         String unpaid = in.unpaidCharges() == null ? "KEEP" : in.unpaidCharges();
         if (!unpaid.equals("KEEP") && !unpaid.equals("ADJUST")) throw new ApiValidationException("unpaidCharges", "KEEP ou ADJUST");
-        return new Clean(in.unitId(), in.modalityId(), in.ageRangeId(), value, in.weeklyFrequency(), Boolean.TRUE.equals(in.validOtherUnits()), unpaid);
-    }
-
-    private String crossUnitTraining(AccountPrincipal who) {
-        return jdbc.sql("select cross_unit_training from organization_settings where organization_id = :org")
-                .param("org", who.organizationId()).query(String.class).optional().orElse("plan");
-    }
-
-    /** D4: o campo só vale com a configuração "plan"; nos outros casos a regra da organização manda e o plano guarda falso. */
-    private boolean validOtherUnits(AccountPrincipal who, boolean asked) {
-        return asked && crossUnitTraining(who).equals("plan");
+        return new Clean(in.unitId(), in.modalityId(), in.ageRangeId(), value, in.weeklyFrequency(), unpaid);
     }
 
     public Plans.Row create(AccountPrincipal who, Input input, String ip) {
@@ -138,27 +128,26 @@ public class PlanWrite {
             }
             int unit = jdbc.sql("select count(*) from unit where organization_id = :org and active and id = :id")
                     .param("org", who.organizationId()).param("id", c.unitId()).query(Integer.class).single();
-            if (unit == 0) throw new ApiValidationException("unitId", "escolha uma unidade ativa da organização");
+            if (unit == 0) throw new ApiValidationException("unitId", "escolha uma academia ativa");
             int offered = jdbc.sql("select count(*) from organization_modality o join unit_modality um on um.modality_id = o.modality_id "
                     + "and um.unit_id = :unit and um.offered where o.organization_id = :org and o.modality_id = :m and o.active")
                     .param("org", who.organizationId()).param("unit", c.unitId()).param("m", c.modalityId()).query(Integer.class).single();
-            if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
+            if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela academia");
             requireFrequencyFits(who, c.unitId(), c.modalityId(), c.weeklyFrequency());
             UUID id = UUID.randomUUID();
-            boolean other = validOtherUnits(who, c.validOtherUnits());
             String name = generatedName(who, c.modalityId(), c.weeklyFrequency(), c.ageRangeId());
             try {
-                jdbc.sql("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, weekly_frequency, "
-                        + "valid_other_units) values (:id, :org, :unit, :modality, :age, :name, :key, :value, :freq, :other)")
+                jdbc.sql("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, weekly_frequency) "
+                        + "values (:id, :org, :unit, :modality, :age, :name, :key, :value, :freq)")
                         .param("id", id).param("org", who.organizationId()).param("unit", c.unitId()).param("modality", c.modalityId())
                         .param("age", c.ageRangeId()).param("name", name).param("key", Modalities.normalize(name)).param("value", c.valueCents())
-                        .param("freq", c.weeklyFrequency()).param("other", other).update();
+                        .param("freq", c.weeklyFrequency()).update();
             } catch (DuplicateKeyException e) {
                 throw offerTaken();
             }
             history(who, id, c.unitId(), c.valueCents());
             audit.record(new AuditEntry(actor(who), "plan.created", "plan", id.toString(), c.unitId(), null,
-                    snapshot(c.modalityId().toString(), c.ageRangeId(), name, c.valueCents(), c.weeklyFrequency(), other, "ACTIVE"), null, ip));
+                    snapshot(c.modalityId().toString(), c.ageRangeId(), name, c.valueCents(), c.weeklyFrequency(), "ACTIVE"), null, ip));
             return plans.get(who, id);
         });
     }
@@ -172,7 +161,7 @@ public class PlanWrite {
         Plans.Row row = transactions.execute(() -> {
             Plans.Row before = plans.get(who, id); // permissão, alcance e 404
             lock(who, id);
-            if (c.unitId() != null && !c.unitId().equals(before.unit().id())) throw new ApiValidationException("unitId", "a unidade não muda");
+            if (c.unitId() != null && !c.unitId().equals(before.unit().id())) throw new ApiValidationException("unitId", "a academia não muda");
             if (c.modalityId() != null && !c.modalityId().equals(before.modality().id())) {
                 throw new ApiValidationException("modalityId", "a modalidade não muda");
             }
@@ -181,17 +170,16 @@ public class PlanWrite {
             if (c.weeklyFrequency() != null && !c.weeklyFrequency().equals(before.weeklyFrequency())) {
                 requireFrequencyFits(who, before.unit().id(), before.modality().id(), c.weeklyFrequency());
             }
-            boolean other = validOtherUnits(who, c.validOtherUnits());
             String name = generatedName(who, before.modality().id(), c.weeklyFrequency(), c.ageRangeId());
             try {
-                jdbc.sql("update plan set age_range_id = :age, name = :name, name_key = :key, value_cents = :value, weekly_frequency = :freq, "
-                        + "valid_other_units = :other where id = :id and organization_id = :org")
+                jdbc.sql("update plan set age_range_id = :age, name = :name, name_key = :key, value_cents = :value, weekly_frequency = :freq "
+                        + "where id = :id and organization_id = :org")
                         .param("age", c.ageRangeId()).param("name", name).param("key", Modalities.normalize(name)).param("value", c.valueCents())
-                        .param("freq", c.weeklyFrequency()).param("other", other).param("id", id).param("org", who.organizationId()).update();
+                        .param("freq", c.weeklyFrequency()).param("id", id).param("org", who.organizationId()).update();
             } catch (DuplicateKeyException e) {
                 throw offerTaken();
             }
-            Map<String, Object> next = snapshot(before.modality().id().toString(), c.ageRangeId(), name, c.valueCents(), c.weeklyFrequency(), other, "ACTIVE");
+            Map<String, Object> next = snapshot(before.modality().id().toString(), c.ageRangeId(), name, c.valueCents(), c.weeklyFrequency(), "ACTIVE");
             if (c.valueCents() != before.valueCents()) {
                 history(who, id, before.unit().id(), c.valueCents());
                 affected.addAll(plans.nextStudents(who.organizationId(), id));
@@ -207,7 +195,7 @@ public class PlanWrite {
                         PortalNotices.About.at(before.unit().id(), before.modality().id()));
             }
             audit.record(new AuditEntry(actor(who), "plan.updated", "plan", id.toString(), before.unit().id(),
-                    snapshot(before.modality().id().toString(), before.ageRange() == null ? null : before.ageRange().id(), before.name(),before.valueCents(), before.weeklyFrequency(), before.validOtherUnits(),
+                    snapshot(before.modality().id().toString(), before.ageRange() == null ? null : before.ageRange().id(), before.name(),before.valueCents(), before.weeklyFrequency(),
                             before.status()), next, null, ip));
             return plans.get(who, id);
         });
@@ -237,7 +225,7 @@ public class PlanWrite {
 
     private void requireFrequencyFits(AccountPrincipal who, UUID unitId, UUID modalityId, Integer freq) {
         if (freq != null && freq > classDays(who, unitId, modalityId)) {
-            throw new ApiValidationException("weeklyFrequency", "maior que os dias da semana com turma da modalidade na unidade");
+            throw new ApiValidationException("weeklyFrequency", "maior que os dias da semana com turma da modalidade na academia");
         }
     }
 
@@ -338,20 +326,19 @@ public class PlanWrite {
         });
     }
 
-    /** RN-ORG-13: unidades ativas do alcance com as modalidades ativas oferecidas, e a configuração "Treinar em outra unidade". */
+    /** RN-ORG-13: unidades ativas do alcance com as modalidades ativas oferecidas. */
     public Options options(AccountPrincipal who) {
         plans.requireAccess(who);
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         return transactions.execute(() -> {
-            String cross = crossUnitTraining(who);
             List<AgeRangeOption> ages = jdbc.sql("select id, name from age_range where organization_id = :org order by min_age, name, id")
                     .param("org", who.organizationId()).query((rs, n) -> new AgeRangeOption(rs.getObject(1, UUID.class), rs.getString(2))).list();
-            if (admin && reach.isEmpty()) return new Options(cross, List.of(), ages);
+            if (admin && reach.isEmpty()) return new Options(List.of(), ages);
             var units = jdbc.sql("select id, name from unit where organization_id = :org and active" + (admin ? " and id in (:reach)" : "")
                     + " order by name, id").param("org", who.organizationId());
             if (admin) units = units.param("reach", reach);
-            return new Options(cross, units.query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), null)).list().stream()
+            return new Options(units.query((rs, n) -> new UnitOption(rs.getObject(1, UUID.class), rs.getString(2), null)).list().stream()
                     .map(u -> new UnitOption(u.id(), u.name(),
                             jdbc.sql("select m.id, m.name from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org and o.active "
                                     + "join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered order by m.name, m.id")
@@ -396,7 +383,7 @@ public class PlanWrite {
         String modality = jdbc.sql("select name from modality where id = :id").param("id", modalityId).query(String.class).single();
         String age = ageRangeId == null ? null : jdbc.sql("select name from age_range where organization_id = :org and id = :id")
                 .param("org", who.organizationId()).param("id", ageRangeId).query(String.class).optional()
-                .orElseThrow(() -> new ApiValidationException("ageRangeId", "escolha uma faixa etária da organização"));
+                .orElseThrow(() -> new ApiValidationException("ageRangeId", "escolha uma faixa etária da academia"));
         return Plans.planName(modality, freq, age);
     }
 
@@ -405,14 +392,13 @@ public class PlanWrite {
         return new ApiStatusException(ErrorCode.CONFLICT);
     }
 
-    private static Map<String, Object> snapshot(String modalityId, UUID ageRangeId, String name, long cents, Integer freq, boolean other, String status) {
+    private static Map<String, Object> snapshot(String modalityId, UUID ageRangeId, String name, long cents, Integer freq, String status) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("modalityId", modalityId);
         m.put("ageRangeId", ageRangeId == null ? null : ageRangeId.toString());
         m.put("name", name);
         m.put("valueCents", cents);
         m.put("weeklyFrequency", freq);
-        m.put("validOtherUnits", other);
         m.put("status", status);
         return m;
     }

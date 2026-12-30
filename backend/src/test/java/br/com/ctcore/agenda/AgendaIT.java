@@ -158,8 +158,6 @@ class AgendaIT extends AgendaBase {
     @DisplayName("CA9: Aluno e Responsável 403, sem sessão 401, alcance do Administrador, Coordenador vê todas, 400 com o campo")
     void access() throws Exception {
         var t = tenant();
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, t.orgId(), "z" + second.toString().substring(0, 12));
         var judo = modality(t, "Judô");
         UUID ana = teacher(t, "Ana", null);
         UUID c = klass(t, "Judô", judo, ana, "ACTIVE");
@@ -174,10 +172,12 @@ class AgendaIT extends AgendaBase {
         JsonNode v = ok(r, admin);
         assertThat(v.get("units")).hasSize(1);
         assertThat(v.get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
-        assertThat(get(r + "&unitId=" + second, admin).getStatus()).isEqualTo(404);
-        assertThat(get(r + "&unitId=" + UUID.randomUUID(), admin).getStatus()).isEqualTo(404);
-        assertThat(ok(r, who(t, Role.COORDINATOR)).get("units")).hasSize(2);
-        assertThat(ids(ok(r + "&unitId=" + second, who(t, Role.COORDINATOR)))).isEmpty();
+        assertThat(ids(ok(r, who(tenant(), Role.ADMINISTRATOR)))).isEmpty(); // a aula é de outra academia
+        var nowhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        JsonNode nothing = ok(r, nowhere);
+        assertThat(nothing.get("units")).isEmpty();
+        assertThat(ids(nothing)).isEmpty();
+        assertThat(ok(r, who(t, Role.COORDINATOR)).get("units")).hasSize(1);
         assertThat(ids(ok(r, who(t, Role.COORDINATOR)))).containsExactly(mine.toString());
 
         for (String bad : new String[] {"?from=2026-13-01&to=2026-12-01", "?from=" + TODAY + "&to=" + TODAY.minusDays(1), "?from=" + TODAY + "&to=" + TODAY.plusDays(31),
@@ -191,20 +191,22 @@ class AgendaIT extends AgendaBase {
     }
 
     @Test
-    @DisplayName("issue 655 CA6: o filtro de modalidade traz só as modalidades oferecidas pela unidade escolhida")
-    void modalitiesOfTheChosenUnit() throws Exception {
+    @DisplayName("issue 655 CA6: o filtro de modalidade traz só as modalidades oferecidas pela unidade ao alcance")
+    void modalitiesOfTheUnitInReach() throws Exception {
         var a = tenant();
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, a.orgId(), "z" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", a.orgId(), second);
-        var b = new Tenant(a.orgId(), second);
+        var b = tenant();
         UUID jiu = modality(a, "Jiu-Jitsu");
+        UUID notOffered = modality(a, "Muay Thai"); // ativa na academia, mas fora do que a unidade oferece
+        adminJdbc().update("update unit_modality set offered = false where unit_id = ? and modality_id = ?", a.unitId(), notOffered);
         UUID judo = modality(b, "Judô");
-        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(a.unitId(), second));
+        var first = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of(a.unitId()));
+        var other = who(b, Role.ADMINISTRATOR);
+        var nowhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, Set.of());
         String r = range(TODAY, TODAY.plusDays(6));
 
-        assertThat(ok(r + "&unitId=" + a.unitId(), admin).get("modalities").findValuesAsText("id")).containsExactly(jiu.toString());
-        assertThat(ok(r + "&unitId=" + second, admin).get("modalities").findValuesAsText("id")).containsExactly(judo.toString());
+        assertThat(ok(r, first).get("modalities").findValuesAsText("id")).containsExactly(jiu.toString());
+        assertThat(ok(r, other).get("modalities").findValuesAsText("id")).containsExactly(judo.toString());
+        assertThat(ok(r, nowhere).get("modalities")).isEmpty();
     }
 
     @Test
@@ -227,7 +229,7 @@ class AgendaIT extends AgendaBase {
         assertThat(ids(v)).containsExactly(la.toString());
         assertThat(v.get("noClassDays")).isEmpty();
         assertThat(v.get("teachers").findValuesAsText("id")).containsExactly(ta.toString());
-        assertThat(get(r + "&unitId=" + b.unitId(), coord).getStatus()).isEqualTo(404);
+        assertThat(ids(ok(r + "&unitId=" + b.unitId(), coord))).containsExactly(la.toString()); // unidade alheia na URL não muda nada
         assertThat(ids(ok(r + "&teacherId=" + tb, coord))).isEmpty();
         assertThat(ids(ok(r, teacherPrincipal(a, account("sem-cadastro"))))).isEmpty();
     }

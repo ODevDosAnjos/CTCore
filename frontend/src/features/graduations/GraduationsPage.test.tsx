@@ -55,7 +55,7 @@ function setup({ path = "/graduacao", items = [row()] as unknown[], status = 200
       }),
     ),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Unidade Centro", shortName: "Centro" }, { id: "u2", name: "Unidade Norte", shortName: "Norte" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Unidade Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/graduations/options", () => HttpResponse.json(options)),
     http.get("/api/v1/graduations", async ({ request }) => {
       if (status === 0) await delay("infinite");
@@ -80,7 +80,7 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
     setup({ items: [row(), row({ id: "g2", previous: null, registeredBy: null })] });
     const table = await screen.findByRole("table");
     const [, first, second] = within(table).getAllByRole("row");
-    for (const text of ["Aluno Adulto Fictício", "Centro", "Jiu-Jitsu", "Adulto Noite", "Azul · 1 grau", "Azul · 2 graus", "12/09/2026", "Carla Mendes"]) {
+    for (const text of ["Aluno Adulto Fictício", "Jiu-Jitsu", "Adulto Noite", "Azul · 1 grau", "Azul · 2 graus", "12/09/2026", "Carla Mendes"]) {
       expect(first).toHaveTextContent(text);
     }
     expect(within(second).getAllByText("—")).toHaveLength(2);
@@ -92,7 +92,7 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
   it("CA1: linha sem matrícula nem data (nulos do contrato) mostra travessão", async () => {
     setup({ items: [row({ unit: null, trainingClass: null, achievedOn: null })] });
     const [, first] = within(await screen.findByRole("table")).getAllByRole("row");
-    expect(within(first).getAllByText("—")).toHaveLength(3);
+    expect(within(first).getAllByText("—")).toHaveLength(2);
   });
 
   it("CA12: filtros no endereço e no pedido; nível traz o nome da modalidade quando há mais de uma", async () => {
@@ -109,16 +109,15 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Azul" })).toBeInTheDocument();
   });
 
-  it("CA12: segue a unidade escolhida e não mostra a coluna Unidade; a linha abre a ficha", async () => {
+  it("CA12: a consulta não leva unidade e não há coluna Unidade; a linha abre a ficha", async () => {
     const user = userEvent.setup();
-    localStorage.setItem("ctcore.unitScope.l1", "u1");
     setup();
     const table = await screen.findByRole("table");
-    await waitFor(() => expect(requests.at(-1)!.get("unitId")).toBe("u1"));
-    expect(within(table).queryByRole("columnheader", { name: "Unidade" })).not.toBeInTheDocument();
+    await waitFor(() => expect(requests.length).toBeGreaterThan(0));
+    expect(requests.at(-1)!.has("unitId")).toBe(false);
+    expect(within(table).queryByRole("columnheader", { name: "Academia" })).not.toBeInTheDocument();
     await user.click(within(await screen.findByRole("table")).getByText("Adulto Noite"));
     expect(address()).toBe("/alunos/s1");
-    localStorage.clear();
   });
 
   it("CA12: carregando", async () => {

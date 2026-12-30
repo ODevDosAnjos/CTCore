@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
-import { CENTRO, NORTE, setupAdmin, user } from "./administratorsTestKit";
+import { setupAdmin, user } from "./administratorsTestKit";
 
 const heading = (name = "Bruno") => screen.findByRole("heading", { name, level: 1 });
 const menuItems = async (u: ReturnType<typeof userEvent.setup>) => {
@@ -16,17 +16,18 @@ const menuItems = async (u: ReturnType<typeof userEvent.setup>) => {
 describe("AdministratorPanel", () => {
   it("CA4: vínculo ativo mostra nome, selo, cartões, Editar e Desativar por último, sem valor em reais", async () => {
     const u = userEvent.setup();
-    setupAdmin({ path: "/administradores/k1?q=br", rows: [user({ units: [CENTRO, NORTE] })] });
+    setupAdmin({ path: "/administradores/k1?q=br", rows: [user()] });
     await heading();
+    expect(screen.queryByRole("heading", { level: 2, name: "Cadastro da Academia" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Ativo").length).toBeGreaterThan(0);
     expect(screen.getByText("bruno@alfa.test")).toBeInTheDocument();
-    expect(screen.getByText("Unidade Centro e Unidade Norte")).toBeInTheDocument();
-    for (const t of ["E-mail", "Unidades", "Acesso"]) expect(screen.getByRole("heading", { level: 2, name: t })).toBeInTheDocument();
+    expect(screen.queryByText("Unidade Centro")).not.toBeInTheDocument();
+    for (const t of ["E-mail", "Acesso"]) expect(screen.getByRole("heading", { level: 2, name: t })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
     expect(await menuItems(u)).toEqual(["Desativar"]);
     expect(document.body.textContent).not.toMatch(/R\$/);
     const trail = screen.getByRole("navigation", { name: "Você Está em" });
-    expect(within(trail).getByRole("link", { name: "Administradores" })).toHaveAttribute("href", "/administradores?q=br");
+    expect(within(trail).getByRole("link", { name: "Auxiliares" })).toHaveAttribute("href", "/administradores?q=br");
   });
 
   it("RN-ACE-32: a ficha diz o que está liberado e o que não está", async () => {
@@ -83,13 +84,13 @@ describe("AdministratorPanel", () => {
     await u.click(within(dialog).getByRole("button", { name: "Desativar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls).toEqual([{ method: "DELETE", path: "deactivate" }]);
-    expect(screen.getByTestId("toast-live")).toHaveTextContent("Administrador desativado.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Auxiliar desativado.");
   });
 
   it("CA6: vínculo inexistente mostra não encontrado; 403 sem permissão; erro com Tentar de novo", async () => {
     const u = userEvent.setup();
     const a = setupAdmin({ path: "/administradores/zzz" });
-    expect(await screen.findByRole("heading", { name: "Administrador Não Encontrado" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Auxiliar Não Encontrado" })).toBeInTheDocument();
     a.unmount();
     const b = setupAdmin({ path: "/administradores/k1", read: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
@@ -103,7 +104,7 @@ describe("AdministratorPanel", () => {
   it("CA11: o Administrador (não Coordenador) vê sem permissão, pois o servidor responde 403", async () => {
     setupAdmin({ path: "/administradores/k1", role: "ADMINISTRATOR", read: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Administradores" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Auxiliares" })).toBeNull();
   });
 
   it.each([

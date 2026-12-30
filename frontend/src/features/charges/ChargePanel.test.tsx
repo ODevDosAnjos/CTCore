@@ -52,7 +52,7 @@ function setup(opts: { entry?: string; role?: string; detail?: () => Response | 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
@@ -473,7 +473,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(dialog.getByLabelText("Enviar Recibo por E-mail")).toBeChecked();
     expect(dialog.getByText(/Para ana@example.test · recibo da Centro/)).toBeInTheDocument();
     expect(dialog.queryByText(/Lançado por/)).toBeNull();
-    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Unidade$/i }));
+    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Academia$/i }));
     await user.type(dialog.getByLabelText("Observação (Opcional)"), "No balcão");
     expect(dialog.getByText("9 de 200 caracteres")).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));

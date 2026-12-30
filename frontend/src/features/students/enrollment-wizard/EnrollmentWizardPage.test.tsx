@@ -350,7 +350,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     await toSummary(user);
     expect(screen.queryByRole("radiogroup", { name: /^Dia de vencimento$/i })).toBeNull();
-    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}: o dia de vencimento da unidade/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}: o dia de vencimento da academia/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Data da segunda cobrança")).toBeNull();
   });
 
@@ -358,7 +358,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     server.use(
       http.get("/api/v1/units/:id", ({ params }) =>
-        params.id === "reachable" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
+        params.id === "current" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
       ),
     );
     await toSummary(user);
@@ -456,7 +456,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await axeViolations(document.body)).toEqual([]);
     await user.click(await card.findByRole("button", { name: /^Registrar Pagamento$/i }));
     const dialog = within(await screen.findByRole("dialog", { name: /^Registrar Pagamento$/i }));
-    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Unidade$/i }));
+    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Academia$/i }));
     await user.click(dialog.getByRole("button", { name: /^Registrar pagamento$/i }));
     expect(await dialog.findByText("Recibo Número 1")).toBeInTheDocument();
     const code = dialog.getByText(/Código de conferência: /).textContent!.split(": ")[1];

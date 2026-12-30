@@ -12,7 +12,7 @@ import br.com.ctcore.identity.InviteRules;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
-import br.com.ctcore.organization.NewUnit;
+import br.com.ctcore.organization.ContactData;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -101,15 +101,15 @@ public class StudentRegistration {
         PersonalData.Address a = found == null ? new PersonalData.Address(null, null, null, null, null, null, null) : found;
         boolean adult = InviteRules.adult(in.birthDate(), today);
         String cpf = cpf("cpf", in.cpf());
-        String email = NewUnit.email("email", blank(in.email()));
-        String phone = NewUnit.phone("phone", in.phone());
+        String email = ContactData.email("email", blank(in.email()));
+        String phone = ContactData.phone("phone", in.phone());
         if (adult) {
             if (cpf == null) throw new ApiValidationException("cpf", "obrigatório");
             if (email == null) throw new ApiValidationException("email", "obrigatório");
             if (phone == null) throw new ApiValidationException("phone", "obrigatório");
         }
         String eName = optional("emergencyName", in.emergencyName(), 80), eRel = optional("emergencyRelationship", in.emergencyRelationship(), 40);
-        String ePhone = NewUnit.phone("emergencyPhone", in.emergencyPhone());
+        String ePhone = ContactData.phone("emergencyPhone", in.emergencyPhone());
         int given = (eName == null ? 0 : 1) + (eRel == null ? 0 : 1) + (ePhone == null ? 0 : 1);
         if (given != 0 && given != 3) {
             String missing = eName == null ? "emergencyName" : eRel == null ? "emergencyRelationship" : "emergencyPhone";
@@ -144,7 +144,7 @@ public class StudentRegistration {
     Students.Detail insert(AccountPrincipal who, Clean c, String ip, List<StudentGuardians.Mail> mails) {
         boolean unitOk = jdbc.sql("select count(*) from unit where organization_id = :org and id = :id and active").param("org", who.organizationId())
                 .param("id", c.unitId()).query(Long.class).single() > 0;
-        if (!unitOk) throw new ApiValidationException("registeredUnitId", "unidade inválida");
+        if (!unitOk) throw new ApiValidationException("registeredUnitId", "academia inválida");
         if (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(c.unitId()))) {
             throw new AccessDeniedException("Permission denied");
         }

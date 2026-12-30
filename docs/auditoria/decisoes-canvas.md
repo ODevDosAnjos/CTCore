@@ -144,3 +144,13 @@ Origem: retorno de uso do dono em quatro rodadas (09 e 10/12/2026) e a revisão 
     - **Assinatura e plataforma:** preço único (RN-ASS-20), pagamentos em Somente leitura (RN-ASS-28), sem demonstração (RN-SIT-09), sem WhatsApp nem SMS (RNF-42).
     - **Gerais:** tela Funções (RN-ORG-18), ação em grupo (RNF-63), o que vai por e-mail (RN-COM-11), endereço opcional (RN-ALU-01), desfazer pagamento de conta (RN-CPG-07), devolução nos totais do mês (RF-COB-08).
     Substitui: em parte, as decisões 6, 34, 49, 55, 63 e 82; e, fora desta lista, a recusa por faixa etária (RN-MAT-23, 20/11/2026) e a vaga paga de Administrador (RN-ASS-20 a 23, 19/11/2026).
+88. **Uma unidade por academia (issue 1268; Decisão do dono de 29/12/2026; respostas de 30/12/2026).** Saem o seletor, "Todas as unidades", a lista, a criação e a desativação de unidades, a transferência, o "Treinar em outra unidade", a escolha de unidades no convite e as várias contas de recebimento; a tabela `unit` e a coluna `unit_id` ficam, com uma linha por academia. O servidor passa a recusar a segunda unidade no banco.
+    - **Nome:** um só, "Nome da academia", que só o Dono edita (RN-ORG-19).
+    - **Configurações:** Academia, Assinatura, Dados e segurança; na Academia, as abas Dados, Modalidades, Faixas etárias, Recebimento, Regras e Termos (RF-ORG-01).
+    - **Nomes nas telas:** "Dono" e "Auxiliar"; "Dono da plataforma" no painel; "Professor auxiliar" nas turmas; organização e unidade viram "academia".
+    - **Acesso:** acaba a exigência de ao menos um Auxiliar; ao passar a academia, "continuar como Auxiliar" vem desmarcada. O alcance continua no servidor: vínculo sem unidade não vê nada (RN-ORG-20).
+    - **Recebimento:** uma conta do Mercado Pago em uso, com "Trocar de conta" e a chave "Usar pagamento online" (RN-PAG-01 e 01a).
+    - **Modalidades:** uma lista só; ativar já oferece (RN-MOD-02).
+    - **Termos:** o cabeçalho do termo diz "Academia:"; nova versão dos Termos de uso, sem pedir novo aceite.
+    - **Dados fictícios:** uma unidade por academia; o staging é apagado e recriado uma vez.
+    Substitui: a decisão 50 (seletor), a 65 (abas da unidade, agora abas da Academia), a 76 na parte da chave por unidade, a 85 (várias contas) e, nas demais, o que falar de várias unidades. Como era: `docs/historico/varias-unidades.md`.

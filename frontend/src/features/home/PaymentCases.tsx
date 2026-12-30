@@ -8,7 +8,6 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { RadioCard } from "@/components/ui/radio-card";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
@@ -33,17 +32,15 @@ type Resolution = "REFUNDED" | "CREDITED" | "SETTLED";
 
 // "Precisa de Atenção" dos Inícios: dinheiro recebido que não virou baixa e, em `children`, os demais itens do Início, no mesmo cartão.
 // Sem caso (ou sem permissão) e sem `children`, o cartão não aparece.
-export function PaymentCases({ showUnit = false, onResolved, children }: { showUnit?: boolean; onResolved?: () => void; children?: ReactNode }) {
+export function PaymentCases({ onResolved, children }: { onResolved?: () => void; children?: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { unitId } = useSelectedUnit();
-  const scope = useUnitScope();
-  const { status, data, reload } = useResource<{ items: PaymentCase[] }>(scope.status === "ready" ? `/billing/payment-cases${unitId ? `?unitId=${unitId}` : ""}` : null);
+  const { status, data, reload } = useResource<{ items: PaymentCase[] }>("/billing/payment-cases");
   const [target, setTarget] = useState<PaymentCase | null>(null);
   const [resolution, setResolution] = useState<Resolution | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
 
-  const hidden = status === "forbidden" || status === "idle";
+  const hidden = status === "forbidden";
   const items = status === "ready" && data ? data.items : [];
   const loading = status === "loading";
   const broken = !hidden && !loading && !(status === "ready" && data);
@@ -86,7 +83,7 @@ export function PaymentCases({ showUnit = false, onResolved, children }: { showU
               <strong>{t(`paymentCases.kind.${c.kind}`)}</strong>
               <span>{summary(c)}</span>
               <span className="text-sm text-muted-foreground">
-                {[showUnit ? c.unit.name : null, t("paymentCases.detected", { date: formatDate(c.detectedAt) }), t("paymentCases.providerId", { id: c.providerId })].filter(Boolean).join(" · ")}
+                {[t("paymentCases.detected", { date: formatDate(c.detectedAt) }), t("paymentCases.providerId", { id: c.providerId })].join(" · ")}
               </span>
               <span className="text-sm">{t(`paymentCases.guidance.${c.kind}`)}</span>
             </div>

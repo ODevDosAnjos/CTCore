@@ -89,7 +89,7 @@ function Body({ id, back }: { id: string; /** Visão do Professor (RNF-59, issue
   const enrollStatus = enrollment.data?.status;
   const overdue = charges.status === "ready" ? isOverdue(charges.data) : undefined;
   const since = enrollment.data?.status === "NONE" ? null : enrollment.data?.enrolledAt;
-  const line = [t("students.age", { count: data.age }), since && t("students.record.since", { date: `${since.slice(5, 7)}/${since.slice(0, 4)}` }), data.registeredUnit.name].filter(Boolean).join(" · ");
+  const line = [t("students.age", { count: data.age }), since && t("students.record.since", { date: `${since.slice(5, 7)}/${since.slice(0, 4)}` })].filter(Boolean).join(" · ");
   // R2, R3: uma ação visível e o resto no "⋯"; ação sem permissão ou sem vaga não entra (RNF-57).
   const actions: RowAction[] = [];
   if (canEdit && canCollect) actions.push({ key: "charge", label: t("students.record.newCharge"), onSelect: () => setCharging(true) });

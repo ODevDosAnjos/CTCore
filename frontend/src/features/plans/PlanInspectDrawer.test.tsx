@@ -15,7 +15,6 @@ const plan: PlanRow = {
   name: "Adulto 2x (antigo)",
   valueCents: 15000,
   weeklyFrequency: 2,
-  validOtherUnits: false,
   studentsUsing: 3,
   status: "INACTIVE",
 };
@@ -29,7 +28,7 @@ const detail: PlanDetail = {
   ],
 };
 
-function setup(opts: { get?: () => Response; activate?: () => Response; showOtherUnits?: boolean } = {}) {
+function setup(opts: { get?: () => Response; activate?: () => Response } = {}) {
   const activated: string[] = [];
   const onClose = vi.fn();
   const onDone = vi.fn();
@@ -42,33 +41,27 @@ function setup(opts: { get?: () => Response; activate?: () => Response; showOthe
   );
   render(
     <ToastProvider>
-      <PlanInspectDrawer id="p5" showOtherUnits={opts.showOtherUnits ?? true} onClose={onClose} onDone={onDone} />
+      <PlanInspectDrawer id="p5" onClose={onClose} onDone={onDone} />
     </ToastProvider>,
   );
   return { activated, onClose, onDone };
 }
 
 describe("PlanInspectDrawer (RN-PLA-06)", () => {
-  it("CA11: chip, aviso de só consulta, alunos, quem desativou, Vale em outras unidades e o histórico do mais novo para o mais antigo; sem campo editável", async () => {
+  it("CA11: chip, aviso de só consulta, alunos, quem desativou e o histórico do mais novo para o mais antigo; sem campo editável", async () => {
     setup();
     const d = within(await screen.findByRole("dialog", { name: "Adulto 2x (antigo)" }));
     expect(d.getByText("Desativado")).toBeInTheDocument();
-    expect(d.getByText("Tijuca · R$ 150,00 · 2x por semana")).toBeInTheDocument();
+    expect(d.getByText("R$ 150,00 · 2x por semana")).toBeInTheDocument();
     expect(d.getByText("Plano desativado: só consulta. Reative para editar ou voltar a oferecer.")).toBeInTheDocument();
     expect(await d.findByText("Desativado em 01/08/2026 por Carla Mendes")).toBeInTheDocument();
     expect(d.getByText("Alunos que Ainda Usam").nextSibling).toHaveTextContent("3");
-    expect(d.getByText("Vale em Outras Unidades").nextSibling).toHaveTextContent("Não");
+    expect(d.queryByText("Vale em Outras Unidades")).toBeNull();
     const rows = d.getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("01/03/2025R$ 150,00Carla Mendes");
     expect(rows[1]).toHaveTextContent("01/01/2024R$ 130,00—");
     expect(d.queryByText(/não mudam: para outra/)).toBeNull();
     expect(d.queryByRole("textbox")).toBeNull();
-  });
-
-  it("CA11: sem a política Depende do plano a linha Vale em outras unidades não aparece", async () => {
-    setup({ showOtherUnits: false });
-    await screen.findByText("Desativado em 01/08/2026 por Carla Mendes");
-    expect(screen.queryByText("Vale em Outras Unidades")).toBeNull();
   });
 
   it("CA12: Reativar plano chama a API, fecha e recarrega", async () => {

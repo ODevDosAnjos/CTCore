@@ -4,7 +4,6 @@ import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
-import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
@@ -184,7 +183,7 @@ public class PaymentProofs {
     private List<Charge> payableAll(AccountPrincipal who, List<UUID> sorted, boolean lock, String field) {
         if (lock) ChargeLocks.lock(jdbc, who.organizationId(), sorted);
         List<Charge> all = sorted.stream().map(id -> payable(who, id, lock)).toList();
-        if (all.stream().map(Charge::unitId).distinct().count() > 1) throw rule(field, "cobranças de unidades diferentes");
+        if (all.stream().map(Charge::unitId).distinct().count() > 1) throw rule(field, "cobranças de academias diferentes");
         return all;
     }
 
@@ -278,25 +277,18 @@ public class PaymentProofs {
      * Pendentes, do mais antigo ao mais novo; Administrador vê o alcance dele e Coordenador todas as unidades. A página e o total contam envios (aluno e
      * instante), e {@code items} traz todos os comprovantes dos envios da página: o de várias cobranças nunca se divide (RN-COB-14, issue 112).
      */
-    public ProofList list(AccountPrincipal who, List<UUID> unitIds, PageRequest page) {
+    public ProofList list(AccountPrincipal who, PageRequest page) {
         requireManager(who);
-        List<UUID> wanted = MultiFilter.of("unitId", unitIds);
         return transactions.execute(() -> {
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-            List<UUID> unitId = admin ? MultiFilter.within(wanted, reach) : wanted;
-            if (admin && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new ProofList(List.of(), page.page(), page.size(), 0);
+            if (admin && reach.isEmpty()) return new ProofList(List.of(), page.page(), page.size(), 0);
             Map<String, Object> params = new HashMap<>();
             params.put("org", who.organizationId());
             StringBuilder where = new StringBuilder("where p.organization_id = :org and p.status = 'PENDING'");
             if (admin) {
                 where.append(" and p.unit_id in (:reach)");
                 params.put("reach", reach);
-            }
-            if (unitId != null) {
-                where.append(" and p.unit_id in (:unit)");
-                params.put("unit", unitId);
             }
             long total = jdbc.sql("select count(distinct (p.student_id, p.sent_at)) from payment_proof p " + where).params(params).query(Long.class).single();
             params.put("limit", page.size());

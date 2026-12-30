@@ -81,7 +81,7 @@ class ManualReactivationIT extends BlockBase {
 
         assertThat(reactivate(coordinator(t), s, active)).isEqualTo(409);
         assertThat(reactivate(who(t, Role.TEACHER), s, row)).isEqualTo(403);
-        assertThat(reactivate(manager(t, Role.ADMINISTRATOR, secondUnit(t)), s, row)).isEqualTo(404);
+        assertThat(reactivate(manager(t, Role.ADMINISTRATOR), s, row)).isEqualTo(404);
         assertThat(reactivate(coordinator(other), s, row)).isEqualTo(404);
         assertThat(situation(row)).isEqualTo("BLOCKED_OVERDUE");
         assertThat(auditsOf("student.modality_reactivated", s.toString())).isZero();

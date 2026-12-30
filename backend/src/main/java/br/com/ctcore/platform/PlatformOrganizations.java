@@ -35,7 +35,7 @@ public class PlatformOrganizations {
     public record PaymentAccount(String state, OffsetDateTime since) {}
     /** reasons: NO_ACCESS, OVERDUE, MERCADO_PAGO, STUDENTS_DROP. */
     public record Risk(boolean atRisk, List<String> reasons) {}
-    public record Row(java.util.UUID id, String name, String coordinatorName, String city, int units, int administrators, Discount discount,
+    public record Row(java.util.UUID id, String name, String coordinatorName, String city, int administrators, Discount discount,
             Long invoiceCents, String subscriptionStatus, java.time.LocalDate courtesyUntil, PaymentAccount paymentAccount, OffsetDateTime lastAccessAt,
             OffsetDateTime joinedAt, Risk risk) {}
     public record Counts(long all, long overdue, long courtesy, long noAccess, long incomplete, long atRisk) {}
@@ -177,7 +177,7 @@ public class PlatformOrganizations {
                     if (rs.getBoolean("risk_students")) reasons.add("STUDENTS_DROP");
                     String kind = rs.getString("discount_kind");
                     return new Entry(new Row(rs.getObject("id", java.util.UUID.class), rs.getString("name"), rs.getString("coordinator_name"), rs.getString("city"),
-                            rs.getInt("units"), rs.getInt("administrators"),
+                            rs.getInt("administrators"),
                             kind == null ? null : new Discount(kind, rs.getLong("discount_value")), rs.getObject("invoice_cents", Long.class),
                             rs.getString("status"), rs.getObject("courtesy_until", java.time.LocalDate.class),
                             new PaymentAccount(rs.getString("mp_state"), rs.getObject("mp_since", OffsetDateTime.class)),

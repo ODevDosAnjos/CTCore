@@ -29,9 +29,9 @@ class PaymentProofController {
     }
 
     @GetMapping
-    PaymentProofs.ProofList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) Integer page,
+    PaymentProofs.ProofList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return proofs.list(who, unitId, PageRequest.of(page, size, null, Set.of()));
+        return proofs.list(who, PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/{id}")

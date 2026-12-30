@@ -70,13 +70,11 @@ class PortalStudentsIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-LGP-03: CA17: três cartões (dois filhos em unidades diferentes e o próprio com self), só id, nome, foto e self; outro responsável não vê; gestão 403; sem sessão 401")
+    @DisplayName("RN-LGP-03: CA17: três cartões (dois filhos e o próprio com self), só id, nome, foto e self; outro responsável não vê; gestão 403; sem sessão 401")
     void cards() throws Exception {
         Tenant t = tenant();
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", other, t.orgId(), "u" + other.toString().substring(0, 12));
         UUID mine = account("mae@portal.example"), stranger = account("outra@portal.example");
-        UUID a = student(t, t.unitId(), "Filho Bento", "2015-01-01", null), b = student(t, other, "Filho Ana", "2017-01-01", null);
+        UUID a = student(t, t.unitId(), "Filho Bento", "2015-01-01", null), b = student(t, t.unitId(), "Filho Ana", "2017-01-01", null);
         UUID self = student(t, t.unitId(), "Mãe Aluna", "1985-01-01", mine);
         UUID unrelated = student(t, t.unitId(), "Outro Menor", "2016-01-01", null);
         guardian(t, mine, "52998224725", a, b);

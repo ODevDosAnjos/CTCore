@@ -13,48 +13,33 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.integration.PaymentGateway;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 /**
- * RF-PAG-01 (RN-PAG-01, 01a, 02, 17): as contas de recebimento da organização (conectar, reconectar, desconectar, expirar, padrão) e a conta de
- * cada unidade. Só o Coordenador. A referência da conta nunca sai do servidor: nem resposta, nem auditoria, nem log. O alerta urgente sai
- * depois do fato e não o desfaz.
+ * RF-PAG-01 (RN-PAG-01, 01a, 02, 17): a conta de recebimento da academia (conectar ou trocar, reconectar, desconectar, expirar) e a chave
+ * "Usar pagamento online". Só o Coordenador, e só este serviço grava a chave. A conta trocada fica guardada para os pagamentos que nasceram nela.
+ * A referência da conta nunca sai do servidor: nem resposta, nem auditoria, nem log. O alerta urgente sai depois do fato e não o desfaz.
  */
 @Service
 public class PaymentAccounts {
-    public record UnitRef(UUID id, String name) {}
-
-    public record Account(UUID id, String nickname, String status, OffsetDateTime statusAt, String connectedBy, @JsonProperty("isDefault") boolean isDefault,
-            List<UnitRef> units, int pendingPayments) {}
-
-    public enum Choice { DEFAULT, ACCOUNT, NONE }
+    public record Account(UUID id, String nickname, String status, OffsetDateTime statusAt, String connectedBy, int pendingPayments) {}
 
     private record Stored(String nickname, String status) {}
 
-    private record UnitAccount(Choice choice, UUID accountId, String nickname, String state) {
-        Map<String, Object> audited() {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("choice", choice.name());
-            m.put("nickname", nickname);
-            m.put("paymentAccount", state);
-            return m;
-        }
-    }
+    private record UnitRef(UUID id, String name) {}
 
-    private static final int MAX_NICKNAME = 60;
+    private static final String NICKNAME = "Mercado Pago";
 
     private final JdbcClient jdbc;
     private final PaymentConfirmations scope;
@@ -75,33 +60,88 @@ public class PaymentAccounts {
         this.clock = clock;
     }
 
+    /** A conta em uso, se houver; as trocadas não aparecem. */
     public List<Account> list(AccountPrincipal who) {
         requireCoordinator(who);
-        return scope.inOrganization(who.organizationId(), () -> accounts(who.organizationId(), null));
+        UUID org = who.organizationId();
+        return scope.inOrganization(org, () -> inUse(org).map(id -> List.of(account(org, id))).orElse(List.of()));
     }
 
-    /** A primeira conta (organização sem padrão) vira a padrão. 422 no apelido; 503 com o provedor desligado, sem gravar nada. */
-    public Account connect(AccountPrincipal who, String nickname, String ip) {
+    /**
+     * Conecta uma conta e a põe em uso na mesma transação (conectar e "Trocar de conta"); o apelido é do servidor. A conta anterior continua
+     * conectada, para os pagamentos e estornos pendentes. 503 com o provedor desligado, sem gravar nada.
+     */
+    public Account connect(AccountPrincipal who, String ip) {
         requireCoordinator(who);
-        String name = nickname == null ? "" : nickname.strip();
-        if (name.isEmpty() || name.codePointCount(0, name.length()) > MAX_NICKNAME) throw rule("nickname", "de 1 a " + MAX_NICKNAME + " caracteres");
         requireEnabled();
         UUID org = who.organizationId();
         return scope.inOrganization(org, () -> {
-            if (jdbc.sql("select count(*) from payment_account where organization_id = :org and lower(nickname) = lower(:name)")
-                    .param("org", org).param("name", name).query(Integer.class).single() > 0) {
-                throw rule("nickname", "já existe uma conta com este apelido");
-            }
+            lockSettings(org);
+            Optional<String> previous = inUse(org).map(id -> stored(org, id).nickname());
+            Set<String> taken = Set.copyOf(jdbc.sql("select lower(nickname) from payment_account where organization_id = :org").param("org", org).query(String.class).list());
+            String name = NICKNAME;
+            for (int n = 2; taken.contains(name.toLowerCase()); n++) name = NICKNAME + " " + n;
             UUID id = UUID.randomUUID();
-            int added = jdbc.sql("insert into payment_account (id, organization_id, nickname, reference, status_at, connected_by, is_default) "
-                    + "values (:id, :org, :name, :ref, :now, :by, not exists (select 1 from payment_account where organization_id = :org and is_default)) "
-                    + "on conflict do nothing")
+            int added = jdbc.sql("insert into payment_account (id, organization_id, nickname, reference, status_at, connected_by) "
+                    + "values (:id, :org, :name, :ref, :now, :by) on conflict do nothing")
                     .param("id", id).param("org", org).param("name", name).param("ref", gateway.connectAccount(id)).param("now", OffsetDateTime.now(clock))
                     .param("by", personName(who)).update();
             if (added == 0) throw new ApiStatusException(ErrorCode.CONFLICT); // outra conexão ao mesmo tempo
+            use(org, id);
             record(actor(who), "payment_account.connected", id, Map.of(), Map.of("nickname", name, "paymentAccount", "CONNECTED"), ip);
-            return accounts(org, id).get(0);
+            String chosen = name;
+            previous.ifPresent(before -> record(actor(who), "payment_account.default_changed", id, Map.of("nickname", before), Map.of("nickname", chosen), ip));
+            return account(org, id);
         });
+    }
+
+    /** RN-PAG-01a: a academia usa ou não o pagamento online. */
+    public boolean onlinePayment(AccountPrincipal who) {
+        requireCoordinator(who);
+        UUID org = who.organizationId();
+        return scope.inOrganization(org, () -> lockSettings(org).stream().noneMatch(Boolean::booleanValue));
+    }
+
+    /**
+     * RN-PAG-01a: único lugar que grava a chave. Desligada, continua o bloqueio por atraso e não há faixa de conta caída. Não toca em tentativa
+     * nem em pagamento: o que já começou segue na conta em que nasceu. Ligada de novo, volta a mesma conta.
+     */
+    public void setOnlinePayment(AccountPrincipal who, Boolean enabled, String ip) {
+        requireCoordinator(who);
+        if (enabled == null) throw rule("enabled", "informe se usa o pagamento online");
+        UUID org = who.organizationId();
+        scope.inOrganization(org, () -> {
+            List<Boolean> disabled = lockSettings(org);
+            if (disabled.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            boolean before = disabled.stream().noneMatch(Boolean::booleanValue);
+            if (before == enabled) return null;
+            if (!enabled) inUse(org).ifPresent(id -> use(org, id));
+            jdbc.sql("update unit_settings set payment_online_disabled = :off where organization_id = :org").param("off", !enabled).param("org", org).update();
+            audit.record(new AuditEntry(actor(who), "organization.online_payment_changed", "organization", org.toString(), null,
+                    Map.of("onlinePayment", before), Map.of("onlinePayment", enabled), null, ip));
+            return null;
+        });
+    }
+
+    /** Trava as configurações da academia e devolve, por unidade, se o pagamento online está desligado. Dentro da transação. */
+    private List<Boolean> lockSettings(UUID org) {
+        return jdbc.sql("select payment_online_disabled from unit_settings where organization_id = :org order by unit_id for update")
+                .param("org", org).query(Boolean.class).list();
+    }
+
+    /** A conta em uso: a que a unidade da academia escolheu ou, sem escolha, a padrão. Dentro da transação. */
+    private Optional<UUID> inUse(UUID org) {
+        return jdbc.sql("select s.payment_account_id from unit_settings s join unit u on u.id = s.unit_id "
+                + "where s.organization_id = :org and s.payment_account_id is not null order by u.name, u.id limit 1")
+                .param("org", org).query(UUID.class).optional()
+                .or(() -> jdbc.sql("select id from payment_account where organization_id = :org and is_default").param("org", org).query(UUID.class).optional());
+    }
+
+    /** Põe a conta em uso: vira a padrão e nenhuma unidade fica com outra escolhida. Dentro da transação. */
+    private void use(UUID org, UUID id) {
+        jdbc.sql("update payment_account set is_default = false where organization_id = :org and is_default and id <> :id").param("org", org).param("id", id).update();
+        jdbc.sql("update payment_account set is_default = true where organization_id = :org and id = :id").param("org", org).param("id", id).update();
+        jdbc.sql("update unit_settings set payment_account_id = null where organization_id = :org and payment_account_id is not null").param("org", org).update();
     }
 
     public Account reconnect(AccountPrincipal who, UUID id, String ip) {
@@ -114,11 +154,11 @@ public class PaymentAccounts {
                     .param("ref", gateway.connectAccount(id)).param("now", OffsetDateTime.now(clock)).param("by", personName(who)).param("id", id).param("org", org).update();
             record(actor(who), "payment_account.reconnected", id, Map.of("paymentAccount", before.status()),
                     Map.of("nickname", before.nickname(), "paymentAccount", "CONNECTED"), ip);
-            return accounts(org, id).get(0);
+            return account(org, id);
         });
     }
 
-    /** Com a reautenticação (RN-ACE-21). 409 se a conta já caiu, sem gastar o token. A padrão não é trocada por outra. */
+    /** Com a reautenticação (RN-ACE-21). 409 se a conta já caiu, sem gastar o token. */
     public void disconnect(AccountPrincipal who, UUID id, String reauthToken, String ip) {
         requireCoordinator(who);
         UUID org = who.organizationId();
@@ -132,81 +172,34 @@ public class PaymentAccounts {
         return lose(organizationId, accountId, "TOKEN_EXPIRED", "payment_account.expired", new AuditActor(AuditActor.Type.SYSTEM, null, null), null);
     }
 
-    /** 409 em conta caída; a que já é a padrão não muda nada. */
-    public void makeDefault(AccountPrincipal who, UUID id, String ip) {
-        requireCoordinator(who);
-        UUID org = who.organizationId();
-        scope.inOrganization(org, () -> {
-            Stored next = stored(org, id);
-            if (!"CONNECTED".equals(next.status())) throw new ApiStatusException(ErrorCode.CONFLICT);
-            Optional<Map.Entry<UUID, String>> previous = jdbc.sql("select id, nickname from payment_account where organization_id = :org and is_default for update")
-                    .param("org", org).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2))).optional();
-            if (previous.map(p -> p.getKey().equals(id)).orElse(false)) return null;
-            jdbc.sql("update payment_account set is_default = false where organization_id = :org and is_default").param("org", org).update();
-            jdbc.sql("update payment_account set is_default = true where id = :id and organization_id = :org").param("id", id).param("org", org).update();
-            record(actor(who), "payment_account.default_changed", id, previous.map(p -> Map.<String, Object>of("nickname", p.getValue())).orElse(Map.of()),
-                    Map.of("nickname", next.nickname()), ip);
-            return null;
-        });
-    }
-
-    /** RN-PAG-01a: a conta padrão, outra conta conectada ou nenhuma. 404 de outra organização; 422 para conta caída que a unidade não usa. */
-    public void assign(AccountPrincipal who, UUID unitId, Choice choice, UUID accountId, String ip) {
-        requireCoordinator(who);
-        if (choice == null) throw rule("choice", "informe a escolha");
-        if (choice == Choice.ACCOUNT && accountId == null) throw rule("accountId", "informe a conta");
-        UUID org = who.organizationId();
-        scope.inOrganization(org, () -> {
-            jdbc.sql("select 1 from unit_settings where unit_id = :unit and organization_id = :org for update")
-                    .param("unit", unitId).param("org", org).query(Integer.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            UnitAccount before = unitAccount(org, unitId);
-            UUID chosen = choice == Choice.ACCOUNT ? accountId : null;
-            if (chosen != null && !"CONNECTED".equals(stored(org, chosen).status()) && !chosen.equals(before.accountId())) {
-                throw rule("accountId", "escolha uma conta conectada");
-            }
-            if (choice == before.choice() && (chosen == null || chosen.equals(before.accountId()))) return null;
-            jdbc.sql("update unit_settings set payment_account_id = :account, payment_online_disabled = :none where unit_id = :unit and organization_id = :org")
-                    .param("account", chosen, java.sql.Types.OTHER).param("none", choice == Choice.NONE).param("unit", unitId).param("org", org).update();
-            audit.record(new AuditEntry(actor(who), "unit.payment_account_changed", "unit", unitId.toString(), unitId,
-                    before.audited(), unitAccount(org, unitId).audited(), null, ip));
-            return null;
-        });
-    }
-
     private boolean lose(UUID org, UUID id, String reason, String action, AuditActor actor, String ip) {
         Optional<List<UnitRef>> affected = scope.inOrganization(org, () -> {
             int changed = jdbc.sql("update payment_account set reference = null, lost_reason = :reason, status_at = :now, connected_by = null "
                     + "where id = :id and organization_id = :org and reference is not null")
                     .param("reason", reason).param("now", OffsetDateTime.now(clock)).param("id", id).param("org", org).update();
             if (changed == 0) return Optional.<List<UnitRef>>empty();
-            Account account = accounts(org, id).get(0);
-            record(actor, action, id, Map.of("paymentAccount", "CONNECTED"), Map.of("nickname", account.nickname(), "paymentAccount", reason), ip);
-            return Optional.of(account.units());
+            record(actor, action, id, Map.of("paymentAccount", "CONNECTED"), Map.of("nickname", account(org, id).nickname(), "paymentAccount", reason), ip);
+            return Optional.of(jdbc.sql("select u.id, u.name from unit_payment_account p join unit u on u.id = p.unit_id "
+                    + "where p.organization_id = :org and p.account_id = :id order by u.name, u.id")
+                    .param("org", org).param("id", id).query((rs, n) -> new UnitRef(rs.getObject(1, UUID.class), rs.getString(2))).list());
         });
-        // RN-PAG-17: depois do commit, um alerta por unidade que usa a conta; ref_id novo, senão o índice de repetidos engoliria o segundo.
+        // RN-PAG-17: depois do commit, o alerta de quem usa a conta; ref_id novo, senão o índice de repetidos engoliria o segundo.
         affected.ifPresent(units -> units.forEach(u -> notifications.publish(org, u.id(), NotificationType.MP_DISCONNECTED, "unit", UUID.randomUUID(),
                 Map.of("unitId", u.id().toString(), "unitName", u.name()))));
         return affected.isPresent();
     }
 
-    /** Todas as contas da organização, ou só {@code only}. Dentro da transação. */
-    private List<Account> accounts(UUID org, UUID only) {
-        Map<UUID, List<UnitRef>> units = jdbc.sql("select p.account_id, u.id, u.name from unit_payment_account p join unit u on u.id = p.unit_id "
-                + "where p.organization_id = :org and p.account_id is not null order by u.name, u.id")
-                .param("org", org).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), new UnitRef(rs.getObject(2, UUID.class), rs.getString(3)))).list()
-                .stream().collect(Collectors.groupingBy(Map.Entry::getKey, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    /** A conta da organização. Dentro da transação. */
+    private Account account(UUID org, UUID id) {
         // Pendente: link ainda válido ou boleto gerado que o provedor ainda pode pagar.
-        return jdbc.sql("select p.id, p.nickname, coalesce(p.lost_reason, 'CONNECTED'), p.status_at, p.connected_by, p.is_default, "
+        return jdbc.sql("select p.id, p.nickname, coalesce(p.lost_reason, 'CONNECTED'), p.status_at, p.connected_by, "
                 + "(select count(*) from payment_attempt a where a.organization_id = p.organization_id and a.payment_account_id = p.id "
                 + "and ((a.status = 'CREATED' and a.expires_at > :now) or (a.status in ('CREATED', 'CANCELED') and exists (select 1 from provider_payment pp "
                 + "where pp.reference = a.id and pp.status = 'PENDING' and pp.boleto_due_on is not null)))) "
-                + "from payment_account p where p.organization_id = :org and (cast(:only as uuid) is null or p.id = cast(:only as uuid)) order by p.created_at, p.nickname")
-                .param("org", org).param("now", OffsetDateTime.now(clock)).param("only", only, java.sql.Types.OTHER)
-                .query((rs, n) -> {
-                    UUID id = rs.getObject(1, UUID.class);
-                    return new Account(id, rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class), rs.getString(5), rs.getBoolean(6),
-                            units.getOrDefault(id, List.of()), rs.getInt(7));
-                }).list();
+                + "from payment_account p where p.organization_id = :org and p.id = :id")
+                .param("org", org).param("now", OffsetDateTime.now(clock)).param("id", id)
+                .query((rs, n) -> new Account(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class), rs.getString(5), rs.getInt(6)))
+                .single();
     }
 
     /** Trava a conta; 404 se não é da organização. Dentro da transação. */
@@ -214,12 +207,6 @@ public class PaymentAccounts {
         return jdbc.sql("select nickname, coalesce(lost_reason, 'CONNECTED') from payment_account where id = :id and organization_id = :org for update")
                 .param("id", id).param("org", org).query((rs, n) -> new Stored(rs.getString(1), rs.getString(2))).optional()
                 .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-    }
-
-    private UnitAccount unitAccount(UUID org, UUID unitId) {
-        return jdbc.sql("select choice, account_id, nickname, state from unit_payment_account where unit_id = :unit and organization_id = :org")
-                .param("unit", unitId).param("org", org)
-                .query((rs, n) -> new UnitAccount(Choice.valueOf(rs.getString(1)), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4))).single();
     }
 
     private String personName(AccountPrincipal who) {

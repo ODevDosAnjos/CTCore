@@ -25,8 +25,8 @@ describe("GettingStartedList (RF-CAD-05)", () => {
     const card = screen.getByRole("region", { name: "Primeiros passos" });
     expect(within(card).getByText("1 de 4")).toBeInTheDocument();
     expect(within(card).getAllByRole("link").map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
-      ["Completar dados", `/configuracoes/unidades/${UNIT}?aba=data`],
-      ["Informar chave Pix", `/configuracoes/unidades/${UNIT}?aba=payments`],
+      ["Completar dados", "/configuracoes/academia?aba=dados"],
+      ["Informar chave Pix", "/configuracoes/academia?aba=recebimento"],
       ["Cadastrar alunos", "/alunos/nova-matricula"],
     ]);
     expect(await axeViolations(container)).toEqual([]);

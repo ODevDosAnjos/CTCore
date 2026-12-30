@@ -24,12 +24,10 @@ import { ActionError } from "@/components/errors/ActionError";
 // O plano ativo aberto pelo endereço mostra os mesmos dados, sem aviso nem ação.
 export function PlanInspectDrawer({
   id,
-  showOtherUnits,
   onClose,
   onDone,
 }: {
   id: string;
-  showOtherUnits: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -70,7 +68,6 @@ export function PlanInspectDrawer({
         plan && (
           <p className="text-sm text-muted-foreground">
             {t(`${k}subtitle`, {
-              unit: plan.unit.name,
               value: formatMoney(plan.valueCents),
               frequency,
             })}
@@ -94,7 +91,7 @@ export function PlanInspectDrawer({
         {loaded.status === "notFound" && <EmptyState title={t(`${k}notFoundTitle`)} text={t(`${k}notFoundText`)} />}
         {loaded.status === "error" && <ErrorState onRetry={loaded.retry} />}
         {loaded.detail && (
-          <Detail detail={loaded.detail} showOtherUnits={showOtherUnits} />
+          <Detail detail={loaded.detail} />
         )}
         {error && <Banner tone="danger">{error}</Banner>}
       </div>
@@ -102,13 +99,7 @@ export function PlanInspectDrawer({
   );
 }
 
-function Detail({
-  detail,
-  showOtherUnits,
-}: {
-  detail: PlanDetail;
-  showOtherUnits: boolean;
-}) {
+function Detail({ detail }: { detail: PlanDetail }) {
   const { t } = useTranslation();
   const k = "plans.inspect.";
   const off = detail.deactivation;
@@ -130,14 +121,6 @@ function Detail({
                   })
                 : t(`${k}deactivatedNoPerson`, { date: formatDate(off.at) })}
             </dd>
-          </div>
-        )}
-        {showOtherUnits && (
-          <div>
-            <dt className="text-xs text-muted-foreground">
-              {t(`${k}otherUnits`)}
-            </dt>
-            <dd>{t(detail.validOtherUnits ? `${k}yes` : `${k}no`)}</dd>
           </div>
         )}
       </dl>
@@ -186,10 +169,9 @@ function Detail({
   );
 }
 
-// O que a lista de planos passa ao painel (rota-filha): recarregar a lista e a política de outras unidades.
+// O que a lista de planos passa ao painel (rota-filha): recarregar a lista.
 export interface PlansOutlet {
   reload: () => void;
-  showOtherUnits: boolean;
 }
 
 // RN-PLA-06: a consulta do plano desativado como rota-filha de /planos; fechar volta à lista com os filtros.
@@ -198,5 +180,5 @@ export function PlanPanelPage() {
   const navigate = useNavigate();
   const list = useListTo("/planos");
   const ctx = useOutletContext<PlansOutlet | null>();
-  return <PlanInspectDrawer id={id} showOtherUnits={ctx?.showOtherUnits ?? false} onClose={() => void navigate(list)} onDone={ctx?.reload ?? (() => undefined)} />;
+  return <PlanInspectDrawer id={id} onClose={() => void navigate(list)} onDone={ctx?.reload ?? (() => undefined)} />;
 }

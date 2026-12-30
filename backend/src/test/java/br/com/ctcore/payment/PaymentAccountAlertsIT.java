@@ -8,7 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** Issue 1006 (RN-PAG-17): a queda de uma conta atinge todas as unidades que a usam, com alerta por unidade. */
+/** Issues 1006 e 1268 (RN-PAG-17): a queda da conta em uso avisa a academia. */
 class PaymentAccountAlertsIT extends PaymentAccountBase {
     @Autowired PaymentAccounts accounts;
 
@@ -17,36 +17,37 @@ class PaymentAccountAlertsIT extends PaymentAccountBase {
     }
 
     @Test
-    @DisplayName("CA12, CA13: a conta de duas unidades cai e as duas entram em contingência; o Coordenador recebe um aviso por unidade e cada Administrador o da sua")
+    @DisplayName("CA12, CA13: a conta em uso cai e a academia entra em contingência, com aviso ao Coordenador e ao Administrador; a trocada cai sem aviso")
     void expires() throws Exception {
         var t = tenant();
         var coordinator = new Member(t, Role.COORDINATOR, "Coord", t.unitId());
-        UUID shared = connectedAccount(coordinator, "Matriz");
-        UUID second = unit(t, "Segunda");
-        UUID third = unit(t, "Terceira");
-        UUID own = connectedAccount(coordinator, "Filial");
-        send(assign(third, "ACCOUNT", own), coordinator.principal());
+        UUID replaced = connectedAccount(coordinator);
+        UUID current = connectedAccount(coordinator);
         var admin = new Member(t, Role.ADMINISTRATOR, "Ana Admin", t.unitId());
-        var otherAdmin = new Member(t, Role.ADMINISTRATOR, "Outro Admin", third);
         var teacher = new Member(t, Role.TEACHER, "Professor", t.unitId());
 
-        assertThat(accounts.expire(t.orgId(), shared)).isTrue();
+        assertThat(accounts.expire(t.orgId(), replaced)).isTrue();
+        assertThat(stateOf(t.unitId())).isEqualTo("CONNECTED");
+        assertThat(count("select count(*) from notification")).isZero();
+
+        assertThat(accounts.expire(t.orgId(), current)).isTrue();
 
         assertThat(stateOf(t.unitId())).isEqualTo("TOKEN_EXPIRED");
-        assertThat(stateOf(second)).isEqualTo("TOKEN_EXPIRED");
-        assertThat(stateOf(third)).isEqualTo("CONNECTED");
-        assertThat(notes(coordinator)).isEqualTo(2);
+        assertThat(notes(coordinator)).isEqualTo(1);
         assertThat(notes(admin)).isEqualTo(1);
-        assertThat(notes(otherAdmin) + notes(teacher)).isZero();
+        assertThat(notes(teacher)).isZero();
         var mail = adminJdbc().queryForMap("select subject, body from email_message where template = 'NOTIFICATION_URGENT' and to_email = ?", admin.email);
         assertThat(mail.toString()).contains("Unit").doesNotContain("{0}");
-        var audit = adminJdbc().queryForMap("select actor_type, after_data::text as a from audit_log where organization_id = ? and action = 'payment_account.expired'", t.orgId());
-        assertThat(audit).containsEntry("actor_type", "SYSTEM");
-        assertThat(audit.toString()).contains("Matriz", "TOKEN_EXPIRED");
-        assertThat(accounts.expire(t.orgId(), shared)).isFalse();
-        assertThat(audits(t, "payment_account.expired")).isEqualTo(1);
-        assertThat(accounts.expire(tenant().orgId(), own)).as("conta de outra organização").isFalse();
-        assertThat(reference(own)).isNotNull();
+        assertThat(audits(t, "payment_account.expired")).isEqualTo(2);
+        assertThat(adminJdbc().queryForList("select actor_type from audit_log where organization_id = ? and action = 'payment_account.expired'", String.class, t.orgId()))
+                .containsOnly("SYSTEM");
+        assertThat(auditText(t)).contains("Mercado Pago 2", "TOKEN_EXPIRED");
+        assertThat(accounts.expire(t.orgId(), current)).isFalse();
+        assertThat(audits(t, "payment_account.expired")).isEqualTo(2);
+        var foreign = tenant();
+        br.com.ctcore.db.AccountFixtures.connect(foreign.unitId(), "acct-foreign");
+        assertThat(accounts.expire(t.orgId(), accountOfUnit(foreign.unitId()))).as("conta de outra organização").isFalse();
+        assertThat(stateOf(foreign.unitId())).isEqualTo("CONNECTED");
     }
 
     @Test
@@ -72,7 +73,7 @@ class PaymentAccountAlertsIT extends PaymentAccountBase {
     void alertFailureKeepsDisconnection() throws Exception {
         var t = tenant();
         var coordinator = new Member(t, Role.COORDINATOR, "Coord", t.unitId());
-        UUID account = connectedAccount(coordinator, "Matriz");
+        UUID account = connectedAccount(coordinator);
         adminJdbc().execute("alter table notification add constraint notification_broken check (false) not valid");
         try {
             assertThat(send(disconnect(account, coordinator.reauth), coordinator.principal()).getStatus()).isEqualTo(204);

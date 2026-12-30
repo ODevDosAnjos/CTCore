@@ -16,7 +16,6 @@ export type CriticalAction =
   | "FULL_EXPORT"
   | "DISCONNECT_MERCADO_PAGO"
   | "ANONYMIZE_STUDENT"
-  | "DEACTIVATE_UNIT"
   | "RESET_TWO_FACTOR";
 
 /**

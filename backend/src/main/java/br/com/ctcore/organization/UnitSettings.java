@@ -43,7 +43,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class UnitSettings {
-    public record UnitChoice(UUID id, String name, String city, boolean active, PaymentAccount paymentAccount) {}
 
     /** RF-PAG-01 (D2): derivada da referência da conta e do motivo da perda; a referência nunca sai do servidor. */
     public enum PaymentAccount { NOT_CONNECTED, CONNECTED, DISCONNECTED, TOKEN_EXPIRED, NOT_USED }
@@ -73,15 +72,15 @@ public class UnitSettings {
 
     public record UnitDetail(UUID id, String name, String postalCode, String address, String city, Double latitude,
             Double longitude, String phone, String email, String cnpj, String legalName, boolean active, String timezone, Settings settings, int version,
-            LastChange lastChange, String about, String instagram, List<OpeningHours.Period> openingHours, Photo coverPhoto, List<Photo> photos) {
+            LastChange lastChange, String about, List<OpeningHours.Period> openingHours, Photo coverPhoto, List<Photo> photos) {
         UnitDetail with(LastChange last) {
             return new UnitDetail(id, name, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
-                    active, timezone, settings, version, last, about, instagram, openingHours, coverPhoto, photos);
+                    active, timezone, settings, version, last, about, openingHours, coverPhoto, photos);
         }
 
         UnitDetail with(Photo cover, List<Photo> all) {
             return new UnitDetail(id, name, postalCode, address, city, latitude, longitude, phone, email, cnpj, legalName,
-                    active, timezone, settings, version, lastChange, about, instagram, openingHours, cover, all);
+                    active, timezone, settings, version, lastChange, about, openingHours, cover, all);
         }
     }
 
@@ -98,7 +97,7 @@ public class UnitSettings {
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
                    s.reminder_after_second_enabled, s.reminder_after_second_days,
-                   u.about as unit_about, u.instagram as unit_instagram, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
+                   u.about as unit_about, u.opening_hours::text as unit_hours, u.cover_photo as unit_cover,
                    u.photos as unit_photos, s.portal_class_change_enabled, s.portal_new_modality_enabled, s.portal_plan_change_enabled,
                    p.status_at as payment_status_at, p.connected_by as payment_connected_by, s.online_pix_enabled, s.online_credit_card_enabled,
                    s.online_debit_card_enabled, s.online_bank_slip_enabled, s.pix_key_fallback_enabled,
@@ -122,20 +121,6 @@ public class UnitSettings {
         this.permissions = permissions;
         this.audit = audit;
         this.locator = locator;
-    }
-
-    /** Unidades sobre as quais o vínculo tem UNIT_SETTINGS: todas para o Coordenador, só as suas para o Administrador. */
-    public List<UnitChoice> mine(AccountPrincipal who) {
-        requireRole(who);
-        List<UnitChoice> all = transactions.execute(() -> jdbc
-                .sql("select u.id, u.name, u.city, u.active, p.state "
-                        + "from unit u join unit_payment_account p on p.unit_id = u.id "
-                        + "where u.organization_id = :org order by u.name, u.id")
-                .param("org", who.organizationId())
-                .query((rs, i) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4),
-                        PaymentAccount.valueOf(rs.getString(5))))
-                .list());
-        return all.stream().filter(u -> permissions.grant(who, Permission.UNIT_SETTINGS, u.id()) != Access.NONE).toList();
     }
 
     /** Acesso do vínculo a UNIT_SETTINGS na unidade; 404 se a unidade não é da organização da sessão (para quem guarda dados por unidade). */
@@ -166,15 +151,15 @@ public class UnitSettings {
             if (before.version() != expectedVersion) throw new ApiStatusException(ErrorCode.EDIT_CONFLICT);
             UnitUpdate.Settings s = next.settings();
             jdbc.sql("""
-                    update unit set name = :name, postal_code = :cep, address = :address, city = :city, latitude = :lat, longitude = :lon,
+                    update unit set postal_code = :cep, address = :address, city = :city, latitude = :lat, longitude = :lon,
                         phone = :phone, email = :email, cnpj = :cnpj,
-                        legal_name = :legalName, about = :about, instagram = :instagram, opening_hours = cast(:hours as jsonb), timezone = :timezone where id = :id""")
-                    .param("name", next.name()).param("cep", next.postalCode()).param("address", next.address()).param("city", next.city())
+                        legal_name = :legalName, about = :about, opening_hours = cast(:hours as jsonb), timezone = :timezone where id = :id""")
+                    .param("cep", next.postalCode()).param("address", next.address()).param("city", next.city())
                     .param("lat", coordinates == null ? null : BigDecimal.valueOf(coordinates[0]))
                     .param("lon", coordinates == null ? null : BigDecimal.valueOf(coordinates[1]))
                     .param("phone", next.phone()).param("email", next.email()).param("cnpj", next.cnpj())
                     .param("legalName", next.legalName()).param("timezone", UnitTimezone.of(next.postalCode()))
-                    .param("about", next.about()).param("instagram", next.instagram()).param("hours", OpeningHours.json(next.openingHours()))
+                    .param("about", next.about()).param("hours", OpeningHours.json(next.openingHours()))
                     .param("id", unitId).update();
             jdbc.sql("""
                     update unit_settings set due_day = :due, enrollment_fee_enabled = :feeOn, enrollment_fee_cents = :fee,
@@ -286,7 +271,7 @@ public class UnitSettings {
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 number(rs.getBigDecimal(6)), number(rs.getBigDecimal(7)), rs.getString(8), rs.getString(9),
                 rs.getString(10), rs.getString(27), rs.getBoolean(11), rs.getString(25), settings, rs.getInt(22), null,
-                rs.getString("unit_about"), rs.getString("unit_instagram"), OpeningHours.parse(rs.getString("unit_hours")),
+                rs.getString("unit_about"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
     }
@@ -320,7 +305,6 @@ public class UnitSettings {
 
     private static Map<String, Object> flat(UnitDetail d) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", d.name());
         m.put("postalCode", d.postalCode());
         m.put("address", d.address());
         m.put("city", d.city());
@@ -332,7 +316,6 @@ public class UnitSettings {
         m.put("cnpj", d.cnpj());
         m.put("legalName", d.legalName());
         m.put("about", d.about());
-        m.put("instagram", d.instagram());
         m.put("openingHours", OpeningHours.text(d.openingHours()));
         Settings s = d.settings();
         m.put("dueDay", s.dueDay());

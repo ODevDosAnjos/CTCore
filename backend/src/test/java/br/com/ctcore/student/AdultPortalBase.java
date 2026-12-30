@@ -76,13 +76,6 @@ abstract class AdultPortalBase extends OrganizationBase {
         return new Offer(unit, m, klass, plan);
     }
 
-    UUID otherUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     /** CPF fictício com dígitos válidos, um por pessoa do teste. */
     String cpf() {
         String base = String.format("%09d", 610_000_100 + ++people);

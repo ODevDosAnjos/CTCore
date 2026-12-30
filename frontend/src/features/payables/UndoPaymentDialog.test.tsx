@@ -81,7 +81,7 @@ describe("UndoPaymentDialog (RN-CPG-07)", () => {
     setup();
     await pickReason(user, screen, "PAID_WRONG_VALUE");
     await user.click(screen.getByRole("button", { name: "Desfazer pagamento" }));
-    expect(await screen.findByText("Você não tem permissão para desfazer pagamentos nesta unidade.")).toBeInTheDocument();
+    expect(await screen.findByText("Você não tem permissão para desfazer pagamentos nesta academia.")).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
   });
 

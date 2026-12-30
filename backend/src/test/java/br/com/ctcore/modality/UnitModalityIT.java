@@ -57,13 +57,6 @@ class UnitModalityIT extends OrganizationBase {
         return adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = ?", Integer.class, t.orgId(), action);
     }
 
-    private UUID secondUnit(Tenant t) {
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Second', ?)", second, t.orgId(), "second-" + second);
-        adminJdbc().update("insert into unit_settings (unit_id, organization_id) values (?, ?)", second, t.orgId());
-        return second;
-    }
-
     private UUID classOf(Tenant t, UUID unit, String name, UUID modality, String status) {
         UUID head = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, ?, ?)", head, t.orgId(), "Prof " + name, "prof " + name + head);
@@ -78,16 +71,17 @@ class UnitModalityIT extends OrganizationBase {
     @DisplayName("CA19: a lista traz classCount e planCount só de turmas e planos ativos da unidade e da modalidade; a gravação devolve os mesmos números")
     void counts() throws Exception {
         var t = tenant();
+        var other = tenant();
         activate(t, "Judô", "Boxe");
+        activate(other, "Judô");
         UUID judo = id("Judô");
-        UUID second = secondUnit(t);
         classOf(t, t.unitId(), "Judô Kids", judo, "ACTIVE");
         classOf(t, t.unitId(), "Judô Adulto", judo, "ACTIVE");
         classOf(t, t.unitId(), "Judô Antiga", judo, "INACTIVE");
-        classOf(t, second, "Judô Outra Unidade", judo, "ACTIVE");
+        classOf(other, other.unitId(), "Judô Alheia", judo, "ACTIVE");
         planOf(t, t.unitId(), "Judô 2x", judo, "ACTIVE");
         planOf(t, t.unitId(), "Judô 3x", judo, "INACTIVE");
-        planOf(t, second, "Judô Livre", judo, "ACTIVE");
+        planOf(other, other.unitId(), "Judô Livre", judo, "ACTIVE");
         var coordinator = who(t, Role.COORDINATOR);
         var items = body(send(list(t.unitId()), coordinator)).get("items");
         assertThat(items.get(0).get("name").asText()).isEqualTo("Boxe");
@@ -113,17 +107,13 @@ class UnitModalityIT extends OrganizationBase {
         activate(t, "Judô", "Boxe");
         activate(other, "Judô");
         UUID judo = id("Judô");
-        UUID second = secondUnit(t);
         var coordinator = who(t, Role.COORDINATOR);
-        for (UUID unit : new UUID[] {t.unitId(), second}) {
-            assertThat(send(offer(unit, judo, "{\"offered\":true}"), coordinator).getStatus()).isEqualTo(200);
-        }
+        assertThat(send(offer(t.unitId(), judo, "{\"offered\":true}"), coordinator).getStatus()).isEqualTo(200);
         assertThat(send(offer(t.unitId(), id("Boxe"), "{\"offered\":true}"), coordinator).getStatus()).isEqualTo(200);
         classOf(t, t.unitId(), "Judô Kids", judo, "ACTIVE");
         classOf(t, t.unitId(), "Judô Adulto", judo, "ACTIVE");
         classOf(t, t.unitId(), "Judô Antiga", judo, "INACTIVE");
         classOf(t, t.unitId(), "Boxe Noite", id("Boxe"), "ACTIVE");
-        classOf(t, second, "Judô Outra Unidade", judo, "ACTIVE");
         classOf(other, other.unitId(), "Judô Alheia", judo, "ACTIVE");
         assertThat(send(offer(other.unitId(), judo, "{\"offered\":true}"), who(other, Role.COORDINATOR)).getStatus()).isEqualTo(200);
 
@@ -139,7 +129,8 @@ class UnitModalityIT extends OrganizationBase {
         assertThat(send(offer(t.unitId(), judo, "{\"offered\":false}"), who(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(409);
         assertThat(send(offer(t.unitId(), judo, "{\"offered\":false}"), who(t, Role.TEACHER)).getStatus()).isEqualTo(403);
         assertThat(send(offer(t.unitId(), judo, "{\"offered\":false}"), who(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
-        assertThat(send(offer(second, id("Boxe"), "{\"offered\":false}"), coordinator).getStatus()).isEqualTo(200);
+        var nowhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        assertThat(send(offer(t.unitId(), judo, "{\"offered\":false}"), nowhere).getStatus()).isEqualTo(403);
 
         adminJdbc().update("update training_class set status = 'INACTIVE' where unit_id = ? and modality_id = ?", t.unitId(), judo);
         assertThat(send(offer(t.unitId(), judo, "{\"offered\":false}"), coordinator).getStatus()).isEqualTo(200);
@@ -147,7 +138,7 @@ class UnitModalityIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("D1, D2: a lista traz graduationEnabled; a porta de uso nomeia as turmas ativas por unidade, em ordem de nome, só da organização")
+    @DisplayName("D1, D2: a lista traz graduationEnabled; a porta de uso nomeia as turmas ativas em ordem de nome, só da organização")
     void graduationAndClassNames() throws Exception {
         var t = tenant();
         var other = tenant();
@@ -155,16 +146,15 @@ class UnitModalityIT extends OrganizationBase {
         activate(other, "Judô");
         UUID judo = id("Judô");
         adminJdbc().update("update organization_modality set graduation_enabled = true where organization_id = ? and modality_id = ?", t.orgId(), judo);
-        UUID second = secondUnit(t);
         classOf(t, t.unitId(), "Judô Kids", judo, "ACTIVE");
-        classOf(t, second, "Judô Adulto", judo, "ACTIVE");
-        classOf(t, second, "Judô Antiga", judo, "INACTIVE");
+        classOf(t, t.unitId(), "Judô Adulto", judo, "ACTIVE");
+        classOf(t, t.unitId(), "Judô Antiga", judo, "INACTIVE");
         classOf(other, other.unitId(), "Judô Alheia", judo, "ACTIVE");
         var coordinator = who(t, Role.COORDINATOR);
         assertThat(body(send(list(t.unitId()), coordinator)).get("items").get(0).get("graduationEnabled").asBoolean()).isTrue();
         assertThat(body(send(offer(t.unitId(), judo, "{\"offered\":true}"), coordinator)).get("graduationEnabled").asBoolean()).isTrue();
         assertThat(body(send(list(other.unitId()), who(other, Role.COORDINATOR))).get("items").get(0).get("graduationEnabled").asBoolean()).isFalse();
-        assertThat(transactions.provision(t.orgId(), () -> usage.activeClassNames(judo))).containsExactly("Judô Adulto (Second)", "Judô Kids (Unit)");
+        assertThat(transactions.provision(t.orgId(), () -> usage.activeClassNames(judo))).containsExactly("Judô Adulto", "Judô Kids");
     }
 
     @Test
@@ -201,12 +191,11 @@ class UnitModalityIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4: Administrador da unidade lê e marca; de outra unidade, Professor e portal 403; anônimo 401; nada muda")
+    @DisplayName("CA4: Administrador da unidade lê e marca; sem unidade no vínculo, Professor e portal 403; anônimo 401; nada muda")
     void permissions() throws Exception {
         var t = tenant();
         activate(t, "Judô");
         var judo = id("Judô");
-        UUID other = secondUnit(t);
         assertThat(send(list(t.unitId()), null).getStatus()).isEqualTo(401);
         assertThat(send(offer(t.unitId(), judo, "{\"offered\":true}"), null).getStatus()).isEqualTo(401);
 
@@ -216,13 +205,14 @@ class UnitModalityIT extends OrganizationBase {
             assertThat(send(offer(t.unitId(), judo, "{\"offered\":true}"), who).getStatus()).as(role.name()).isEqualTo(403);
         }
         var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(send(list(other), admin).getStatus()).isEqualTo(403);
-        assertThat(send(offer(other, judo, "{\"offered\":true}"), admin).getStatus()).isEqualTo(403);
+        var nowhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        assertThat(send(list(t.unitId()), nowhere).getStatus()).isEqualTo(403);
+        assertThat(send(offer(t.unitId(), judo, "{\"offered\":true}"), nowhere).getStatus()).isEqualTo(403);
         assertThat(adminJdbc().queryForObject("select count(*) from unit_modality", Integer.class)).isZero();
 
         assertThat(body(send(list(t.unitId()), admin)).get("canManage").asBoolean()).isTrue();
         assertThat(send(offer(t.unitId(), judo, "{\"offered\":true}"), admin).getStatus()).isEqualTo(200);
-        assertThat(send(offer(other, judo, "{\"offered\":true}"), who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        assertThat(send(offer(t.unitId(), judo, "{\"offered\":true}"), who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
     }
 
     @Test

@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import { ListTabs } from "@/components/query/ListTabs";
-import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
+import type { QuickFilter } from "@/components/query/FilterMenu";
 import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
@@ -15,14 +15,13 @@ import { useRowSelection } from "@/components/query/useRowSelection";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { ApprovedFlow } from "./ApprovedFlow";
 import { BatchRefuseDialog } from "./BatchRefuseDialog";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
 import { requestDeadline, requestDetail } from "./RequestSummary";
 import { REQUEST_KINDS, type PortalRequest } from "./types";
-import { fetchPortalRequests, useReachableUnits } from "./usePortalRequests";
+import { fetchPortalRequests } from "./usePortalRequests";
 
 type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; onOpenRecord: (r: PortalRequest) => void };
 
@@ -56,7 +55,6 @@ const columns = (t: TFunction, a: Actions): Column<PortalRequest>[] => [
             {r.studentName}
           </Link>
         }
-        secondary={r.unit}
       />
     ),
   },
@@ -82,7 +80,6 @@ const card = (t: TFunction, a: Actions, select: (r: PortalRequest) => ReactNode)
     }
     meta={
       <>
-        <span>{r.unit}</span>
         <span>{t(`portalRequests.kinds.${r.kind}`)}</span>
         <span className="break-words">{requestDetail(t, r)}</span>
         <span>{t("portalRequests.cardDate", { date: formatDate(r.createdAt) })}</span>
@@ -102,30 +99,22 @@ const kindQuick = (t: TFunction, { get, set, counts }: { get: (k: string) => str
   onClear: () => set("kind", ""),
 });
 
-function useSections(showUnit: boolean): FilterSection[] {
-  const { t } = useTranslation();
-  const units = useReachableUnits();
-  return showUnit ? [{ key: "unitId", label: t("portalRequests.filters.unit"), options: units }] : [];
-}
-
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [refusing, setRefusing] = useState<PortalRequest>();
   const [approved, setApproved] = useState<PortalRequest>();
   const [version, setVersion] = useState(0);
-  const { unitId, all: allUnits } = useSelectedUnit();
-  const sections = useSections(allUnits);
   // Nova identidade refaz a consulta depois de uma decisão, sem piscar a lista (o resultado anterior segue à vista).
   const fetchPage = useCallback(
     (q: Query) => {
       void version;
-      return fetchPortalRequests(q, unitId);
+      return fetchPortalRequests(q);
     },
-    [version, unitId],
+    [version],
   );
   // Issue 799: recusa em lote. A lista só abre nos pedidos abertos, para quem já pode decidir cada um.
-  const selection = useRowSelection<PortalRequest>(unitId);
+  const selection = useRowSelection<PortalRequest>();
   const [refusingMany, setRefusingMany] = useState(false);
   const select = (r: PortalRequest) => (
     <RowSelect label={t("portalRequests.batch.selectOne", { student: r.studentName, kind: t(`portalRequests.kinds.${r.kind}`) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} />
@@ -159,8 +148,7 @@ function Content() {
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate(`/alunos/${r.studentId}`)}
-        filterKeys={["kind", "unitId"]}
-        sections={sections}
+        filterKeys={["kind"]}
         period
         quick={(p) => kindQuick(t, p)}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}

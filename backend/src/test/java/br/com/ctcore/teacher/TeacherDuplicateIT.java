@@ -111,12 +111,11 @@ class TeacherDuplicateIT extends TeacherPeopleBase {
     @DisplayName("CA18: quem não alcança o outro professor é mandado ao Coordenador, sem nome nem unidade; quem alcança vê o nome")
     void messageFollowsReach() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "Zona Sul");
-        UUID ana = teacher(t, "Ana Lima", email(), b);
+        UUID ana = teacher(t, "Ana Lima", email()); // sem unidade: fora do alcance do Administrador
         cpf(ana, CPF);
         String hidden = body(create(withCpf("Caio", email(), CPF, t.unitId()), administrator(t, t.unitId())), 409).toString();
-        assertThat(hidden).contains("Coordenador").doesNotContain("Ana Lima", "Zona Sul");
-        assertThat(body(create(withCpf("Caio", email(), CPF, b), administrator(t, b)), 409).toString()).contains("Ana Lima");
+        assertThat(hidden).contains("Dono").doesNotContain("Ana Lima", ana.toString());
+        assertThat(body(create(withCpf("Caio", email(), CPF, t.unitId()), coordinator(t)), 409).toString()).contains("Ana Lima");
     }
 
     @Test
@@ -173,36 +172,21 @@ class TeacherDuplicateIT extends TeacherPeopleBase {
     }
 
     @Test
-    @DisplayName("CA20: trocar o contato na mesma gravação que encerra o acesso também libera o próximo convite")
-    void emailChangeThatEndsAccess() throws Exception {
+    @DisplayName("CA21: sem unidade no vínculo o Administrador não alcança e nada muda; o da unidade muda nome, celular, CPF e e-mail")
+    void identityNeedsReach() throws Exception {
         var t = tenant();
-        var c = coordinator(t);
-        UUID b = unit(t, "B");
-        var ana = person(t, "Ana", t.unitId(), b);
-        UUID link = link(t, ana.account(), Role.TEACHER, "ACTIVE", b);
-        body(put(ana.teacher(), input("Ana", email(), t.unitId()), c), 200);
-        assertThat(status(link)).isEqualTo("ENDED");
-        assertThat(body(send(HttpMethod.POST, "/teachers/" + ana.teacher() + "/access", Map.of(), c), 200).get("access").asText()).isEqualTo("PENDING");
-    }
-
-    @Test
-    @DisplayName("CA21: CPF e e-mail de professor que também atua fora do alcance só o Coordenador muda; nome e celular, o Administrador também")
-    void identityOfSharedTeacher() throws Exception {
-        var t = tenant();
-        UUID b = unit(t, "B");
         String email = email();
-        UUID ana = teacher(t, "Ana", email, t.unitId(), b);
+        UUID ana = teacher(t, "Ana", email, t.unitId());
         cpf(ana, CPF);
-        var admin = administrator(t, t.unitId());
-        assertThat(put(ana, withCpf("Outra", email(), CPF, t.unitId()), admin).getStatus()).isEqualTo(403);
-        assertThat(put(ana, withCpf("Outra", email, OTHER_CPF, t.unitId()), admin).getStatus()).isEqualTo(403);
+        assertThat(put(ana, withCpf("Outra", email(), OTHER_CPF, t.unitId()), administrator(t)).getStatus()).isEqualTo(404);
         assertThat(adminJdbc().queryForMap("select name, email, cpf from teacher where id = ?", ana)).containsEntry("name", "Ana").containsEntry("email", email).containsEntry("cpf", CPF);
+        var admin = administrator(t, t.unitId());
         Map<String, Object> phone = withCpf("Ana Maria", email, CPF, t.unitId());
         phone.put("phone", "11988887777");
         var saved = body(put(ana, phone, admin), 200);
         assertThat(saved.get("phone").asText()).isEqualTo("11988887777");
-        assertThat(saved.path("canChangeIdentity").asBoolean(true)).isFalse();
-        assertThat(body(put(ana, withCpf("Ana", email(), OTHER_CPF, t.unitId(), b), coordinator(t)), 200).path("canChangeIdentity").asBoolean()).isTrue();
+        assertThat(saved.path("canChangeIdentity").asBoolean(false)).isTrue();
+        assertThat(body(put(ana, withCpf("Ana", email(), OTHER_CPF, t.unitId()), admin), 200).path("canChangeIdentity").asBoolean()).isTrue();
     }
 
     @Test
@@ -228,13 +212,12 @@ class TeacherDuplicateIT extends TeacherPeopleBase {
     void permissionsAndIsolation() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID b = unit(t, "B");
         String email = email();
         UUID ana = teacher(t, "Ana Lima", email, t.unitId());
         cpf(ana, CPF);
         record Case(AccountPrincipal who, int create, int grant) {}
         for (Case k : List.of(new Case(null, 401, 401), new Case(who(t, Role.TEACHER), 403, 403), new Case(who(t, Role.STUDENT), 403, 403), new Case(who(t, Role.GUARDIAN), 403, 403),
-                new Case(administrator(t, b), 403, 404), new Case(coordinator(other), 400, 404))) {
+                new Case(administrator(t), 403, 404), new Case(coordinator(other), 201, 404))) {
             assertThat(create(input("Caio", email(), t.unitId()), k.who()).getStatus()).isEqualTo(k.create());
             assertThat(send(HttpMethod.POST, "/teachers/" + ana + "/access", Map.of(), k.who()).getStatus()).isEqualTo(k.grant());
         }

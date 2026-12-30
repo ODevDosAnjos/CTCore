@@ -67,14 +67,14 @@ class StudentController {
 
     @GetMapping
     Students.StudentList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) java.util.List<UUID> ageRangeId,
+            @RequestParam(required = false) java.util.List<UUID> ageRangeId,
             @RequestParam(required = false) String seal, @RequestParam(required = false) java.util.List<UUID> modalityId,
             @RequestParam(required = false) java.util.List<UUID> classId, @RequestParam(required = false) UUID levelId,
             @RequestParam(required = false) String status, @RequestParam(required = false) String financial, @RequestParam(required = false) String from,
             @RequestParam(required = false) String to, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;
-        return students.list(who, new Students.Filter(q, unitId, ageRangeId, seal, modalityId, classId, levelId, status, financial, from, to),
+        return students.list(who, new Students.Filter(q, ageRangeId, seal, modalityId, classId, levelId, status, financial, from, to),
                 PageRequest.of(page, size, field, Set.of("name", "createdAt")));
     }
 
@@ -173,12 +173,6 @@ class StudentController {
     Enrollments.Enrollment changePlan(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable("modalityRowId") UUID rowId,
             @RequestBody Enrollments.PlanInput body, HttpServletRequest request) {
         return enrollments.changePlan(who, id, rowId, body, request.getRemoteAddr());
-    }
-
-    @PostMapping("/{id}/modalities/{modalityRowId}/transfer")
-    Enrollments.Enrollment transfer(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable("modalityRowId") UUID rowId,
-            @RequestBody Enrollments.TransferInput body, HttpServletRequest request) {
-        return enrollments.transfer(who, id, rowId, body, request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/modalities/{modalityRowId}/end")

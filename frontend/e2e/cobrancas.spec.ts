@@ -19,12 +19,6 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 }
 
-// Com "todas as unidades" na barra, Recebimentos pede a unidade na própria tela.
-async function pickUnit(page: Page) {
-  const unit = page.getByRole("main").getByRole("combobox", { name: "Unidade" });
-  if (await unit.isVisible()) await unit.selectOption({ label: "Unidade Centro" });
-}
-
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
 
@@ -82,7 +76,6 @@ test("Recebimentos: período no endereço e período fora do limite é recusado"
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await open(page, "/cobrancas/recebimentos");
-  await pickUnit(page);
   await expect(page.getByRole("button", { name: "Hoje", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Terça, 20 de outubro de 2026")).toBeVisible();
   await page.getByRole("button", { name: "Escolher Datas" }).click();
@@ -111,7 +104,6 @@ test("Recebimentos: estorno parcial aparece como Devolvido e sai do recebido", a
   expect(statuses).toEqual([201, 200]);
   await open(page, "/cobrancas/recebimentos");
   await expect(page.getByRole("heading", { name: "Recebimentos", level: 1 })).toBeVisible();
-  await pickUnit(page);
   const total = page.getByText("Recebido no período").locator("..");
   await expect(total).toContainText(/R\$\s150,00/);
   await expect(total).toContainText("Devolvido");
@@ -274,8 +266,6 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Nova cobrança", exact: true }).click();
     const byClass = page.getByRole("dialog", { name: "Nova Cobrança Avulsa" });
     await byClass.getByText("Uma turma", { exact: true }).click();
-    const unit = byClass.getByRole("combobox", { name: /Unidade/ });
-    if (await unit.isVisible()) await unit.selectOption(CENTRO);
     await byClass.getByRole("combobox", { name: /^Turma/ }).selectOption(CLASS);
     await byClass.getByRole("checkbox", { name: "Aluno Menor Fictício" }).uncheck();
     await fill("Exame de faixa");
@@ -348,7 +338,6 @@ for (const scheme of ["light", "dark"] as const) {
 
     await open(page, "/cobrancas/recebimentos");
     await expect(page.getByRole("heading", { name: "Recebimentos", level: 1 })).toBeVisible();
-    await pickUnit(page);
     for (const name of ["Ontem", "Escolher Datas"]) await expect(page.getByRole("button", { name })).toHaveCount(0);
     expect(await noSideScroll(page)).toBe(true);
     expect(await violations(page)).toEqual([]);

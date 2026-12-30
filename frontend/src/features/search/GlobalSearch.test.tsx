@@ -26,13 +26,13 @@ function setup(role = "COORDINATOR") {
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
     http.get("/api/v1/search", ({ request }) => {
       const p = new URL(request.url).searchParams;
-      return HttpResponse.json(mockSearch(p.get("q"), p.get("unitId")));
+      return HttpResponse.json(mockSearch(p.get("q")));
     }),
   );
   window.innerWidth = 1440;
   render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/configuracoes/unidades"]}>
+      <MemoryRouter initialEntries={["/configuracoes"]}>
         <SessionProvider>
           <App />
           <Where />
@@ -68,8 +68,9 @@ describe("GlobalSearch", () => {
     await user.keyboard("{Control>}k{/Control}");
     const box = await screen.findByRole("combobox", { name: "Buscar" });
     await user.type(box, "adulto");
-    const option = await screen.findByRole("option", { name: /Fictício Aluno · Unidade Centro · 35 anos/ });
-    expect(option).toHaveTextContent("Aluno · Unidade Centro · 35 anos");
+    const option = await screen.findByRole("option", { name: /Fictício Aluno · 35 anos/ });
+    expect(option).toHaveTextContent("Aluno · 35 anos");
+    expect(option).not.toHaveTextContent("Academia Alfa");
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`/alunos/${ADULTO}`));
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
@@ -97,7 +98,7 @@ describe("GlobalSearch", () => {
     setup();
     await user.type(await open(user), "joao silva");
     const options = await screen.findAllByRole("option", { name: /João Silva/ });
-    expect(options.map((o) => o.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Unidade Centro · 30 anos"), expect.stringContaining("Unidade Norte · 41 anos")]));
+    expect(options.map((o) => o.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Aluno · 30 anos"), expect.stringContaining("Aluno · 41 anos")]));
   });
 
   it("CA12: 'Ver todos' abre a lista com ?q= só com termo por nome; com dígito ou @ não aparece", async () => {
@@ -108,7 +109,7 @@ describe("GlobalSearch", () => {
     await user.click(await screen.findByRole("option", { name: "Ver todos de Pessoas" }));
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/alunos?q=silva"));
     // O servidor diz que há mais de 5, mas o termo tem dígito: a lista não filtra por ele.
-    server.use(http.get("/api/v1/search", () => HttpResponse.json(mockSearch("silva", null))));
+    server.use(http.get("/api/v1/search", () => HttpResponse.json(mockSearch("silva"))));
     const again = await open(user);
     await user.type(again, "silva 1");
     await screen.findAllByRole("option");
@@ -190,7 +191,7 @@ describe("GlobalSearch", () => {
     let calls = 0;
     server.use(http.get("/api/v1/search", ({ request }) => {
       calls++;
-      return HttpResponse.json(mockSearch(new URL(request.url).searchParams.get("q"), null));
+      return HttpResponse.json(mockSearch(new URL(request.url).searchParams.get("q")));
     }));
     const box = await open(user);
     await user.type(box, "a");

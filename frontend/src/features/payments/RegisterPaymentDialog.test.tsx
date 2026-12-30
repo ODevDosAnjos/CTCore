@@ -44,7 +44,7 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
     expect(dialog.getByText("Marina Teixeira · Jiu-Jitsu · 10/2026 · vence 10/10/2026")).toBeInTheDocument();
     expect(dialog.getByText("Valor da cobrança: R$ 50,00")).toBeInTheDocument();
-    expect(dialog.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Dinheiro", "Pix na Chave da Unidade", "Cartão na Maquininha", "Transferência"]);
+    expect(dialog.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Dinheiro", "Pix na Chave da Academia", "Cartão na Maquininha", "Transferência"]);
     expect(dialog.getByRole("radio", { name: "Dinheiro" })).toBeChecked();
     expect(dialog.getByLabelText("Valor")).toBeDisabled();
     expect(dialog.getByText("Igual ao da cobrança: não existe pagamento parcial")).toBeInTheDocument();

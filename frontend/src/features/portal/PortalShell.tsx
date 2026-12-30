@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { Lock } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Outlet } from "react-router";
@@ -10,11 +10,10 @@ import { LogoutError } from "@/features/auth/LogoutButton";
 import { useLogout } from "@/features/auth/useLogout";
 import { useSession } from "@/features/auth/SessionProvider";
 import { useAccountPhoto } from "@/features/account/useAccount";
-import { read, write } from "@/features/units/UnitScopeProvider";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { useFocusOnRoute } from "@/components/layout/useFocusOnRoute";
 import { useRouteFade } from "@/components/layout/useRouteFade";
-import { PortalUnitBrand } from "./PortalUnitBrand";
+import { PortalBrand } from "./PortalBrand";
 import { PortalTabs } from "./PortalTabs";
 import { PortalShellContext, useLoadPortalShell } from "./usePortalShell";
 
@@ -30,15 +29,7 @@ export function PortalShell() {
   const fade = useRef<HTMLDivElement>(null);
   useRouteFade(fade);
   const session = state.status === "ready" ? state.session : undefined;
-  // issue 954 (D8): a unidade escolhida na barra fica guardada no navegador, por vínculo.
-  const unitKey = `ctcore.portalUnit.${session?.activeLinkId ?? ""}`;
-  const [picked, setPicked] = useState<{ key: string; value: string }>();
-  const unitId = picked?.key === unitKey ? picked.value : (read(unitKey) ?? undefined);
-  const selectUnit = (value: string) => {
-    write(unitKey, value);
-    setPicked({ key: unitKey, value });
-  };
-  const shell = useLoadPortalShell(unitId);
+  const shell = useLoadPortalShell();
   const role = session?.links.find((l) => l.id === session.activeLinkId)?.role;
   const data = shell.data;
   const reduced = data?.reduced ?? false;
@@ -63,7 +54,7 @@ export function PortalShell() {
       </a>
       <header className="bg-sidebar text-sidebar-foreground">
         <div className="mx-auto flex h-14 w-full max-w-280 items-center gap-4 px-4 md:h-16">
-          <PortalUnitBrand units={data?.units ?? []} selected={unitId} onSelect={selectUnit} home={reduced ? "/portal/financeiro" : "/"} fallback={t("app.name")} />
+          <PortalBrand name={data?.organization.name ?? t("app.name")} imageUrl={data?.units?.[0]?.coverUrl} home={reduced ? "/portal/financeiro" : "/"} />
           <PortalTabs reduced={reduced} count={count} variant="bar" role={role} />
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {name && role && <UserMenu bar name={name} roleLabel={roleLabel} onLogout={out.logout} switchLink={many} {...photo} />}

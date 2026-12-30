@@ -51,7 +51,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
@@ -88,13 +88,13 @@ describe("OverduePage (RF-COB-06)", () => {
     await screen.findAllByText("Ana Souza");
     expect(screen.queryByText(/2 cobranças · R$/)).toBeNull();
     const a = tableRow("Ana Souza");
-    expect(within(a).getByText("Muay Thai · Centro")).toBeInTheDocument();
+    expect(within(a).getByText("Muay Thai")).toBeInTheDocument();
     expect(within(a).getByText(/120,00/)).toBeInTheDocument();
     expect(within(a).getByText("12 dias")).toBeInTheDocument();
     expect(within(a).getByText("—")).toBeInTheDocument();
     expect(within(a).getByText("em 18 dias")).toBeInTheDocument();
     const b = tableRow("João Pereira");
-    expect(within(b).getByText("Kimono · Centro")).toBeInTheDocument();
+    expect(within(b).getByText("Kimono")).toBeInTheDocument();
     expect(within(b).getByText("10/03 · e-mail")).toBeInTheDocument();
     expect(within(b).getByText("—")).toBeInTheDocument();
     expect(calls.at(-1)!.get("sort")).toBe("daysLate,desc");
@@ -128,24 +128,17 @@ describe("OverduePage (RF-COB-06)", () => {
     setup();
     await ready();
     await screen.findAllByText("Ana Souza");
-    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/unidades"); // "Todas as Unidades"
+    expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/academia?aba=regras");
     expect(screen.queryByRole("region", { name: "Mensagem Pronta do Lembrete" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Editar texto/ })).toBeNull();
   });
 
-  it.each([
-    ["uma unidade escolhida no topo", ["u1", "u2"], "u2", "/configuracoes/unidades/u2?aba=rules"],
-    ["uma só ao alcance", ["u1"], null, "/configuracoes/unidades/u1?aba=rules"],
-    ["\"Todas as unidades\" com duas", ["u1", "u2"], "all", "/configuracoes/unidades"],
-  ])("#748 CA6: Configurar com %s", async (_n, ids, chosen, href) => {
-    localStorage.clear();
-    if (chosen) localStorage.setItem("ctcore.unitScope.l1", chosen);
+  it("#748 CA6: sem unidade ao alcance, Configurar continua levando às Regras da academia", async () => {
     setup();
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: ids.map((id) => ({ id, name: id, shortName: id })) })));
+    server.use(http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })));
     await ready();
     await screen.findAllByText("Ana Souza");
-    await waitFor(() => expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", href));
-    localStorage.clear();
+    await waitFor(() => expect(screen.getByRole("link", { name: "Configurar" })).toHaveAttribute("href", "/configuracoes/academia?aba=regras"));
   });
 
   it("CA4: Registrar abre o registro de pagamento; na cobrança bloqueada a linha traz Renegociar no lugar", async () => {

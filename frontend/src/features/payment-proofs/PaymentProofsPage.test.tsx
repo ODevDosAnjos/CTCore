@@ -81,7 +81,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     await ready();
     const box = within(await featured());
     expect(screen.queryByText(/Comprovantes de Pix na chave da unidade/)).toBeNull();
-    expect(box.getByText("Centro · Jiu-Jitsu · mar/2026")).toBeInTheDocument();
+    expect(box.getByText("Jiu-Jitsu · mar/2026")).toBeInTheDocument();
     expect(box.getByRole("img", { name: "Comprovante de Ana Souza" })).toHaveAttribute("src", IMAGE);
     expect(box.getByText("Em Conferência")).toBeInTheDocument();
     expect(box.getByText(/120,00/)).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("PaymentProofsPage (RF-COB-05)", () => {
     await ready();
     await featured();
     const box = within(await featured());
-    expect(box.getByText("Barra · Jiu-Jitsu e Muay Thai · out/2026")).toBeInTheDocument();
+    expect(box.getByText("Jiu-Jitsu e Muay Thai · out/2026")).toBeInTheDocument();
     expect(box.getByText(/360,00/)).toBeInTheDocument();
     await user.click(box.getByRole("button", { name: "Conferir comprovante de Lucas Almeida" }));
     const dialog = await screen.findByRole("dialog", { name: "Conferir Comprovante" });
@@ -299,21 +299,19 @@ describe("PaymentProofsPage em Somente leitura (RN-ASS-28)", () => {
   });
 });
 
-describe("PaymentProofsPage: escopo de unidade da barra", () => {
-  it("manda unitId da unidade escolhida e não manda com Todas as unidades", async () => {
+describe("PaymentProofsPage: sem filtro de unidade", () => {
+  it("não manda unitId na lista", async () => {
     const seen: (string | null)[] = [];
-    localStorage.setItem("ctcore.unitScope.l1", "u1");
     setup();
     server.use(
-      http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Barra" }] })),
+      http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
       http.get("/api/v1/payment-proofs", ({ request }) => {
         seen.push(new URL(request.url).searchParams.get("unitId"));
         return HttpResponse.json({ items: two, page: 1, size: 100, total: 2 });
       }),
     );
     await ready();
-    await waitFor(() => expect(seen).toContain("u1"));
-    expect(seen).not.toContain(null);
-    localStorage.removeItem("ctcore.unitScope.l1");
+    await waitFor(() => expect(seen.length).toBeGreaterThan(0));
+    expect(seen.every((v) => v === null)).toBe(true);
   });
 });

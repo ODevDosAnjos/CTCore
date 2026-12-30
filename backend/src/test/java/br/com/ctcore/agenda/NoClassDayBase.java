@@ -29,23 +29,14 @@ abstract class NoClassDayBase extends AgendaBase {
         return p;
     }
 
-    protected Tenant secondUnit(Tenant t) {
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, t.orgId(),
-                "z" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
-        return new Tenant(t.orgId(), second);
-    }
-
     protected AccountPrincipal admin(Tenant t, UUID... units) {
         AccountPrincipal p = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Autor Sintético', 'ACTIVE')", p.accountId(), "agenda-" + p.accountId() + "@example.com");
         return p;
     }
 
-    protected Map<String, Object> body(String start, String end, String reason, UUID... units) {
+    protected Map<String, Object> body(String start, String end, String reason) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("unitIds", java.util.Arrays.stream(units).map(UUID::toString).toList());
         m.put("startsOn", start);
         m.put("endsOn", end);
         if (reason != null && br.com.ctcore.reason.Reasons.Context.NO_CLASS_DAY.codes().contains(reason)) {

@@ -18,7 +18,7 @@ export function ModalityChecks({ rows, value, onChange, error, disabledHint }: {
       <legend className="text-sm font-medium">{t(`${k}modalities`)}</legend>
       {rows.map((row) => {
         const hint = disabledHint?.(row);
-        const name = `${row.modality.name} · ${row.unit.name}`;
+        const name = row.modality.name;
         return (
           <Checkbox
             key={row.id}

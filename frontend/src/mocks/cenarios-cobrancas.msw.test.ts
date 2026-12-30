@@ -92,7 +92,7 @@ describe("cenário de cobranças (#449)", () => {
     const day = await get(`/billing/daily-receipts?unitId=${UNIT}`);
     expect(day.byMethod.map((m: { method: string }) => m.method).sort()).toEqual(["BOLETO", "CARD_MACHINE", "CASH", "CREDIT_CARD", "DEBIT_CARD", "PIX_KEY", "PIX_MP"]);
     expect(day.byRegistrar.length).toBeGreaterThanOrEqual(2);
-    const preview = await get(`/billing/generation-preview?unitId=${UNIT}&days=60`);
+    const preview = await get("/billing/generation-preview");
     expect(preview.count).toBeGreaterThan(0);
     expect(preview.totalCents).toBeGreaterThan(0);
     expect(preview.skipped).toEqual(expect.arrayContaining([expect.objectContaining({ studentId: ID.isadora, reason: "FULL_BENEFIT" })]));

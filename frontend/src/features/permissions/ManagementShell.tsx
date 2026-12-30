@@ -4,6 +4,8 @@ import { RouteProgress } from "@/components/layout/RouteProgress";
 import { ToastProvider } from "@/components/ui/toast";
 import { useTranslation } from "react-i18next";
 import { ErrorState, LoadingState } from "@/components/states";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { ScreenTrailContext, type ScreenTrail } from "@/components/layout/screenTrail";
@@ -22,27 +24,37 @@ import { SubscriptionBanner } from "@/features/subscription/SubscriptionBanner";
 import { PlatformNoticeBanner } from "@/features/platform/PlatformNoticeBanner";
 import { PaymentBanners } from "@/features/units/PaymentBanners";
 import { UnitScopeProvider, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { UnitSwitcher } from "@/features/units/UnitSwitcher";
 import { activeItemOf, canAccess, findRoute, showsConnectionNotice } from "@/routes";
 import { buildMenu } from "./buildMenu";
 import { buildTabs } from "./buildTabs";
 import { usePendingRequests } from "./usePendingRequests";
 import { PermissionsContext, useLoadPermissions } from "./usePermissions";
 
-// issue 954 (R15): só o Coordenador vê o nome da organização na marca. Para os demais a marca é a própria unidade: um bloco só, rótulo com uma e seletor com duas ou mais.
-// Carregando ou com erro o bloco é o do seletor (que traz o "Tentar de novo"); sem unidade ao alcance, fica a marca do sistema.
-function BrandedLayout({ role, org, ...rest }: Omit<ComponentProps<typeof AppLayout>, "unit" | "unitIsBrand" | "orgImage"> & { role?: string }) {
+// RF-ORG-05: a marca do menu é a academia (nome e imagem), sem abrir nada. Se os dados dela não carregam, a faixa traz o "Tentar de novo".
+function BrandedLayout({ banners, ...rest }: Omit<ComponentProps<typeof AppLayout>, "orgImage">) {
+  const { t } = useTranslation();
   const scope = useUnitScope();
-  const coordinator = role === "COORDINATOR";
-  const unit = coordinator ? undefined : scope.units.find((u) => u.id === scope.selected);
-  const unitIsBrand = !coordinator && scope.status !== "forbidden" && !(scope.status === "ready" && scope.units.length === 0);
   return (
     <AppLayout
       {...rest}
-      org={coordinator ? org : unit?.name}
-      orgImage={unit?.coverUrl ?? null}
-      unitIsBrand={unitIsBrand}
-      unit={(variant) => <UnitSwitcher variant={variant} brand={unitIsBrand} />}
+      orgImage={scope.unit?.coverUrl ?? null}
+      banners={
+        <>
+          {scope.status === "error" && (
+            <div className="px-4 pt-4">
+              <Banner tone="danger">
+                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>{t("academy.loadError")}</span>
+                  <Button variant="secondary" size="sm" onClick={scope.retry}>
+                    {t("states.retry")}
+                  </Button>
+                </span>
+              </Banner>
+            </div>
+          )}
+          {banners}
+        </>
+      }
     />
   );
 }
@@ -87,7 +99,6 @@ export function ManagementShell() {
       <UnitScopeProvider>
         <ReadOnlyProvider>
         <BrandedLayout
-          role={link?.role}
           groups={groups}
           activeId={allowed ? activeItemOf(route) : ""}
           mobileActiveId={allowed ? undefined : "home"}

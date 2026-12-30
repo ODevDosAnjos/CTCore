@@ -21,7 +21,6 @@ const session = (role: string): SessionView => ({
 const options: ClassOptions = {
   units: [
     { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu" }, { id: "m2", name: "Judô" }], teachers: [{ id: "t1", name: "Ana Souza", modalityIds: ["m1", "m2"] }, { id: "t2", name: "João Lima", modalityIds: ["m1", "m2"] }], holidays: [{ code: "TIRADENTES", date: "2026-04-21" }] },
-    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô" }], teachers: [{ id: "t3", name: "Marcos Dias", modalityIds: ["m2"] }], holidays: [] },
   ],
   ageRanges: [{ id: "r1", name: "Adulto", minAge: 18, maxAge: null }],
 };
@@ -54,7 +53,7 @@ function Where() {
   return <aside aria-label="endereço" data-testid="where">{pathname + search}</aside>;
 }
 
-function setup(opts: { role?: string; path?: string; klass?: ClassDetail; optionsResponse?: () => Response | Promise<Response>; single?: boolean } = {}) {
+function setup(opts: { role?: string; path?: string; klass?: ClassDetail; optionsResponse?: () => Response | Promise<Response> } = {}) {
   queryClient.clear(); // cada abertura nova começa sem dado guardado
   const role = opts.role ?? "COORDINATOR";
   const path = opts.path ?? "/turmas";
@@ -63,7 +62,7 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: opts.single ? [{ id: "u1", name: "Centro", shortName: "c" }] : [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ items: [] })),
@@ -111,7 +110,7 @@ const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
-  it("cria: exige unidade, modalidade, titular e um horário; envia o corpo do contrato e leva ao painel", async () => {
+  it("cria: exige modalidade, titular e um horário, sem campo de unidade; envia o corpo do contrato e leva ao painel", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew(user);
@@ -119,12 +118,12 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Escolha a modalidade, os dias e o horário para ver o nome");
     expect(within(dialog).queryByRole("textbox", { name: "Nome da Turma" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    for (const text of ["Escolha a unidade.", "Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário."]) {
+    for (const text of ["Escolha a modalidade.", "Escolha o professor titular.", "Marque ao menos um dia com horário."]) {
       expect(within(dialog).getByText(text)).toBeInTheDocument();
     }
     expect(sent).toEqual([]);
 
-    await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Centro");
+    expect(within(dialog).queryByLabelText("Academia")).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     await user.type(within(dialog).getByLabelText("Professores Auxiliares"), "joão");
@@ -151,18 +150,12 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     ]);
   });
 
-  it("trocar a unidade limpa modalidade e titular que ela não tem; validações de horário e link", async () => {
+  it("validações de horário", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew(user);
-    await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
-    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
+    await user.selectOptions(await within(dialog).findByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
-    await user.selectOptions(within(dialog).getByLabelText("Unidade"), "Norte");
-    expect(within(dialog).getByLabelText("Modalidade")).toHaveValue("");
-    expect(within(dialog).getByLabelText("Professor Titular")).toHaveValue("");
-    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Marcos Dias");
     expect(within(dialog).queryByLabelText("Início")).toBeNull(); // sem dia marcado não há horário
     await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));
     expect(within(dialog).getByLabelText("Início de Segunda-feira")).toHaveValue("19:00");
@@ -179,8 +172,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup();
     const fill = async (dialog: HTMLElement) => {
-      await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
-      await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
+      await user.selectOptions(await within(dialog).findByLabelText("Modalidade"), "Judô");
       await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
       await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));
     };
@@ -193,7 +185,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi salvo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na academia. Mude a faixa etária, a variação ou o horário. Nada foi salvo.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeInTheDocument();
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
@@ -206,7 +198,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
     expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Jiu-Jitsu Adulto");
-    expect(within(dialog).queryByRole("combobox", { name: "Unidade" })).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: "Academia" })).toBeNull();
     expect(within(dialog).getByRole("heading", { name: "Editar Turma" })).toHaveClass("uppercase");
     expect(within(dialog).getByLabelText("Variação")).toHaveValue("");
     expect(within(dialog).getByText(/Última alteração em .* por Ana/)).toBeInTheDocument();
@@ -298,29 +290,14 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1", klass: detail({ modality: { id: "m3", name: "Muay Thai" }, head: { id: "t1", name: "Ana Souza" } }) });
     const dialog = await openEdit(user);
-    expect(await within(dialog).findByText("Ana Souza não ensina Muay Thai na Centro. Escolha outro professor que a ensine.")).toBeInTheDocument();
-  });
-
-  it("criação com uma unidade no escopo: o campo Unidade não aparece e o corpo leva a unidade do escopo", async () => {
-    const user = userEvent.setup();
-    setup({ single: true });
-    const dialog = await openNew(user);
-    await within(dialog).findByRole("status", { name: "Nome da Turma" });
-    expect(within(dialog).queryByLabelText("Unidade")).toBeNull();
-    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
-    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));
-    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].body).toMatchObject({ unitId: "u1" });
+    expect(await within(dialog).findByText("Ana Souza não ensina Muay Thai. Escolha outro professor que a ensine.")).toBeInTheDocument();
   });
 
   it("CA10: auxiliares filtram por nome entre os professores da modalidade, sem o titular; chips removem", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew(user);
-    await user.selectOptions(await within(dialog).findByLabelText("Unidade"), "Centro");
-    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
+    await user.selectOptions(await within(dialog).findByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     const search = within(dialog).getByLabelText("Professores Auxiliares");
     await user.type(search, "a");
@@ -347,7 +324,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
   it("RN-TUR-01 (issue 1282): marcar um dia copia o horário do anterior; mudar um não muda os outros; envia um item por dia", async () => {
     const user = userEvent.setup();
-    setup({ single: true });
+    setup();
     const dialog = await openNew(user);
     await within(dialog).findByRole("status", { name: "Nome da Turma" });
     const day = (name: string) => within(dialog).getByRole("checkbox", { name });
@@ -478,7 +455,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
   it("issue 656 CA8: a prévia mostra o nome gerado com faixa, variação e horários", async () => {
     const user = userEvent.setup();
-    setup({ single: true });
+    setup();
     const dialog = await openNew(user);
     const name = await within(dialog).findByRole("status", { name: "Nome da Turma" });
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
@@ -496,7 +473,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
   it("issue 656 CA10: avisa os feriados das próximas 8 semanas nos dias da turma; na edição só depois de mudar os horários", async () => {
     const user = userEvent.setup();
-    setup({ single: true });
+    setup();
     const dialog = await openNew(user);
     await within(dialog).findByRole("status", { name: "Nome da Turma" });
     await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));

@@ -6,11 +6,11 @@ import java.util.function.Supplier;
 
 /**
  * RF-ORG-04: corpo de PUT /units/{id}, completo (campo omitido apaga). {@link #validated()} normaliza ou lança 400 com o campo.
- * Nome curto, organização e situação do Mercado Pago não existem aqui: o que o cliente mandar a mais é ignorado.
+ * Nome, Instagram, nome curto, organização e situação do Mercado Pago não existem aqui (o nome e as redes são da academia, issue 1268):
+ * o que o cliente mandar a mais é ignorado.
  */
-public record UnitUpdate(String name, String postalCode, String address, String city, Double latitude, Double longitude, String phone,
-        String email, String cnpj, String legalName, Settings settings, String about, String instagram,
-        List<OpeningHours.Period> openingHours) {
+public record UnitUpdate(String postalCode, String address, String city, Double latitude, Double longitude, String phone,
+        String email, String cnpj, String legalName, Settings settings, String about, List<OpeningHours.Period> openingHours) {
     public record TeacherPermissions(Boolean agendaEdit, Boolean studentContacts, Boolean trialClasses,
             Boolean studentRecord) {}
 
@@ -115,12 +115,11 @@ public record UnitUpdate(String name, String postalCode, String address, String 
 
     public UnitUpdate validated() {
         if (settings == null) throw new ApiValidationException("settings", "obrigatório");
-        NewUnit data = new NewUnit(name, postalCode, address, city, latitude, longitude, phone, email, null).validated();
+        ContactData data = new ContactData(postalCode, address, city, latitude, longitude, phone, email).validated();
         String cnpjDigits = field("cnpj", () -> HolderDocument.normalizeCnpj(cnpj));
-        return new UnitUpdate(data.name(), data.postalCode(), data.address(), data.city(), data.latitude(), data.longitude(), data.phone(),
-                data.email(), cnpjDigits, NewUnit.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
-                NewUnit.limited("about", about, MAX_ABOUT), field("instagram", () -> WebLink.normalize(instagram)),
-                OpeningHours.validated(openingHours));
+        return new UnitUpdate(data.postalCode(), data.address(), data.city(), data.latitude(), data.longitude(), data.phone(),
+                data.email(), cnpjDigits, ContactData.limited("legalName", legalName, MAX_LEGAL_NAME), settings.validated(),
+                ContactData.limited("about", about, MAX_ABOUT), OpeningHours.validated(openingHours));
     }
 
     private static <T> T field(String field, Supplier<T> parse) {

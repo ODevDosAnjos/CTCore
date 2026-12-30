@@ -40,7 +40,7 @@ public class Graduations {
 
     public record GraduationList(List<Row> items, int page, int size, long total, Summary summary) {}
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> classId, List<UUID> levelId, List<UUID> unitId, String from, String to) {}
+    public record Filter(String q, List<UUID> modalityId, List<UUID> classId, List<UUID> levelId, String from, String to) {}
 
     public record ModalityOption(UUID id, String name, List<Ref> levels) {}
 
@@ -79,7 +79,7 @@ public class Graduations {
         List<UUID> modalities = MultiFilter.of("modalityId", f.modalityId());
         List<UUID> classes = MultiFilter.of("classId", f.classId());
         List<UUID> levels = MultiFilter.of("levelId", f.levelId());
-        Set<UUID> reach = plans.reach(who, f.unitId());
+        Set<UUID> reach = plans.reach(who);
         if (reach != null && reach.isEmpty()) return new GraduationList(List.of(), page.page(), page.size(), 0, new Summary(0, 0, 0));
 
         StringBuilder where = new StringBuilder(" where not g.origin");
@@ -114,9 +114,9 @@ public class Graduations {
     }
 
     /** Opções dos filtros: modalidades com graduação ligada (com os níveis) e as turmas delas no alcance. */
-    public Options options(AccountPrincipal who, UUID unitId) {
+    public Options options(AccountPrincipal who) {
         requireAccess(who);
-        Set<UUID> reach = plans.reach(who, unitId);
+        Set<UUID> reach = plans.reach(who);
         return transactions.execute(() -> {
             Map<UUID, ModalityOption> modalities = new java.util.LinkedHashMap<>();
             jdbc.sql("select m.id, m.name, l.id, l.name from organization_modality om join modality m on m.id = om.modality_id "

@@ -13,7 +13,6 @@ const SEM_200: Record<string, string> = {
   "/public/signup/{signupId}/email-status": "precisa de um cadastro de academia em andamento",
   "/public/signup/{signupId}/first-invoice": "precisa de um cadastro de academia em andamento",
   "/simulator/checkouts/{id}": "precisa de um pagamento em andamento",
-  "/agenda/events/{id}": "o seed não cria evento na Agenda",
   "/portal/charges/pix-instructions": "precisa de chave Pix na unidade, guardada no armazenamento de arquivos",
   "/portal/charges/{id}/pix-instructions": "precisa de chave Pix na unidade, guardada no armazenamento de arquivos",
 };
@@ -37,7 +36,7 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
   const modalidadesDoAluno = linhas.filter((a) => a.modalities.length).slice(0, 2).map((a) => [a.id, a.modalities[0].id]);
   const fichas = (await Promise.all(alunos.map((a) => ler("coordenador", `/students/${a}`)))) as any[];
   const cpf = fichas.find((a) => a.cpf)?.cpf ?? "52998224725";
-  const unidades = ids(await ler("coordenador", "/units"));
+  const unidades = ids([await ler("coordenador", "/units/current")]);
   const turmas = ids((await ler("coordenador", "/classes?size=100")).items, 30);
   const planos = ids((await ler("coordenador", "/plans")).items);
   const professores = ids((await ler("coordenador", "/teachers")).items);

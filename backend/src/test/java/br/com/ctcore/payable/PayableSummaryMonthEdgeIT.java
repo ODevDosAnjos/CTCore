@@ -7,7 +7,6 @@ import br.com.ctcore.organization.OrganizationBase;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +15,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-CPG-03 (CA11): na virada do ano, o mês corrente de "Todas as unidades" é o mais adiantado entre as unidades. Relógio fixo em 31/12/2026 12:00 UTC. */
+/** RF-CPG-03 (CA11): na virada do ano, o mês corrente é o da unidade da academia, no fuso dela. Relógio fixo em 31/12/2026 12:00 UTC. */
 @Import(PayableSummaryMonthEdgeIT.EdgeClock.class)
 class PayableSummaryMonthEdgeIT extends OrganizationBase {
     @TestConfiguration
@@ -29,17 +28,15 @@ class PayableSummaryMonthEdgeIT extends OrganizationBase {
     }
 
     @Test
-    void mostAdvancedMonth() throws Exception {
+    void monthFollowsTheUnitTimezone() throws Exception {
         var t = tenant();
-        UUID second = UUID.randomUUID();
+        var behind = tenant();
         adminJdbc().update("update unit set timezone = 'Pacific/Kiritimati', created_at = timestamptz '2026-01-01 12:00:00+00' where id = ?", t.unitId());
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, timezone, created_at) values (?, ?, 'Zeta', ?, 'Pacific/Pago_Pago', timestamptz '2026-01-01 12:00:00+00')", second,
-                t.orgId(), "z" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
+        adminJdbc().update("update unit set timezone = 'Pacific/Pago_Pago', created_at = timestamptz '2026-01-01 12:00:00+00' where id = ?", behind.unitId());
         var who = who(t, Role.COORDINATOR);
         var all = call(MockMvcRequestBuilders.get("/api/v1/payables/summary").accept(MediaType.APPLICATION_JSON), who).getResponse().getContentAsString();
         assertThat(all).contains("\"currentMonth\":\"2027-01\"").contains("\"month\":\"2027-01\"");
-        var late = call(MockMvcRequestBuilders.get("/api/v1/payables/summary?unitId=" + second), who).getResponse().getContentAsString();
+        var late = call(MockMvcRequestBuilders.get("/api/v1/payables/summary"), who(behind, Role.ADMINISTRATOR)).getResponse().getContentAsString();
         assertThat(late).contains("\"currentMonth\":\"2026-12\"");
     }
 

@@ -50,8 +50,8 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
     await screen.findAllByText("Aulas Geradas");
     expect(panel()).toHaveTextContent("Sistema");
     expect(panel()).toHaveTextContent("Suporte da Plataforma");
-    expect(panel()).toHaveTextContent("Ana (Coordenador)");
-    expect(panel()).toHaveTextContent("Toda a Organização");
+    expect(panel()).toHaveTextContent("Ana (Dono)");
+    expect(panel()).not.toHaveTextContent("Toda a Academia");
     expect(panel().textContent).not.toMatch(/student\.|COORDINATOR|PLATFORM_|SYSTEM/);
   });
 
@@ -109,12 +109,14 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("CA10: o Administrador vê o item no menu e sem a aba Duas etapas, com os registros da unidade", async () => {
+  it("CA10: o Administrador vê o item no menu e sem a aba Duas etapas, com os registros da unidade e sem os da organização", async () => {
     await login("admin@exemplo.com");
     open("?aba=duas-etapas");
     await screen.findAllByText("Cobrança Cancelada · Aluna Fictícia");
     expect(tabNames()).toEqual(["Auditoria", "Importar e Exportar"]);
-    expect(screen.queryByText("Aulas Geradas")).toBeNull();
+    expect(screen.getAllByText("Aulas Geradas").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Dados da Academia Alterados")).toBeNull();
+    expect(screen.queryByText("Cortesia Concedida")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Dados e Segurança" }).length).toBeGreaterThan(0);
   });
 
@@ -171,7 +173,7 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(asked).toEqual(["?area=STUDENTS"]);
       expect(names).toEqual(["auditoria-2026-10-21.csv"]);
-      expect(await blob!.text()).toContain("Data;Hora;Quem;O que Aconteceu;Onde;Área\r\n20/10/2026;10h05;Ana (Coordenador);Dados Pessoais Alterados · Aluno Fictício;Toda a Organização;Alunos\r\n");
+      expect(await blob!.text()).toContain("Data;Hora;Quem;O que Aconteceu;Área\r\n20/10/2026;10h05;Ana (Dono);Dados Pessoais Alterados · Aluno Fictício;Alunos\r\n");
       expect((await screen.findAllByText("Auditoria Exportada")).length).toBeGreaterThan(0);
     });
 

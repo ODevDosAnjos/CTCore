@@ -27,7 +27,7 @@ async function setup() {
   // RN-MAT-23 (#659): o adulto não cabe na Judô Infantil; a turma dele é uma turma de Judô sem faixa etária.
   const home = await (await send("POST", "/classes", { unitId: CENTRO, modalityId: JUDO, schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
   const klass = await (await send("POST", "/classes", { unitId: CENTRO, modalityId: JUDO, schedule: [{ weekday: 5, startsAt: "20:00", endsAt: "21:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
-  const plan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, name: "Judô Livre", valueCents: 20000, weeklyFrequency: null, validOtherUnits: false })).json();
+  const plan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, name: "Judô Livre", valueCents: 20000, weeklyFrequency: null })).json();
   await send("PUT", `/modalities/${BOXE}/activation`, { active: true });
   await send("PUT", `/units/${CENTRO}/modalities/${BOXE}`, { offered: true });
   const enrollment = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JUDO, primaryClassId: home.id, planId: JUDO_PLAN, dueDay: 5 }] })).json();
@@ -163,7 +163,7 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     const { row, klass, plan } = await setup();
     await login("ana@exemplo.com");
     const kids = (await (await send("GET", "/plans/options")).json()).ageRanges.find((r: { name: string }) => r.name === "Infantil");
-    const kidsPlan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, ageRangeId: kids.id, valueCents: 12000, weeklyFrequency: null, validOtherUnits: false })).json();
+    const kidsPlan = await (await send("POST", "/plans", { unitId: CENTRO, modalityId: JUDO, ageRangeId: kids.id, valueCents: 12000, weeklyFrequency: null })).json();
     await login("varios@exemplo.com", STUDENT_LINK);
     const options = await (await send("GET", `/portal/students/${ADULT}/request-options`)).json();
     expect(options.modalities[0].plans.find((p: { id: string }) => p.id === kidsPlan.id)).toMatchObject({ available: false, unavailableReason: "AGE" });
@@ -198,13 +198,11 @@ describe("pedidos do portal x OpenAPI (RF-MAT-04, #86)", () => {
     expect(open.counts).toEqual({ total: 2, CLASS_CHANGE: 1, NEW_MODALITY: 0, PLAN_CHANGE: 1, CLOSURE: 0 });
     expect(Object.keys(open.counts).sort()).toEqual(Object.keys(openapi.components.schemas.PortalRequestCounts.properties).sort());
     expect((await (await send("GET", "/portal-requests?kind=PLAN_CHANGE")).json()).counts.total).toBe(2);
-    expect((await (await send("GET", `/portal-requests?unitId=00000000-0000-0000-0000-000000000022`)).json()).counts.total).toBe(0);
     const [{ createdAt, expiresAt, currentClass, currentPlan }] = open.items;
     expect(Date.parse(expiresAt) - Date.parse(createdAt.slice(0, 10))).toBeGreaterThanOrEqual(29 * 86_400_000);
     expect(expiresAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect([currentClass, currentPlan].every((v) => typeof v === "string")).toBe(true);
     expect((await (await send("GET", "/portal-requests?kind=PLAN_CHANGE")).json()).items).toHaveLength(1);
-    expect((await (await send("GET", `/portal-requests?unitId=00000000-0000-0000-0000-000000000022`)).json()).items).toEqual([]);
     expect((await send("GET", "/portal-requests?status=NOPE")).status).toBe(400);
 
     const [first, second] = open.items;

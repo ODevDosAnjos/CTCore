@@ -8,7 +8,6 @@ export function requestSummary(t: (key: string, o?: Record<string, unknown>) => 
     modality: r.modality ?? "",
     targetClass: r.targetClass ?? "",
     targetPlan: r.targetPlan ?? "",
-    targetUnit: r.targetUnit ?? "",
     reason: r.reason ? t(`students.record.enrollment.end.reasons.${r.reason}`) : "",
   });
 }
@@ -27,7 +26,6 @@ export function requestDetail(t: T, r: PortalRequest): string {
     modality: r.modality ?? "",
     from: (r.kind === "PLAN_CHANGE" ? r.currentPlan : r.currentClass) ?? empty,
     to: (r.kind === "PLAN_CHANGE" ? r.targetPlan : r.targetClass) ?? empty,
-    targetUnit: r.targetUnit ?? "",
     reason: r.reason ? t(`students.record.enrollment.end.reasons.${r.reason}`).toLocaleLowerCase("pt-BR") : "",
     date: r.expiresAt.slice(8, 10) + "/" + r.expiresAt.slice(5, 7),
   });

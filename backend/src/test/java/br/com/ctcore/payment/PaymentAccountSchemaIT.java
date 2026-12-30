@@ -13,13 +13,6 @@ class PaymentAccountSchemaIT extends PaymentOnlineBase {
     private static final String ROW = "select online_pix_enabled, online_credit_card_enabled, online_debit_card_enabled, online_bank_slip_enabled, "
             + "pix_key_fallback_enabled from unit_settings where unit_id = ?";
 
-    private UUID unit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u-" + id);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     private String state(UUID unit) {
         return adminJdbc().queryForObject("select state from unit_payment_account where unit_id = ?", String.class, unit);
     }
@@ -35,18 +28,20 @@ class PaymentAccountSchemaIT extends PaymentOnlineBase {
     }
 
     @Test
-    @DisplayName("CA1: a conta padrão vale para toda unidade sem escolha, inclusive a criada depois; sem pagamento online não usa conta")
+    @DisplayName("CA1: a conta padrão vale para a unidade sem escolha, inclusive a configurada depois; sem pagamento online não usa conta")
     void defaultAccount() {
         var t = tenant();
         UUID own = AccountFixtures.connect(t.unitId(), "acct-test");
         adminJdbc().update("update payment_account set is_default = true where id = ?", own);
         AccountFixtures.forget(t.unitId());
-        UUID later = unit(t);
         assertThat(state(t.unitId())).isEqualTo("CONNECTED");
-        assertThat(state(later)).isEqualTo("CONNECTED");
-        adminJdbc().update("update unit_settings set payment_online_disabled = true where unit_id = ?", later);
-        assertThat(state(later)).isEqualTo("NOT_USED");
-        assertThatThrownBy(() -> adminJdbc().update("update unit_settings set payment_account_id = ? where unit_id = ?", own, later))
+        // Configuração nascida depois da conta padrão, sem escolha.
+        adminJdbc().update("delete from unit_settings where unit_id = ?", t.unitId());
+        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), t.unitId());
+        assertThat(state(t.unitId())).isEqualTo("CONNECTED");
+        adminJdbc().update("update unit_settings set payment_online_disabled = true where unit_id = ?", t.unitId());
+        assertThat(state(t.unitId())).isEqualTo("NOT_USED");
+        assertThatThrownBy(() -> adminJdbc().update("update unit_settings set payment_account_id = ? where unit_id = ?", own, t.unitId()))
                 .hasMessageContaining("unit_settings_payment_choice_check");
     }
 

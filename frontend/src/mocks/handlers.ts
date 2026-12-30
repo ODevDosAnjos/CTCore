@@ -55,10 +55,12 @@ export interface Route {
 const error = (status: number, code: string, message: string, fields: { field: string; message: string }[] = []) =>
   HttpResponse.json({ code, message, changed: false, fields, traceId: "mock" }, { status });
 
+// Issue 1268: a academia tem uma unidade só, com o nome dela.
+const ACADEMY = "Academia Alfa";
 const session = {
   account: { id: "00000000-0000-0000-0000-000000000001", email: "ana@exemplo.com", name: "Ana", passwordChangedAt: "2026-08-12T12:00:00Z" as string | null, newsSeenUntil: latestDate(newsContent) as string | null },
   links: [
-    { id: "00000000-0000-0000-0000-000000000002", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "COORDINATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null },
+    { id: "00000000-0000-0000-0000-000000000002", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "COORDINATOR", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null },
   ],
   activeLinkId: "00000000-0000-0000-0000-000000000002" as string | null,
   twoFactor: { enabled: false, required: false, enabledAt: null as string | null },
@@ -68,9 +70,9 @@ const session = {
 const many = {
   account: { id: "00000000-0000-0000-0000-000000000009", email: "varios@exemplo.com", name: "Vera", passwordChangedAt: null as string | null },
   links: [
-    { id: "00000000-0000-0000-0000-000000000011", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: "2026-11-17T22:10:00Z" },
-    { id: "00000000-0000-0000-0000-000000000012", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null },
-    { id: "00000000-0000-0000-0000-000000000013", organizationId: "00000000-0000-0000-0000-000000000004", organizationName: "Academia Beta", role: "TEACHER", unitIds: [], unitNames: ["Norte", "Sul"], startsOn: null as string | null, studentNames: [] as string[], lastAccessAt: null },
+    { id: "00000000-0000-0000-0000-000000000011", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: "2026-11-17T22:10:00Z" },
+    { id: "00000000-0000-0000-0000-000000000012", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null },
+    { id: "00000000-0000-0000-0000-000000000013", organizationId: "00000000-0000-0000-0000-000000000004", organizationName: "Academia Beta", role: "TEACHER", unitIds: [], unitNames: ["Academia Beta"], startsOn: null as string | null, studentNames: [] as string[], lastAccessAt: null },
   ],
   activeLinkId: null as string | null,
   twoFactor: { enabled: false, required: false, enabledAt: null as string | null },
@@ -94,49 +96,49 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
   // Aluno adulto com matrícula e termo pendente (#85): o portal leva ao aceite antes de qualquer tela.
   "termo@exemplo.com": {
     ...withTwoFactor("termo@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-000000000014", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-000000000014", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000014",
   },
   // Aluno cujas modalidades acabaram (#88): o portal abre reduzido (sem Agenda nem Avisos), sem termo pendente.
   "reduzido@exemplo.com": {
     ...withTwoFactor("reduzido@exemplo.com", false, false),
     account: { ...session.account, email: "reduzido@exemplo.com", name: "Gabriel Rocha" }, // canvas PortalReduzido: "Olá, Gabriel"
-    links: [{ id: "00000000-0000-0000-0000-000000000015", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-000000000015", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000015",
   },
   // Responsável com dois filhos (#89): o Início mostra a faixa de cartões e o total da família.
   "familia@exemplo.com": {
     ...withTwoFactor("familia@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-000000000016", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "GUARDIAN", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: ["Aluno Menor Fictício", "Filho Fictício Dois"], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-000000000016", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "GUARDIAN", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: ["Aluno Menor Fictício", "Filho Fictício Dois"], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000016",
   },
   // Aluno adulto com portal completo (#418, teste visual da moldura do portal).
   "aluno@exemplo.com": {
     ...withTwoFactor("aluno@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-0000000000a1", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-0000000000a1", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "STUDENT", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-0000000000a1",
   },
   // Gestão por perfil (#417, teste visual da moldura): Administrador e Professor com vínculo ativo.
   "admin@exemplo.com": {
     ...withTwoFactor("admin@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-000000000017", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-000000000017", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000017",
   },
   "prof@exemplo.com": {
     ...withTwoFactor("prof@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-000000000018", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-000000000018", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000018",
   },
   // issue 1287: Administrador sem nenhuma das três liberações (estornar, cancelar cobrança e ver o faturamento).
   "restrito@exemplo.com": {
     ...withTwoFactor("restrito@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-00000000001b", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-00000000001b", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-00000000001b",
   },
   // RN-ACE-27 / RF-ACE-10: a mesma pessoa é Administradora e Professora da Academia Alfa e troca pelo menu do avatar; entra na gestão.
   "doisvinculos@exemplo.com": {
     ...withTwoFactor("doisvinculos@exemplo.com", false, false),
-    links: [{ id: "00000000-0000-0000-0000-000000000019", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }, { id: "00000000-0000-0000-0000-00000000001a", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    links: [{ id: "00000000-0000-0000-0000-000000000019", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }, { id: "00000000-0000-0000-0000-00000000001a", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: [ACADEMY], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000019",
   },
 };
@@ -228,14 +230,13 @@ const locked = () => error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.", [{ fi
 let scenariosOn = false;
 const seedScenarios = () => {
   if (!scenariosOn) return;
-  const a = alunosCenario({ centro: ADMIN_UNIT, norte: UNIT_NORTE, modalities: modalityCatalog, teachers: { ana: TEACHER_ANA, joao: TEACHER_JOAO, marcos: TEACHER_MARCOS }, dayShift });
+  const a = alunosCenario({ centro: ADMIN_UNIT, modalities: modalityCatalog, teachers: { ana: TEACHER_ANA, joao: TEACHER_JOAO, marcos: TEACHER_MARCOS }, dayShift });
   mockStudents = [...mockStudents, ...a.students];
   Object.assign(guardianCpfs, a.guardianCpfs);
   Object.assign(mockEnrollments, a.enrollments);
   for (const [student, modality, level, degree] of a.belts) scenarioBelts.set(`${student}:${modality}`, { level, degree });
   for (const id of a.aceitos) portalAccepted.set(id, `${dayShift(-30)}T12:00:00.000Z`);
-  units = [...units, a.sul];
-  mockPlans = [...mockPlans, a.planSul];
+  mockPlans = [...mockPlans, a.planJiu3x];
   const c = cobrancasCenario({ centro: ADMIN_UNIT, dayShift, isoDay, by: { ana: { id: session.account.id, name: session.account.name }, other: { id: "00000000-0000-0000-0000-0000000000f1", name: "Marcos Gestor Fictício" } } }, a);
   mockCharges = [...mockCharges, ...c.charges];
   mockReceipts = [...mockReceipts, ...c.receipts];
@@ -243,19 +244,17 @@ const seedScenarios = () => {
   mockProofsSent = [...mockProofsSent, ...c.proofs];
   benefitRows = [...benefitRows, ...c.benefits];
   const minor = mockStudents.find((s) => s.id === STUDENT_MINOR)!;
-  const p = portalCenario({ centro: ADMIN_UNIT, norte: UNIT_NORTE, modalities: modalityCatalog, adult: STUDENT_ADULT, minor: STUDENT_MINOR, childTwo: CHILD_TWO, minorDetail: minor, dayShift });
+  const p = portalCenario({ centro: ADMIN_UNIT, modalities: modalityCatalog, adult: STUDENT_ADULT, minor: STUDENT_MINOR, childTwo: CHILD_TWO, minorDetail: minor, dayShift });
   mockStudents = [...mockStudents, p.childTwo];
   Object.assign(mockEnrollments, p.enrollments);
   mockCharges = [...mockCharges, ...p.charges];
   mockPortalRequests = [...mockPortalRequests, ...p.requests];
   portalImage.set(STUDENT_ADULT, true);
   if (!familyTermPending) for (const id of [STUDENT_MINOR, CHILD_TWO]) portalAccepted.set(id, `${dayShift(-30)}T12:00:00.000Z`);
-  for (const id of p.pixUnits) {
-    const u = unitDetail(id);
-    unitDetails[id] = { ...u, settings: { ...u.settings, pixKey: "pix@alfa.example" } };
-  }
+  const unit = unitDetail(ADMIN_UNIT);
+  unitDetails[ADMIN_UNIT] = { ...unit, settings: { ...unit.settings, pixKey: "pix@alfa.example" } };
   mockClasses = [...mockClasses.map((c) => (c.id === "00000000-0000-0000-0000-000000000601" ? { ...c, scenario: a.classes.jiuAdulto } : c)), ...a.classes.novas];
-  const l = listasCenario({ centro: ADMIN_UNIT, norte: UNIT_NORTE, sul: a.sul.id, modalities: modalityCatalog, teachers: { ana: TEACHER_ANA, joao: TEACHER_JOAO }, accountId: session.account.id, classJudoInfantil: "00000000-0000-0000-0000-000000000602", dayShift });
+  const l = listasCenario({ centro: ADMIN_UNIT, modalities: modalityCatalog, teachers: { ana: TEACHER_ANA, joao: TEACHER_JOAO }, accountId: session.account.id, classJudoInfantil: "00000000-0000-0000-0000-000000000602", dayShift });
   for (const [id, edit] of l.lessonEdits) lessonEdits.set(id, edit);
   mockAdhoc = [...mockAdhoc, ...l.adhoc];
   mockEvents = [...mockEvents, ...l.events];
@@ -263,20 +262,18 @@ const seedScenarios = () => {
   Object.assign(teacherContacts, l.contacts);
   staff = [...staff, ...l.staff];
   mockAnnouncements = [...mockAnnouncements, ...l.announcements];
-  // "Vale nas outras unidades" (R16): o Jiu-Jitsu Livre do Centro.
-  mockPlans = mockPlans.map((x) => (x.id === "00000000-0000-0000-0000-000000000602" ? { ...x, validOtherUnits: true } : x));
-  // Planos do canvas (#480): quatro ativos e um desativado na Unidade Sul (a Centro fica como está para não mudar as janelas de matrícula e troca de plano), com alunos, histórico e quem alterou.
+  // Planos do canvas (#480): quatro ativos e um desativado, com alunos, histórico e quem alterou.
   // RN-PLA-07 (item 653): nome gerado da modalidade, frequência e faixa etária; o desativado não colide com nenhum ativo.
-  const plan = (n: number, modalityIndex: number, age: string, valueCents: number, weeklyFrequency: PlanFreq, validOtherUnits: boolean, status: "ACTIVE" | "INACTIVE"): MockPlan => {
+  const plan = (n: number, modalityIndex: number, age: string, valueCents: number, weeklyFrequency: PlanFreq, status: "ACTIVE" | "INACTIVE"): MockPlan => {
     const ageRangeId = ageRanges.find((r) => r.name === age)?.id ?? null;
-    return { id: `00000000-0000-0000-0000-0000000006a${n}`, unitId: a.sul.id, unitName: a.sul.name, modalityIndex, ageRangeId, name: planName(modalityIndex, weeklyFrequency, ageRangeId), valueCents, weeklyFrequency, validOtherUnits, status };
+    return { id: `00000000-0000-0000-0000-0000000006a${n}`, unitId: ADMIN_UNIT, unitName: ACADEMY, modalityIndex, ageRangeId, name: planName(modalityIndex, weeklyFrequency, ageRangeId), valueCents, weeklyFrequency, status };
   };
   const canvasPlans = [
-    plan(1, 3, "Adulto", 18000, 3, true, "ACTIVE"),
-    plan(2, 3, "Adulto", 22000, null, true, "ACTIVE"),
-    plan(3, 3, "Infantil", 15000, 2, false, "ACTIVE"),
-    plan(4, 11, "Adulto", 16000, 2, false, "ACTIVE"),
-    plan(5, 3, "Adulto", 15000, 2, false, "INACTIVE"),
+    plan(1, 3, "Adulto", 18000, 3, "ACTIVE"),
+    plan(2, 3, "Adulto", 22000, null, "ACTIVE"),
+    plan(3, 3, "Infantil", 15000, 2, "ACTIVE"),
+    plan(4, 11, "Adulto", 16000, 2, "ACTIVE"),
+    plan(5, 3, "Adulto", 15000, 2, "INACTIVE"),
   ];
   mockPlans = [...mockPlans, ...canvasPlans];
   const by = { carla: "Carla Mendes", marcos: "Marcos Leão" };
@@ -310,7 +307,7 @@ const enterSupport = (organizationId: string) => {
   const name = (found.body.organization as { name: string }).name;
   current = {
     ...current,
-    links: [{ id: organizationId, organizationId, organizationName: name, role: "COORDINATOR", unitIds: [], unitNames: ["Centro"], startsOn: null, studentNames: [], lastAccessAt: null }],
+    links: [{ id: organizationId, organizationId, organizationName: name, role: "COORDINATOR", unitIds: [], unitNames: [name], startsOn: null, studentNames: [], lastAccessAt: null }],
     activeLinkId: organizationId,
   };
   return true;
@@ -382,7 +379,6 @@ export const resetMockSession = () => {
   teacherContacts = initialTeacherContacts();
   teacherPays = {};
   teacherResends = 0;
-  teacherRemoved = {};
   mockStudents = initialStudents();
   studentAnonymizedAt = {};
   guardianResends = 0;
@@ -392,7 +388,7 @@ export const resetMockSession = () => {
   mockProofs.clear();
   mockStartedUnits.length = 0;
   paymentAccounts = [];
-  chosenAccounts = {};
+  onlinePayment = true;
   for (const k of Object.keys(mockDrafts)) delete mockDrafts[k];
   mockCharges = [];
   mockBatches.clear();
@@ -437,7 +433,7 @@ export const resetMockSession = () => {
 // Organização do vínculo ativo (RF-ORG-01), em memória: sem titular nem logo.
 type MockLastChange = { at: string; by: string | null } | null;
 const initialOrganization = {
-  name: "Academia Alfa",
+  name: ACADEMY,
   logoUrl: null as string | null,
   website: null as string | null,
   instagram: null as string | null,
@@ -445,7 +441,7 @@ const initialOrganization = {
   youtube: null as string | null,
   version: 0,
   lastChange: null as MockLastChange,
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan" as string, notifyGraduation: true },
+  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
   coordinator: { name: "Ana", email: "ana@exemplo.com", twoFactorEnabled: true } as { name: string | null; email: string; twoFactorEnabled: boolean } | null,
 };
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
@@ -528,23 +524,20 @@ function emailHistory(url: string, addresses?: string[]) {
 }
 
 // RF-AUD-01 (issue 114): registros fictícios com datas fixas; o Administrador só vê os da unidade dele.
-const AUDIT_UNITS = [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro" }, { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte" }];
+const AUDIT_UNIT = { id: "00000000-0000-0000-0000-000000000021", name: ACADEMY };
 const AUDIT_PEOPLE = [{ id: "00000000-0000-0000-0000-000000000001", name: "Ana" }, { id: "00000000-0000-0000-0000-000000000041", name: "Bruno" }];
-const auditRow = (n: number, at: string, actorType: string, person: number | null, actorProfile: string | null, action: string, subject: string | null, unit: number | null, area: string) => ({
+const auditRow = (n: number, at: string, actorType: string, person: number | null, actorProfile: string | null, action: string, subject: string | null, inUnit: boolean, area: string) => ({
   id: `00000000-0000-0000-0000-000000000a${String(n).padStart(2, "0")}`, at, actorType, actorName: person === null ? null : AUDIT_PEOPLE[person].name,
-  actorId: person === null ? null : AUDIT_PEOPLE[person].id, actorProfile, action, subject, unit: unit === null ? null : AUDIT_UNITS[unit], area,
+  actorId: person === null ? null : AUDIT_PEOPLE[person].id, actorProfile, action, subject, unit: inUnit ? AUDIT_UNIT : null, area,
 });
 const mockAudit = [
-  auditRow(1, "2026-10-20T13:05:00Z", "ACCOUNT", 0, "COORDINATOR", "student.updated", "Aluno Fictício", 0, "STUDENTS"),
-  auditRow(2, "2026-10-19T21:30:00Z", "ACCOUNT", 1, "ADMINISTRATOR", "charge.canceled", "Aluna Fictícia", 0, "FINANCIAL"),
-  auditRow(3, "2026-10-18T11:00:00Z", "SYSTEM", null, null, "lesson.generated", null, 1, "AGENDA"),
-  auditRow(4, "2026-10-17T15:40:00Z", "ACCOUNT", 0, "COORDINATOR", "organization.update", null, null, "SETTINGS"),
-  auditRow(5, "2026-10-16T09:15:00Z", "PLATFORM_SUPPORT", null, null, "subscription.courtesy_granted", null, null, "FINANCIAL"),
+  auditRow(1, "2026-10-20T13:05:00Z", "ACCOUNT", 0, "COORDINATOR", "student.updated", "Aluno Fictício", true, "STUDENTS"),
+  auditRow(2, "2026-10-19T21:30:00Z", "ACCOUNT", 1, "ADMINISTRATOR", "charge.canceled", "Aluna Fictícia", true, "FINANCIAL"),
+  auditRow(3, "2026-10-18T11:00:00Z", "SYSTEM", null, null, "lesson.generated", null, true, "AGENDA"),
+  auditRow(4, "2026-10-17T15:40:00Z", "ACCOUNT", 0, "COORDINATOR", "organization.update", null, false, "SETTINGS"),
+  auditRow(5, "2026-10-16T09:15:00Z", "PLATFORM_SUPPORT", null, null, "subscription.courtesy_granted", null, false, "FINANCIAL"),
 ];
-function auditScope() {
-  const admin = activeRole() === "ADMINISTRATOR";
-  return { rows: admin ? mockAudit.filter((e) => e.unit?.id === ADMIN_UNIT) : mockAudit, units: admin ? AUDIT_UNITS.filter((u) => u.id === ADMIN_UNIT) : AUDIT_UNITS };
-}
+const auditScope = () => (activeRole() === "ADMINISTRATOR" ? mockAudit.filter((e) => e.unit?.id === ADMIN_UNIT) : mockAudit);
 const auditRole = () => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
@@ -552,10 +545,9 @@ const auditRole = () => {
 };
 function auditFound(p: URLSearchParams) {
   const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  return auditScope().rows.filter(
+  return auditScope().filter(
     (e) =>
       (!p.get("actorId") || e.actorId === p.get("actorId")) &&
-      (!p.get("unitId") || e.unit?.id === p.get("unitId")) &&
       (!p.get("area") || e.area === p.get("area")) &&
       (!p.get("from") || day(e.at) >= p.get("from")!) &&
       (!p.get("to") || day(e.at) <= p.get("to")!),
@@ -580,7 +572,6 @@ const AUDIT_DETAILS: Record<number, { changes?: { field: string; before: unknown
     changes: [
       { field: "name", before: "Aluno Antigo", after: "Aluno Fictício" },
       { field: "phone", before: "informado", after: "alterado" },
-      { field: "unitIds", before: ["Unidade Norte"], after: ["Unidade Centro", "Unidade Norte"] },
     ],
     target: { type: "student", id: "00000000-0000-0000-0000-000000000701" },
   },
@@ -599,7 +590,7 @@ const AUDIT_DETAILS: Record<number, { changes?: { field: string; before: unknown
 function auditDetail(id: string) {
   const denied = auditRole();
   if (denied) return denied;
-  const row = auditScope().rows.find((e) => e.id === id);
+  const row = auditScope().find((e) => e.id === id);
   if (!row) return error(404, "NOT_FOUND", "Não encontrado.");
   const extra = AUDIT_DETAILS[mockAudit.indexOf(row) + 1];
   return HttpResponse.json({ changes: [], reasonCode: null, reason: null, anonymized: false, target: null, ...extra, ...row, actorId: undefined });
@@ -607,8 +598,8 @@ function auditDetail(id: string) {
 function auditFilters() {
   const denied = auditRole();
   if (denied) return denied;
-  const { rows, units } = auditScope();
-  return HttpResponse.json({ people: AUDIT_PEOPLE.filter((x) => rows.some((e) => e.actorId === x.id)), units });
+  const rows = auditScope();
+  return HttpResponse.json({ people: AUDIT_PEOPLE.filter((x) => rows.some((e) => e.actorId === x.id)) });
 }
 
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
@@ -618,15 +609,13 @@ const organizationAccess = (write: boolean) => {
   const allowed = role === "COORDINATOR" || (!write && role === "ADMINISTRATOR");
   return allowed ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
-// Unidades da organização (RF-ORG-02), em memória. Só o Coordenador cria, desativa e ajusta; nome "em-uso" simula nome de outra organização.
+// A unidade da academia (issue 1268), em memória.
 const initialUnits = () => [
-  { id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", city: "Rio de Janeiro", activeStudents: 0, administrators: [{ name: "Bruno" }, { name: "Carla" }], active: true, deactivatedAt: null as string | null },
-  { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: false, deactivatedAt: "2026-06-30T15:00:00Z" as string | null },
+  { id: "00000000-0000-0000-0000-000000000021", name: ACADEMY, city: "Rio de Janeiro" as string | null, active: true },
 ];
 let units = initialUnits();
-// Data de criação da unidade no fuso dela (RF-COB-08, issue 652): as fixas nasceram em 2025-01-01; as criadas no simulado, no dia.
+// Data de criação da unidade no fuso dela (RF-COB-08, issue 652).
 const UNIT_CREATED_ON = "2025-01-01";
-const unitCreatedOn = new Map<string, string>();
 const unitsAccess = () => {
   if (!loggedIn) return unauthenticated();
   return activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
@@ -647,23 +636,18 @@ const jiuJitsuDefault = (): MockLevel[] =>
     ([name, color, maxDegree, minAge]) => ({ id: crypto.randomUUID(), name: name as string, color: color as string, secondaryColor: null, maxDegree: maxDegree as number, minAge: minAge as number, maxAge: null, kids: false }),
   );
 const graduationOf = (id: string) => graduations.get(id) ?? { enabled: false, requireOriginProof: false, levels: [] };
-// D1 (#485): níveis da organização e nomes das unidades ativas que oferecem a modalidade, no alcance do perfil (D3).
+// Issue 1268: uma lista só; "ativa" é a ativada na academia e oferecida na unidade dela.
+const offeredModality = (id: string) => units.some((u) => u.active && unitModalities.get(u.id)?.has(id));
 const modalityView = (m: { id: string; name: string }, canManage: boolean) => {
   const role = activeRole();
-  const active = activeModalities.has(m.id);
+  const active = activeModalities.has(m.id) && offeredModality(m.id);
   const inScope = (unitId: string) => units.some((u) => u.id === unitId && u.active) && (role !== "ADMINISTRATOR" || unitId === ADMIN_UNIT);
-  const offeredUnits = !active
-    ? []
-    : units
-        .filter((u) => unitModalities.get(u.id)?.has(m.id) && inScope(u.id))
-        .map((u) => u.name)
-        .sort((a, b) => a.localeCompare(b));
-  // issue 633 D1: turmas ativas e alunos com a modalidade ativa, no mesmo alcance de offeredUnits; inativa, 0 e 0.
+  // issue 633 D1: turmas ativas e alunos com a modalidade ativa, no alcance do perfil (D3); inativa, 0 e 0.
   const activeClasses = !active ? 0 : mockClasses.filter((c) => c.modalityId === m.id && c.status === "ACTIVE" && inScope(c.unitId)).length;
   const activeStudents = !active
     ? 0
     : Object.values(mockEnrollments).filter((e) => e.modalities.some((x) => x.modalityId === m.id && x.status === "ACTIVE" && inScope(x.unitId))).length;
-  return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, offeredUnits, activeClasses, activeStudents };
+  return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, activeClasses, activeStudents };
 };
 // issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo"; só o Jiu-Jitsu tem padrão no simulado.
 const catalogLevelsOf = (id: string) =>
@@ -702,7 +686,7 @@ const termUnit = (id: string) => {
     id,
     name: u.name,
     values,
-    header: `Unidade: ${values.unidade}\nRazão social: ${values.razao_social}\nCNPJ ou CPF: ${values.cnpj}\nEndereço: ${values.endereco}`,
+    header: `Academia: ${values.unidade}\nRazão social: ${values.razao_social}\nCNPJ ou CPF: ${values.cnpj}\nEndereço: ${values.endereco}`,
     missing: TERM_FIELDS.filter((_, i) => !raw[i]),
   };
 };
@@ -765,13 +749,13 @@ const saveAccount = (changes: { name?: string; phone?: string | null; photoUrl?:
 // Professor e portal: 403. Unidade que não existe: 404.
 const ADMIN_UNIT = "00000000-0000-0000-0000-000000000021";
 
-// RF-PLA-01/02: planos fictícios (3 ativos e 1 desativado); dois na unidade do Administrador, um em outra.
+// RF-PLA-01/02: planos fictícios (3 ativos e 1 desativado).
 type PlanFreq = 1 | 2 | 3 | 4 | 5 | 6 | null;
 const initialPlans = () => [
-  { id: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 4, name: "Judô Mensal", valueCents: 15000, ageRangeId: null as string | null, weeklyFrequency: 2 as PlanFreq, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000602", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 3, name: "Jiu-Jitsu Livre", valueCents: 20000, ageRangeId: null as string | null, weeklyFrequency: null as PlanFreq, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000603", unitId: "00000000-0000-0000-0000-000000000022", unitName: "Unidade Norte", modalityIndex: 0, name: "Boxe 3x", valueCents: 30000, ageRangeId: null as string | null, weeklyFrequency: 3 as PlanFreq, validOtherUnits: false as boolean, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000604", unitId: ADMIN_UNIT, unitName: "Unidade Centro", modalityIndex: 4, name: "Judô Antigo", valueCents: 12000, ageRangeId: null as string | null, weeklyFrequency: 2 as PlanFreq, validOtherUnits: false as boolean, status: "INACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000601", unitId: ADMIN_UNIT, unitName: ACADEMY, modalityIndex: 4, name: "Judô Mensal", valueCents: 15000, ageRangeId: null as string | null, weeklyFrequency: 2 as PlanFreq, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000602", unitId: ADMIN_UNIT, unitName: ACADEMY, modalityIndex: 3, name: "Jiu-Jitsu Livre", valueCents: 20000, ageRangeId: null as string | null, weeklyFrequency: null as PlanFreq, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000603", unitId: ADMIN_UNIT, unitName: ACADEMY, modalityIndex: 0, name: "Boxe 3x", valueCents: 30000, ageRangeId: null as string | null, weeklyFrequency: 3 as PlanFreq, status: "ACTIVE" as "ACTIVE" | "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000604", unitId: ADMIN_UNIT, unitName: ACADEMY, modalityIndex: 4, name: "Judô Antigo", valueCents: 12000, ageRangeId: null as string | null, weeklyFrequency: 2 as PlanFreq, status: "INACTIVE" as "ACTIVE" | "INACTIVE" },
 ];
 let mockPlans = initialPlans();
 // RN-PLA-06: dados extras do plano que a consulta (GET /plans/{id}) mostra; fora do cenário ficam vazios.
@@ -801,11 +785,10 @@ const planRow = ({ modalityIndex, unitName, unitId, ...x }: MockPlan) => ({
   name: x.name,
   valueCents: x.valueCents,
   weeklyFrequency: x.weeklyFrequency,
-  validOtherUnits: x.validOtherUnits,
   studentsUsing: planExtras[x.id]?.students ?? 0,
   status: x.status,
 });
-// RF-BEN-01: benefícios fictícios; três na unidade do Administrador. A modalidade da matrícula deles é fictícia (ver `benefitTarget`).
+// RF-BEN-01: benefícios fictícios. A modalidade da matrícula deles é fictícia (ver `benefitTarget`).
 const mockBenefits = [
   { id: "00000000-0000-0000-0000-000000000701", student: "Ana Souza", planIndex: 0, type: "PERCENT", value: 30, reason: "Aluno de projeto social", validUntil: null as string | null, status: "ACTIVE" },
   { id: "00000000-0000-0000-0000-000000000702", student: "Bruno Lima", planIndex: 1, type: "AMOUNT", value: 12000, reason: "Situação financeira da família", validUntil: null, status: "ACTIVE" },
@@ -1091,7 +1074,7 @@ const graduationAccess = () => {
   return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
 // RF-PLA-03: escrita de planos; Coordenador e Administrador (só a unidade dele); demais 403. Unidade e modalidade não mudam ao editar.
-type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string };
+type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; unpaidCharges?: string };
 const planBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const planAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -1118,7 +1101,7 @@ const planFields = (b: PlanBody) => {
   if (b.weeklyFrequency !== null && b.weeklyFrequency !== undefined && ![1, 2, 3, 4, 5, 6].includes(b.weeklyFrequency as number)) return planBad("weeklyFrequency", "de 1 a 6 ou vazio (livre)");
   if (b.ageRangeId && !ageRanges.some((r) => r.id === b.ageRangeId)) return planBad("ageRangeId", "escolha uma faixa etária da organização");
   if (b.unpaidCharges !== undefined && b.unpaidCharges !== "KEEP" && b.unpaidCharges !== "ADJUST") return planBad("unpaidCharges", "KEEP ou ADJUST");
-  return { ageRangeId: b.ageRangeId || null, valueCents: b.valueCents, weeklyFrequency: (b.weeklyFrequency ?? null) as PlanFreq, validOtherUnits: b.validOtherUnits === true };
+  return { ageRangeId: b.ageRangeId || null, valueCents: b.valueCents, weeklyFrequency: (b.weeklyFrequency ?? null) as PlanFreq };
 };
 const defaultUnitSettings = () => ({
   dueDay: 10,
@@ -1205,7 +1188,6 @@ const makeUnitDetail = (u: (typeof units)[number]) => ({
   version: 0,
   lastChange: null as MockLastChange,
   about: null as string | null,
-  instagram: null as string | null,
   openingHours: [] as OpeningPeriod[],
   coverPhoto: null as { id: string; url: string } | null,
   photos: [] as { id: string; url: string }[],
@@ -1214,16 +1196,17 @@ let unitDetails: Record<string, UnitDetailMock> = {};
 // RF-PAG-01: contas de recebimento da organização; a situação da unidade sai da conta que ela usa (RN-PAG-01a), como na view do servidor.
 type MockPaymentAccount = { id: string; nickname: string; status: "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED"; statusAt: string; connectedBy: string | null; isDefault: boolean };
 let paymentAccounts: MockPaymentAccount[] = [];
-let chosenAccounts: Record<string, string> = {};
-const accountOfUnit = (unitId: string, choice: "DEFAULT" | "ACCOUNT" | "NONE") =>
-  choice === "NONE" ? undefined : paymentAccounts.find((a) => (choice === "ACCOUNT" ? a.id === chosenAccounts[unitId] : a.isDefault));
+// RN-PAG-01a: a chave "Usar pagamento online" é da academia; a conta em uso é a padrão.
+let onlinePayment = true;
+const accountInUse = () => paymentAccounts.find((a) => a.isDefault);
 const unitDetail = (id: string) => {
   const unit = units.find((u) => u.id === id)!;
   // situação vem da lista
   const detail = (unitDetails[id] = { ...(unitDetails[id] ?? makeUnitDetail(unit)), active: unit.active });
-  const { paymentChoice } = detail.settings;
-  const account = accountOfUnit(id, paymentChoice);
+  const paymentChoice = onlinePayment ? "DEFAULT" : "NONE";
+  const account = onlinePayment ? accountInUse() : undefined;
   Object.assign(detail.settings, {
+    paymentChoice,
     paymentAccount: paymentChoice === "NONE" ? "NOT_USED" : (account?.status ?? "NOT_CONNECTED"),
     paymentAccountAt: account?.statusAt ?? null,
     paymentAccountBy: account?.connectedBy ?? null,
@@ -1232,11 +1215,7 @@ const unitDetail = (id: string) => {
   });
   return detail;
 };
-const paymentAccountView = (a: MockPaymentAccount) => ({
-  ...a,
-  units: units.filter((u) => unitDetail(u.id).settings.paymentAccountId === a.id).map(({ id, name }) => ({ id, name })),
-  pendingPayments: 0,
-});
+const paymentAccountView = ({ id, nickname, status, statusAt, connectedBy }: MockPaymentAccount) => ({ id, nickname, status, statusAt, connectedBy, pendingPayments: 0 });
 // Só o Coordenador; conta que não existe é 404.
 const paymentAccountAccess = (id?: string) => staffUsersRole() ?? (id && !paymentAccounts.some((a) => a.id === id) ? error(404, "NOT_FOUND", "Não encontrado.") : null);
 const connectedNow = () => ({ status: "CONNECTED" as const, statusAt: new Date().toISOString(), connectedBy: session.account.name });
@@ -1249,13 +1228,10 @@ const staffUsersRole = () => {
   if (!loggedIn) return unauthenticated();
   return activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
-// Equipe da gestão (RF-ACE-06), em memória. Bruno é o único Administrador ativo da Unidade Centro (RN-ORG-07);
-// Carla está pendente. Só o Coordenador usa /users (#611); o acesso do Professor passa por /teachers/{id}/access.
-const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
+// Equipe da gestão (RF-ACE-06), em memória. Bruno é o único Administrador ativo da academia; Carla está pendente. Só o Coordenador usa /users (#611); o acesso do Professor passa por /teachers/{id}/access.
 const initialStaff = () => [
-  { linkId: "00000000-0000-0000-0000-000000000041", name: "Bruno", email: "bruno@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: "2026-10-17T10:00:00Z" as string | null, status: "ACTIVE", self: false, resends: 0, permissions: ALL_KEYS as MockKeys },
-  { linkId: "00000000-0000-0000-0000-000000000042", name: "Carla", email: "carla@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS as MockKeys },
+  { linkId: "00000000-0000-0000-0000-000000000041", name: "Bruno", email: "bruno@alfa.test", role: "ADMINISTRATOR", unitIds: [ADMIN_UNIT], lastAccessAt: "2026-10-17T10:00:00Z" as string | null, status: "ACTIVE", self: false, resends: 0, permissions: ALL_KEYS as MockKeys },
+  { linkId: "00000000-0000-0000-0000-000000000042", name: "Carla", email: "carla@alfa.test", role: "ADMINISTRATOR", unitIds: [ADMIN_UNIT], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS as MockKeys },
 ];
 type MockStaff = ReturnType<typeof initialStaff>[number];
 let staff = initialStaff();
@@ -1271,11 +1247,8 @@ const staffRow = (s: MockStaff) => ({
   canManage: true,
   permissions: s.permissions,
 });
-// RN-ORG-07: unidades ativas, entre as que o Administrador perde, sem outro Administrador ativo.
-const orphans = (row: MockStaff, losing: string[]) =>
-  losing.filter((id) => units.some((u) => u.id === id && u.active) && !staff.some((s) => s !== row && s.role === "ADMINISTRATOR" && s.status === "ACTIVE" && s.unitIds.includes(id)));
-const lastAdministrator = (ids: string[]) =>
-  error(409, "LAST_UNIT_ADMINISTRATOR", "Uma unidade ficaria sem Administrador ativo.", [{ field: "unitIds", message: ids.join(",") }]);
+// Issue 1268: a unidade da academia que quem chama alcança; o servidor a grava sozinho nos vínculos e no professor.
+const academyUnit = () => units.filter((u) => u.active && (activeRole() !== "ADMINISTRATOR" || u.id === ADMIN_UNIT)).sort((a, b) => a.name.localeCompare(b.name))[0];
 const newPhoto = (unitId: string) => ({ id: `unit-${unitId}-${crypto.randomUUID()}`, url: MOCK_PHOTO });
 // Sem decodificar a imagem: só confere que veio um arquivo de até 5 MB (o servidor confere tipo e proporção).
 const photoFileError = async (request: Request) => {
@@ -1293,23 +1266,22 @@ const unitSettingsAccess = (id: string) => {
 
 // Convites simulados: "valido" (conta nova), "existente" (já tem senha), "duas-etapas" (já tem senha e as duas etapas), "vencido", "usado", "cancelado"; outro código é desconhecido.
 const invites: Record<string, { email: string; name: string | null; existingAccount: boolean; organizationName: string; invitedByName: string | null; unitNames: string[] }> = {
-  valido: { email: "novo@exemplo.com", name: "Nova Pessoa", existingAccount: false, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
-  existente: { email: "ana@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro", "Norte"] },
-  "duas-etapas": { email: "duas@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Centro"] },
+  valido: { email: "novo@exemplo.com", name: "Nova Pessoa", existingAccount: false, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: [ACADEMY] },
+  existente: { email: "ana@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: [ACADEMY] },
+  "duas-etapas": { email: "duas@exemplo.com", name: null, existingAccount: true, organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: [ACADEMY] },
 };
 const reasons: Record<string, string> = { vencido: "EXPIRED", usado: "USED", cancelado: "CANCELED" };
 const gone = (code: string) =>
   error(410, "INVITE_INVALID", "Convite inválido.", reasons[code] ? [{ field: "reason", message: reasons[code] }] : []);
 
 // Cada item que declarar rota acrescenta aqui o handler dela; o teste msw.test.ts confere contra o OpenAPI.
-// Professores (RF-PRO-01), fixos: o Administrador (ADMIN_UNIT) só vê os que têm a unidade dele; telefone e e-mail nunca saem (RN-PRO-04).
-const UNIT_NORTE = "00000000-0000-0000-0000-000000000022";
+// Professores (RF-PRO-01), fixos: telefone e e-mail nunca saem (RN-PRO-04).
 type MockModality = { id: string; name: string; levelId: string | null; level: string | null; degree: number | null; levelColor: string | null; levelSecondaryColor: string | null };
 export type MockTeacher = { id: string; name: string; photoUrl: string | null; modalities: MockModality[]; units: { id: string; name: string }[]; classCount: number; status: string; directoryConsent: boolean; access: string };
 const initialTeachers = (): MockTeacher[] => [
-  { id: "00000000-0000-0000-0000-000000000501", name: "Ana Souza", photoUrl: null as string | null, modalities: [{ id: modalityCatalog[3].id, name: "Jiu-Jitsu", levelId: null as string | null, level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null }], units: [{ id: ADMIN_UNIT, name: "Unidade Centro" }], classCount: 0, status: "ACTIVE", directoryConsent: true, access: "ACTIVE" },
-  { id: "00000000-0000-0000-0000-000000000502", name: "João Pereira", photoUrl: null, modalities: [{ id: modalityCatalog[3].id, name: "Jiu-Jitsu", levelId: null as string | null, level: "Azul", degree: 0, levelColor: "#1E40AF", levelSecondaryColor: null }, { id: modalityCatalog[4].id, name: "Judô", levelId: null as string | null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }], units: [{ id: ADMIN_UNIT, name: "Unidade Centro" }, { id: UNIT_NORTE, name: "Unidade Norte" }], classCount: 0, status: "ACTIVE", directoryConsent: false, access: "NONE" },
-  { id: "00000000-0000-0000-0000-000000000503", name: "Marcos Lima", photoUrl: null, modalities: [{ id: modalityCatalog[0].id, name: "Boxe", levelId: null as string | null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }], units: [{ id: UNIT_NORTE, name: "Unidade Norte" }], classCount: 0, status: "INACTIVE", directoryConsent: false, access: "ENDED" },
+  { id: "00000000-0000-0000-0000-000000000501", name: "Ana Souza", photoUrl: null as string | null, modalities: [{ id: modalityCatalog[3].id, name: "Jiu-Jitsu", levelId: null as string | null, level: "Roxa", degree: 2, levelColor: "#7E22CE", levelSecondaryColor: null }], units: [{ id: ADMIN_UNIT, name: ACADEMY }], classCount: 0, status: "ACTIVE", directoryConsent: true, access: "ACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000502", name: "João Pereira", photoUrl: null, modalities: [{ id: modalityCatalog[3].id, name: "Jiu-Jitsu", levelId: null as string | null, level: "Azul", degree: 0, levelColor: "#1E40AF", levelSecondaryColor: null }, { id: modalityCatalog[4].id, name: "Judô", levelId: null as string | null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }], units: [{ id: ADMIN_UNIT, name: ACADEMY }], classCount: 0, status: "ACTIVE", directoryConsent: false, access: "NONE" },
+  { id: "00000000-0000-0000-0000-000000000503", name: "Marcos Lima", photoUrl: null, modalities: [{ id: modalityCatalog[0].id, name: "Boxe", levelId: null as string | null, level: null, degree: null, levelColor: null, levelSecondaryColor: null }], units: [{ id: ADMIN_UNIT, name: ACADEMY }], classCount: 0, status: "INACTIVE", directoryConsent: false, access: "ENDED" },
 ];
 let mockTeachers = initialTeachers();
 // Contato e apresentação só saem no painel (RF-PRO-02, D2); a lista nunca os traz. João tem e-mail e ainda sem acesso; Marcos não tem e-mail.
@@ -1330,7 +1302,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: teacherInReach(t), management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: true, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -1339,11 +1311,8 @@ const adminRowOf = (t: MockTeacher) => {
 };
 const teacherManagement = (t: MockTeacher) => {
   const row = adminRowOf(t);
-  const reach = t.units.filter((u) => activeRole() === "COORDINATOR" || u.id === ADMIN_UNIT);
-  return {
-    canChange: activeRole() === "COORDINATOR",
-    units: reach.map((u) => ({ unitId: u.id, name: u.name, enabled: !!row?.unitIds.includes(u.id), invitePending: !!row?.unitIds.includes(u.id) && row.status === "PENDING" })),
-  };
+  const on = !!row && row.unitIds.length > 0;
+  return { canChange: activeRole() === "COORDINATOR", enabled: on, invitePending: on && row.status === "PENDING" };
 };
 // Quem chama: 401 sem sessão, 403 sem TEACHERS, 404 fora do alcance (Administrador sem a unidade dele) ou inexistente.
 const teacherFor = (id: string) => {
@@ -1353,24 +1322,12 @@ const teacherFor = (id: string) => {
   const found = mockTeachers.find((t) => t.id === id && (role === "COORDINATOR" || t.units.some((u) => u.id === ADMIN_UNIT)));
   return found ?? error(404, "NOT_FOUND", "Não encontrado.");
 };
-// D3: o Coordenador inativa qualquer um; o Administrador só quem não tem unidade fora do alcance dele.
-const teacherInReach = (t: MockTeacher) => activeRole() === "COORDINATOR" || t.units.every((u) => u.id === ADMIN_UNIT);
-// Unidades já tiradas do vínculo de Professor por remoção parcial (Administrador); o vínculo tem as unidades do cadastro menos estas.
-let teacherRemoved: Record<string, string[]> = {};
 // RN-PRO-05: o que a inativação encerra na gestão e o que a impede. A administração que o Coordenador se deu (self) fica.
 const teacherEnding = (t: MockTeacher) => {
   const row = adminRowOf(t);
   const admin = row && !row.self ? row : undefined;
-  const without = admin?.status === "ACTIVE" ? orphans(admin, admin.unitIds) : [];
-  const blockedBy = t.status === "INACTIVE" ? "INACTIVE" : !teacherInReach(t) ? "OUT_OF_REACH" : admin && activeRole() === "ADMINISTRATOR" ? "MANAGEMENT" : without.length ? "LAST_ADMINISTRATOR" : null;
-  return { admin, without, blockedBy, coordinator: !!row?.self };
-};
-// RN-PRO-02: o vínculo de Professor perde as unidades que saem do cadastro, ganha as que entram e acaba sem nenhuma.
-const syncTeacherUnits = (t: MockTeacher, next: MockTeacher["units"]) => {
-  const linked = t.units.map((u) => u.id).filter((id) => !(teacherRemoved[t.id] ?? []).includes(id));
-  const left = next.map((u) => u.id).filter((id) => linked.includes(id) || !t.units.some((u) => u.id === id));
-  if ((t.access === "PENDING" || t.access === "ACTIVE") && left.length === 0) t.access = "ENDED";
-  teacherRemoved[t.id] = next.map((u) => u.id).filter((id) => !left.includes(id));
+  const blockedBy = t.status === "INACTIVE" ? "INACTIVE" : admin && activeRole() === "ADMINISTRATOR" ? "MANAGEMENT" : null;
+  return { admin, blockedBy, coordinator: !!row?.self };
 };
 // RN-PRO-01: CPF ou e-mail de outro professor ativo; o nome só para quem o alcança. Na edição, só o campo que mudou.
 const teacherTaken = (contact: { cpf: string | null; email: string | null }, current: MockTeacher | null) => {
@@ -1382,17 +1339,13 @@ const teacherTaken = (contact: { cpf: string | null; email: string | null }, cur
     const other = mockTeachers.find((t) => t !== current && t.status === "ACTIVE" && same(teacherContacts[t.id]?.[field], value));
     if (!other) return [];
     const reached = activeRole() === "COORDINATOR" || other.units.some((u) => u.id === ADMIN_UNIT);
-    return [{ field, message: reached ? `${what} já é de ${other.name}. Edite o cadastro que já existe.` : `${what} já é de outro professor da academia. Peça ao Coordenador para incluir a sua unidade no cadastro dele.` }];
+    return [{ field, message: reached ? `${what} já é de ${other.name}. Edite o cadastro que já existe.` : `${what} já é de outro professor da academia. Peça ao Dono para ajustar o cadastro dele.` }];
   });
   return fields.length ? error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", fields) : undefined;
 };
-const teacherRemovalPlan = (t: MockTeacher) => {
-  if (t.access !== "ACTIVE" && t.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-  const linked = t.units.filter((u) => !(teacherRemoved[t.id] ?? []).includes(u.id));
-  const removed = linked.filter((u) => activeRole() === "COORDINATOR" || u.id === ADMIN_UNIT);
-  if (removed.length === 0) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-  return { removed, kept: linked.filter((u) => !removed.includes(u)) };
-};
+// RN-PRO-02: com uma unidade por academia, a remoção do acesso tira o vínculo inteiro.
+const teacherRemovalPlan = (t: MockTeacher) =>
+  t.access === "ACTIVE" || t.access === "PENDING" ? { removed: t.units, kept: [] } : error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
 const teacherKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 /** RNF-51 (R2, R3): filtro com vários valores no mesmo parâmetro, separados por vírgula; ausente é "sem filtro". */
 const multi = (p: URLSearchParams, key: string): string[] | null => {
@@ -1447,7 +1400,7 @@ export type MockClass = { scenario?: { activeStudents: number; roster: { id: str
 const initialClasses = (): MockClass[] => [
   { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], status: "ACTIVE", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
   { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", unitId: ADMIN_UNIT, modalityId: modalityCatalog[4].id, ageRange: "Infantil", schedule: [[2, "18:00", "19:00"], [4, "18:00", "19:00"]], head: TEACHER_JOAO, assistants: [], status: "ACTIVE", blocking: 22, blockers: [{ id: "00000000-0000-0000-0000-0000000008a1", name: "Davi Nogueira", modality: "Judô" }, { id: "00000000-0000-0000-0000-0000000008a2", name: "Nicolas Pereira", modality: "Judô" }] },
-  { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: UNIT_NORTE, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], status: "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: ADMIN_UNIT, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], status: "INACTIVE" },
 ];
 let mockClasses = initialClasses();
 // RN-PRO-05: turma ativa com o titular inativo; a mesma conta na lista, na ficha e nos Inícios.
@@ -1734,25 +1687,21 @@ const dayItem = (d: MockDay, today: string) => ({
   unitsInBatch: d.batchId ? mockNoClassDays.filter((x) => x.batchId === d.batchId).length : 1,
   createdBy: d.createdBy ?? null,
 });
-// Valida como o servidor (400, 404 de unidade, 422/404 de turma) e devolve as unidades já resolvidas ou a resposta de erro.
-const dayPlan = (b: DayBody, unitIds: string[], full: boolean) => {
+// Valida como o servidor (400, unidade da academia, 422/404 de turma) e devolve a unidade já resolvida ou a resposta de erro.
+const dayPlan = (b: DayBody, fixedUnit: string | undefined, full: boolean) => {
   const today = todayLocal();
-  if (unitIds.length === 0) return classBad("unitIds", "obrigatório");
-  if (activeRole() !== "COORDINATOR" && unitIds.length > 1) return classBad("unitIds", "informe uma só unidade");
   const bad = validateDay(b, today, full);
   if (bad) return classBad(bad.field, bad.message);
-  const found = unitIds.map((id) => dayReach().find((u) => u.id === id));
-  if (found.some((u) => !u)) return error(404, "NOT_FOUND", "Não encontrado.");
+  const unitId = fixedUnit ?? academyUnit()?.id;
+  if (!unitId) return error(403, "FORBIDDEN", "Sem permissão.");
+  if (!dayReach().some((u) => u.id === unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
   const classIds = [...new Set(b.classIds ?? [])];
-  if (classIds.length > 0) {
-    if (unitIds.length > 1) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "classIds", message: "turmas só com uma unidade" }]);
-    for (const id of classIds) {
-      const k = mockClasses.find((c) => c.id === id);
-      if (!k) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (k.status !== "ACTIVE" || k.unitId !== unitIds[0]) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "classIds", message: "escolha turmas ativas da unidade" }]);
-    }
+  for (const id of classIds) {
+    const k = mockClasses.find((c) => c.id === id);
+    if (!k) return error(404, "NOT_FOUND", "Não encontrado.");
+    if (k.status !== "ACTIVE" || k.unitId !== unitId) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "classIds", message: "escolha turmas ativas da academia" }]);
   }
-  return { today, units: unitIds, classIds };
+  return { today, unitId, classIds };
 };
 const dayClash = (unitId: string, start: string, end: string, self?: string) => mockNoClassDays.some((d) => d.unitId === unitId && d.id !== self && d.startsOn <= end && d.endsOn >= start);
 // RF-AGE-04: validação do Evento como no servidor (400 com o campo): tipo, título de 1 a 80, data, horários e início fora do passado.
@@ -1807,7 +1756,7 @@ const teacherOptions = () =>
       return { id: m.id, name: m.name, graduationEnabled: g.enabled, levels: g.enabled ? g.levels.map(({ id, name, maxDegree }) => ({ id, name, maxDegree })) : [] };
     });
 type TeacherPersonal = { cpf: string | null; postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
-type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[]; remuneration?: MockPay };
+type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[]; remuneration?: MockPay };
 type MockPay = { kind: string; amountCents: number | null; dueDay: number | null; unitId: string | null };
 const NO_PAY: MockPay = { kind: "NONE", amountCents: null, dueDay: null, unitId: null };
 // RN-PRO-10: remuneração por professor. A conta a pagar é lançada só pelo servidor.
@@ -1846,7 +1795,7 @@ const optionalAddress = (b: AddressInput): CheckedAddress => {
   return { address };
 };
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-// Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
+// Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação); a unidade não muda na edição (issue 1268).
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   const name = (b.name ?? "").trim();
   if (name.length < 2 || name.length > 80) return teacherBad("name", "de 2 a 80 caracteres");
@@ -1868,12 +1817,6 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   const checked = optionalAddress(b);
   if ("field" in checked) return teacherBad(checked.field, checked.message);
   const address = checked.address;
-  const asked = [...new Set(b.unitIds ?? [])];
-  const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
-  // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa.
-  if (asked.length === 0 && !kept.some((k) => units.some((u) => u.id === k.id && u.active))) return teacherBad("unitIds", "escolha ao menos uma unidade");
-  if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
-  if (asked.some((id) => !units.some((u) => u.id === id && u.active))) return teacherBad("unitIds", "escolha unidades ativas da organização");
   const options = teacherOptions();
   const seen = new Set<string>();
   // A modalidade desativada na organização que ele já tinha fica como estava.
@@ -1895,7 +1838,9 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
     const full = graduationOf(option.id).levels.find((l) => l.id === level.id);
     modalities.push({ id: option.id, name: option.name, levelId: level.id, level: level.name, degree: m.degree!, levelColor: full?.color ?? null, levelSecondaryColor: full?.secondaryColor ?? null });
   }
-  const chosen = [...kept, ...asked.map((id) => ({ id, name: units.find((u) => u.id === id)!.name }))].sort((a, c) => a.name.localeCompare(c.name));
+  const own = academyUnit();
+  if (!current && !own) return error(403, "FORBIDDEN", "Sem permissão.");
+  const chosen = current ? current.units : [{ id: own!.id, name: own!.name }];
   return { name, directoryConsent: consent, modalities: modalities.sort((a, c) => a.name.localeCompare(c.name)), units: chosen, contact: { bio, email, phone, consentDeclaredByManagement: declared, cpf, ...address } };
 };
 
@@ -2133,7 +2078,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   for (const m of asked) {
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
+    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra modalidade");
     let monthly = plan.valueCents;
     if (m.benefit) {
       const { type, value } = m.benefit;
@@ -2159,7 +2104,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
     if (ask?.feeExempt) {
       const bad = reasonCheck("FEE_EXEMPT", ask.feeExemptReason, ask.feeExemptReasonText, { codeField: "feeExemptReason", textField: "feeExemptReasonText" });
       if (bad) return rule(bad.field, bad.message);
-      if (!settings.enrollmentFeeEnabled) return rule("feeExemptReason", "a unidade não cobra taxa de matrícula");
+      if (!settings.enrollmentFeeEnabled) return rule("feeExemptReason", "a academia não cobra taxa de matrícula");
       if (standard > 0) {
         fee = 0;
         reason = reasonStored(ask.feeExemptReason, ask.feeExemptReasonText);
@@ -2201,6 +2146,7 @@ function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalitie
 function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Response | MockEnrollmentModality[] {
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
   for (const m of asked) {
+    if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
     const denied = unitDenied(m.unitId);
     if (denied) return denied;
   }
@@ -2219,14 +2165,14 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
     const klass = mockClasses.find((c) => c.id === m.primaryClassId);
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!unit || !klass || !plan) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (klass.unitId !== m.unitId || klass.modalityId !== m.modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra unidade ou modalidade");
+    if (klass.unitId !== m.unitId || klass.modalityId !== m.modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra modalidade");
     for (const other of m.otherClassIds ?? []) {
       const c = mockClasses.find((x) => x.id === other);
       if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (other === m.primaryClassId || c.unitId !== m.unitId || c.modalityId !== m.modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra unidade ou modalidade, ou igual à principal");
+      if (other === m.primaryClassId || c.unitId !== m.unitId || c.modalityId !== m.modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra modalidade, ou igual à principal");
     }
     unconfirmed.push(...unconfirmedAge(found.birthDate, m.primaryClassId, m.otherClassIds ?? [], m.ageConfirmations));
-    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
+    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra modalidade");
     rows.push({ id: crypto.randomUUID(), unitId: m.unitId!, modalityId: m.modalityId!, primaryClassId: m.primaryClassId!, otherClassIds: [...new Set(m.otherClassIds ?? [])], planId: m.planId!, nextPlanId: null, status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null });
   }
   if (unconfirmed.length) return ageRefusal(unconfirmed);
@@ -2252,7 +2198,7 @@ const logStudent = (id: string, action: string, reason: string | null, reasonTex
 const guardianCpfs: Record<string, string> = { "00000000-0000-0000-0000-000000000801": "98765432100" };
 const studentError = (status: number, code: string, existing?: StudentDetail) =>
   error(status, code, "Dados inválidos.", existing ? [{ field: "id", message: existing.id }, { field: "name", message: existing.name }, { field: "photoUrl", message: existing.photoUrl ?? "" }] : []);
-// RN-PAG-19 (issue 922): um caso de cada tipo na unidade do Administrador; o código no provedor e as cobranças são fictícios.
+// RN-PAG-19 (issue 922): um caso de cada tipo; o código no provedor e as cobranças são fictícios.
 const initialPaymentCases = () =>
   (["DUPLICATE", "UNMATCHED"] as const).map((kind, i) => ({
     id: `00000000-0000-0000-0000-0000000000f${i + 1}`,
@@ -2260,7 +2206,7 @@ const initialPaymentCases = () =>
     student: { id: "00000000-0000-0000-0000-000000000501", name: i ? "Bruno Lima" : "Ana Souza" },
     chargeId: `00000000-0000-0000-0000-0000000000c${i + 1}`,
     reference: i ? "Judô · nov/2026" : "Jiu-Jitsu · dez/2026",
-    unit: { id: ADMIN_UNIT, name: "Unidade Centro" },
+    unit: { id: ADMIN_UNIT, name: ACADEMY },
     amountCents: i ? 15000 : 20000,
     method: "PIX",
     detectedAt: i ? "2026-11-20T13:00:00Z" : "2026-11-19T13:00:00Z",
@@ -2342,11 +2288,11 @@ const modalityRowFor = (studentId: string, rowId: string, ending = false) => {
 const checkClasses = (unitId: string, modalityId: string, primaryId: string, otherIds: string[]) => {
   const klass = mockClasses.find((c) => c.id === primaryId);
   if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
-  if (klass.unitId !== unitId || klass.modalityId !== modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra unidade ou modalidade");
+  if (klass.unitId !== unitId || klass.modalityId !== modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra modalidade");
   for (const other of otherIds) {
     const c = mockClasses.find((x) => x.id === other);
     if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (other === primaryId || c.unitId !== unitId || c.modalityId !== modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra unidade ou modalidade, ou igual à principal");
+    if (other === primaryId || c.unitId !== unitId || c.modalityId !== modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra modalidade, ou igual à principal");
   }
   return null;
 };
@@ -2643,13 +2589,13 @@ const portalInfo = (studentId: string | null) => {
       imageUse: { granted, version: granted ? termText("IMAGE_USE").version : null, at: granted ? "2026-01-10T12:00:00.000Z" : null },
     },
   };
-  if (reduced) return HttpResponse.json({ ...head, unitContacts: [infoUnit(CENTRO)], trainings: [], plans: [], graduation: [] });
+  if (reduced) return HttpResponse.json({ ...head, unitContacts: [infoUnit(ADMIN_UNIT)], trainings: [], plans: [], graduation: [] });
   const second = selected === CHILD_TWO;
   const trainings = second
-    ? [{ modality: judo, unit: infoUnit(CENTRO), mainClass: infoClass("1", "Judô Infantil", [[1, "17:00", "18:00"]]), otherClasses: [] }]
+    ? [{ modality: judo, unit: infoUnit(ADMIN_UNIT), mainClass: infoClass("1", "Judô Infantil", [[1, "17:00", "18:00"]]), otherClasses: [] }]
     : [
-        { modality: jiu, unit: infoUnit(CENTRO), mainClass: infoClass("2", "Jiu-Jitsu Adulto", [[1, "19:00", "20:00"], [3, "19:00", "20:00"]]), otherClasses: [infoClass("3", "Jiu-Jitsu Livre", [[5, "20:00", "21:00"]])] },
-        { modality: judo, unit: infoUnit(NORTE), mainClass: infoClass("4", "Judô Adulto", [[2, "19:00", "20:00"]]), otherClasses: [] },
+        { modality: jiu, unit: infoUnit(ADMIN_UNIT), mainClass: infoClass("2", "Jiu-Jitsu Adulto", [[1, "19:00", "20:00"], [3, "19:00", "20:00"]]), otherClasses: [infoClass("3", "Jiu-Jitsu Livre", [[5, "20:00", "21:00"]])] },
+        { modality: judo, unit: infoUnit(ADMIN_UNIT), mainClass: infoClass("4", "Judô Adulto", [[2, "19:00", "20:00"]]), otherClasses: [] },
       ];
   const plans = second
     ? [{ modality: judo, plan: { id: "00000000-0000-0000-0000-0000000007b9", name: "Judô Mensal" }, planCents: 5000, benefit: null, benefitCents: 0, monthlyCents: 5000, dueDay: 10, nextPlan: null }]
@@ -2660,7 +2606,7 @@ const portalInfo = (studentId: string | null) => {
         { modality: jiu, belt: infoLevel("4", "Azul", "#1E40AF", 2, dayShift(-3)), history: [infoLevel("4", "Azul", "#1E40AF", 2, dayShift(-3)), infoLevel("3", "Azul", "#1E40AF", 1, dayShift(-200)), infoLevel("2", "Azul", "#1E40AF", 0, null, true)] },
         { modality: judo, belt: null, history: [] },
       ];
-  return HttpResponse.json({ ...head, unitContacts: trainings.map((t) => t.unit), trainings, plans, graduation }, { headers: { "Cache-Control": "private, no-store" } });
+  return HttpResponse.json({ ...head, unitContacts: [infoUnit(ADMIN_UNIT)], trainings, plans, graduation }, { headers: { "Cache-Control": "private, no-store" } });
 };
 // RN-ALU-11, RN-ALU-03: lista fechada de campos (o resto, 422) e as validações do cadastro; nada muda quando recusa.
 const portalContact = (id: string, body: Record<string, unknown>) => {
@@ -2682,10 +2628,10 @@ const portalContact = (id: string, body: Record<string, unknown>) => {
 };
 const homeCharges = (studentId: string) => {
   if (studentId === CHILD_TWO) {
-    return [{ id: SECOND_CHARGE, studentId, description: "Mensalidade de Judô", referenceMonth: null, dueOn: dayShift(2), amountCents: 5000, status: "OPEN", unitId: CENTRO, modality: homeRef("Judô") }];
+    return [{ id: SECOND_CHARGE, studentId, description: "Mensalidade de Judô", referenceMonth: null, dueOn: dayShift(2), amountCents: 5000, status: "OPEN", unitId: ADMIN_UNIT, modality: homeRef("Judô") }];
   }
   if (current.account.email === REDUCED_ACCOUNT) {
-    return [{ id: REDUCED_CHARGE, studentId, description: "Mensalidade em atraso", referenceMonth: null, dueOn: dayShift(-5), amountCents: 12000, status: "OPEN", unitId: CENTRO, modality: null }];
+    return [{ id: REDUCED_CHARGE, studentId, description: "Mensalidade em atraso", referenceMonth: null, dueOn: dayShift(-5), amountCents: 12000, status: "OPEN", unitId: ADMIN_UNIT, modality: null }];
   }
   return mockCharges
     .filter((c) => c.studentId === studentId && (c.status === "OPEN" || c.status === "IN_REVIEW"))
@@ -2712,11 +2658,11 @@ const portalHome = (studentId: string | null) => {
   const judo = homeRef("Judô");
   const lessons =
     selected === CHILD_TWO
-      ? [{ id: "00000000-0000-0000-0000-0000000007d1", date: dayShift(1), startsAt: "17:00", endsAt: "18:00", title: "Judô Infantil", status: "SCHEDULED", cancelReason: null, changed: false, adhoc: false, modality: judo, unit: homeUnit(CENTRO) }]
+      ? [{ id: "00000000-0000-0000-0000-0000000007d1", date: dayShift(1), startsAt: "17:00", endsAt: "18:00", title: "Judô Infantil", status: "SCHEDULED", cancelReason: null, changed: false, adhoc: false, modality: judo, unit: homeUnit(ADMIN_UNIT) }]
       : [
-          { id: "00000000-0000-0000-0000-0000000007d2", date: dayShift(1), startsAt: "19:00", endsAt: "20:00", title: "Jiu-Jitsu Adulto", status: "SCHEDULED", cancelReason: null, changed: true, adhoc: false, modality: jiu, unit: homeUnit(CENTRO) },
-          { id: "00000000-0000-0000-0000-0000000007d3", date: dayShift(2), startsAt: "19:00", endsAt: "20:00", title: "Judô Adulto", status: "CANCELLED", cancelReason: "Feriado", changed: false, adhoc: false, modality: judo, unit: homeUnit(NORTE) },
-          { id: "00000000-0000-0000-0000-0000000007d4", date: dayShift(4), startsAt: "10:00", endsAt: "11:00", title: "Seminário de guarda", status: "SCHEDULED", cancelReason: null, changed: false, adhoc: true, modality: jiu, unit: homeUnit(CENTRO) },
+          { id: "00000000-0000-0000-0000-0000000007d2", date: dayShift(1), startsAt: "19:00", endsAt: "20:00", title: "Jiu-Jitsu Adulto", status: "SCHEDULED", cancelReason: null, changed: true, adhoc: false, modality: jiu, unit: homeUnit(ADMIN_UNIT) },
+          { id: "00000000-0000-0000-0000-0000000007d3", date: dayShift(2), startsAt: "19:00", endsAt: "20:00", title: "Judô Adulto", status: "CANCELLED", cancelReason: "Feriado", changed: false, adhoc: false, modality: judo, unit: homeUnit(ADMIN_UNIT) },
+          { id: "00000000-0000-0000-0000-0000000007d4", date: dayShift(4), startsAt: "10:00", endsAt: "11:00", title: "Seminário de guarda", status: "SCHEDULED", cancelReason: null, changed: false, adhoc: true, modality: jiu, unit: homeUnit(ADMIN_UNIT) },
         ];
   const belts =
     selected === CHILD_TWO
@@ -2736,17 +2682,17 @@ const portalHome = (studentId: string | null) => {
 // Avisos do portal (#93), em memória. `reach` são os alunos que o aviso alcança; "lido" é por aluno e "limpo" (Marcar todos como lidos) por conta, sem virar leitura.
 // Sem `modality`, o aviso alcança o aluno por qualquer modalidade dele. O sino (`/portal/shell`), o Início e a lista saem do mesmo estado.
 const portalNotices = [
-  { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: ["Unidade Centro"], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: "Unidade Centro" as string | null },
+  { id: "00000000-0000-0000-0000-0000000007e1", title: "Mudança de horário no sábado", body: "A aula de sábado será às 10h.\nTexto fictício <b>sem HTML</b>.", type: "SCHEDULE_CHANGE", daysAgo: 1, pinned: true, kind: "UNIT", names: [ACADEMY], modality: null as string | null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: ACADEMY as string | null },
   { id: "00000000-0000-0000-0000-0000000007e2", title: "Exame de faixa em dezembro", body: "O exame de faixa de **Jiu-Jitsu** será em dezembro (texto fictício).", type: "GENERAL", daysAgo: 2, pinned: false, kind: "MODALITY", names: ["Jiu-Jitsu"], modality: "Jiu-Jitsu", reach: [STUDENT_ADULT, STUDENT_MINOR], unit: null },
   { id: "00000000-0000-0000-0000-0000000007e3", title: "Recesso de fim de ano", body: "A academia fecha de 24 a 31 de dezembro (texto fictício).", type: "GENERAL", daysAgo: 3, pinned: false, kind: "ORGANIZATION", names: [] as string[], modality: null, reach: [STUDENT_ADULT, STUDENT_MINOR, CHILD_TWO], unit: null },
-  { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], unit: "Unidade Centro" },
+  { id: "00000000-0000-0000-0000-0000000007e4", title: "Judô Infantil sem aula na quarta", body: "Sem aula na quarta (texto fictício).", type: "CANCELED_CLASS", daysAgo: 4, pinned: false, kind: "CLASS", names: ["Judô Infantil"], modality: "Judô", reach: [CHILD_TWO], unit: ACADEMY },
 ];
 // Avisos automáticos do portal (#1288): sem autor, com categoria e botão. Só do segundo filho e nascem lidos, para o número da aba, o Início e as contagens do
 // primeiro cartão não mudarem; não lido em teste vem por troca de resposta.
 const automaticNotices = [
   { id: "00000000-0000-0000-0000-0000000007a1", title: "Cobrança perto do vencimento", body: "Mensalidade de Judô, de R$ 50,00, vence em breve (texto fictício).", type: "REMINDER_BEFORE", daysAgo: 2, category: "FINANCIAL", modality: "Judô", action: "PAY", chargeId: SECOND_CHARGE as string | null },
   { id: "00000000-0000-0000-0000-0000000007a2", title: "Aula cancelada", body: "A aula de Judô Infantil foi cancelada (texto fictício).", type: "LESSON_CANCELED", daysAgo: 5, category: "CLASS", modality: "Judô", action: "LESSON", chargeId: null as string | null },
-].map((n) => ({ ...n, pinned: false, kind: "STUDENTS", names: [] as string[], reach: [CHILD_TWO], unit: "Unidade Centro" as string | null }));
+].map((n) => ({ ...n, pinned: false, kind: "STUDENTS", names: [] as string[], reach: [CHILD_TWO], unit: ACADEMY as string | null }));
 const mockNotices = [...portalNotices.map((n) => ({ ...n, category: null as string | null, action: null as string | null, chargeId: null as string | null })), ...automaticNotices];
 type MockNotice = (typeof mockNotices)[number];
 const noticeRead = new Set<string>();
@@ -2832,7 +2778,7 @@ const financePaid = new Set<string>();
 const financeRaw = (studentId: string) =>
   [
     ...homeCharges(studentId),
-    ...(studentId === CHILD_TWO ? [{ id: THIRD_CHARGE, studentId, description: "Kimono", referenceMonth: null, dueOn: dayShift(20), amountCents: 3000, status: "OPEN", unitId: CENTRO, modality: null as { id: string; name: string } | null }] : []),
+    ...(studentId === CHILD_TWO ? [{ id: THIRD_CHARGE, studentId, description: "Kimono", referenceMonth: null, dueOn: dayShift(20), amountCents: 3000, status: "OPEN", unitId: ADMIN_UNIT, modality: null as { id: string; name: string } | null }] : []),
   ].filter((c) => !financePaid.has(c.id)).map((c) => (financeReview.has(c.id) ? { ...c, status: "IN_REVIEW" } : c));
 // RN-PAG-07: boleto gerado na página simulada, por cobrança.
 type BilledCharge = { id: string; amountCents: number };
@@ -2894,7 +2840,7 @@ const portalFinance = (url: URL) => {
     history: family ? [] : financeHistory(selected, year),
   });
 };
-// Várias cobranças abertas da mesma unidade, de alunos da conta. `field`: o campo da seleção; `pix`: exige a chave Pix (o pagamento online não exige).
+// Várias cobranças abertas de alunos da conta. `field`: o campo da seleção; `pix`: exige a chave Pix (o pagamento online não exige).
 const financeBatch = (ids: string[], field = "ids", pix = true) => {
   const denied = portalAccess();
   if (denied) return denied;
@@ -2907,8 +2853,7 @@ const financeBatch = (ids: string[], field = "ids", pix = true) => {
   if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
   const charges = found as NonNullable<(typeof found)[number]>[];
   if (charges.some((c) => c.status !== "OPEN")) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
-  if (new Set(charges.map((c) => c.unitId)).size > 1) return rule(field, "escolha cobranças da mesma unidade");
-  if (pix && !financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+  if (pix && !financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A academia não tem chave Pix.");
   return charges;
 };
 // RN-PAG-17 (issue 98): online só com a unidade conectada e algum meio ligado (senão o portal cai no Pix na chave); o saldo vai sempre junto (RN-PAG-04).
@@ -2969,9 +2914,9 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
   const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
   if (charges instanceof Response) return charges;
   const unitId = charges[0].unitId;
-  if (unitDetail(unitId).settings.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A unidade não está conectada para pagamentos online.");
+  if (unitDetail(unitId).settings.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A academia não está conectada para pagamentos online.");
   const methods = portalMethods(unitId);
-  if (methods.length === 0) return error(422, "PAYMENT_METHOD_DISABLED", "Nenhum meio de pagamento está ligado na unidade.");
+  if (methods.length === 0) return error(422, "PAYMENT_METHOD_DISABLED", "Nenhum meio de pagamento está ligado na academia.");
   const attempt: PortalAttempt = {
     id: b.id,
     status: "CREATED",
@@ -3341,7 +3286,7 @@ const announcementAccess = (readOnly = false) => {
 const announcementInReach = (a: MockAnnouncement) => {
   const role = activeRole();
   if (role === "COORDINATOR") return true;
-  if (role === "ADMINISTRATOR") return a.unitId === ADMIN_UNIT;
+  if (role === "ADMINISTRATOR") return a.unitId === ADMIN_UNIT || a.unitId === null;
   return !a.scheduled && (a.authorId === current.account.id || mockClasses.some((c) => c.id === a.classId && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA))));
 };
 // Issue 658 (D4): a modalidade do destino ou da turma do destino.
@@ -3403,7 +3348,7 @@ const announcementTarget = (b: AnnouncementBody) => {
       return { kind: "STUDENTS" as const, classId: null, modalityId: null, unitId: b.unitId, recipients: ids.length };
     }
     case "ORGANIZATION":
-      return role === "COORDINATOR" ? { kind: "ORGANIZATION" as const, classId: null, modalityId: null, unitId: null, recipients: 40 } : forbidden();
+      return manager ? { kind: "ORGANIZATION" as const, classId: null, modalityId: null, unitId: null, recipients: 40 } : forbidden();
     default:
       return bad("targetKind", "destino inválido");
   }
@@ -3443,10 +3388,10 @@ type MockNotification = { id: string; unitId: string | null; type: string; creat
 const notificationAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const initialNotifications = (): MockNotification[] => [
   { id: "00000000-0000-0000-0000-000000000a01", unitId: ADMIN_UNIT, type: "PAYMENT_RECEIVED", createdAt: notificationAgo(1), readAt: null, refType: "charge", refId: "00000000-0000-0000-0000-000000000b01", params: { studentName: "Maria Souza", amountCents: 15000 } },
-  { id: "00000000-0000-0000-0000-000000000a02", unitId: UNIT_NORTE, type: "PAYMENT_PROOF", createdAt: notificationAgo(2), readAt: null, refType: "payment_proof", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", amountCents: 15000 } },
+  { id: "00000000-0000-0000-0000-000000000a02", unitId: ADMIN_UNIT, type: "PAYMENT_PROOF", createdAt: notificationAgo(2), readAt: null, refType: "payment_proof", refId: "00000000-0000-0000-0000-000000000b02", params: { studentName: "João Lima", amountCents: 15000 } },
   { id: "00000000-0000-0000-0000-000000000a03", unitId: ADMIN_UNIT, type: "EMAIL_PROBLEM", createdAt: notificationAgo(3 * 1440), readAt: new Date().toISOString(), refType: "student", refId: "00000000-0000-0000-0000-000000000b03", params: {} },
   { id: "00000000-0000-0000-0000-000000000a04", unitId: null, type: "INVITE_PENDING", createdAt: notificationAgo(4 * 1440), readAt: null, refType: "invite", refId: "00000000-0000-0000-0000-000000000b04", params: { personName: "Carla", role: "ADMINISTRATOR", recordId: "00000000-0000-0000-0000-000000000042" } },
-  { id: "00000000-0000-0000-0000-000000000a05", unitId: UNIT_NORTE, type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
+  { id: "00000000-0000-0000-0000-000000000a05", unitId: ADMIN_UNIT, type: "STUDENT_MAJORITY", createdAt: notificationAgo(9 * 1440), readAt: null, refType: "student", refId: "00000000-0000-0000-0000-000000000b06", params: { studentName: "Ana Prado" } },
 ];
 let mockNotifications = initialNotifications();
 let notificationReceiveAll = false;
@@ -3459,16 +3404,8 @@ const notificationGroup = (iso: string) => {
   const days = Math.round((Date.parse(notificationDay(new Date().toISOString())) - Date.parse(notificationDay(iso))) / 86_400_000);
   return days <= 0 ? "TODAY" : days <= 6 ? "WEEK" : days < 30 ? "OLDER" : null;
 };
-// RN-NOT-08: com unidade, a dela e as da organização (sem unidade). 404 antes de 403, como no servidor.
-const notificationUnit = (request: Request) => {
-  const unitId = new URL(request.url).searchParams.get("unitId");
-  if (unitId === null) return { unitId: null, denied: null };
-  if (!units.some((u) => u.id === unitId)) return { unitId, denied: error(404, "NOT_FOUND", "Não encontrado.") };
-  return { unitId, denied: activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null };
-};
-const visibleNotifications = (unitId: string | null = null) =>
-  activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null && (unitId === null || n.unitId === null || n.unitId === unitId));
-const unreadNotifications = (unitId: string | null = null) => visibleNotifications(unitId).filter((n) => n.readAt === null).length;
+const visibleNotifications = () => (activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null));
+const unreadNotifications = () => visibleNotifications().filter((n) => n.readAt === null).length;
 // Assinatura da plataforma (issue 127): em memória, valores fictícios em centavos. O Coordenador vê tudo; o Administrador só a situação e o aviso (RN-ASS-09).
 const initialSubscriptionInvoices = () => [
   { id: "00000000-0000-0000-0000-000000000a02", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-20", baseCents: 15000, discountCents: 0, totalCents: 15000, status: "OPEN", paidAt: null as string | null, paymentMethod: null as string | null },
@@ -3521,23 +3458,18 @@ export const routes: Route[] = [
       const size = Number(p.get("size") ?? 25);
       if (!Number.isInteger(page) || page < 1) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "page", message: "deve ser 1 ou maior" }]);
       if (![25, 50, 100].includes(size)) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "size", message: "deve ser 25, 50 ou 100" }]);
-      const { unitId, denied: unitDenied } = notificationUnit(request);
-      if (unitDenied) return unitDenied;
-      const items = visibleNotifications(unitId)
+      const items = visibleNotifications()
         .filter((n) => filter === "all" || n.readAt === null)
         .map((n) => ({ ...n, group: notificationGroup(n.createdAt), unitName: units.find((u) => u.id === n.unitId)?.name ?? null }))
         .filter((n) => n.group !== null)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return HttpResponse.json({ items: items.slice((page - 1) * size, page * size), unreadCount: unreadNotifications(unitId), page, size, total: items.length });
+      return HttpResponse.json({ items: items.slice((page - 1) * size, page * size), unreadCount: unreadNotifications(), page, size, total: items.length });
     },
   },
   {
     method: "get",
     path: "/notifications/unread-count",
-    resolver: ({ request }) => {
-      const { unitId, denied: unitDenied } = notificationUnit(request);
-      return notificationAccess() ?? unitDenied ?? HttpResponse.json({ count: unreadNotifications(unitId) });
-    },
+    resolver: () => notificationAccess() ?? HttpResponse.json({ count: unreadNotifications() }),
   },
   {
     method: "post",
@@ -4253,7 +4185,6 @@ export const routes: Route[] = [
         }
         const retention = body.rules.formerStudentRetentionMonths;
         if (![3, 6, 12, organization.rules.formerStudentRetentionMonths].includes(retention as number)) fields.push({ field: "rules.formerStudentRetentionMonths", message: "use 3, 6 ou 12 meses" });
-        if (!["plan", "allowed", "denied"].includes(String(body.rules.crossUnitTraining))) fields.push({ field: "rules.crossUnitTraining", message: "use plan, allowed ou denied" });
         if (typeof body.rules.notifyGraduation !== "boolean") fields.push({ field: "rules.notifyGraduation", message: "obrigatório" });
       }
       if (fields.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", fields);
@@ -4266,7 +4197,14 @@ export const routes: Route[] = [
         next.name !== organization.name ||
         JSON.stringify(rules) !== JSON.stringify(organization.rules) ||
         LINK_KEYS.some((key) => next[key] !== organization[key]);
+      // Issue 1268: a academia tem um nome só; a unidade muda junto.
+      const unit = academyUnit();
+      const renamed = name !== organization.name;
       organization = changed ? { ...next, version: organization.version + 1, lastChange: changedNow() } : organization;
+      if (unit && renamed) {
+        unit.name = name;
+        if (unitDetails[unit.id]) unitDetails[unit.id].name = name;
+      }
       return HttpResponse.json(organization);
     },
   },
@@ -4296,36 +4234,29 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ORG-06 / RN-ORG-06: só o Coordenador; "admin@alfa.test" é o único Administrador elegível. Sem keepUnitIds o antigo Coordenador sai da
-    // gestão e a sessão acaba; com unidades marcadas (ativas, sem repetição) o vínculo ativo vira Administrador. 409 se o escolhido era o único
-    // Administrador de uma unidade ativa não marcada (RN-ORG-07).
+    // RF-ORG-06 / RN-ORG-06: só o Coordenador; "admin@alfa.test" é um Administrador elegível. Sem keepAsAdministrator o antigo Coordenador sai
+    // da gestão e a sessão acaba; com ele o vínculo ativo vira Administrador.
     method: "post",
     path: "/organization/coordination-transfer",
     resolver: async ({ request }) => {
       const denied = organizationAccess(true);
       if (denied) return denied;
       if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
-      const { email, confirmation, keepUnitIds = [] } = (await request.json()) as { email?: string; confirmation?: string; keepUnitIds?: string[] };
+      const { email, confirmation, keepAsAdministrator = false } = (await request.json()) as { email?: string; confirmation?: string; keepAsAdministrator?: boolean };
       if ((confirmation ?? "").trim().toUpperCase() !== "TRANSFERIR") {
         return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "confirmation", message: "digite TRANSFERIR" }]);
       }
       const target = (email ?? "").trim().toLowerCase();
       if (target !== TRANSFER_TARGET && !staff.some((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE" && x.email === target)) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "informe um Administrador ativo da organização" }]);
+        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "informe um Auxiliar ativo da academia" }]);
       }
-      if (new Set(keepUnitIds).size !== keepUnitIds.length || keepUnitIds.some((id) => !units.some((u) => u.id === id && u.active))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "keepUnitIds", message: "informe unidades ativas da organização" }]);
-      }
-      const chosen = staff.find((x) => x.email === target);
-      const left = chosen ? orphans(chosen, chosen.unitIds).filter((id) => !keepUnitIds.includes(id)) : [];
-      if (left.length > 0) return lastAdministrator(left);
-      if (keepUnitIds.length === 0) {
+      if (!keepAsAdministrator) {
         loggedIn = false;
         rememberLogin();
       } else {
         current = {
           ...current,
-          links: current.links.map((l) => (l.id === current.activeLinkId ? { ...l, role: "ADMINISTRATOR" as const, unitIds: keepUnitIds as never[] } : l)),
+          links: current.links.map((l) => (l.id === current.activeLinkId ? { ...l, role: "ADMINISTRATOR" as const, unitIds: [academyUnit()!.id] as never[] } : l)),
         };
       }
       return new HttpResponse(null, { status: 204 });
@@ -4373,10 +4304,16 @@ export const routes: Route[] = [
         return error(409, "MODALITY_IN_USE", "Em uso.", [
           { field: "activeClasses", message: "2" },
           { field: "activeStudents", message: "3" },
-          { field: "class", message: "Boxe Noite (Unidade Centro)" },
-          { field: "class", message: "Boxe Noturno (Unidade Norte)" },
+          { field: "class", message: "Boxe Noite" },
+          { field: "class", message: "Boxe Noturno" },
         ]);
       }
+      // Ativar oferece na unidade da academia; desativar retira.
+      const unitId = academyUnit()!.id;
+      const offered = unitModalities.get(unitId) ?? new Set<string>();
+      if (active) offered.add(found.id);
+      else offered.delete(found.id);
+      unitModalities.set(unitId, offered);
       if (active) {
         activeModalities.add(found.id);
         turnedOff.delete(found.id);
@@ -4582,101 +4519,22 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ORG-02: o Coordenador vê todas; o Administrador, só a dele (ADMIN_UNIT).
+    // RF-PAG-01: a conta de recebimento em uso (simulador); a referência da conta não existe aqui.
     method: "get",
-    path: "/units",
-    resolver: () => unitSettingsRole() ?? HttpResponse.json(activeRole() === "COORDINATOR" ? units : units.filter((u) => u.id === ADMIN_UNIT)),
+    path: "/payment-accounts",
+    resolver: () => paymentAccountAccess() ?? HttpResponse.json(paymentAccounts.filter((a) => a.isDefault).map(paymentAccountView)),
   },
   {
-    // Limite de 10 (409 UNIT_LIMIT_REACHED); convite para "existente@exemplo.com" falha (invite FAILED); nome vazio ou longo é 400.
+    // Conectar ou trocar: a conta nova passa a ser a em uso; o apelido é do servidor.
     method: "post",
-    path: "/units",
-    resolver: async ({ request }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const body = (await request.json()) as { name?: string; postalCode?: string | null; administrator?: { name?: string; email?: string } | null };
-      const name = body.name?.trim() ?? "";
-      if (name === "" || name.length > 120) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "name", message: "inválido" }]);
-      }
-      if (units.length >= 10) return error(409, "UNIT_LIMIT_REACHED", "Limite de unidades.");
-      const unit = { id: crypto.randomUUID(), name, city: null as string | null, activeStudents: 0, administrators: [] as { name: string }[], active: true, deactivatedAt: null as string | null };
-      units = [...units, unit];
-      const postalCode = body.postalCode ? body.postalCode.replace(/\D/g, "") : null;
-      unitDetails[unit.id] = { ...makeUnitDetail(unit), postalCode, timezone: unitTimezone(postalCode) };
-      unitCreatedOn.set(unit.id, new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }));
-      const admin = body.administrator;
-      const invite = !admin?.email ? "NONE" : admin.email === "existente@exemplo.com" ? "FAILED" : "SENT";
-      return HttpResponse.json({ unit, invite }, { status: 201 });
-    },
-  },
-  {
-    // RF-ORG-07: sem alunos nem turmas no mock; a única unidade ativa não pode ser desativada.
-    method: "get",
-    path: "/units/{id}/deactivation-check",
-    resolver: ({ params }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const unit = units.find((u) => u.id === params.id);
-      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      const last = !units.some((u) => u.active && u.id !== unit.id);
-      return HttpResponse.json({ activeStudents: 0, activeClasses: 0, pendingProofs: 0, lastActiveUnit: last, canDeactivate: !last });
-    },
-  },
-  {
-    method: "post",
-    path: "/units/{id}/deactivation",
-    resolver: async ({ request, params }) => {
-      const denied = unitsAccess();
-      if (denied) return denied;
-      const unit = units.find((u) => u.id === params.id);
-      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (!unit.active) return error(409, "CONFLICT", "Conflito.");
-      const { confirmation } = (await request.json()) as { confirmation?: string };
-      if ((confirmation ?? "").trim().toLowerCase() !== "desativar") {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "confirmation", message: "digite DESATIVAR" }]);
-      }
-      if (!units.some((u) => u.active && u.id !== unit.id)) {
-        return error(409, "UNIT_HAS_BLOCKERS", "Única unidade ativa.", [
-          { field: "activeStudents", message: "0" },
-          { field: "activeClasses", message: "0" },
-          { field: "pendingProofs", message: "0" },
-          { field: "lastActiveUnit", message: "true" },
-        ]);
-      }
-      if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
-      unit.active = false;
-      unit.deactivatedAt = new Date().toISOString();
-      return new HttpResponse(null, { status: 204 });
-    },
-  },
-  {
-    method: "get",
-    path: "/units/mine",
+    path: "/payment-accounts",
     resolver: () => {
-      const denied = unitSettingsRole();
-      if (denied) return denied;
-      const own = activeRole() === "COORDINATOR" ? units : units.filter((u) => u.id === ADMIN_UNIT);
-      return HttpResponse.json(own.map(({ id, name, city, active }) => ({ id, name, city, active, paymentAccount: unitDetail(id).settings.paymentAccount })));
-    },
-  },
-  {
-    // RF-PAG-01: contas de recebimento da organização (simulador); a referência da conta não existe aqui.
-    method: "get",
-    path: "/payment-accounts",
-    resolver: () => paymentAccountAccess() ?? HttpResponse.json(paymentAccounts.map(paymentAccountView)),
-  },
-  {
-    method: "post",
-    path: "/payment-accounts",
-    resolver: async ({ request }) => {
       const denied = paymentAccountAccess();
       if (denied) return denied;
-      const nickname = ((await request.json()) as { nickname?: string }).nickname?.trim() ?? "";
-      const rule = (message: string) => error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field: "nickname", message }]);
-      if (nickname === "" || nickname.length > 60) return rule("de 1 a 60 caracteres");
-      if (paymentAccounts.some((x) => x.nickname.toLowerCase() === nickname.toLowerCase())) return rule("já existe uma conta com este apelido");
-      const account = { id: crypto.randomUUID(), nickname, ...connectedNow(), isDefault: !paymentAccounts.some((x) => x.isDefault) };
+      let nickname = "Mercado Pago";
+      for (let n = 2; paymentAccounts.some((x) => x.nickname === nickname); n++) nickname = `Mercado Pago ${n}`;
+      for (const x of paymentAccounts) x.isDefault = false;
+      const account = { id: crypto.randomUUID(), nickname, ...connectedNow(), isDefault: true };
       paymentAccounts = [...paymentAccounts, account];
       return HttpResponse.json(paymentAccountView(account), { status: 201 });
     },
@@ -4707,35 +4565,19 @@ export const routes: Route[] = [
     },
   },
   {
-    method: "put",
-    path: "/payment-accounts/{id}/default",
-    resolver: ({ params }) => {
-      const denied = paymentAccountAccess(String(params.id));
-      if (denied) return denied;
-      if (paymentAccounts.find((x) => x.id === params.id)!.status !== "CONNECTED") return error(409, "CONFLICT", "Conflito.");
-      for (const x of paymentAccounts) x.isDefault = x.id === params.id;
-      return new HttpResponse(null, { status: 204 });
-    },
+    method: "get",
+    path: "/payment-accounts/online-payment",
+    resolver: () => paymentAccountAccess() ?? HttpResponse.json({ enabled: onlinePayment }),
   },
   {
     method: "put",
-    path: "/units/{id}/payment-account",
-    resolver: async ({ request, params }) => {
-      const id = String(params.id);
-      const denied = paymentAccountAccess() ?? unitSettingsAccess(id);
+    path: "/payment-accounts/online-payment",
+    resolver: async ({ request }) => {
+      const denied = paymentAccountAccess();
       if (denied) return denied;
-      const { choice, accountId } = (await request.json()) as { choice?: "DEFAULT" | "ACCOUNT" | "NONE"; accountId?: string };
-      const rule = (field: string, message: string) => error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field, message }]);
-      if (!choice) return rule("choice", "informe a escolha");
-      const settings = unitDetail(id).settings;
-      if (choice === "ACCOUNT") {
-        if (!accountId) return rule("accountId", "informe a conta");
-        const account = paymentAccounts.find((x) => x.id === accountId);
-        if (!account) return error(404, "NOT_FOUND", "Não encontrado.");
-        if (account.status !== "CONNECTED" && settings.paymentAccountId !== accountId) return rule("accountId", "escolha uma conta conectada");
-        chosenAccounts[id] = accountId;
-      }
-      settings.paymentChoice = choice;
+      const { enabled } = (await request.json()) as { enabled?: unknown };
+      if (typeof enabled !== "boolean") return error(422, "UNPROCESSABLE", "Não foi possível processar.", [{ field: "enabled", message: "informe se usa o pagamento online" }]);
+      onlinePayment = enabled;
       return new HttpResponse(null, { status: 204 });
     },
   },
@@ -4834,20 +4676,16 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-INI-01: Início do Coordenador. Números fictícios fixos por unidade ativa (as criadas no simulado vêm zeradas); unitId fora das ativas: 404.
+    // RF-INI-01: Início do Coordenador. Números fictícios fixos da unidade da academia.
     method: "get",
     path: "/home/coordinator",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = unitsAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
-      const active = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
-      const chosen = unitId ? active.filter((u) => u.id === unitId) : active;
-      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      const chosen = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
       const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
       const fixed: Record<string, typeof zero> = {
         "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
-        "00000000-0000-0000-0000-000000000022": { activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 930000, overdueCents: 98000, overdueCount: 6, dueTodayCount: 1, pendingProofs: 0, blockingSoonCount: 0, openRequests: 1, termPendingCount: 0, incompleteCount: 2, emailProblemCount: 0 },
       };
       const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero), classesWithoutHeadCount: classesWithoutHeadCount(u.id) }));
       const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
@@ -4873,29 +4711,23 @@ export const routes: Route[] = [
     // RF-CAD-05: Primeiros passos; só Coordenador e Administrador.
     method: "get",
     path: "/home/getting-started",
-    resolver: ({ request }) => {
+    resolver: () => {
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
-      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
-      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
-      return HttpResponse.json({ steps: chosen.length ? gettingStartedSteps(role, chosen[0].id) : [] });
+      return HttpResponse.json({ steps: reach.length ? gettingStartedSteps(role, reach[0].id) : [] });
     },
   },
   {
     // RF-INI-02: Início do Administrador. Números fixos para a unidade do Administrador; aulas de hoje das turmas e avulsas do simulado (data local, como /agenda);
-    // unitId fora do alcance: 404; os demais perfis: 403.
+    // os demais perfis: 403.
     method: "get",
     path: "/home/administrator",
-    resolver: ({ request }) => {
+    resolver: () => {
       if (!loggedIn) return unauthenticated();
       if (activeRole() !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const unitId = new URL(request.url).searchParams.get("unitId");
-      const reach = units.filter((u) => u.active && u.id === ADMIN_UNIT);
-      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
-      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      const chosen = units.filter((u) => u.active && u.id === ADMIN_UNIT);
       const today = todayLocal();
       const weekday = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
       const lessons = chosen.flatMap((unit) => [
@@ -4967,16 +4799,17 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ORG-05: unidades ativas ao alcance; Coordenador todas e allUnits, os demais só a ADMIN_UNIT.
+    // Issue 1268: a unidade da academia, com o nome da organização; a conta só vai a quem configura a unidade.
     method: "get",
-    path: "/units/reachable",
+    path: "/units/current",
     resolver: () => {
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR" && role !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
-      const coordinator = role === "COORDINATOR";
-      const own = units.filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT));
-      return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name }) => ({ id, name, coverUrl: unitDetails[id] ? (unitDetails[id].coverPhoto?.url ?? null) : id === ADMIN_UNIT ? MOCK_PHOTO : null })) });
+      const unit = units.find((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
+      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
+      const coverUrl = unitDetails[unit.id] ? (unitDetails[unit.id].coverPhoto?.url ?? null) : unit.id === ADMIN_UNIT ? MOCK_PHOTO : null;
+      return HttpResponse.json({ id: unit.id, name: organization.name, coverUrl, paymentAccount: role === "TEACHER" ? null : unitDetail(unit.id).settings.paymentAccount });
     },
   },
   {
@@ -5000,14 +4833,11 @@ export const routes: Route[] = [
       const b = (await request.json()) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
       const s = (b.settings ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
       const bad: { field: string; message: string }[] = [];
-      const name = String(b.name ?? "").trim();
-      if (!name || name.length > 120) bad.push({ field: "name", message: "entre 1 e 120 caracteres" });
       if (b.cnpj && !isValidCpfOrCnpj(String(b.cnpj))) bad.push({ field: "cnpj", message: "CNPJ inválido" });
       const legalName = String(b.legalName ?? "").trim() || null;
       if (legalName && legalName.length > 160) bad.push({ field: "legalName", message: "no máximo 160 caracteres" });
       const about = String(b.about ?? "").trim() || null;
       if (about && about.length > ABOUT_MAX) bad.push({ field: "about", message: `no máximo ${ABOUT_MAX} caracteres` });
-      if (!isWebLink(b.instagram)) bad.push({ field: "instagram", message: "URL inválida (use http:// ou https://)" });
       const hours = (Array.isArray(b.openingHours) ? b.openingHours : []) as OpeningPeriod[];
       const hourProblem = openingHoursProblems(hours)[0];
       if (hourProblem) bad.push({ field: `openingHours[${hourProblem.index}]`, message: hourProblem.problem });
@@ -5030,7 +4860,6 @@ export const routes: Route[] = [
       const current = unitDetail(id);
       const next = {
         ...current,
-        name,
         postalCode: b.postalCode ? String(b.postalCode).replace(/\D/g, "") : null,
         timezone: unitTimezone(b.postalCode ? String(b.postalCode).replace(/\D/g, "") : null),
         address: b.address || null,
@@ -5043,7 +4872,6 @@ export const routes: Route[] = [
         cnpj: b.cnpj ? String(b.cnpj).replace(/\D/g, "") : null,
         legalName,
         about,
-        instagram: String(b.instagram ?? "").trim() || null,
         openingHours: [...hours].sort((x, y) => x.weekday - y.weekday || x.start.localeCompare(y.start)).map(({ weekday, start, end }) => ({ weekday, start, end })),
         settings: {
           ...current.settings,
@@ -5065,7 +4893,7 @@ export const routes: Route[] = [
       void lastChange;
       const saved = JSON.stringify(rest) !== JSON.stringify(old) ? { ...next, version: version + 1, lastChange: changedNow() } : current;
       unitDetails[id] = saved;
-      Object.assign(units.find((u) => u.id === id)!, { name, city: saved.city });
+      Object.assign(units.find((u) => u.id === id)!, { city: saved.city });
       return HttpResponse.json(saved);
     },
   },
@@ -5145,22 +4973,18 @@ export const routes: Route[] = [
       if (status !== null && !["ACTIVE", "INACTIVE"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]));
+      bad.push(...multiBad(p, ["modalityId"]));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
-      const unitId = multi(p, "unitId");
-      const inUnits = (t: (typeof mockTeachers)[number]) => !unitId || unitId.some((id) => (role === "COORDINATOR" || id === ADMIN_UNIT) && t.units.some((u) => u.id === id));
       const found = mockTeachers
         .filter((t) => role === "COORDINATOR" || t.units.some((u) => u.id === ADMIN_UNIT))
         .filter((t) => teacherKey(t.name).includes(q) && (!status || t.status === status))
         .filter((t) => !modalityId || t.modalities.some((m) => modalityId.includes(m.id)))
-        .filter(inUnits)
         .sort(listOrder(p, (t) => t.name, (t) => mockTeachers.indexOf(t)));
-      // counts: ativos e ativos com acesso, no alcance e na unidade escolhida, sem os outros filtros.
+      // counts: ativos e ativos com acesso, no alcance, sem os filtros.
       const scope = mockTeachers
         .filter((t) => role === "COORDINATOR" || t.units.some((u) => u.id === ADMIN_UNIT))
-        .filter(inUnits)
         .filter((t) => t.status === "ACTIVE");
       const counts = { active: scope.length, withAccess: scope.filter((t) => t.access === "ACTIVE").length };
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
@@ -5184,17 +5008,15 @@ export const routes: Route[] = [
       if (weekday?.some((d) => !(Number.isInteger(Number(d)) && Number(d) >= 1 && Number(d) <= 7))) bad.push({ field: "weekday", message: "deve ser de 1 a 7" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
-      bad.push(...multiBad(p, ["modalityId", "teacherId", "ageRangeId", "unitId", "weekday"]));
+      bad.push(...multiBad(p, ["modalityId", "teacherId", "ageRangeId", "weekday"]));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
       const teacherId = multi(p, "teacherId");
       const ageRangeId = multi(p, "ageRangeId");
-      const unitId = multi(p, "unitId");
       const inReach = mockClasses.filter((c) => role === "COORDINATOR" || c.unitId === ADMIN_UNIT);
-      // Contagem do subtítulo: alcance e unidade escolhida, sem os demais filtros.
-      const inScope = inReach.filter((c) => !unitId || unitId.includes(c.unitId));
-      const counts = { active: inScope.filter((c) => c.status === "ACTIVE").length, inactive: inScope.filter((c) => c.status === "INACTIVE").length };
+      // Contagem do subtítulo: o alcance, sem os filtros.
+      const counts = { active: inReach.filter((c) => c.status === "ACTIVE").length, inactive: inReach.filter((c) => c.status === "INACTIVE").length };
       const found = inReach
         .map((c) => classRow(c))
         .filter((c) => teacherKey(c.name).includes(q) && (!status || c.status === status))
@@ -5202,7 +5024,6 @@ export const routes: Route[] = [
         .filter((c) => !teacherId || teacherId.includes(c.head.id) || c.assistants.some((a) => teacherId.includes(a.id)))
         .filter((c) => !ageRangeId || (c.ageRange && ageRangeId.includes(c.ageRange.id)))
         .filter((c) => !weekday || c.schedule.some((s) => weekday.includes(String(s.weekday))))
-        .filter((c) => !unitId || unitId.includes(c.unit.id))
         .filter((c) => p.get("withoutActiveHead") !== "true" || c.withoutActiveHead)
         .sort(listOrder(p, (c) => c.name, (c) => mockClasses.findIndex((x) => x.id === c.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
@@ -5218,19 +5039,18 @@ export const routes: Route[] = [
       const p = new URL(request.url).searchParams;
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
-      const bad = [...multiBad(p, ["modalityId", "classId", "levelId", "unitId"]), ...periodBad(p)];
+      const bad = [...multiBad(p, ["modalityId", "classId", "levelId"]), ...periodBad(p)];
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
-      const modalityId = multi(p, "modalityId"), classId = multi(p, "classId"), levelId = multi(p, "levelId"), unitId = multi(p, "unitId");
+      const modalityId = multi(p, "modalityId"), classId = multi(p, "classId"), levelId = multi(p, "levelId");
       const from = p.get("from"), to = p.get("to");
       const found = graduationRows(activeRole()!)
         .filter((g) => teacherKey(g.student.name).includes(q))
         .filter((g) => !modalityId || modalityId.includes(g.modality.id))
         .filter((g) => !classId || classId.includes(g.trainingClass.id))
         .filter((g) => !levelId || levelId.includes(GRAD_LEVELS.find((l) => l.name === g.current.name)!.id))
-        .filter((g) => !unitId || unitId.includes(g.unit.id))
         .filter((g) => (!from || g.achievedOn >= from) && (!to || g.achievedOn <= to));
       const summary = {
         graduations: found.length,
@@ -5303,14 +5123,13 @@ export const routes: Route[] = [
     // RF-GRA-01: opções dos filtros (modalidades com graduação, níveis e turmas no alcance).
     method: "get",
     path: "/graduations/options",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = graduationAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const rows = graduationRows("COORDINATOR");
       const modalities = [...new Map(rows.map((g) => [g.modality.id, { ...g.modality, levels: GRAD_LEVELS }])).values()];
       const classes = initialClasses()
-        .filter((c) => (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitId || c.unitId === unitId) && modalities.some((m) => m.id === c.modalityId))
+        .filter((c) => (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && modalities.some((m) => m.id === c.modalityId))
         .map((c) => ({ id: c.id, name: c.name, modalityId: c.modalityId }));
       return HttpResponse.json({ modalities, classes });
     },
@@ -5335,17 +5154,15 @@ export const routes: Route[] = [
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const studentId = p.get("studentId");
       if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
-      bad.push(...multiBad(p, ["type", "modalityId", "unitId"]), ...periodBad(p));
+      bad.push(...multiBad(p, ["type", "modalityId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
-      const unitId = multi(p, "unitId");
       const from = p.get("from"), to = p.get("to");
-      // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
+      // RF-BEN-01: as contagens das abas usam busca, tipo e modalidade, sem a situação.
       const scoped = visibleBenefits(role, studentId)
         .filter((b) => teacherKey(b.student.name).includes(q) && (!type || type.includes(b.type)))
-        .filter((b) => !modalityId || modalityId.includes(b.modality.id))
-        .filter((b) => !unitId || unitId.includes(b.unit.id));
+        .filter((b) => !modalityId || modalityId.includes(b.modality.id));
       const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
       const found = scoped
         .filter((b) => !status || (status === "CLOSED" ? b.status !== "ACTIVE" : b.status === status))
@@ -5444,40 +5261,33 @@ export const routes: Route[] = [
       const size = Number(p.get("size") ?? 25);
       const bad: { field: string; message: string }[] = [];
       if (status !== null && !["ACTIVE", "INACTIVE"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
-      const other = p.get("validOtherUnits");
-      if (other !== null && other !== "" && other !== "true" && other !== "false") bad.push({ field: "validOtherUnits", message: "true ou false" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]));
+      bad.push(...multiBad(p, ["modalityId"]));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
-      const unitId = multi(p, "unitId");
       const found = mockPlans
         .filter(planListed)
         .filter((x) => role === "COORDINATOR" || x.unitId === ADMIN_UNIT)
         .map(planRow)
         .filter((x) => teacherKey(x.name).includes(q) && (!status || x.status === status))
         .filter((x) => !modalityId || modalityId.includes(x.modality.id))
-        .filter((x) => !unitId || unitId.includes(x.unit.id))
-        .filter((x) => !other || String(x.validOtherUnits) === other)
         .sort(listOrder(p, (x) => x.name, (x) => mockPlans.findIndex((m) => m.id === x.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
     },
   },
   {
-    // RF-PLA-01: resumo de planos e benefícios; Coordenador (todas as unidades ou a filtrada) e Administrador (só a dele; fora do alcance, zerado); demais 403.
+    // RF-PLA-01: resumo de planos e benefícios; Coordenador (todos) e Administrador (só os da unidade dele); demais 403.
     method: "get",
     path: "/plans/summary",
-    resolver: ({ request }) => {
+    resolver: () => {
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const active = mockPlans
         .filter(planListed)
-        .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT)
-        .filter((p) => !unitId || p.unitId === unitId);
+        .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT);
       const values = active.filter((p) => p.status === "ACTIVE").map((p) => p.valueCents);
       return HttpResponse.json({
         plans: {
@@ -5488,14 +5298,14 @@ export const routes: Route[] = [
           maxValueCents: values.length ? Math.max(...values) : null,
         },
         benefits: (() => {
-          const live = visibleBenefits(role).filter((b) => b.status === "ACTIVE" && (!unitId || b.unit.id === unitId));
+          const live = visibleBenefits(role).filter((b) => b.status === "ACTIVE");
           return { active: live.length };
         })(),
       });
     },
   },
   {
-    // RF-PLA-03: opções da janela; unidades ativas do alcance com as modalidades ativas de cada uma e a configuração "Treinar em outra unidade".
+    // RF-PLA-03: opções da janela; unidades ativas do alcance com as modalidades ativas de cada uma.
     method: "get",
     path: "/plans/options",
     resolver: () => {
@@ -5503,7 +5313,6 @@ export const routes: Route[] = [
       if (denied) return denied;
       const role = activeRole();
       return HttpResponse.json({
-        crossUnitTraining: "plan",
         units: units
           .filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT))
           .map((u) => ({ id: u.id, name: u.name, modalities: modalityCatalog.slice(0, 5).map((m) => ({ ...m, classDays: planClassDays(u.id, m.id) })) })),
@@ -5554,7 +5363,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-PLA-03: troca faixa etária, valor, frequência e "vale em outras unidades" e gera o nome de novo; unidade e modalidade não mudam (400); desativado 409.
+    // RF-PLA-03: troca faixa etária, valor e frequência e gera o nome de novo; unidade e modalidade não mudam (400); desativado 409.
     method: "put",
     path: "/plans/{id}",
     resolver: async ({ request, params }) => {
@@ -5715,8 +5524,7 @@ export const routes: Route[] = [
       if (span + 1 > 31) return classBad("to", "período de no máximo 31 dias");
       const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
       const sorted = [...reach].sort((a, b) => a.name.localeCompare(b.name));
-      const unitId = p.get("unitId");
-      const unit = unitId ? sorted.find((u) => u.id === unitId) : sorted[0];
+      const unit = sorted[0];
       if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -5943,7 +5751,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-AGE-05: prévia das aulas que seriam canceladas, por unidade; mesmas validações do lançamento, menos o conflito.
+    // RF-AGE-05: prévia das aulas que seriam canceladas; mesmas validações do lançamento, menos o conflito.
     method: "get",
     path: "/no-class-days/preview",
     resolver: ({ request }) => {
@@ -5951,29 +5759,28 @@ export const routes: Route[] = [
       if (denied) return denied;
       const p = new URL(request.url).searchParams;
       const body: DayBody = { startsOn: p.get("startsOn") ?? undefined, endsOn: p.get("endsOn") ?? undefined, classIds: p.getAll("classIds") };
-      const plan = dayPlan(body, p.getAll("unitIds"), false);
+      const plan = dayPlan(body, undefined, false);
       if (plan instanceof Response) return plan;
       return HttpResponse.json({
-        units: plan.units.map((id) => ({ unit: { id, name: units.find((u) => u.id === id)!.name }, lessons: dayLessons(id, body.startsOn!, body.endsOn!, plan.classIds, plan.today) })),
+        units: [{ unit: { id: plan.unitId, name: units.find((u) => u.id === plan.unitId)!.name }, lessons: dayLessons(plan.unitId, body.startsOn!, body.endsOn!, plan.classIds, plan.today) }],
       });
     },
   },
   {
-    // RF-AGE-05: um recesso por unidade, tudo ou nada; 409 se sobrepõe outro da unidade. Origem: Coordenador ou unidade.
+    // RF-AGE-05: o recesso é um dia na unidade da academia; 409 se sobrepõe outro. Origem: Coordenador ou unidade.
     method: "post",
     path: "/no-class-days",
     resolver: async ({ request }) => {
       const denied = dayAccess();
       if (denied) return denied;
       const b = (await request.json().catch(() => ({}))) as DayBody;
-      const plan = dayPlan(b, b.unitIds ?? [], true);
+      const plan = dayPlan(b, undefined, true);
       if (plan instanceof Response) return plan;
-      if (plan.units.some((id) => dayClash(id, b.startsOn!, b.endsOn!))) return dayConflict();
-      const batchId = crypto.randomUUID();
-      const made: MockDay[] = plan.units.map((unitId) => ({
-        batchId,
+      if (dayClash(plan.unitId, b.startsOn!, b.endsOn!)) return dayConflict();
+      const made: MockDay = {
+        batchId: crypto.randomUUID(),
         id: crypto.randomUUID(),
-        unitId,
+        unitId: plan.unitId,
         startsOn: b.startsOn!,
         endsOn: b.endsOn!,
         reason: reasonDisplay(b.reason, b.reasonText),
@@ -5986,9 +5793,9 @@ export const routes: Route[] = [
         noticeAt: null,
         sentAt: new Date().toISOString(),
         createdBy: { id: session.account.id, name: session.account.name },
-      }));
-      mockNoClassDays = [...mockNoClassDays, ...made];
-      return HttpResponse.json(made.map((d) => dayItem(d, plan.today)), { status: 201 });
+      };
+      mockNoClassDays = [...mockNoClassDays, made];
+      return HttpResponse.json([dayItem(made, plan.today)], { status: 201 });
     },
   },
   {
@@ -6003,7 +5810,7 @@ export const routes: Route[] = [
       if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
       if (found.startsOn <= todayLocal()) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       const b = (await request.json().catch(() => ({}))) as DayBody;
-      const plan = dayPlan(b, [found.unitId], true);
+      const plan = dayPlan(b, found.unitId, true);
       if (plan instanceof Response) return plan;
       if (dayClash(found.unitId, b.startsOn!, b.endsOn!, found.id)) return dayConflict();
       Object.assign(found, {
@@ -6097,14 +5904,7 @@ export const routes: Route[] = [
       if (refused) return refused;
       const old = teacherContacts[found.id];
       const newEmail = (made.contact.email ?? "").toLowerCase() !== (old?.email ?? "").toLowerCase();
-      if ((newEmail || made.contact.cpf !== (old?.cpf ?? null)) && !teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
       if (found.status === "ACTIVE") {
-        // RN-TUR-05: sair da unidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
-        const inUnit = mockClasses
-          .filter((c) => c.status === "ACTIVE" && (c.head === found.id || c.assistants.includes(found.id)) && !made.units.some((u) => u.id === c.unitId))
-          .map((c) => `${c.name} · ${units.find((u) => u.id === c.unitId)?.name ?? ""}`)
-          .sort((a, b) => a.localeCompare(b));
-        if (inUnit.length > 0) return error(409, "TEACHER_UNIT_IN_USE", "Há turmas ativas na unidade.", inUnit.map((message) => ({ field: "class", message })));
         const taken = teacherTaken(made.contact, found);
         if (taken) return taken;
       }
@@ -6117,7 +5917,6 @@ export const routes: Route[] = [
       if (blocking.length > 0) return error(409, "TEACHER_MODALITY_IN_USE", "Há turmas ativas.", blocking.map((name) => ({ field: "class", message: name })));
       const { contact, ...fields } = made;
       if (found.status === "ACTIVE") {
-        syncTeacherUnits(found, made.units);
         // E-mail novo: o convite que ainda não foi aceito deixa de valer, com o de gestão.
         if (newEmail && found.access !== "ACTIVE") {
           const row = adminRowOf(found);
@@ -6128,7 +5927,6 @@ export const routes: Route[] = [
       Object.assign(found, fields);
       savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
-      if (!body.unitIds?.length) return new HttpResponse(null, { status: 204 });
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6166,25 +5964,15 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-PRO-02: dá acesso (convite + vínculo pendente). Sem unitIds, usa as unidades do professor ao alcance de quem chama.
+    // RN-PRO-02: dá acesso (convite + vínculo pendente) na unidade do professor ao alcance de quem chama; sem corpo.
     method: "post",
     path: "/teachers/{id}/access",
-    resolver: async ({ request, params }) => {
+    resolver: ({ params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
-      const body = (await request.json().catch(() => ({}))) as { unitIds?: string[] };
-      const mine = found.units.map((u) => u.id).filter((id) => activeRole() === "COORDINATOR" || id === ADMIN_UNIT);
-      const asked = body.unitIds ?? [];
-      if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
-      if (asked.some((id) => !found.units.some((u) => u.id === id))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha unidades ativas do professor" }]);
-      }
       if (!teacherContacts[found.id].email) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "o professor não tem e-mail cadastrado" }]);
       if (found.status === "INACTIVE" || found.access === "PENDING" || found.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-      if ((asked.length ? asked : mine).length === 0) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha ao menos uma unidade" }]);
       found.access = "PENDING";
-      const given = asked.length ? asked : mine;
-      teacherRemoved[found.id] = found.units.map((u) => u.id).filter((id) => !given.includes(id));
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6202,18 +5990,18 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-PRO-02: resumo da remoção do acesso. O Coordenador tira todas as unidades do vínculo; o Administrador só a dele.
+    // RN-PRO-02: resumo da remoção do acesso.
     method: "get",
     path: "/teachers/{id}/access-removal",
     resolver: ({ params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
       const plan = teacherRemovalPlan(found);
-      return plan instanceof HttpResponse ? plan : HttpResponse.json({ removed: plan.removed, kept: plan.kept, endsAccess: plan.kept.length === 0 });
+      return plan instanceof HttpResponse ? plan : HttpResponse.json({ ...plan, endsAccess: true });
     },
   },
   {
-    // RN-PRO-02: remove o acesso sem inativar o cadastro; sobrando unidade de outro Administrador, o acesso segue ACTIVE.
+    // RN-PRO-02: remove o acesso sem inativar o cadastro.
     method: "delete",
     path: "/teachers/{id}/access",
     resolver: ({ params }) => {
@@ -6221,15 +6009,14 @@ export const routes: Route[] = [
       if (found instanceof HttpResponse) return found;
       const plan = teacherRemovalPlan(found);
       if (plan instanceof HttpResponse) return plan;
-      if (plan.kept.length === 0) found.access = "ENDED";
-      teacherRemoved[found.id] = [...(teacherRemoved[found.id] ?? []), ...plan.removed.map((u) => u.id)];
+      found.access = "ENDED";
       return HttpResponse.json(teacherDetail(found));
     },
   },
   {
-    // RN-ACE-27: só o Coordenador liga e desliga "Também faz gestão nesta unidade"; as mesmas recusas do servidor.
+    // RN-ACE-27: só o Coordenador liga e desliga "Também faz gestão"; as mesmas recusas do servidor.
     method: "put",
-    path: "/teachers/{id}/units/{unitId}/management",
+    path: "/teachers/{id}/management",
     resolver: async ({ request, params }) => {
       if (!loggedIn) return unauthenticated();
       if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
@@ -6237,34 +6024,28 @@ export const routes: Route[] = [
       if (found instanceof HttpResponse) return found;
       const body = (await request.json().catch(() => ({}))) as { enabled?: boolean };
       if (typeof body.enabled !== "boolean") return teacherBad("enabled", "obrigatório");
-      const unitId = params.unitId as string;
-      if (!found.units.some((u) => u.id === unitId)) return teacherBad("unitId", "escolha uma unidade do professor");
       const row = adminRowOf(found);
-      const on = !!row?.unitIds.includes(unitId);
+      const on = !!row && row.unitIds.length > 0;
       if (on === body.enabled) return HttpResponse.json(teacherDetail(found));
       if (body.enabled) {
-        if (found.access !== "ACTIVE" && found.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-        if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-        if (!units.some((u) => u.id === unitId && u.active)) return teacherBad("unitId", "escolha uma unidade ativa");
-        if (row) row.unitIds = [...row.unitIds, unitId];
+        const own = academyUnit();
+        if ((found.access !== "ACTIVE" && found.access !== "PENDING") || found.status === "INACTIVE" || !own) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+        if (row) row.unitIds = [own.id];
         else {
           const email = teacherContacts[found.id].email!;
           const ended = staff.find((s) => s.role === "ADMINISTRATOR" && s.email === email);
           const status = found.access === "ACTIVE" ? "ACTIVE" : "PENDING";
-          if (ended) Object.assign(ended, { status, unitIds: [unitId], permissions: NO_KEYS });
-          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0, permissions: NO_KEYS }];
+          if (ended) Object.assign(ended, { status, unitIds: [own.id], permissions: NO_KEYS });
+          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [own.id], lastAccessAt: null as string | null, status, self: false, resends: 0, permissions: NO_KEYS }];
         }
       } else {
-        const left = row!.status === "ACTIVE" ? orphans(row!, [unitId]) : [];
-        if (left.length) return lastAdministrator(left);
-        row!.unitIds = row!.unitIds.filter((id) => id !== unitId);
-        if (row!.unitIds.length === 0) row!.status = "ENDED";
+        Object.assign(row!, { unitIds: [], status: "ENDED" });
       }
       return HttpResponse.json(teacherDetail(found));
     },
   },
   {
-    // RF-PRO-04: pré-visualização (turmas sem titular: vazia até a Sprint 05). Administrador só inativa quem tem só a unidade dele (D3).
+    // RF-PRO-04: pré-visualização (turmas sem titular: vazia até a Sprint 05). O Administrador não inativa quem faz gestão.
     method: "get",
     path: "/teachers/{id}/deactivation",
     resolver: ({ params }) => {
@@ -6276,29 +6057,26 @@ export const routes: Route[] = [
         mockTeachers.filter((t) => t.id !== found.id && t.status === "ACTIVE" && t.units.some((u) => u.id === c.unitId) && t.modalities.some((m) => m.id === c.modalityId)).map(({ id, name }) => ({ id, name }));
       const ending = teacherEnding(found);
       const shows = activeRole() === "COORDINATOR" && found.status === "ACTIVE";
-      const named = (ids: string[]) => (shows ? units.filter((u) => ids.includes(u.id)).map(({ id, name }) => ({ id, name })) : []);
       return HttpResponse.json({
         headClasses: mine.filter((c) => c.head === found.id).map((c) => ({ id: c.id, name: c.name, role: "HEAD", unitName: unitName(c), candidates: candidates(c) })),
         assistantClasses: mine.filter((c) => c.head !== found.id).map((c) => ({ id: c.id, name: c.name, role: "ASSISTANT", unitName: unitName(c) })),
         canDeactivate: ending.blockedBy === null,
         blockedBy: ending.blockedBy,
-        managementUnits: named(ending.admin?.unitIds ?? []),
+        endsManagement: shows && !!ending.admin,
         managementName: shows && found.access === "NONE" ? (ending.admin?.name ?? null) : null,
-        unitsWithoutAdministrator: named(ending.without),
         coordinator: ending.coordinator,
       });
     },
   },
   {
-    // RN-PRO-05: inativa e encerra o vínculo (access ENDED se havia conta); já inativo 409; fora do alcance 403.
+    // RN-PRO-05: inativa e encerra o vínculo (access ENDED se havia conta); já inativo 409; quem faz gestão, 403 para o Administrador.
     method: "post",
     path: "/teachers/{id}/deactivate",
     resolver: async ({ request, params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
       const ending = teacherEnding(found);
-      if (ending.blockedBy === "OUT_OF_REACH" || ending.blockedBy === "MANAGEMENT") return error(403, "FORBIDDEN", "Sem permissão.");
-      if (ending.blockedBy === "LAST_ADMINISTRATOR") return lastAdministrator(ending.without);
+      if (ending.blockedBy === "MANAGEMENT") return error(403, "FORBIDDEN", "Sem permissão.");
       if (ending.blockedBy === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       // Corpo validado antes de gravar: motivo de 3 a 200 e, por troca, turma ativa dele como titular e novo titular ativo da unidade que ensina a modalidade.
       const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; replacements?: { classId?: string; teacherId?: string }[] };
@@ -6308,7 +6086,7 @@ export const routes: Route[] = [
       for (const r of body.replacements ?? []) {
         const klass = mockClasses.find((c) => c.id === r.classId && c.status === "ACTIVE" && c.head === found.id);
         const next = mockTeachers.find((t) => t.id === r.teacherId && t.id !== found.id && t.status === "ACTIVE");
-        if (!klass || !next || !next.units.some((u) => u.id === klass.unitId) || !next.modalities.some((m) => m.id === klass.modalityId)) return teacherBad("replacements", "escolha uma turma dele e um professor ativo da unidade que ensine a modalidade");
+        if (!klass || !next || !next.units.some((u) => u.id === klass.unitId) || !next.modalities.some((m) => m.id === klass.modalityId)) return teacherBad("replacements", "escolha uma turma dele e um professor ativo da academia que ensine a modalidade");
         swaps.push([klass, next.id]);
       }
       swaps.forEach(([klass, next]) => (klass.head = next));
@@ -6344,42 +6122,18 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const denied = staffUsersRole();
       if (denied) return denied;
-      const body = (await request.json()) as { email?: string; name?: string; unitIds?: string[] };
+      const body = (await request.json()) as { email?: string; name?: string };
       const bad: { field: string; message: string }[] = [];
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email?.trim() ?? "")) bad.push({ field: "email", message: "informe um e-mail válido" });
       if (!body.name?.trim()) bad.push({ field: "name", message: "informe o nome" });
-      if (!body.unitIds?.length) bad.push({ field: "unitIds", message: "escolha ao menos uma unidade" });
-      else if (body.unitIds.some((id) => !units.some((u) => u.id === id && u.active))) bad.push({ field: "unitIds", message: "escolha unidades ativas da organização" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const email = body.email!.trim();
       if (email === "existente@exemplo.com" || staff.some((s) => s.email === email && s.role === "ADMINISTRATOR" && s.status !== "ENDED")) {
-        return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta organização neste perfil.");
+        return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta academia neste perfil.");
       }
-      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: body.unitIds!, lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
+      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: [academyUnit()!.id], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
       staff = [...staff, row];
       return HttpResponse.json(staffRow(row), { status: 201 });
-    },
-  },
-  {
-    // RN-ORG-07 (D7): só o Coordenador; cria ou reativa o próprio vínculo de Administrador e soma as unidades.
-    method: "post",
-    path: "/users/coordinator-appointment",
-    resolver: async ({ request }) => {
-      if (!loggedIn) return unauthenticated();
-      if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const body = (await request.json()) as { unitIds?: string[] };
-      if (!body.unitIds?.length || body.unitIds.some((id) => !units.some((u) => u.id === id && u.active))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha unidades ativas da organização" }]);
-      }
-      let own = staff.find((s) => s.self);
-      if (!own) {
-        own = { linkId: crypto.randomUUID(), name: current.account.name, email: current.account.email, role: "ADMINISTRATOR", unitIds: [], lastAccessAt: null, status: "ACTIVE", self: true, resends: 0, permissions: ALL_KEYS };
-        staff = [...staff, own];
-      }
-      own.status = "ACTIVE";
-      own.permissions = ALL_KEYS;
-      own.unitIds = [...new Set([...own.unitIds, ...body.unitIds])];
-      return HttpResponse.json(staffRow(own));
     },
   },
   {
@@ -6394,27 +6148,6 @@ export const routes: Route[] = [
       if (row.resends >= 3) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       row.resends += 1;
       return new HttpResponse(null, { status: 204 });
-    },
-  },
-  {
-    // D5: o Coordenador define a lista. RN-ORG-07 em 409 LAST_UNIT_ADMINISTRATOR.
-    method: "put",
-    path: "/users/{linkId}/units",
-    resolver: async ({ request, params }) => {
-      const denied = staffUsersRole();
-      if (denied) return denied;
-      const row = staff.find((s) => s.linkId === params.linkId);
-      if (!row || row.status === "ENDED" || !reaches(row)) return error(404, "NOT_FOUND", "Não encontrado.");
-      const body = (await request.json()) as { unitIds?: string[] };
-      const desired = body.unitIds ?? [];
-      if (desired.length === 0 || desired.some((id) => !units.some((u) => u.id === id && u.active))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha unidades ativas da organização" }]);
-      }
-      const next = desired;
-      const left = row.status === "ACTIVE" ? orphans(row, row.unitIds.filter((id) => !next.includes(id))) : [];
-      if (left.length) return lastAdministrator(left);
-      row.unitIds = next;
-      return HttpResponse.json(staffRow(row));
     },
   },
   {
@@ -6445,8 +6178,6 @@ export const routes: Route[] = [
       const row = staff.find((s) => s.linkId === params.linkId);
       if (!row || row.status === "ENDED" || !reaches(row)) return error(404, "NOT_FOUND", "Não encontrado.");
       if (row.self) return error(409, "CONFLICT", "Ninguém desativa a si mesmo.");
-      const left = row.status === "ACTIVE" ? orphans(row, row.unitIds) : [];
-      if (left.length) return lastAdministrator(left);
       row.status = "ENDED";
       return new HttpResponse(null, { status: 204 });
     },
@@ -6539,9 +6270,9 @@ export const routes: Route[] = [
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const sort = p.get("sort");
       if (sort !== null && !["name", "name,asc", "name,desc", "createdAt,asc", "createdAt,desc"].includes(sort)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
-      for (const k of ["unitId", "ageRangeId", "modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
+      for (const k of ["ageRangeId", "modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
       if (p.get("levelId") !== null && !uuid.test(p.get("levelId")!)) bad.push({ field: "levelId", message: "id inválido" });
-      for (const k of ["unitId", "ageRangeId", "modalityId", "classId"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
+      for (const k of ["ageRangeId", "modalityId", "classId"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
       bad.push(...periodBad(p));
       const quick = p.get("status");
       if (quick !== null && quick !== "ACTIVE" && quick !== "FORMER" && quick !== "BLOCKED") bad.push({ field: "status", message: "inválido" });
@@ -6551,17 +6282,14 @@ export const routes: Route[] = [
       const rangeIds = multi(p, "ageRangeId");
       const rangesPicked = (rangeIds ?? []).map((id) => ageRanges.find((r) => r.id === id));
       if (rangesPicked.some((r) => !r)) return error(404, "NOT_FOUND", "Não encontrado.");
-      const unitIds = multi(p, "unitId");
       const classIds = multi(p, "classId");
       const modalityIds = multi(p, "modalityId");
-      // R19: unidade ou turma que não existe é 404.
-      if (unitIds?.some((id) => !units.some((u) => u.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+      // R19: turma que não existe é 404.
+      if (classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const financial = p.get("financial");
       if (financial !== null && financial !== "OVERDUE") return studentBad("financial", "inválido");
-      const none = { active: 0, former: 0, overdue: 0, blocked: 0 };
-      if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT)) return HttpResponse.json({ items: [], page, size, total: 0, counts: none });
       const q = teacherKey((p.get("q") ?? "").trim());
-      const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
+      const inScope = mockStudents.filter((s) => role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT));
       const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
       // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário), e o nível é a faixa atual dela.
       const levelId = p.get("levelId");
@@ -6653,7 +6381,7 @@ export const routes: Route[] = [
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const p = new URL(request.url).searchParams;
-      return HttpResponse.json(mockSearch(p.get("q"), p.get("unitId")));
+      return HttpResponse.json(mockSearch(p.get("q")));
     },
   },
   {
@@ -6907,9 +6635,9 @@ export const routes: Route[] = [
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["createdAt", "dueOn", "amount", "student"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
-      for (const k of ["unitId", "modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
+      for (const k of ["modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
       if (p.get("studentId") !== null && !uuid.test(p.get("studentId")!)) bad.push({ field: "studentId", message: "id inválido" });
-      for (const k of ["unitId", "modalityId", "classId", "status", "type"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
+      for (const k of ["modalityId", "classId", "status", "type"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
       bad.push(...periodBad(p));
       const quick = p.get("quick");
       if (quick !== null && !["OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH"].includes(quick)) bad.push({ field: "quick", message: "inválido" });
@@ -6918,21 +6646,18 @@ export const routes: Route[] = [
       const type = multi(p, "type");
       if (type && type.some((v) => !["MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF"].includes(v))) bad.push({ field: "type", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
-      const unitIds = multi(p, "unitId");
       const modalityIds = multi(p, "modalityId");
       const classIds = multi(p, "classId");
       const studentId = p.get("studentId");
       if (studentId && !mockStudents.some((s) => s.id === studentId && studentInReach(s))) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (unitIds?.some((id) => !units.some((u) => u.id === id)) || modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT))
-        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: lacks("revenue") && !p.get("studentId") ? null : 0, paidCents: lacks("revenue") && !p.get("studentId") ? null : 0, openCents: 0, overdueCents: 0 } });
+      if (modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
       const rowOf = (c: MockCharge) => ({
         c, row: mockEnrollments[c.studentId]?.modalities.find((m) => m.id === c.modalityRowId), name: mockStudents.find((s) => s.id === c.studentId)!.name,
         receipt: mockReceipts.find((r) => r.chargeId === c.id), view: chargeRowView(c, today),
       });
       type Entry = ReturnType<typeof rowOf>;
-      const inScope = mockCharges.filter((c) => (role === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitIds || unitIds.includes(c.unitId))).map(rowOf);
+      const inScope = mockCharges.filter((c) => role === "COORDINATOR" || c.unitId === ADMIN_UNIT).map(rowOf);
       const paidMonth = (r: Entry) => (r.view.status === "PAID" || r.view.status === "PAID_LATE") && r.receipt?.paidAt.slice(0, 7) === today.slice(0, 7);
       const count = (st: string) => inScope.filter((r) => r.view.status === st).length;
       const counts = { overdue: count("OVERDUE"), dueToday: count("DUE_TODAY"), inReview: count("IN_REVIEW"), paidMonth: inScope.filter(paidMonth).length, all: inScope.length };
@@ -7056,18 +6781,14 @@ export const routes: Route[] = [
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["daysLate", "amount", "student"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
-      const unitId = multi(p, "unitId");
-      for (const v of unitId ?? []) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) bad.push({ field: "unitId", message: "id inválido" });
-      bad.push(...multiBad(p, ["unitId"]));
       const faixa = p.get("faixa");
       if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
-      if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
       const days = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
       const q = teacherKey((p.get("q") ?? "").trim());
       const found = mockCharges
-        .filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(c.unitId)))
+        .filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT))
         .map((c) => {
           const v = chargeRowView(c, today);
           const payer = payerOf(c.studentId);
@@ -7216,7 +6937,7 @@ export const routes: Route[] = [
       const found = ids.map((id) => mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)));
       if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
       const originals = found as MockCharge[];
-      if (new Set(originals.map((c) => c.studentId)).size > 1 || new Set(originals.map((c) => c.unitId)).size > 1) return studentBad("chargeIds", "do mesmo aluno e da mesma unidade");
+      if (new Set(originals.map((c) => c.studentId)).size > 1) return studentBad("chargeIds", "do mesmo aluno e da mesma academia");
       if (new Set(originals.map((c) => c.modalityRowId)).size > 1) return studentBad("chargeIds", "da mesma modalidade, sem misturar mensalidade com avulsa ou taxa");
       if (originals.some((c) => c.status !== "OPEN")) return conflict();
       const sum = originals.reduce((t, c) => t + c.amountCents, 0);
@@ -7312,17 +7033,16 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COB-03, RN-COB-02 (issue 651): o que nasce no próximo dia 1º, com vencimento no dia da unidade; só lê. Unidade fora do alcance: prévia vazia.
+    // RF-COB-03, RN-COB-02 (issue 651): o que nasce no próximo dia 1º, com vencimento no dia da unidade; só lê.
     method: "get",
     path: "/billing/generation-preview",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = studentAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const current = firstOfMonth(isoDay(new Date()));
       const ref = nextMonth(current);
       const inReach = (id: string) => activeRole() === "COORDINATOR" || id === ADMIN_UNIT;
-      const scope = units.filter((u) => (unitId ? u.id === unitId : u.active) && inReach(u.id));
+      const scope = units.filter((u) => u.active && inReach(u.id));
       type PreviewLine = { dueOn: string; unitId: string; amountCents: number } & Record<string, unknown>;
       const lines: PreviewLine[] = [];
       const skipped: unknown[] = [];
@@ -7366,12 +7086,11 @@ export const routes: Route[] = [
   {
     method: "get",
     path: "/billing/payment-cases",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = studentAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const reach = activeRole() === "COORDINATOR" ? mockPaymentCases : mockPaymentCases.filter((c) => c.unit.id === ADMIN_UNIT);
-      return HttpResponse.json({ items: unitId ? reach.filter((c) => c.unit.id === unitId) : reach });
+      return HttpResponse.json({ items: reach });
     },
   },
   {
@@ -7413,7 +7132,7 @@ export const routes: Route[] = [
       // RN-ACE-32 (D1): sem o faturamento, só o dia de hoje.
       if (reach && lacks("revenue") && !(from === today && to === today)) return notReleased();
       // Fora do alcance, since = today: não revela a criação da unidade.
-      const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
+      const since = reach ? (UNIT_CREATED_ON) : today;
       if (reach) {
         if (from > today) return studentBad("from", "não pode ser futura");
         if (to > today) return studentBad("to", "não pode ser futura");
@@ -7540,7 +7259,7 @@ export const routes: Route[] = [
         if (studentAnonymizedAt[s.id]) {
           failures.push({ field, message: "cadastro anonimizado" });
           stale = true;
-        } else if (!rows.length) failures.push({ field, message: "aluno sem matrícula nesta unidade" });
+        } else if (!rows.length) failures.push({ field, message: "aluno sem matrícula nesta academia" });
         else if (klass && !inClass) {
           failures.push({ field, message: `${s.name}: não está mais nesta turma` });
           stale = true;
@@ -7607,42 +7326,10 @@ export const routes: Route[] = [
       if (current && !m.nextPlanId) return rule("planId", "já é o plano atual");
       const plan = mockPlans.find((p) => p.id === body.planId);
       if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
+      if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra modalidade");
       m.nextPlanId = current ? null : body.planId;
       approveApplied(linked);
       logStudent(found.student.id, "student.plan_changed", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
-      return HttpResponse.json(enrollmentView(found.student.id));
-    },
-  },
-  {
-    // RN-MAT-20, RN-ORG-12, R11: leva a mesma linha para outra unidade; o Administrador precisa de alcance na origem e no destino (D12).
-    method: "post",
-    path: "/students/{id}/modalities/{modalityRowId}/transfer",
-    resolver: async ({ request, params }) => {
-      const found = modalityRowFor(params.id as string, params.modalityRowId as string);
-      if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as ModalityBody) ?? {};
-      for (const k of ["unitId", "primaryClassId", "planId"] as const) if (!body[k]) return studentBad(k, "obrigatório");
-      const badReason = reasonCheck("CHANGE_ENROLLMENT", body.reason, body.reasonText, { optional: true });
-      if (badReason) return studentBad(badReason.field, badReason.message);
-      const m = found.row;
-      if (!units.some((u) => u.id === body.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (activeRole() !== "COORDINATOR" && body.unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
-      if (!units.find((u) => u.id === body.unitId)!.active) return rule("unitId", "unidade desativada");
-      if (body.unitId === m.unitId) return rule("unitId", "a modalidade já está nesta unidade");
-      const check = checkClasses(body.unitId!, m.modalityId, body.primaryClassId!, body.otherClassIds ?? []);
-      if (check) return check;
-      const outOfRange = unconfirmedAge(found.student.birthDate, body.primaryClassId, body.otherClassIds ?? [], body.ageConfirmations);
-      if (outOfRange.length) return ageRefusal(outOfRange);
-      const plan = mockPlans.find((p) => p.id === body.planId);
-      if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (plan.unitId !== body.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
-      m.unitId = body.unitId!;
-      m.primaryClassId = body.primaryClassId!;
-      m.otherClassIds = [...new Set(body.otherClassIds ?? [])];
-      m.planId = body.planId!;
-      m.nextPlanId = null;
-      logStudent(found.student.id, "student.modality_transferred", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
       return HttpResponse.json(enrollmentView(found.student.id));
     },
   },
@@ -8138,17 +7825,17 @@ export const routes: Route[] = [
     method: "get",
     path: "/portal/shell",
     resolver: () => {
-      // issue 954: `units` são as da pessoa (o Professor dá aula em duas; as demais contas têm a unidade do rodapé); `unitId` escolhe a do rodapé.
-      const portalUnits = [{ id: ADMIN_UNIT, name: "Unidade Centro", coverUrl: null as string | null }];
+      // issue 954: `units` são as da pessoa (issue 1268: a unidade da academia).
+      const portalUnits = [{ id: ADMIN_UNIT, name: ACADEMY, coverUrl: null as string | null }];
       // issue 789: o Professor usa a moldura do portal, sem termo; o contador é o das notificações dele (RN-NOT-03).
       if (loggedIn && activeRole() === "TEACHER") {
-        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: [...portalUnits, { id: UNIT_NORTE, name: "Unidade Norte", coverUrl: null }] });
+        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: portalUnits });
       }
       const denied = portalAccess();
       if (denied) return denied;
       if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
       const reduced = current.account.email === REDUCED_ACCOUNT;
-      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: "Unidade Centro", address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" }, units: portalUnits });
+      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: ACADEMY, address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" }, units: portalUnits });
     },
   },
   {
@@ -8302,10 +7989,10 @@ export const routes: Route[] = [
       const modalities = inactive
         ? []
         : selected === CHILD_TWO
-          ? [{ modality: judo, unit: homeUnit(CENTRO), belt: { levelName: "Branca", color: "#FFFFFF", secondaryColor: null, degree: 0 } }]
+          ? [{ modality: judo, unit: homeUnit(ADMIN_UNIT), belt: { levelName: "Branca", color: "#FFFFFF", secondaryColor: null, degree: 0 } }]
           : [
-              { modality: jiu, unit: homeUnit(CENTRO), belt: { levelName: "Azul", color: "#1E40AF", secondaryColor: null, degree: 2 } },
-              { modality: judo, unit: homeUnit(NORTE), belt: null },
+              { modality: jiu, unit: homeUnit(ADMIN_UNIT), belt: { levelName: "Azul", color: "#1E40AF", secondaryColor: null, degree: 2 } },
+              { modality: judo, unit: homeUnit(ADMIN_UNIT), belt: null },
             ];
       return HttpResponse.json({
         organization: { name: organization.name, logoUrl: organization.logoUrl },
@@ -8372,15 +8059,15 @@ export const routes: Route[] = [
       };
       const lessons =
         selected === CHILD_TWO
-          ? [lesson("1", 0, "17:00", "18:00", "Judô Infantil", "MAIN", judo, CENTRO)]
+          ? [lesson("1", 0, "17:00", "18:00", "Judô Infantil", "MAIN", judo, ADMIN_UNIT)]
           : [
-              lesson("2", 1, "19:00", "20:00", "Jiu-Jitsu Adulto", "MAIN", jiu, CENTRO, { changed: true, originalDate: addDays(monday, 0), originalStartsAt: "18:00", noticeId: "00000000-0000-0000-0000-0000000007e1" }),
-              lesson("3", 3, "19:00", "20:00", "Judô Adulto", "OTHER", judo, NORTE, { status: "CANCELLED", cancelReasonCode: "HOLIDAY", noticeId: "00000000-0000-0000-0000-0000000007e2" }),
-              lesson("4", 5, "10:00", "11:00", "Seminário de guarda", "ADHOC", jiu, CENTRO, { substitute: true, changed: true, teacherName: "Prof. Marta Teste" }),
+              lesson("2", 1, "19:00", "20:00", "Jiu-Jitsu Adulto", "MAIN", jiu, ADMIN_UNIT, { changed: true, originalDate: addDays(monday, 0), originalStartsAt: "18:00", noticeId: "00000000-0000-0000-0000-0000000007e1" }),
+              lesson("3", 3, "19:00", "20:00", "Judô Adulto", "OTHER", judo, ADMIN_UNIT, { status: "CANCELLED", cancelReasonCode: "HOLIDAY", noticeId: "00000000-0000-0000-0000-0000000007e2" }),
+              lesson("4", 5, "10:00", "11:00", "Seminário de guarda", "ADHOC", jiu, ADMIN_UNIT, { substitute: true, changed: true, teacherName: "Prof. Marta Teste" }),
             ];
-      const noClassDays = selected === CHILD_TWO ? [] : [{ date: addDays(monday, 2), reason: "Reforma do tatame", unit: homeUnit(CENTRO) }];
+      const noClassDays = selected === CHILD_TWO ? [] : [{ date: addDays(monday, 2), reason: "Reforma do tatame", unit: homeUnit(ADMIN_UNIT) }];
       // Issue 909: Seminário e Outro da semana no portal; a Reunião nunca chega ao aluno (RN-AGE-14).
-      const events = scope === "MAIN" || selected === CHILD_TWO ? [] : mockEvents.filter((e) => e.kind !== "MEETING" && e.date >= head.weekStart && e.date <= head.weekEnd).map((e) => ({ id: e.id, kind: e.kind, date: e.date, startsAt: e.startsAt, endsAt: e.endsAt, title: e.title, notes: e.notes, unit: homeUnit(CENTRO) }));
+      const events = scope === "MAIN" || selected === CHILD_TWO ? [] : mockEvents.filter((e) => e.kind !== "MEETING" && e.date >= head.weekStart && e.date <= head.weekEnd).map((e) => ({ id: e.id, kind: e.kind, date: e.date, startsAt: e.startsAt, endsAt: e.endsAt, title: e.title, notes: e.notes, unit: homeUnit(ADMIN_UNIT) }));
       return HttpResponse.json({ ...head, lessons: scope === "MAIN" ? lessons.filter((l) => l.kind === "MAIN") : lessons, noClassDays, events });
     },
   },
@@ -8521,7 +8208,7 @@ export const routes: Route[] = [
       if (kind !== "NEW_MODALITY" && !row) return studentBad("modalityRowId", "modalidade ativa do aluno");
       // RN-MAT-16a: chave desligada na unidade do pedido (a da modalidade; na nova modalidade, a de destino), 409 sem gravar.
       const switchedOff = (unitId: string) => !!PORTAL_SWITCH_OF[kind] && units.some((u) => u.id === unitId) && !unitDetail(unitId).settings.portalRequests[PORTAL_SWITCH_OF[kind]];
-      const disabled = () => error(409, "PORTAL_REQUEST_DISABLED", "A unidade não recebe este pedido pelo portal.");
+      const disabled = () => error(409, "PORTAL_REQUEST_DISABLED", "A academia não recebe este pedido pelo portal.");
       if (row && switchedOff(row.unitId)) return disabled();
       const draft: MockPortalRequest = {
         id: crypto.randomUUID(), kind, status: "OPEN", studentId: student.id, unitId: row?.unitId ?? b.targetUnitId ?? "", modalityRowId: row?.id ?? null, targetClassId: null, targetPlanId: null,
@@ -8567,18 +8254,17 @@ export const routes: Route[] = [
       const p = new URL(request.url).searchParams;
       const status = p.get("status") ?? "OPEN";
       const kind = multi(p, "kind");
-      const unitId = multi(p, "unitId");
       if ((status !== "ALL" && !REQUEST_STATUSES.includes(status)) || kind?.some((k) => !REQUEST_KINDS.includes(k))) return error(400, "BAD_REQUEST", "Filtro inválido.");
-      const bad = [...multiBad(p, ["kind", "unitId"]), ...periodBad(p)];
+      const bad = [...multiBad(p, ["kind"]), ...periodBad(p)];
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const from = p.get("from"), to = p.get("to");
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
-      const inReach = mockPortalRequests.filter((r) => (activeRole() === "COORDINATOR" || r.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(r.unitId)));
+      const inReach = mockPortalRequests.filter((r) => activeRole() === "COORDINATOR" || r.unitId === ADMIN_UNIT);
       const all = inReach.filter((r) => (status === "ALL" || r.status === status) && (!kind || kind.includes(r.kind)) && (!from || r.createdAt.slice(0, 10) >= from) && (!to || r.createdAt.slice(0, 10) <= to))
         // D7: a fila de abertos vai do mais antigo ao mais novo; as demais situações, do mais novo ao mais antigo.
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) * (status === "OPEN" ? 1 : -1));
-      // Contagens dos abertos do alcance e da unidade, sem o filtro de tipo.
+      // Contagens dos abertos do alcance, sem o filtro de tipo.
       const open = inReach.filter((r) => r.status === "OPEN");
       const counts = { total: open.length, ...Object.fromEntries(REQUEST_KINDS.map((k) => [k, open.filter((r) => r.kind === k).length])) };
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size).map(requestView), page, size, total: all.length, counts });
@@ -8644,7 +8330,7 @@ export const routes: Route[] = [
       if (c instanceof Response) return c;
       if (c.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
       const pixKey = unitPixKey(c.unitId);
-      if (!pixKey) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+      if (!pixKey) return error(422, "PIX_KEY_MISSING", "A academia não tem chave Pix.");
       return HttpResponse.json({ chargeId: c.id, ...pixDelivery(c.unitId, pixKey), amountCents: c.amountCents, dueOn: c.dueOn, unit: units.find((u) => u.id === c.unitId)?.name ?? "" });
     },
   },
@@ -8665,7 +8351,7 @@ export const routes: Route[] = [
       if (part[2].length > 5 * 1024 * 1024) return rule("file", "até 5 MB");
       if (!PROOF_TYPES.includes(part[1])) return rule("file", "use JPG, PNG, WebP ou PDF");
       if (c.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
-      if (!unitPixKey(c.unitId)) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+      if (!unitPixKey(c.unitId)) return error(422, "PIX_KEY_MISSING", "A academia não tem chave Pix.");
       if (!pixAvailable(c.unitId)) return pixUnavailable();
       const proof: MockPaymentProof = { id: crypto.randomUUID(), chargeId: c.id, studentId: c.studentId, unitId: c.unitId, sentAt: new Date().toISOString(), status: "PENDING", contentType: part[1], refusalReason: null, decidedAt: null };
       mockProofsSent.push(proof);
@@ -8684,11 +8370,8 @@ export const routes: Route[] = [
       const p = new URL(request.url).searchParams;
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
-      const unitId = multi(p, "unitId");
-      const bad = multiBad(p, ["unitId"]);
-      if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const all = mockProofsSent
-        .filter((x) => x.status === "PENDING" && (activeRole() === "COORDINATOR" || x.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(x.unitId)))
+        .filter((x) => x.status === "PENDING" && (activeRole() === "COORDINATOR" || x.unitId === ADMIN_UNIT))
         .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
       // RN-COB-14: a página e o total contam envios (aluno e instante); o de várias cobranças não se divide.
       const envio = (x: (typeof all)[number]) => `${x.studentId}|${x.sentAt}`;
@@ -8755,7 +8438,6 @@ export const routes: Route[] = [
       const to = p.get("to");
       const type = multi(p, "type");
       const classId = multi(p, "classId");
-      const unitId = multi(p, "unitId");
       const authorId = multi(p, "authorId");
       const modalityId = multi(p, "modalityId");
       const bad: { field: string; message: string }[] = [];
@@ -8764,14 +8446,12 @@ export const routes: Route[] = [
       if (!["createdAt", "date", "title", "type"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
       if (from && !ANNOUNCEMENT_DAY.test(from)) bad.push({ field: "from", message: "use AAAA-MM-DD" });
       if (to && !ANNOUNCEMENT_DAY.test(to)) bad.push({ field: "to", message: "use AAAA-MM-DD" });
-      bad.push(...periodBad(p).filter((x) => x.message !== "data inválida"), ...multiBad(p, ["type", "classId", "unitId", "authorId", "modalityId"]));
+      bad.push(...periodBad(p).filter((x) => x.message !== "data inválida"), ...multiBad(p, ["type", "classId", "authorId", "modalityId"]));
       if (type?.some((t) => !ANNOUNCEMENT_TYPES.includes(t))) bad.push({ field: "type", message: "tipo de comunicado inválido" });
       if (classId?.some((c) => !ANNOUNCEMENT_UUID.test(c))) bad.push({ field: "classId", message: "id inválido" });
-      if (unitId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "unitId", message: "id inválido" });
       if (authorId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "authorId", message: "id inválido" });
       if (modalityId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "modalityId", message: "id inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
-      if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const targetOf = (a: MockAnnouncement) => {
         if (a.kind === "CLASS") {
           const c = mockClasses.find((x) => x.id === a.classId)!;
@@ -8786,7 +8466,7 @@ export const routes: Route[] = [
         return { kind: a.kind, id: u?.id ?? null, name: u?.name ?? null };
       };
       const found = mockAnnouncements
-        .filter((a) => announcementInReach(a) && (!from || announcementDay(a) >= from) && (!to || announcementDay(a) <= to) && (!type || type.includes(a.type)) && (!classId || (a.classId !== null && a.classId !== undefined && classId.includes(a.classId))) && (!unitId || (a.unitId !== null && a.unitId !== undefined && unitId.includes(a.unitId))) && (!authorId || authorId.includes(a.authorId)) && (!modalityId || modalityId.includes(announcementModality(a) ?? "")))
+        .filter((a) => announcementInReach(a) && (!from || announcementDay(a) >= from) && (!to || announcementDay(a) <= to) && (!type || type.includes(a.type)) && (!classId || (a.classId !== null && a.classId !== undefined && classId.includes(a.classId))) && (!authorId || authorId.includes(a.authorId)) && (!modalityId || modalityId.includes(announcementModality(a) ?? "")))
         .sort((a, b) => {
           const by = sortField === "title" ? a.title.localeCompare(b.title) : sortField === "type" ? a.type.localeCompare(b.type) : sortField === "date" ? a.date.localeCompare(b.date) : mockAnnouncements.indexOf(a) - mockAnnouncements.indexOf(b);
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);
@@ -8801,21 +8481,14 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COM-01 (#491): uso do limite do dia (enviados e agendados de hoje na unidade); a organização só para o Coordenador. Sem unitId, a única unidade do alcance.
+    // RF-COM-01 (#491): uso do limite do dia da academia (enviados e agendados de hoje).
     method: "get",
     path: "/announcements/daily-limit",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = announcementAccess();
       if (denied) return denied;
-      const role = activeRole();
-      const unitId = new URL(request.url).searchParams.get("unitId") ?? (role === "COORDINATOR" ? (units.length === 1 ? units[0].id : null) : ADMIN_UNIT);
-      if (!unitId) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitId", message: "obrigatório" }]);
-      const unit = units.find((u) => u.id === unitId);
-      if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (role !== "COORDINATOR" && unitId !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
       const today = announcementDay({ date: new Date().toISOString() } as MockAnnouncement);
-      const used = (u: string | null) => mockAnnouncements.filter((a) => a.unitId === u && announcementDay(a) === today).length;
-      return HttpResponse.json({ unit: { id: unit.id, name: unit.name, used: used(unit.id), limit: ANNOUNCEMENT_LIMIT }, organization: role === "COORDINATOR" ? { used: used(null), limit: ANNOUNCEMENT_LIMIT } : null });
+      return HttpResponse.json({ used: mockAnnouncements.filter((a) => announcementDay(a) === today).length, limit: ANNOUNCEMENT_LIMIT });
     },
   },
   {
@@ -8838,9 +8511,8 @@ export const routes: Route[] = [
       const { when, title, target } = checked;
       const date = when.toISOString();
       const day = announcementDay({ date } as MockAnnouncement);
-      const moved = found.unitId !== target.unitId || announcementDay(found) !== day;
-      if (moved && mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= ANNOUNCEMENT_LIMIT) {
-        return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "Esta unidade já atingiu o limite de 20 comunicados por dia.");
+      if (announcementDay(found) !== day && mockAnnouncements.filter((a) => announcementDay(a) === day).length >= ANNOUNCEMENT_LIMIT) {
+        return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "A academia já atingiu o limite de 20 comunicados por dia.");
       }
       const next: MockAnnouncement = { ...found, date, kind: target.kind, classId: target.classId, modalityId: target.modalityId, unitId: target.unitId, type: body.type!, title, pinnedUntil: body.pinnedUntil || null, body: body.body, channels: announcementChannels(body), studentIds: body.studentIds };
       mockAnnouncements = mockAnnouncements.map((a) => (a.id === found.id ? next : a));
@@ -8857,7 +8529,7 @@ export const routes: Route[] = [
       const found = mockAnnouncements.find((a) => a.id === params.id);
       if (!found) return error(404, "NOT_FOUND", "Não encontrado.");
       const role = activeRole();
-      const allowed = role === "COORDINATOR" || (role === "ADMINISTRATOR" && found.unitId === ADMIN_UNIT) || (role === "TEACHER" && found.authorId === current.account.id);
+      const allowed = role === "COORDINATOR" || (role === "ADMINISTRATOR" && (found.unitId === ADMIN_UNIT || found.unitId === null)) || (role === "TEACHER" && found.authorId === current.account.id);
       if (!allowed) return error(403, "FORBIDDEN", "Sem permissão.");
       if (!found.scheduled) return error(409, "ANNOUNCEMENT_ALREADY_SENT", "Este comunicado já foi enviado e não pode ser cancelado.");
       mockAnnouncements = mockAnnouncements.filter((a) => a.id !== found.id);
@@ -8886,7 +8558,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COM-02 (#82): destinos que o perfil pode escolher. Coordenador: tudo e "todas as unidades"; Administrador: a unidade dele; Professor: só as turmas dele.
+    // RF-COM-02 (#82): destinos que o perfil pode escolher. Coordenador e Administrador: a academia inteira (o Administrador, também a unidade dele); Professor: só as turmas dele.
     method: "get",
     path: "/announcements/targets",
     resolver: () => {
@@ -8896,12 +8568,12 @@ export const routes: Route[] = [
       const classes = mockClasses.filter((c) => c.status === "ACTIVE" && (role === "COORDINATOR" || (role === "ADMINISTRATOR" && c.unitId === ADMIN_UNIT) || (role === "TEACHER" && (c.head === TEACHER_ANA || c.assistants.includes(TEACHER_ANA)))));
       const manager = role !== "TEACHER";
       const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
-      const modalities = manager ? [...new Map(classes.map((c) => [`${c.modalityId}:${c.unitId}`, { id: c.modalityId, name: modalityCatalog.find((m) => m.id === c.modalityId)?.name ?? "", unitId: c.unitId }])).values()] : [];
+      const modalities = manager ? [...new Map(classes.map((c) => [c.modalityId, { id: c.modalityId, name: modalityCatalog.find((m) => m.id === c.modalityId)?.name ?? "", unitId: c.unitId }])).values()] : [];
       return HttpResponse.json({
         units: manager ? reach.map((u) => ({ id: u.id, name: u.name })) : [],
         classes: classes.map((c) => ({ id: c.id, name: c.name, unitId: c.unitId, modalityId: c.modalityId })),
         modalities,
-        organization: role === "COORDINATOR",
+        organization: manager,
       });
     },
   },
@@ -8940,7 +8612,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COM-02 (#82): cria o comunicado (enviado agora ou agendado). Limite de 20 por dia e por unidade (409), 403 fora do alcance, 400 com o campo.
+    // RF-COM-02 (#82): cria o comunicado (enviado agora ou agendado). Limite de 20 por dia da academia (409), 403 fora do alcance, 400 com o campo.
     method: "post",
     path: "/announcements",
     resolver: async ({ request }) => {
@@ -8952,8 +8624,8 @@ export const routes: Route[] = [
       const { when, title, target } = checked;
       const iso = when.toISOString();
       const day = announcementDay({ date: iso } as MockAnnouncement);
-      if (mockAnnouncements.filter((a) => a.unitId === target.unitId && announcementDay(a) === day).length >= 20) {
-        return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "Esta unidade já atingiu o limite de 20 comunicados por dia.");
+      if (mockAnnouncements.filter((a) => announcementDay(a) === day).length >= ANNOUNCEMENT_LIMIT) {
+        return error(409, "ANNOUNCEMENT_DAILY_LIMIT", "A academia já atingiu o limite de 20 comunicados por dia.");
       }
       const scheduled = !!body.sendAt;
       const created: MockAnnouncement = {
@@ -8968,7 +8640,7 @@ export const routes: Route[] = [
   ...signupRoutes,
   ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
-  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: ACADEMY }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   {
     method: "post",

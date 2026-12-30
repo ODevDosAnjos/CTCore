@@ -24,16 +24,16 @@ create function pg_temp.seed_email(name text) returns text language sql immutabl
     select replace(pg_temp.seed_key(name), ' ', '.') || '@ctcore.test'
 $$;
 
--- Endereço de quem treina na unidade (1 Tijuca, 3 Botafogo, 4 Barra da Tijuca, 2 Icaraí em Niterói): {rua, CEP, bairro, cidade, UF}.
--- Quatro ruas por unidade, escolhidas pelo número do aluno.
-create function pg_temp.seed_addr(unit_n int, n int) returns text[] language sql immutable as $$
-    select string_to_array((case unit_n
+-- Endereço de quem mora no bairro (1 Tijuca, 3 Botafogo, 4 Barra da Tijuca, 2 Icaraí em Niterói): {rua, CEP, bairro, cidade, UF}.
+-- Quatro ruas por bairro, escolhidas pelo número do aluno.
+create function pg_temp.seed_addr(area int, n int) returns text[] language sql immutable as $$
+    select string_to_array((case area
         when 1 then array['Rua Conde de Bonfim|20520054', 'Rua Uruguai|20510060', 'Rua General Roca|20521070', 'Rua Professor Gabizo|20271062']
         when 3 then array['Rua Voluntários da Pátria|22270010', 'Rua São Clemente|22260001', 'Rua Real Grandeza|22281034', 'Rua Farani|22231020']
         when 4 then array['Avenida das Américas|22640102', 'Rua Jorge Curi|22631260', 'Avenida Olegário Maciel|22621200', 'Rua Bruno Giorgi|22775040']
         else array['Rua Miguel de Frias|24220001', 'Rua Moreira César|24230052', 'Avenida Roberto Silveira|24230150', 'Rua Gavião Peixoto|24230100'] end)[1 + n % 4], '|')
-        || array[case unit_n when 1 then 'Tijuca' when 3 then 'Botafogo' when 4 then 'Barra da Tijuca' else 'Icaraí' end,
-                 case unit_n when 2 then 'Niterói' else 'Rio de Janeiro' end, 'RJ']
+        || array[case area when 1 then 'Tijuca' when 3 then 'Botafogo' when 4 then 'Barra da Tijuca' else 'Icaraí' end,
+                 case area when 2 then 'Niterói' else 'Rio de Janeiro' end, 'RJ']
 $$;
 
 -- Responsáveis 3 a 14: uma conta convidada cada; cada um tem dois filhos (menores consecutivos 7..30, que levam o sobrenome do responsável).
@@ -103,7 +103,7 @@ on conflict do nothing;
 -- Menores (7..30): primeiro nome próprio e o sobrenome do responsável (3 + (n - 7) / 2). Adultos: nome completo da lista.
 insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, cpf, email, phone,
                      postal_code, street, number, district, city, state)
-select md5('ctcore-seed-student-' || g.n)::uuid, md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-unit-' || g.unit_n)::uuid, g.name, pg_temp.seed_key(g.name),
+select md5('ctcore-seed-student-' || g.n)::uuid, md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-unit-1')::uuid, g.name, pg_temp.seed_key(g.name),
        make_date(2026 - g.age, 1 + g.n % 12, 1 + g.n % 28),
        case when g.n >= 31 then pg_temp.seed_cpf(g.n) end,
        case when g.n >= 23 then pg_temp.seed_email(g.name) end,
@@ -113,7 +113,7 @@ from (select n,
              case when n <= 22 then 5 + (n - 7) / 2 when n <= 30 then 13 + (n - 23) / 2 when n <= 46 then 18 + (n - 31) else 36 + (n - 47) * 2 end as age,
              case when n <= 22 then 1 when n <= 30 then 3
                   when n <= 46 then case n % 3 when 0 then 1 when 1 then 3 else 4 end
-                  else case n % 2 when 1 then 1 else 4 end end as unit_n,
+                  else case n % 2 when 1 then 1 else 4 end end as area,
              case when n <= 30
                   then (array['Pedro','Lucas','Miguel','Helena','Arthur','Laura','Heitor','Valentina','Bernardo','Alice','Enzo','Manuela','Gael','Cecília','Théo','Lívia',
                               'Matheus','Isabela','Guilherme','Giovanna','Caio','Yasmin','Nicolas','Eduarda'])[n - 6]
@@ -123,7 +123,7 @@ from (select n,
                               'Waldir Cordeiro','Elaine Magalhães','Cláudio Veiga','Sônia Bittencourt','Marcelo Xavier','Adriana Louzada','Jair Sampaio','Rosana Peçanha',
                               'Humberto Leal','Lúcia Fernandes'])[n - 30] end as name
       from generate_series(7, 56) as n) as g
-cross join lateral (select pg_temp.seed_addr(g.unit_n, g.n) as a) as x
+cross join lateral (select pg_temp.seed_addr(g.area, g.n) as a) as x
 on conflict do nothing;
 
 -- Menores 7 a 30: dois irmãos por responsável (responsável 3 + (n - 7) / 2), que é o financeiro.

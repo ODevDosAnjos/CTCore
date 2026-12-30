@@ -253,16 +253,15 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     @DisplayName("CA6: o envio avisa só os Administradores da unidade (PAYMENT_PROOF, nome e valor), sem e-mail na hora")
     void notifies() {
         Tenant t = tenant();
-        UUID unitB = secondUnit(t);
         Fx f = adult(t, "Aluno Seis", "seis@portal.example");
         var adminA = manager(t, Role.ADMINISTRATOR, t.unitId());
-        var adminB = manager(t, Role.ADMINISTRATOR, unitB);
+        var outsider = manager(t, Role.ADMINISTRATOR); // sem a academia no vínculo
         var teacher = manager(t, Role.TEACHER, t.unitId());
 
         var sent = send(f, png(500));
 
         assertThat(count("select count(*) from notification where link_id = ? and type = 'PAYMENT_PROOF'", adminA.activeLinkId())).isEqualTo(1);
-        assertThat(count("select count(*) from notification where link_id = ?", adminB.activeLinkId())).isZero();
+        assertThat(count("select count(*) from notification where link_id = ?", outsider.activeLinkId())).isZero();
         assertThat(count("select count(*) from notification where link_id = ?", teacher.activeLinkId())).isZero();
         assertThat(adminJdbc().queryForMap("select params->>'studentName' as n, params->>'amountCents' as a, ref_id::text as r from notification where type = 'PAYMENT_PROOF'"))
                 .containsEntry("n", "Aluno Seis").containsEntry("a", "15000").containsEntry("r", sent.id().toString());
@@ -272,52 +271,44 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     @Test
     @DisplayName("CA7: a lista traz só os pendentes do alcance, do mais antigo ao mais novo, com imagem assinada; Coordenador vê todos; Professor 403; outra organização nunca")
     void lists() {
-        Tenant t = tenant();
-        UUID unitB = secondUnit(t);
+        Tenant t = tenant(), other = tenant();
         Fx a = adult(t, "Aluno Sete", "sete@portal.example");
         Fx b = adult(t, "Aluno Oito", "oito@portal.example");
-        UUID otherStudent = student(t, "Aluno Nove", "1990-01-01", account("nove@portal.example"));
-        adminJdbc().update("update student set registered_unit_id = ? where id = ?", unitB, otherStudent);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id, pix_key) values (?, ?, '+5511987654321') on conflict (unit_id) do update set pix_key = excluded.pix_key", t.orgId(), unitB);
-        UUID chargeB = BillingFixtures.oneOff(adminJdbc(), t.orgId(), unitB, otherStudent, 7000, "OPEN");
-        enrollAccepted(t, otherStudent, unitB);
+        Fx elsewhere = adult(other, "Aluno Nove", "nove@portal.example");
         var later = send(b, png(600));
         var first = send(a, png(600));
         adminJdbc().update("update payment_proof set sent_at = now() - interval '2 days' where id = ?", first.id());
         adminJdbc().update("update payment_proof set sent_at = now() - interval '1 day' where id = ?", later.id());
-        UUID accountB = adminJdbc().queryForObject("select account_id from student where id = ?", UUID.class, otherStudent);
-        var payerB = portal(t, accountB, Role.STUDENT);
-        var sentB = as(payerB, () -> proofs.send(payerB, chargeB, png(600), IP));
+        var sentElsewhere = send(elsewhere, png(600));
         UUID decidedCharge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), a.student(), 100, "OPEN");
         send(new Fx(t, a.student(), decidedCharge, a.who(), a.account()), png(600));
         adminJdbc().update("update payment_proof set status = 'REFUSED', decided_at = now(), refusal_reason = 'motivo' where charge_id = ?", decidedCharge);
 
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
         var page = PageRequest.of(null, null, null, java.util.Set.of());
-        var mine = as(admin, () -> proofs.list(admin, null, page));
+        var mine = as(admin, () -> proofs.list(admin, page));
         assertThat(mine.items()).extracting(PaymentProofs.Proof::id).containsExactly(first.id(), later.id());
         assertThat(mine.total()).isEqualTo(2);
         assertThat(mine.items().get(0).imageUrl()).isNotBlank();
         assertThat(mine.items().get(0).studentName()).isEqualTo("Aluno Sete");
         assertThat(mine.items().get(0).amountCents()).isEqualTo(15000);
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
-        assertThat(as(coordinator, () -> proofs.list(coordinator, null, page)).total()).isEqualTo(3);
-        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB), page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentB.id());
-        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB), page)).items()).isEmpty();
-        // RNF-51: várias unidades (OU); a de fora do alcance do Administrador some, sem erro; mais de 50 valores é 400
-        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(3);
-        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(2);
-        var many = java.util.stream.Stream.generate(UUID::randomUUID).limit(51).toList();
-        assertThatThrownBy(() -> as(coordinator, () -> proofs.list(coordinator, many, page))).isInstanceOf(br.com.ctcore.api.error.ApiValidationException.class);
+        var everything = as(coordinator, () -> proofs.list(coordinator, page));
+        assertThat(everything.total()).isEqualTo(2);
+        assertThat(everything.items()).extracting(PaymentProofs.Proof::id).containsExactly(first.id(), later.id());
+        assertThat(mine.items()).extracting(PaymentProofs.Proof::id).doesNotContain(sentElsewhere.id());
+        assertThat(code(() -> as(coordinator, () -> proofs.get(coordinator, sentElsewhere.id())))).isEqualTo(ErrorCode.NOT_FOUND);
+        var loose = manager(t, Role.ADMINISTRATOR);
+        assertThat(as(loose, () -> proofs.list(loose, page)).items()).isEmpty();
+        assertThat(as(loose, () -> proofs.list(loose, page)).total()).isZero();
         // Arquivo que sumiu do armazenamento (ex.: o seed): a lista segue, sem imagem.
         adminJdbc().update("update payment_proof set file_key = 'missing-gone.png' where id = ?", first.id());
-        assertThat(as(admin, () -> proofs.list(admin, null, page)).items().get(0).imageUrl()).isNull();
+        assertThat(as(admin, () -> proofs.list(admin, page)).items().get(0).imageUrl()).isNull();
 
         var teacher = manager(t, Role.TEACHER, t.unitId());
-        assertThatThrownBy(() -> as(teacher, () -> proofs.list(teacher, null, page))).isInstanceOf(AccessDeniedException.class);
-        Tenant other = tenant();
+        assertThatThrownBy(() -> as(teacher, () -> proofs.list(teacher, page))).isInstanceOf(AccessDeniedException.class);
         var foreign = manager(other, Role.COORDINATOR, other.unitId());
-        assertThat(as(foreign, () -> proofs.list(foreign, null, page)).items()).isEmpty();
+        assertThat(as(foreign, () -> proofs.list(foreign, page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentElsewhere.id());
         assertThat(code(() -> as(foreign, () -> proofs.get(foreign, first.id())))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(as(coordinator, () -> proofs.get(coordinator, first.id())).status()).isEqualTo("PENDING");
     }
@@ -337,18 +328,13 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
             }
         }
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
-        var first = as(coordinator, () -> proofs.list(coordinator, null, PageRequest.of(1, 25, null, java.util.Set.of())));
+        var first = as(coordinator, () -> proofs.list(coordinator, PageRequest.of(1, 25, null, java.util.Set.of())));
         assertThat(first.total()).isEqualTo(120);
         assertThat(first.items()).hasSize(27);
         assertThat(first.items()).extracting(PaymentProofs.Proof::sentAt).last().isEqualTo(java.time.Instant.parse("2026-01-01T12:25:00Z"));
-        var last = as(coordinator, () -> proofs.list(coordinator, null, PageRequest.of(5, 25, null, java.util.Set.of())));
+        var last = as(coordinator, () -> proofs.list(coordinator, PageRequest.of(5, 25, null, java.util.Set.of())));
         assertThat(last.items()).hasSize(20);
         assertThat(last.items()).extracting(PaymentProofs.Proof::sentAt).last().isEqualTo(java.time.Instant.parse("2026-01-01T14:00:00Z"));
-    }
-
-    private void enrollAccepted(Tenant t, UUID student, UUID unit) {
-        br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, unit, "ACTIVE", 1, null);
-        accepted(t, student, adminJdbc().queryForObject("select account_id from student where id = ?", UUID.class, student));
     }
 
     @Test
@@ -384,10 +370,9 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
     @DisplayName("CA8, CA13: confirmar sem marcar o recibo não envia e-mail; Administrador sem alcance recebe 404; confirmar não mexe nos dias pausados")
     void confirmsScope() {
         Tenant t = tenant();
-        UUID unitB = secondUnit(t);
         Fx f = adult(t, "Aluno Onze", "onze@portal.example");
         var sent = send(f, png(500));
-        var outside = manager(t, Role.ADMINISTRATOR, unitB);
+        var outside = manager(t, Role.ADMINISTRATOR); // sem a academia no vínculo
         assertThat(code(() -> as(outside, () -> proofs.confirm(outside, sent.id(), false, IP)))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(code(() -> as(outside, () -> proofs.refuse(outside, sent.id(), "WRONG_VALUE", null, IP)))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(count("select count(*) from payment_proof where status = 'PENDING'")).isEqualTo(1);

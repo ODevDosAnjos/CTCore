@@ -1,26 +1,24 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { listSearch } from "@/components/query/useListTo";
 import { formatMoney } from "@/components/fields/masks";
 import { ListPage } from "@/components/query/ListPage";
-import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PageHeader } from "@/components/ui/page-header";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
 import { usePlanSections } from "./PlanFilters";
 import { PlanFormDialog } from "./PlanFormDialog";
 import type { PlansOutlet } from "./PlanInspectDrawer";
-import { fetchPlans, usePlanOptions, type PlanRow } from "./usePlans";
+import { fetchPlans, type PlanRow } from "./usePlans";
 
 // RF-PLA-01, RF-PLA-02, RF-PLA-03, RN-PLA-06: só planos (ativos e desativados), com um só "Novo plano"; editar, desativar e reativar.
 // A barreira de dados é o servidor (403 vira "sem permissão" na tabela).
@@ -29,19 +27,13 @@ function Content() {
   const toast = useToast();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const scope = useUnitScope();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.PLANS !== "NONE";
-  const all = !scope.selected || scope.selected === ALL;
-  const unitId = all ? null : scope.selected;
-  const options = usePlanOptions(true);
-  const crossUnit = options.options?.crossUnitTraining === "plan";
-  const sections = usePlanSections(crossUnit);
+  const sections = usePlanSections();
   const [editing, setEditing] = useState<PlanRow | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((n) => n + 1);
-  const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId ?? undefined), [unitId]);
   const open = (p: PlanRow) => (p.status === "INACTIVE" ? void navigate({ pathname: `/planos/${p.id}`, search: listSearch(search) }) : setEditing(p));
   const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
   const newButton = () =>
@@ -61,20 +53,10 @@ function Content() {
         <span className="min-w-0 break-words font-medium">{r.name}</span>
       ),
     },
-    ...(all ? [{ key: "unit", label: t("plans.table.columns.unit"), render: (r: PlanRow) => r.unit.name }] : []),
     { key: "ageRange", label: t("plans.table.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("plans.table.noAgeRange") },
     { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
     { key: "frequency", label: t("plans.table.columns.frequency"), align: "center", render: frequency },
     { key: "students", label: t("plans.table.columns.students"), align: "center", render: (r) => r.studentsUsing },
-    ...(crossUnit
-      ? [
-          {
-            key: "otherUnits",
-            label: t("plans.table.columns.otherUnits"),
-            render: (r: PlanRow) => <Badge tone={r.validOtherUnits ? "info" : "neutral"}>{t(r.validOtherUnits ? "plans.table.otherYes" : "plans.table.otherNo")}</Badge>,
-          },
-        ]
-      : []),
     { key: "status", label: t("plans.table.columns.status"), render: (r) => <StatusBadge status={r.status} label={t(`plans.table.statuses.${r.status}`)} /> },
     ...(canManage
       ? [
@@ -127,13 +109,13 @@ function Content() {
         searchPlaceholder={t("plans.search")}
         columns={columns}
         cards={card}
-        fetchPage={fetchPage}
+        fetchPage={fetchPlans}
         rowKey={(r) => r.id}
         onRowClick={(r) => {
           if (canManage) open(r);
         }}
         rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}
-        filterKeys={crossUnit ? ["modalityId", "validOtherUnits"] : ["modalityId"]}
+        filterKeys={["modalityId"]}
         sections={sections}
         texts={{ emptyTitle: t("plans.table.emptyTitle"), emptyText: t("plans.table.emptyText") }}
       />
@@ -154,7 +136,7 @@ function Content() {
         toast.success(t("plans.deactivateDialog.done"));
         reload();
       }} />
-      <Outlet context={{ reload, showOtherUnits: crossUnit } satisfies PlansOutlet} />
+      <Outlet context={{ reload } satisfies PlansOutlet} />
     </div>
   );
 }

@@ -31,7 +31,6 @@ const rules: OrganizationView["rules"] = {
   deactivationDays: 30,
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
-  crossUnitTraining: "plan",
   notifyGraduation: true,
 };
 const BIA = { at: "2026-05-20T15:30:00Z", by: "Bia" };
@@ -63,7 +62,7 @@ function setup(role: string, initial: OrganizationView = org, read?: () => Respo
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/organization", read ?? (() => HttpResponse.json(stored))),
     http.patch("/api/v1/organization", async ({ request }) => {
       const body = (await request.json()) as Partial<OrganizationView>;
@@ -78,7 +77,7 @@ function setup(role: string, initial: OrganizationView = org, read?: () => Respo
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={["/configuracoes/organizacao?aba=regras"]}>
+      <MemoryRouter initialEntries={["/configuracoes/academia?aba=regras"]}>
         <LocationProbe />
         <SessionProvider>
           <App />
@@ -89,13 +88,13 @@ function setup(role: string, initial: OrganizationView = org, read?: () => Respo
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
 const days = () => screen.getByLabelText("Quantidade de Dias");
 const option = (name: string) => screen.getByRole("radio", { name });
 const other = (user: ReturnType<typeof userEvent.setup>) => user.click(option("Outro"));
-const save = () => screen.getByRole("button", { name: /^Salvar$/i });
+const save = () => screen.getByRole("button", { name: /^Salvar Regras da Academia$/i });
 const conflictOnce = () =>
   server.use(
     http.patch(
@@ -115,16 +114,16 @@ const conflictOnce = () =>
     ),
   );
 
-describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
-  it("CA1/CA2: abre com ?aba=regras, a segunda aba, e cada regra fica sob o seu grupo", async () => {
+describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
+  it("CA1/CA2: abre com ?aba=regras, a quinta aba, e cada regra fica sob o seu grupo", async () => {
     setup("COORDINATOR", { ...org, rules: { ...rules, deactivationDays: 45 } });
     await ready();
-    expect(screen.getAllByRole("tab")[1]).toHaveAccessibleName("Regras");
+    expect(screen.getAllByRole("tab")[4]).toHaveAccessibleName("Regras");
     expect(screen.getByRole("tab", { name: /^Regras$/i })).toHaveAttribute("aria-selected", "true");
     const group = (name: string) => within(screen.getByRole("heading", { name, level: 2 }).closest("section")!);
     expect(group("Cobrança").getByRole("radio", { name: "45 dias" })).toBeChecked();
     expect(group("Alunos").getByRole("radio", { name: "12 meses" })).toBeChecked();
-    expect(group("Alunos").getByRole("radio", { name: /^Depende do Plano$/i })).toBeChecked();
+    expect(group("Alunos").queryByText("Treinar em Outra Unidade")).not.toBeInTheDocument();
     expect(group("Aulas Experimentais").getByLabelText("Guardar Aulas Experimentais sem Matrícula")).toHaveValue("6");
     expect(screen.queryByLabelText(/^Nome da organização/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Regras da organização")).not.toBeInTheDocument();
@@ -153,16 +152,13 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     await other(user);
     await user.clear(days());
     await user.type(days(), "20");
-    await user.click(screen.getByRole("radio", { name: /^Não$/i }));
     await user.click(screen.getByRole("button", { name: /^Descartar$/i }));
     expect(screen.queryByLabelText("Quantidade de Dias")).not.toBeInTheDocument();
     expect(option("30 dias")).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^Depende do Plano$/i })).toBeChecked();
     await user.click(option("45 dias"));
     await user.click(option("6 meses"));
     await user.clear(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"));
     await user.type(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"), "3");
-    await user.click(screen.getByRole("radio", { name: /^Não$/i }));
     await user.click(save());
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toEqual([
@@ -178,14 +174,13 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
             deactivationDays: 45,
             formerStudentRetentionMonths: 6,
             trialRetentionMonths: 3,
-            crossUnitTraining: "denied",
             notifyGraduation: true,
           },
         },
       },
     ]);
     expect(option("45 dias")).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^Não$/i })).toBeChecked();
+    expect(option("6 meses")).toBeChecked();
     expect(save()).toBeDisabled();
   });
 
@@ -220,27 +215,23 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR", {
       ...org,
-      rules: { ...rules, deactivationDays: 60, crossUnitTraining: "denied" },
+      rules: { ...rules, deactivationDays: 60 },
     });
     conflictOnce();
     await ready();
     await user.click(option("45 dias"));
-    await user.click(screen.getByRole("radio", { name: /^Sim$/i }));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     const item = (await within(dialog).findByText("Prazo para Bloquear por Atraso")).closest("li")!;
     expect(item).toHaveTextContent("Seu Valor: 45");
     expect(item).toHaveTextContent("Valor Atual: 60");
-    expect(within(dialog).getByText("Treinar em Outra Unidade").closest("li")).toHaveTextContent("Seu Valor: Sim");
-    expect(within(dialog).getByText("Treinar em Outra Unidade").closest("li")).toHaveTextContent("Valor Atual: Não");
-    expect(within(dialog).queryByText("Nome da Organização")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText("Nome da Academia")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Sobrescrever$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toHaveLength(1);
     expect(writes[0]?.version).toBe("3");
     expect(writes[0]?.body.rules).toMatchObject({
       deactivationDays: 45,
-      crossUnitTraining: "allowed",
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -262,10 +253,10 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
   it("CA8: o Administrador vê tudo desabilitado, com o aviso de leitura e sem Salvar nem Descartar", async () => {
     setup("ADMINISTRATOR");
     await ready();
-    expect(screen.getByText("Você pode ver estes dados, mas só o Coordenador altera.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Dono altera as regras de inativação.")).toBeInTheDocument();
     for (const input of screen.getAllByRole("textbox")) expect(input).toBeDisabled();
     for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
-    for (const name of ["Salvar", "Descartar"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    for (const name of ["Salvar Regras da Academia", "Descartar"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });
 
   it("CA10: carregando, erro com Tentar de novo e sem permissão aparecem abaixo das abas", async () => {
@@ -276,14 +267,15 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     let fail = true;
     const second = setup("COORDINATOR", org, () => (fail ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(org)));
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
     fail = false;
     await user.click(retry);
     await ready();
     expect(option("30 dias")).toBeChecked();
     second.unmount();
     setup("ADMINISTRATOR", org, () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
-    expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
+    // Sem unidade no alcance deste teste, a parte da unidade também avisa a falta de acesso.
+    expect((await screen.findAllByRole("heading", { name: /^Você Não Tem Acesso$/i })).length).toBeGreaterThan(0);
   });
 
   it.each([

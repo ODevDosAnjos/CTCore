@@ -251,11 +251,11 @@ public class Enrollments {
     private Resolved validate(UUID org, ModalityInput m, LocalDate birth) {
         boolean unitActive = jdbc.sql("select active from unit u where u.organization_id = :org and u.id = :id")
                 .param("org", org).param("id", m.unitId()).query(Boolean.class).optional().orElseThrow(Enrollments::missing);
-        if (!unitActive) throw rule("unitId", "unidade desativada");
+        if (!unitActive) throw rule("unitId", "academia desativada");
         boolean offered = jdbc.sql("select count(*) from organization_modality om join unit_modality um on um.organization_id = om.organization_id "
                 + "and um.modality_id = om.modality_id where om.organization_id = :org and om.modality_id = :mod and om.active and um.unit_id = :unit and um.offered")
                 .param("org", org).param("mod", m.modalityId()).param("unit", m.unitId()).query(Long.class).single() > 0;
-        if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela unidade");
+        if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela academia");
         List<OutOfAge> outOfAge = new ArrayList<>();
         Set<UUID> others = validateClasses(org, m, birth, outOfAge);
         validatePlan(org, m.unitId(), m.modalityId(), m.planId());
@@ -264,7 +264,7 @@ public class Enrollments {
 
     /**
      * R3: turma principal e outros horários ativos da unidade e da modalidade, diferentes entre si; devolve os outros horários sem repetição e junta em
-     * {@code outOfAge} as turmas fora da faixa etária (RN-MAT-23). Ponto único da conclusão, da adição, da troca de turma e da transferência.
+     * {@code outOfAge} as turmas fora da faixa etária (RN-MAT-23). Ponto único da conclusão, da adição e da troca de turma.
      */
     private Set<UUID> validateClasses(UUID org, ModalityInput m, LocalDate birth, List<OutOfAge> outOfAge) {
         requireClass(org, m.primaryClassId(), m, "primaryClassId");
@@ -311,7 +311,7 @@ public class Enrollments {
                 .param("id", planId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
                 .optional().orElseThrow(Enrollments::missing);
         if (!unitId.equals(plan[0]) || !modalityId.equals(plan[1]) || !"ACTIVE".equals(plan[2])) {
-            throw rule("planId", "plano inativo ou de outra unidade ou modalidade");
+            throw rule("planId", "plano inativo ou de outra modalidade");
         }
     }
 
@@ -320,7 +320,7 @@ public class Enrollments {
                 .param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
                 .optional().orElseThrow(Enrollments::missing);
         if (!m.unitId().equals(c[0]) || !m.modalityId().equals(c[1]) || !"ACTIVE".equals(c[2])) {
-            throw rule(field, "turma inativa ou de outra unidade ou modalidade");
+            throw rule(field, "turma inativa ou de outra modalidade");
         }
     }
 
@@ -335,10 +335,6 @@ public class Enrollments {
     public record ClassBatchResult(int changed, int unchanged) {}
 
     public record PlanInput(UUID planId, String reason, String reasonText, UUID portalRequestId) {}
-
-    public record TransferInput(UUID unitId, UUID primaryClassId, List<UUID> otherClassIds, UUID planId, String reason, String reasonText,
-            List<AgeConfirmation> ageConfirmations) {}
-
 
     private record Row(UUID unitId, UUID modalityId, UUID primaryClassId, UUID planId, UUID nextPlanId) {}
 
@@ -433,7 +429,7 @@ public class Enrollments {
                 var row = jdbc.sql("select id, primary_class_id from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' "
                         + "and unit_id = :u and modality_id = :m order by id limit 1").param("org", org).param("s", student).param("u", unit).param("m", modality)
                         .query((rs, k) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional()
-                        .orElseThrow(() -> new ApiValidationException(at, name + ": sem a modalidade ativa na unidade da turma"));
+                        .orElseThrow(() -> new ApiValidationException(at, name + ": sem a modalidade ativa na academia"));
                 if (in.classId().equals(row[1])) continue;
                 List<String> before = otherIds(org, row[0]);
                 Map<String, Object> age = null;
@@ -530,44 +526,6 @@ public class Enrollments {
         });
         if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
         return done;
-    }
-
-    /** RN-MAT-20, RN-ORG-12 (R11): leva a mesma linha para outra unidade da organização; origem e destino na auditoria. Não escreve em outra tabela (D17). */
-    public Enrollment transfer(AccountPrincipal who, UUID studentId, UUID rowId, TransferInput in, String ip) {
-        if (in == null || in.unitId() == null) throw new ApiValidationException("unitId", "obrigatório");
-        if (in.primaryClassId() == null) throw new ApiValidationException("primaryClassId", "obrigatório");
-        if (in.planId() == null) throw new ApiValidationException("planId", "obrigatório");
-        Clean reason = Reasons.optional(Context.CHANGE_ENROLLMENT, in.reason(), in.reasonText());
-        return transactions.execute(() -> {
-            Row row = lockRow(who, studentId, rowId);
-            UUID org = who.organizationId();
-            jdbc.sql("select id from unit where organization_id = :org and id = :id").param("org", org).param("id", in.unitId()).query(UUID.class).optional()
-                    .orElseThrow(Enrollments::missing); // unidade de outra organização não existe para quem chama
-            requireManage(who, in.unitId()); // D12: alcance também no destino
-            if (in.unitId().equals(row.unitId())) throw rule("unitId", "a modalidade já está nesta unidade");
-            Resolved r = validate(org, new ModalityInput(in.unitId(), row.modalityId(), in.primaryClassId(), in.otherClassIds(), in.planId(), null),
-                    birthDate(org, studentId));
-            List<ApiError.Field> pending = new ArrayList<>();
-            List<Map<String, Object>> ages = confirmed(r.outOfAge, in.ageConfirmations(), pending);
-            requireConfirmed(pending);
-            Map<String, Object> before = new LinkedHashMap<>(), after = new LinkedHashMap<>();
-            before.put("modalityRowId", rowId.toString());
-            before.put("unitId", row.unitId().toString());
-            before.put("primaryClassId", row.primaryClassId().toString());
-            before.put("planId", row.planId().toString());
-            after.put("modalityRowId", rowId.toString());
-            after.put("unitId", in.unitId().toString());
-            after.put("primaryClassId", in.primaryClassId().toString());
-            after.put("planId", in.planId().toString());
-            if (!ages.isEmpty()) after.put("ageRangeConfirmed", ages);
-            // Nova unidade, novo plano: o plano agendado da unidade antiga não vale mais.
-            jdbc.sql("update enrollment_modality set unit_id = :u, primary_class_id = :c, plan_id = :p, next_plan_id = null "
-                    + "where organization_id = :org and id = :id").param("u", in.unitId()).param("c", in.primaryClassId()).param("p", in.planId())
-                    .param("org", org).param("id", rowId).update();
-            replaceOthers(org, rowId, r.others);
-            audit.record(AuditEntry.coded(actor(who), "student.modality_transferred", "student", studentId.toString(), in.unitId(), before, after, reason, ip));
-            return read(who, studentId);
-        });
     }
 
     /** R11: {@code action} KEEP ou CANCEL; o motivo é obrigatório só no CANCEL. */

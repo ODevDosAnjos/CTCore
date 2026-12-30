@@ -29,10 +29,10 @@ let posts: { kind: string; body: { body: string; reaccept: boolean } }[];
 const unitPreview = (id: string, name: string, legalName: string | null) => ({
   id,
   name,
-  header: `Unidade: ${name}\nRazão social: ${legalName ?? "não informado"}\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 1`,
+  header: `Academia: ${name}\nRazão social: ${legalName ?? "não informado"}\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 1`,
   missing: legalName ? [] : ["razao_social"],
 });
-const UNITS = [unitPreview("u1", "Centro", "Centro Ltda"), unitPreview("u2", "Norte", null)];
+const UNITS = [unitPreview("u1", "Centro", "Centro Ltda")];
 
 const view = (role: string, kind = "ENROLLMENT"): TermsView => ({
   canManage: role === "COORDINATOR",
@@ -49,7 +49,7 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/organization/terms/:kind", over.get ?? (({ params }) => HttpResponse.json(view(role, params.kind as string)))),
     http.post("/api/v1/organization/terms/:kind/versions", async ({ request, params }) => {
       const body = (await request.json()) as { body: string; reaccept: boolean };
@@ -63,7 +63,7 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/organizacao?aba=termos"]}>
+      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/academia?aba=termos"]}>
         <LocationProbe />
         <SessionProvider>
           <App />
@@ -74,7 +74,7 @@ function setup(role: string, over: { get?: () => Response | Promise<Response>; p
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
@@ -146,16 +146,19 @@ describe("TermsTab", () => {
     expect(versions).toEqual([]);
   });
 
-  it("920 CA7: o cabeçalho da unidade vem acima do editor, com seletor quando há mais de uma e o aviso dos dados em branco", async () => {
-    const user = userEvent.setup();
+  it("920 CA7: o cabeçalho vem acima do editor, sem seletor de unidade", async () => {
     setup("COORDINATOR", { initial: [v1] });
     const box = await editor();
     expect(header()).toHaveTextContent("Razão social: Centro Ltda");
     expect(header().compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/sai como “não informado”/)).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Unidade"), "Norte");
-    expect(header()).toHaveTextContent("Razão social: não informado");
-    expect(screen.getByText("Nesta unidade sai como “não informado”: Razão Social.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Academia")).toBeNull();
+  });
+
+  it("920 CA7: dado em branco no cabeçalho traz o aviso", async () => {
+    setup("COORDINATOR", { get: () => HttpResponse.json({ ...view("COORDINATOR"), units: [unitPreview("u1", "Centro", null)] }) });
+    expect(await screen.findByTestId("terms-header")).toHaveTextContent("Razão social: não informado");
+    expect(screen.getByText("Nesta academia sai como “não informado”: Razão Social.")).toBeInTheDocument();
   });
 
   it("920 CA8: chaves recusadas pelo servidor aparecem como aviso", async () => {
@@ -169,20 +172,16 @@ describe("TermsTab", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Não use chaves");
   });
 
-  it("920 CA10: o Administrador vê cabeçalho e texto em leitura, sem editor, botão nem escolha; uma unidade não tem seletor", async () => {
+  it("920 CA10: o Administrador vê cabeçalho e texto em leitura, sem editor, botão nem escolha", async () => {
     const first = setup("ADMINISTRATOR", { initial: [v1] });
     expect(await screen.findByText(v1.body)).toBeInTheDocument();
-    expect(header()).toHaveTextContent("Unidade: Centro");
+    expect(header()).toHaveTextContent("Academia: Centro");
     expect(screen.queryByLabelText("Texto do Termo")).toBeNull();
     expect(screen.queryByRole("button", { name: /Publicar/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
     first.unmount();
-    const one = setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [UNITS[0]] }) });
-    expect(await screen.findByTestId("terms-header")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Unidade")).toBeNull();
-    one.unmount();
     setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [] }) });
-    expect(await screen.findByText("Nenhuma unidade ativa ao seu alcance para o cabeçalho.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma academia ativa ao seu alcance para o cabeçalho.")).toBeInTheDocument();
   });
 
   it("CA9: carregando, erro com nova tentativa e sem permissão", async () => {
@@ -191,7 +190,7 @@ describe("TermsTab", () => {
     setup("COORDINATOR", { get: () => (++calls === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json(view("COORDINATOR"))) });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
     await user.click(retry);
     expect(await editor()).toBeInTheDocument();
   });
@@ -199,7 +198,7 @@ describe("TermsTab", () => {
   it("CA9: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { get: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
   });
 
   it("#747 CA4: o tipo de termo fica em ?termo= sem sair da aba, vale depois de recarregar e o inválido é o de matrícula", async () => {
@@ -211,8 +210,8 @@ describe("TermsTab", () => {
     expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
     first.unmount();
     for (const [at, kind] of [
-      ["/configuracoes/organizacao?aba=termos&termo=IMAGE_USE", "Uso de Imagem"],
-      ["/configuracoes/organizacao?aba=termos&termo=nada", "Termo de Matrícula"],
+      ["/configuracoes/academia?aba=termos&termo=IMAGE_USE", "Uso de Imagem"],
+      ["/configuracoes/academia?aba=termos&termo=nada", "Termo de Matrícula"],
       ["/configuracoes/termos?aba=IMAGE_USE", "Termo de Matrícula"], // D4: a busca do endereço antigo é descartada
     ]) {
       const view = setup("COORDINATOR", { at });
@@ -223,17 +222,17 @@ describe("TermsTab", () => {
     }
   });
 
-  it("#747 CA5, CA6: o endereço antigo leva à aba Termos, com Organização marcada no menu; Professor não entra", async () => {
+  it("#747 CA5, CA6: o endereço antigo leva à aba Termos, com Academia marcada no menu; Professor não entra", async () => {
     for (const role of ["COORDINATOR", "ADMINISTRATOR"]) {
       const view = setup(role, { at: "/configuracoes/termos" });
       await ready();
-      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=termos");
+      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/academia?aba=termos");
       expect(screen.getByRole("tab", { name: /^Termos$/i })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.getAllByRole("link", { name: /^Academia$/i })[0]).toHaveAttribute("aria-current", "page");
       expect(screen.queryByRole("link", { name: /^Termos$/i })).toBeNull();
       view.unmount();
     }
-    for (const at of ["/configuracoes/termos", "/configuracoes/organizacao?aba=termos"]) {
+    for (const at of ["/configuracoes/termos", "/configuracoes/academia?aba=termos"]) {
       const view = setup("TEACHER", { at });
       await expectTeacherAtHome();
       expect(screen.queryByRole("tablist")).toBeNull();

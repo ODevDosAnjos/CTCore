@@ -1,5 +1,7 @@
 package br.com.ctcore.organization;
 
+import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import java.time.Clock;
@@ -89,9 +91,17 @@ public class Organizations {
                 .param("org", organizationId).query().listOfRows().stream().findFirst());
     }
 
-    // An additional-unit writer must hold a lock on the organization in the same transaction.
-    public static void requireUnitCapacity(int currentUnits, boolean supportAuthorized) {
-        requireCapacity(currentUnits, 10, supportAuthorized);
+    /** Issue 1268: a unidade da academia, para gravar o que é dela sem ouvir o cliente. Dentro de uma transação da organização. */
+    public static Optional<UUID> academyUnit(JdbcClient jdbc, UUID organizationId) {
+        return jdbc.sql("select id from unit where organization_id = :org and active order by name, id limit 1")
+                .param("org", organizationId).query(UUID.class).optional();
+    }
+
+    /** A unidade da academia para quem chama: o Coordenador a alcança pela organização; os demais, só pelo vínculo. Vazio nunca vale como "todas". */
+    public static Optional<UUID> academyUnit(JdbcClient jdbc, AccountPrincipal who) {
+        return jdbc.sql("select id from unit where organization_id = :org and active order by name, id")
+                .param("org", who.organizationId()).query(UUID.class).list().stream()
+                .filter(u -> who.role() == Role.COORDINATOR || who.units() != null && who.units().contains(u)).findFirst();
     }
 
     public static void requireManagementUserCapacity(int currentUsers, boolean supportAuthorized) {

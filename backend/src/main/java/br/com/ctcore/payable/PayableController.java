@@ -54,16 +54,16 @@ class PayableController {
     }
 
     @GetMapping
-    Payables.PayableList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId, @RequestParam(required = false) List<String> category,
+    Payables.PayableList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) List<String> category,
             @RequestParam(required = false) String status, @RequestParam(required = false) String dueFrom, @RequestParam(required = false) String dueTo,
             @RequestParam(required = false) String paidFrom, @RequestParam(required = false) String paidTo, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return payables.list(who, unitId, category, status, dueFrom, dueTo, paidFrom, paidTo, PageRequest.of(page, size, null, Set.of()));
+        return payables.list(who, category, status, dueFrom, dueTo, paidFrom, paidTo, PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/summary")
-    PayableSummaries.Summary summary(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId, @RequestParam(required = false) String month) {
-        return summaries.summary(who, unitId, month);
+    PayableSummaries.Summary summary(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String month) {
+        return summaries.summary(who, month);
     }
 
     @GetMapping("/{id}")

@@ -36,7 +36,7 @@ function setup(answer: () => Response | Promise<Response> = () => HttpResponse.j
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/payables", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { payable: 0, overdue: 0, paidThisMonth: 0, all: 0 }, totalCents: 0 })),
     http.get("/api/v1/payables/p4", () => answer()),
   );

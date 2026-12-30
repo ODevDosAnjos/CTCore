@@ -1,7 +1,7 @@
 import { HttpResponse } from "msw";
 import type { Route } from "./handlers";
 
-// RF-IMP-01 (issue 152): modelos, lotes e desfazer, no formato do OpenAPI. Coordenador e Administrador (este só na unidade Centro).
+// RF-IMP-01 (issue 152): modelos, lotes e desfazer, no formato do OpenAPI. Coordenador e Administrador (este só na unidade da academia).
 type Batch = {
   id: string; unitId: string; type: string; createdAt: string; createdBy: string; totalRows: number; importedRows: number; errorRows: number;
   undoneAt: string | null; undoneBy: string | null; blockedReason: string | null;

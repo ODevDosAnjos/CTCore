@@ -33,13 +33,13 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
   const bad = invalidRules(rules);
   const blocked = bad.length > 0 || busy;
   const dirty = !sameRules(rules, toDraft(view.rules));
-  const ruleErrors: Partial<Record<NumericRule | "crossUnitTraining", string>> = {};
+  const ruleErrors: Partial<Record<NumericRule, string>> = {};
   for (const key of bad)
     ruleErrors[key] = t("organization.rules.range", {
       min: RANGES[key][0],
       max: RANGES[key][1],
     });
-  for (const key of [...(Object.keys(RANGES) as NumericRule[]), "crossUnitTraining" as const]) {
+  for (const key of Object.keys(RANGES) as NumericRule[]) {
     if (errors[`rules.${key}`]) ruleErrors[key] ??= errors[`rules.${key}`];
   }
 
@@ -79,7 +79,6 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
 
   function differences(current: OrganizationView): Difference[] {
     const mine = toRules(rules);
-    const cross = (v: string) => t(`organization.rules.crossUnit.${v}`);
     const fields: [string, string, string, (v: string) => string][] = [
       ...(Object.keys(RANGES) as NumericRule[]).map((key): [string, string, string, (v: string) => string] => [
         t(`organization.rules.${key}`),
@@ -87,7 +86,6 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
         String(current.rules[key]),
         (v) => v,
       ]),
-      [t("organization.rules.crossUnitTraining"), mine.crossUnitTraining, current.rules.crossUnitTraining, cross],
       [t("organization.rules.notifyGraduation"), String(mine.notifyGraduation), String(current.rules.notifyGraduation), (v) => t(`organization.rules.${v === "true" ? "on" : "off"}`)],
     ];
     return fields
@@ -116,7 +114,7 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
             {t("organization.discard")}
           </Button>
           <Button type="submit" loading={busy} disabled={!dirty || blocked}>
-            {t("organization.save")}
+            {t("organization.saveRules")}
           </Button>
         </div>
       )}
@@ -145,5 +143,5 @@ function RulesForm({ view, api, canEdit }: { view: OrganizationView; api: Api; c
 }
 
 export function RulesTab({ canEdit }: { canEdit: boolean }) {
-  return <OrganizationPane canEdit={canEdit}>{(view, api) => <RulesForm view={view} api={api} canEdit={canEdit} />}</OrganizationPane>;
+  return <OrganizationPane canEdit={canEdit} readOnlyText="organization.readOnlyRules">{(view, api) => <RulesForm view={view} api={api} canEdit={canEdit} />}</OrganizationPane>;
 }

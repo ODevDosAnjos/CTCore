@@ -69,7 +69,7 @@ function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptR
         detail={studentDetail}
         request={buildRequest([modality], drafts)}
         modalities={[modality]}
-        units={[{ id: UNIT, name: "Tijuca" }]}
+        unitIds={[UNIT]}
         drafts={drafts}
         ready={!d.feeExempt || reasonValid(d.feeExemptReason)}
         errors={{}}
@@ -109,11 +109,11 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(within(screen.getByRole("region", { name: "Endereço" })).getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Responsáveis" })).getByText("Juliana Andrade · (21) 99640-7788")).toBeInTheDocument();
     const modality = within(screen.getByRole("region", { name: "Modalidade" }));
-    expect(await modality.findByText("Jiu-Jitsu Kids · Tijuca")).toBeInTheDocument();
+    expect(await modality.findByText("Jiu-Jitsu Kids")).toBeInTheDocument();
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
     expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
     expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");
-    expect(screen.getByText("Vence em 10/11/2026: o dia de vencimento da unidade, com pelo menos 15 dias depois da matrícula.")).toBeInTheDocument();
+    expect(screen.getByText("Vence em 10/11/2026: o dia de vencimento da academia, com pelo menos 15 dias depois da matrícula.")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Por meio, com a taxa" })).toBeNull();
     expect(screen.queryByText(/^Pix /)).toBeNull();
     expect(screen.queryByText("Dia de Vencimento")).toBeNull();
@@ -204,7 +204,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
   });
 
   it("recusa 422 fora da isenção avisa o assistente; falha de rede mostra Tentar de novo", async () => {
-    stub({ preview: () => HttpResponse.json({ code: "UNPROCESSABLE", message: "x", fields: [{ field: "modalities[0].primaryClassId", message: "turma inativa ou de outra unidade ou modalidade" }] }, { status: 422 }) as unknown as Response });
+    stub({ preview: () => HttpResponse.json({ code: "UNPROCESSABLE", message: "x", fields: [{ field: "modalities[0].primaryClassId", message: "turma inativa ou de outra modalidade" }] }, { status: 422 }) as unknown as Response });
     const { unmount } = render(<Host />);
     await vi.waitFor(() => expect(onInvalid).toHaveBeenCalled());
     expect(onInvalid.mock.calls[0][0].fields[0].field).toBe("primaryClassId");

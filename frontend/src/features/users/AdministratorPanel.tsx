@@ -18,7 +18,6 @@ import { DeactivateUserDialog } from "./DeactivateUserDialog";
 import { PERMISSION_KEYS, resendInvite, useUsers, type StaffUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
-const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
 
 function Panel({ user, onRefresh }: { user: StaffUser; onRefresh: () => Promise<void> }) {
   const { t } = useTranslation();
@@ -62,9 +61,6 @@ function Panel({ user, onRefresh }: { user: StaffUser; onRefresh: () => Promise<
             <div className="flex flex-col gap-6">
               <RecordSection title={t("administrators.email")}>
                 <p className="break-all">{user.email}</p>
-              </RecordSection>
-              <RecordSection title={t("administrators.units")}>
-                <p>{list.format(user.units.map((x) => x.name))}</p>
               </RecordSection>
               <RecordSection title={t("administrators.permissions.title")}>
                 <RecordFields>

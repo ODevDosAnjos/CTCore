@@ -12,15 +12,15 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await expect(page.getByRole("heading", { name: "Plataforma › Início", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Funil de Vendas · Últimos 30 Dias" })).toBeVisible();
   await expect(page.getByText("Academia Alfa: divergência da conciliação em aberto")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link")).toHaveText(["Início", "Organizações", "Avisos e Novidades", "Cupons", "Preços", "Catálogo", "Modelos", "Sugestões", "Equipe"]);
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link")).toHaveText(["Início", "Academias", "Avisos e Novidades", "Cupons", "Preços", "Catálogo", "Modelos", "Sugestões", "Equipe"]);
   await expect(page.locator("header").first()).toBeVisible();
 
   // RF-PNL-02: Organizações abre dentro da mesma moldura, com o item ativo e a lista.
-  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" }).click();
+  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Academias" }).click();
   await expect(page).toHaveURL(/\/plataforma\/organizacoes$/);
-  await expect(page.getByRole("heading", { name: "Plataforma › Organizações", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plataforma › Academias", level: 1 })).toBeVisible();
   await expect(page.getByText("Team Rocha")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Academias" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("header").first()).toBeVisible();
 
   // RF-PNL-03: o nome abre a ficha dentro da moldura, com Organizações ativo e a trilha; voltar pela trilha mostra a lista.
@@ -28,7 +28,7 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await expect(page).toHaveURL(/\/plataforma\/organizacoes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Team Rocha", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Faturas" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Academias" })).toHaveAttribute("aria-current", "page");
   await expect(page.locator("header").first()).toBeVisible();
   // RF-PNL-04: o Owner suspende e reativa pela ficha; a situação muda e o aviso aparece.
   await page.getByRole("button", { name: "Suspender" }).click();
@@ -39,9 +39,9 @@ test("@critical plataforma: a equipe entra, abre o Início na moldura própria e
   await page.getByRole("button", { name: "Reativar" }).click();
   await page.getByRole("button", { name: "Sim, Reativar" }).click();
   await expect(page.getByRole("button", { name: "Suspender" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Organizações" }).click();
+  await page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Academias" }).click();
   await expect(page).toHaveURL(/\/plataforma\/organizacoes$/);
-  await expect(page.getByRole("heading", { name: "Plataforma › Organizações", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Plataforma › Academias", level: 1 })).toBeVisible();
 
   // RF-PNL-08: Avisos e Novidades abre dentro da moldura; o Dono publica um aviso e uma nota de versão.
   const menu = page.getByRole("navigation", { name: "Menu Principal" });
@@ -80,15 +80,15 @@ test("plataforma: o Dono desliga as duas etapas de quem perdeu o celular e os c�
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.getByLabel("Código").fill("123456");
-  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Organizações" }).click();
-  await expect(page.getByRole("heading", { name: "Plataforma › Organizações", level: 1 })).toBeVisible();
+  await page.getByRole("navigation", { name: "Menu Principal" }).getByRole("link", { name: "Academias" }).click();
+  await expect(page.getByRole("heading", { name: "Plataforma › Academias", level: 1 })).toBeVisible();
   await expect(page.locator("header").first()).toBeVisible();
   await page.setViewportSize({ width: 360, height: 800 });
   await page.getByRole("button", { name: "Recuperar Acesso de uma Conta" }).click();
   const dialog = page.getByRole("dialog", { name: "Recuperar Acesso de uma Conta" });
   await dialog.getByLabel("E-mail da Conta").fill("duas@exemplo.com");
   await dialog.getByRole("button", { name: "Buscar" }).click();
-  await expect(dialog.getByText("Coordenador · Academia Alfa")).toBeVisible();
+  await expect(dialog.getByText("Dono · Academia Alfa")).toBeVisible();
   await dialog.getByLabel("Motivo").selectOption("DEVICE_LOST");
   await dialog.getByLabel("Documento Conferido").selectOption("CNH");
   expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);

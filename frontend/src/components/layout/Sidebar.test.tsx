@@ -62,10 +62,10 @@ describe("Sidebar", () => {
 
   it("CA1: fundo do token, organização, área, grupos com aria-expanded e item ativo", async () => {
     const user = userEvent.setup();
-    const { container } = render(<Sidebar groups={groups} activeId="students" org="Academia Leão" roleLabel="Coordenador" />);
+    const { container } = render(<Sidebar groups={groups} activeId="students" org="Academia Leão" roleLabel="Dono" />);
     expect(container.firstChild).toHaveClass("bg-sidebar", "w-62");
     expect(screen.getByText("Academia Leão")).toBeInTheDocument();
-    expect(screen.getByText("Gestão · Coordenador")).toBeInTheDocument();
+    expect(screen.getByText("Gestão · Dono")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Alunos/ })).toHaveAttribute("aria-current", "page");
     const pessoas = screen.getByRole("button", { name: "Pessoas" });
     expect(pessoas).toHaveAttribute("aria-expanded", "true");
@@ -157,17 +157,16 @@ describe("useSidebarCollapsed", () => {
     expect(screen.getByRole("button", { name: "fechado" })).toBeInTheDocument();
   });
 
-  it("CA12: o rodapé do desktop não tem Sair; a variante menu tem seletor, grupos abertos, tema, Minha conta e Sair", async () => {
+  it("CA12: o rodapé do desktop não tem Sair; a variante menu tem grupos abertos, tema, Minha conta e Sair", async () => {
     const user = userEvent.setup();
     const onLogout = vi.fn();
     const { rerender } = render(<Sidebar groups={groups} activeId="home" onLogout={onLogout} />);
     expect(screen.queryByRole("button", { name: "Sair da Conta" })).toBeNull();
     rerender(
       <ThemeProvider>
-        <Sidebar groups={groups} activeId="home" onLogout={onLogout} variant="menu" unitSlot={<span>Tijuca</span>} collapsed />
+        <Sidebar groups={groups} activeId="home" onLogout={onLogout} variant="menu" collapsed />
       </ThemeProvider>,
     );
-    expect(screen.getByText("Tijuca")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Financeiro" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Planos" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");

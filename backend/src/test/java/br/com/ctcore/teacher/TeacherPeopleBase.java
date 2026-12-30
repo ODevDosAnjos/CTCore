@@ -42,13 +42,6 @@ abstract class TeacherPeopleBase extends OrganizationBase {
         return "prof-" + UUID.randomUUID() + "@synthetic.example";
     }
 
-    UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     private final Map<UUID, AccountPrincipal> coordinators = new HashMap<>();
 
     /** Um por organização: o banco só aceita um Coordenador ativo. */
@@ -152,7 +145,7 @@ abstract class TeacherPeopleBase extends OrganizationBase {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);
         m.put("email", email);
-        m.put("unitIds", List.of(units));
+        m.put("unitIds", List.of(units)); // vai de propósito: o servidor escolhe a unidade e ignora (issue 1268)
         m.put("modalities", List.of());
         return m;
     }

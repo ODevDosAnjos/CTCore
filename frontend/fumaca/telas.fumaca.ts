@@ -29,8 +29,8 @@ const ORIGEM: Record<string, (ler: (caminho: string) => Promise<any>) => Promise
   payablePanel: async (ler) => ({ id: (await ler("/payables")).items[0]?.id }),
   chargeRenegotiate: async (ler) => ({ id: (await ler("/charges?quick=OVERDUE")).items[0]?.id }),
   planPanel: async (ler) => ({ id: (await ler("/plans")).items[0]?.id }),
-  unitSettings: async (ler) => ({ id: (await ler("/units/mine"))[0]?.id }),
-  permissionsTable: async (ler) => ({ id: (await ler("/units/mine"))[0]?.id }),
+  unitSettings: async (ler) => ({ id: (await ler("/units/current")).id }),
+  permissionsTable: async (ler) => ({ id: (await ler("/units/current")).id }),
   auditRecord: async (ler) => ({ id: (await ler("/audit")).items[0]?.id }),
   platformOrganization: async (ler) => ({ id: (await ler("/platform/organizations")).items[0]?.id }),
 };

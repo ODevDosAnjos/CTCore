@@ -34,7 +34,7 @@ function setup(role: Role, birthdays: () => Response | Promise<Response>) {
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as "COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: "u1", name: "Centro", shortName: "centro" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/home/administrator", () => HttpResponse.json({ receivedTodayCents: 0, receivedTodayCount: 0, dueTodayCents: 0, dueTodayCount: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, units: [{ id: "u1", name: "Centro", overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 }], lessonsToday: [] })),
     // Sem caso de pagamento no Início (issue 922): o único erro na tela é o do cartão testado.
     http.get("/api/v1/billing/payment-cases", () => HttpResponse.json({ items: [] })),

@@ -77,12 +77,6 @@ class StudentBirthdaysIT extends OrganizationBase {
         adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) values (?, ?, ?, ?)", t.orgId(), student, guardian, financial);
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     @Test
     @DisplayName("CA1: só os de hoje, por nome; 29/02 em 28/02 de ano não bissexto e só em 29/02 de ano bissexto")
     void today() throws Exception {
@@ -108,13 +102,12 @@ class StudentBirthdaysIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA2: Administrador só vê as unidades do alcance; sem unidades, lista vazia")
+    @DisplayName("CA2: Administrador só vê os da academia dele; sem academia no vínculo, lista vazia")
     void adminReach() throws Exception {
-        Tenant t = tenant();
-        UUID other = unit(t, "Zona Sul");
+        Tenant t = tenant(), other = tenant();
         today(TODAY);
         student(t, t.unitId(), "Da A", LocalDate.of(1990, 3, 15), null);
-        student(t, other, "Da B", LocalDate.of(1990, 3, 15), null);
+        student(other, other.unitId(), "Da B", LocalDate.of(1990, 3, 15), null);
         assertThat(names(ok(who(t, Role.ADMINISTRATOR)))).containsExactly("Da A");
         var none = who(t, Role.ADMINISTRATOR);
         assertThat(names(ok(new AccountPrincipal(none.accountId(), none.sessionId(), none.activeLinkId(), none.organizationId(), none.role(), java.util.Set.of())))).isEmpty();

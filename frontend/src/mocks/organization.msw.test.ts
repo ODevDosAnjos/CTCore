@@ -8,7 +8,6 @@ const login = async (email: string, linkId?: string) => {
   await fetch("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password: "segredo123" }) });
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
 };
-const CENTRO = "00000000-0000-0000-0000-000000000021";
 const get = () => fetch("/api/v1/organization");
 // Sem versão explícita lê a atual (RNF-15); null omite o If-Match.
 const patch = async (body: unknown, ifMatch?: string | null) => {
@@ -121,7 +120,7 @@ describe("titular fora da organização x OpenAPI (issue 128, D4)", () => {
 });
 
 describe("regras e Coordenador x OpenAPI (RF-ORG-01, RN-ORG-13, CA13)", () => {
-  const rules = (over: Record<string, unknown> = {}) => ({ deactivationDays: 45, formerStudentRetentionMonths: 6, trialRetentionMonths: 3, crossUnitTraining: "denied", notifyGraduation: true, ...over });
+  const rules = (over: Record<string, unknown> = {}) => ({ deactivationDays: 45, formerStudentRetentionMonths: 6, trialRetentionMonths: 3, notifyGraduation: true, ...over });
 
   it("a leitura traz rules e coordinator do contrato e o PATCH com rules grava, valida a faixa e, sem rules, mantém", async () => {
     await login("ana@exemplo.com");
@@ -142,7 +141,6 @@ describe("regras e Coordenador x OpenAPI (RF-ORG-01, RN-ORG-13, CA13)", () => {
       [{ formerStudentRetentionMonths: 0 }, "rules.formerStudentRetentionMonths"],
       [{ formerStudentRetentionMonths: 24 }, "rules.formerStudentRetentionMonths"],
       [{ trialRetentionMonths: 61 }, "rules.trialRetentionMonths"],
-      [{ crossUnitTraining: "x" }, "rules.crossUnitTraining"],
     ] as const) {
       const res = await patch({ name: "Dojo", rules: rules(over) });
       expect(res.status).toBe(400);
@@ -204,30 +202,17 @@ describe("transferência da coordenação x OpenAPI (RF-ORG-06, CA16)", () => {
       expect(res.status).toBe(400);
       expect((await res.json()).fields.map((f: { field: string }) => f.field)).toContain(field);
     }
-    const done = await transfer({ ...ok, keepUnitIds: [CENTRO] }, "t");
+    const done = await transfer({ ...ok, keepAsAdministrator: true }, "t");
     expect(done.status).toBe(204);
     for (const status of [204, 400, 401, 403, 409]) expect(declared).toContain(String(status));
     expect((await transfer(ok, "t")).status).toBe(403);
     expect((await (await fetch("/api/v1/auth/session")).json()).links[0].role).toBe("ADMINISTRATOR");
   });
 
-  it("keepUnitIds: unidade inexistente ou repetida 400; Administrador único da unidade não marcada 409; sem unidades a sessão acaba", async () => {
+  it("issue 1268 (D8): sem marcar a caixa, o antigo Coordenador perde a gestão e a sessão acaba (401 na seguinte)", async () => {
     await login("ana@exemplo.com");
-    for (const keepUnitIds of [["x"], [CENTRO, CENTRO]]) {
-      const res = await transfer({ ...ok, keepUnitIds }, "t");
-      expect(res.status).toBe(400);
-      expect((await res.json()).fields.map((f: { field: string }) => f.field)).toContain("keepUnitIds");
-    }
-    const bruno = { email: "bruno@alfa.test", confirmation: "TRANSFERIR" };
-    const refused = await transfer(bruno, "t");
-    expect(refused.status).toBe(409);
-    expect((await refused.json()).code).toBe("LAST_UNIT_ADMINISTRATOR");
-    expect((await transfer({ ...bruno, keepUnitIds: [CENTRO] }, "t")).status).toBe(204);
-  });
-
-  it("sem unidades marcadas a transferência encerra a sessão (401 na seguinte)", async () => {
-    await login("ana@exemplo.com");
-    expect((await transfer(ok, "t")).status).toBe(204);
+    // O campo antigo de unidades não conta como caixa marcada.
+    expect((await transfer({ ...ok, keepUnitIds: ["00000000-0000-0000-0000-000000000021"] }, "t")).status).toBe(204);
     expect((await fetch("/api/v1/auth/session")).status).toBe(401);
   });
 

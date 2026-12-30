@@ -78,7 +78,7 @@ test.describe("comprovantes em conferência a 360 px", () => {
       await page.getByLabel("E-mail").fill("varios@exemplo.com");
       await page.getByLabel("Senha").fill("segredo123");
       await page.getByRole("button", { name: "Entrar" }).click();
-      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+      await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
       await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
 
       // Cenário: chave Pix na unidade e a mensalidade do aluno adulto.
@@ -97,7 +97,7 @@ test.describe("comprovantes em conferência a 360 px", () => {
       await call(page, "POST", `/portal/charges/${chargeId}/proof`, undefined, {}, true);
 
       // Gestão: a cobrança está em conferência e o sino avisa.
-      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+      await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
       await open(page, "/cobrancas/conferencia");
       await expect(page.getByRole("heading", { name: "Em Conferência", level: 1 })).toBeVisible();
       await expect(page.getByRole("button", { name: /^Confirmar comprovante de/ })).toBeVisible();
@@ -116,7 +116,7 @@ test.describe("comprovantes em conferência a 360 px", () => {
       await chooseLink(page, /Academia Alfa Portal · Aluno/);
       await dismissNewModality(page); // a troca de vínculo (#675) leva ao Início, onde a janela volta
       await call(page, "POST", `/portal/charges/${chargeId}/proof`, undefined, {}, true);
-      await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+      await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
       await open(page, "/cobrancas/conferencia");
       await page.getByRole("button", { name: /^Confirmar comprovante de/ }).click();
       const confirm = page.getByRole("dialog", { name: "Confirmar Comprovante" });

@@ -10,7 +10,6 @@ import java.util.UUID;
 import br.com.ctcore.api.error.ApiValidationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -29,8 +28,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/teachers")
 class TeacherController {
-    record AccessRequest(List<UUID> unitIds) {}
-
     record ManagementRequest(Boolean enabled) {}
 
     private final Teachers teachers;
@@ -49,11 +46,11 @@ class TeacherController {
 
     @GetMapping
     Teachers.TeacherList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> unitId,
+            @RequestParam(required = false) List<UUID> modalityId,
             @RequestParam(required = false) String status, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;
-        return teachers.list(who, q, modalityId, unitId, status, PageRequest.of(page, size, field, Teachers.SORT));
+        return teachers.list(who, q, modalityId, status, PageRequest.of(page, size, field, Teachers.SORT));
     }
 
     @GetMapping("/options")
@@ -68,10 +65,9 @@ class TeacherController {
     }
 
     @PutMapping("/{id}")
-    ResponseEntity<Teachers.Detail> update(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody TeacherWrite.Input body,
+    Teachers.Detail update(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody TeacherWrite.Input body,
             HttpServletRequest request) {
-        Teachers.Detail detail = write.update(who, id, body, request.getRemoteAddr());
-        return detail == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(detail);
+        return write.update(who, id, body, request.getRemoteAddr());
     }
 
     @PutMapping(value = "/{id}/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -93,8 +89,8 @@ class TeacherController {
 
     @PostMapping("/{id}/access")
     Teachers.Detail grant(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
-            @RequestBody(required = false) AccessRequest body, HttpServletRequest request) {
-        return access.grant(who, id, body == null ? null : body.unitIds(), request.getRemoteAddr());
+            HttpServletRequest request) {
+        return access.grant(who, id, request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/access/resend")
@@ -113,11 +109,11 @@ class TeacherController {
         return access.remove(who, id, request.getRemoteAddr());
     }
 
-    @PutMapping("/{id}/units/{unitId}/management")
-    Teachers.Detail setManagement(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable UUID unitId,
+    @PutMapping("/{id}/management")
+    Teachers.Detail setManagement(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id,
             @RequestBody ManagementRequest body, HttpServletRequest request) {
         if (body == null || body.enabled() == null) throw new ApiValidationException("enabled", "obrigatório");
-        return management.set(who, id, unitId, body.enabled(), request.getRemoteAddr());
+        return management.set(who, id, body.enabled(), request.getRemoteAddr());
     }
 
     @GetMapping("/{id}/deactivation")

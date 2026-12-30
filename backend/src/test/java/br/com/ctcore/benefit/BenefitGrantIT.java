@@ -39,10 +39,10 @@ class BenefitGrantIT extends OrganizationBase {
         return account(t, Role.COORDINATOR);
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
+    /** Administrador sem a academia no vínculo: não alcança nada. */
+    private AccountPrincipal withoutUnit(Tenant t) {
+        AccountPrincipal p = account(t, Role.ADMINISTRATOR);
+        return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), t.orgId(), p.role(), java.util.Set.of()).withKeys(br.com.ctcore.identity.AdminKeys.ALL);
     }
 
     private Fx enrolled(Tenant t, UUID unit, String name, long planCents) {
@@ -241,9 +241,8 @@ class BenefitGrantIT extends OrganizationBase {
     @DisplayName("CA8: perfis, alcance do Administrador e 404 para aluno/linha inexistente, de outro aluno, encerrada ou de outra organização")
     void permissions() throws Exception {
         var t = tenant();
-        UUID other = unit(t, "Zona Sul");
         var mine = enrolled(t, t.unitId(), "Minha", 15000);
-        var foreign = enrolled(t, other, "Alheia", 15000);
+        var another = enrolled(t, t.unitId(), "Outra", 15000);
         var c = coordinator(t);
         var otherOrg = tenant();
         for (String path : new String[] {"", "/preview"}) {
@@ -251,11 +250,11 @@ class BenefitGrantIT extends OrganizationBase {
                 assertThat(post(path, body(mine, "PERCENT", 10), who(t, role)).getStatus()).as(role + path).isEqualTo(403);
             }
             assertThat(post(path, body(mine, "PERCENT", 10), null).getStatus()).isEqualTo(401);
+            assertThat(post(path, body(mine, "PERCENT", 10), withoutUnit(t)).getStatus()).as("fora do alcance" + path).isEqualTo(403);
             var admin = account(t, Role.ADMINISTRATOR);
-            assertThat(post(path, body(foreign, "PERCENT", 10), admin).getStatus()).as("fora do alcance" + path).isEqualTo(403);
             assertThat(post(path, body(mine, "PERCENT", 10), admin).getStatus()).isIn(200, 201);
             var wrongStudent = body(mine, "PERCENT", 10);
-            wrongStudent.put("studentId", foreign.student());
+            wrongStudent.put("studentId", another.student());
             assertThat(post(path, wrongStudent, c).getStatus()).isEqualTo(404);
             var noStudent = body(mine, "PERCENT", 10);
             noStudent.put("studentId", UUID.randomUUID());
@@ -265,9 +264,9 @@ class BenefitGrantIT extends OrganizationBase {
             assertThat(post(path, noRow, c).getStatus()).isEqualTo(404);
             assertThat(post(path, body(mine, "PERCENT", 10), coordinator(otherOrg)).getStatus()).as("outra organização" + path).isEqualTo(404);
         }
-        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", foreign.row());
-        assertThat(post("", body(foreign, "PERCENT", 10), c).getStatus()).isEqualTo(404);
-        assertThat(count("student_id = ?", foreign.student())).isZero();
+        adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", another.row());
+        assertThat(post("", body(another, "PERCENT", 10), c).getStatus()).isEqualTo(404);
+        assertThat(count("student_id = ?", another.student())).isZero();
     }
 
     @Test

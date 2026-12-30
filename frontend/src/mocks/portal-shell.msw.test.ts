@@ -28,7 +28,7 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     await login("prof@exemplo.com");
     const res = await send("GET", "/portal/shell");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", coverUrl: null }, { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", coverUrl: null }] });
+    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Academia Alfa", coverUrl: null }] });
     for (const path of ["/portal/home", "/portal/students", "/portal/announcements"]) expect((await send("GET", path)).status).toBe(403);
   });
 
@@ -42,7 +42,7 @@ describe("moldura do portal x OpenAPI (#88)", () => {
   it("conta reduzida: reduced verdadeiro e contador 0", async () => {
     await login("reduzido@exemplo.com");
     expect(Object.keys((await (await send("GET", "/portal/shell")).json()).organization)).toEqual(["name", "logoUrl"]);
-    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: true, unreadAnnouncements: 0, units: [{ name: "Unidade Centro", coverUrl: null }], unit: { name: "Unidade Centro", email: "contato@unidade.example" }, organization: { name: "Academia Alfa", logoUrl: null } });
+    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: true, unreadAnnouncements: 0, units: [{ name: "Academia Alfa", coverUrl: null }], unit: { name: "Academia Alfa", email: "contato@unidade.example" }, organization: { name: "Academia Alfa", logoUrl: null } });
     expect((await send("GET", "/portal/term")).status).toBe(200);
     expect(await (await send("GET", "/portal/term")).json()).toEqual([]);
   });
@@ -51,6 +51,6 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     await login("termo@exemplo.com");
     const pending = await (await send("GET", "/portal/term")).json();
     await send("POST", `/portal/students/${pending[0].id}/term-acceptance`, { version: pending[0].term.version });
-    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: false, unreadAnnouncements: 3, unit: { name: "Unidade Centro", phone: "(21) 90000-0000", email: "contato@unidade.example" } });
+    expect(await (await send("GET", "/portal/shell")).json()).toMatchObject({ reduced: false, unreadAnnouncements: 3, unit: { name: "Academia Alfa", phone: "(21) 90000-0000", email: "contato@unidade.example" } });
   });
 });

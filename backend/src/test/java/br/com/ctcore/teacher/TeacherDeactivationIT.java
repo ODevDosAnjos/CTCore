@@ -50,13 +50,6 @@ class TeacherDeactivationIT extends OrganizationBase {
         return e;
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, true)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID teacher(Tenant t, String email, String status, UUID... units) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key, email, phone, status) values (?, ?, 'Ana', ?, ?, '11999990000', ?)",
@@ -176,19 +169,18 @@ class TeacherDeactivationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4: Administrador só inativa quem tem todas as unidades dele; senão canDeactivate false e 403 sem alterar; Coordenador inativa")
+    @DisplayName("CA4: Administrador da unidade inativa; sem unidade no vínculo não alcança e nada muda; Coordenador inativa")
     void administratorReach() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
-        UUID id = teacher(t, email(), "ACTIVE", t.unitId(), second);
-        var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(body(preview(id, admin)).get("canDeactivate").asBoolean()).isFalse();
-        assertThat(deactivate(id, admin).getStatus()).isEqualTo(403);
+        UUID id = teacher(t, email(), "ACTIVE", t.unitId());
+        var nowhere = principal(t, Role.ADMINISTRATOR, Set.of());
+        assertThat(preview(id, nowhere).getStatus()).isEqualTo(404);
+        assertThat(deactivate(id, nowhere).getStatus()).isEqualTo(404);
         assertThat(status(id)).isEqualTo("ACTIVE");
-        var both = principal(t, Role.ADMINISTRATOR, Set.of(t.unitId(), second));
-        assertThat(body(preview(id, both)).get("canDeactivate").asBoolean()).isTrue();
-        assertThat(deactivate(id, both).getStatus()).isEqualTo(200);
-        UUID other = teacher(t, email(), "ACTIVE", t.unitId(), second);
+        var admin = who(t, Role.ADMINISTRATOR);
+        assertThat(body(preview(id, admin)).get("canDeactivate").asBoolean()).isTrue();
+        assertThat(deactivate(id, admin).getStatus()).isEqualTo(200);
+        UUID other = teacher(t, email(), "ACTIVE", t.unitId());
         assertThat(deactivate(other, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
     }
 
@@ -197,7 +189,6 @@ class TeacherDeactivationIT extends OrganizationBase {
     void permissionsAndIsolation() throws Exception {
         var a = tenant();
         var b = tenant();
-        UUID second = unit(a, "Zona Sul");
         UUID id = teacher(a, email(), "ACTIVE", a.unitId());
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(preview(id, who(a, role)).getStatus()).as(role.name()).isEqualTo(403);
@@ -205,7 +196,7 @@ class TeacherDeactivationIT extends OrganizationBase {
         }
         assertThat(preview(id, null).getStatus()).isEqualTo(401);
         assertThat(deactivate(id, null).getStatus()).isEqualTo(401);
-        var far = principal(a, Role.ADMINISTRATOR, Set.of(second));
+        var far = principal(a, Role.ADMINISTRATOR, Set.of());
         assertThat(preview(id, far).getStatus()).isEqualTo(404);
         assertThat(deactivate(id, far).getStatus()).isEqualTo(404);
         var cb = who(b, Role.COORDINATOR);
@@ -302,11 +293,10 @@ class TeacherDeactivationIT extends OrganizationBase {
     void rejectsInvalidBody() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID second = unit(t, "Zona Sul");
         UUID thiago = teacher(t, email(), "ACTIVE", t.unitId());
         UUID rafael = teacher(t, email(), "ACTIVE", t.unitId());
         UUID inactive = teacher(t, email(), "INACTIVE", t.unitId());
-        UUID elsewhere = teacher(t, email(), "ACTIVE", second);
+        UUID elsewhere = teacher(t, email(), "ACTIVE"); // sem a unidade da turma
         UUID judoOnly = teacher(t, email(), "ACTIVE", t.unitId());
         UUID jj = teaches(t, thiago, "Jiu-Jitsu");
         teaches(t, rafael, "Jiu-Jitsu");

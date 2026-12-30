@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Columns3 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -9,11 +9,9 @@ import { ListPage } from "@/components/query/ListPage";
 import { RowSelect } from "@/components/query/RowSelect";
 import { useRowSelection } from "@/components/query/useRowSelection";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { type Query } from "@/components/query/QueryPage";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import type { Column } from "@/components/query/DataTable";
 import { useSession } from "@/features/auth/SessionProvider";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
@@ -52,7 +50,6 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
       />
     ),
   },
-  unit: { key: "unit", label: t("students.columns.unit"), render: (r) => r.registeredUnit.name },
   age: { key: "age", label: t("students.columns.age"), align: "center", render: (r) => t("students.age", { count: r.age }) },
   ageRange: { key: "ageRange", label: t("students.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("format.empty") },
   createdAt: { key: "createdAt", label: t("students.columns.createdAt"), sortable: true, render: (r) => formatDate(r.createdAt) },
@@ -78,7 +75,7 @@ const allColumns = (t: TFunction, search: string): Record<"name" | OptionalColum
 });
 
 // Cartão do celular (abaixo de 640 px): a seta abre a ficha.
-const studentCard = (t: TFunction, search: string, allUnits: boolean, select?: (r: StudentRow) => ReactNode) => (r: StudentRow) => (
+const studentCard = (t: TFunction, search: string, select?: (r: StudentRow) => ReactNode) => (r: StudentRow) => (
   <RowCard
     lead={
       <>
@@ -89,7 +86,7 @@ const studentCard = (t: TFunction, search: string, allUnits: boolean, select?: (
     title={r.name}
     meta={
       <>
-        <span>{allUnits ? `${t("students.age", { count: r.age })} · ${r.registeredUnit.name}` : t("students.age", { count: r.age })}</span>
+        <span>{t("students.age", { count: r.age })}</span>
         {r.modalities.map((m) => (
           <span key={m.id} className="flex flex-wrap items-center gap-1">
             <ModalityDot name={m.modality.name} />
@@ -117,17 +114,14 @@ const studentCard = (t: TFunction, search: string, allUnits: boolean, select?: (
 function Content({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const { visible, toggle } = useStudentColumns(accountId);
-  // A unidade vem do seletor do topo (RNF-58); a identidade de fetchPage muda só quando ela muda.
-  const { unitId, all: allUnits } = useSelectedUnit();
-  const fetchPage = useCallback((q: Query) => fetchStudents(q, unitId), [unitId]);
   const { search } = useLocation();
   const navigate = useNavigate();
   const { get } = useQueryParams();
-  const sections = useStudentSections(get, allUnits);
+  const sections = useStudentSections(get);
   // Issue 799: as caixas só existem para quem tem alguma ação em lote.
   const { permissions } = usePermissions();
   const selectable = [permissions?.STUDENT_MANAGE, permissions?.GRADUATION, permissions?.ANNOUNCEMENTS].includes("FULL");
-  const selection = useRowSelection<StudentRow>(unitId);
+  const selection = useRowSelection<StudentRow>();
   const [version, setVersion] = useState(0);
   const select = (r: StudentRow) => <RowSelect label={t("students.bulk.selectOne", { name: r.name })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} />;
   const selectionBar = () => (
@@ -144,7 +138,7 @@ function Content({ accountId }: { accountId: string }) {
 
   const narrow = useBelowSm();
   const all = allColumns(t, search);
-  const columns = [all.name, ...visible.filter((c) => c !== "unit" || allUnits).map((c) => all[c])];
+  const columns = [all.name, ...visible.map((c) => all[c])];
   const header = () => <PageHeader title={t("students.title")} />;
   const columnsMenu = (
     <Popover
@@ -158,7 +152,7 @@ function Content({ accountId }: { accountId: string }) {
     >
       {() => (
         <div className="flex flex-col">
-          {OPTIONAL_COLUMNS.filter((c) => c !== "unit" || allUnits).map((c) => (
+          {OPTIONAL_COLUMNS.map((c) => (
             <label key={c} className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" className="size-5" checked={visible.includes(c)} onChange={() => toggle(c)} />
               {t(`students.columns.${c}`)}
@@ -175,16 +169,16 @@ function Content({ accountId }: { accountId: string }) {
         key={version}
         header={header}
         searchPlaceholder={t("students.search")}
-        cards={studentCard(t, search, allUnits, selectable ? select : undefined)}
+        cards={studentCard(t, search, selectable ? select : undefined)}
         selectable={selectable}
         selected={selection.keys}
         onSelectionChange={selection.select}
         selectionBar={selectionBar}
         onRowClick={(r) => navigate(`/alunos/${r.id}${search}`)}
         columns={columns}
-        fetchPage={fetchPage}
+        fetchPage={fetchStudents}
         rowKey={(r) => r.id}
-        filterKeys={["unitId", "ageRangeId", "seal", "modalityId", "classId", "levelId", "status", "financial"]}
+        filterKeys={["ageRangeId", "seal", "modalityId", "classId", "levelId", "status", "financial"]}
         sections={sections}
         period
         quick={(p) => studentQuick(t, p)}

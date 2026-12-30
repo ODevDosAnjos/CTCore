@@ -43,14 +43,14 @@ public class Plans {
 
     public record Ref(UUID id, String name) {}
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status, String validOtherUnits) {}
+    public record Filter(String q, List<UUID> modalityId, String status) {}
 
-    public record Row(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    public record Row(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency,
             int studentsUsing, String status) {}
 
     public record ValuePoint(LocalDate startsOn, long valueCents, String changedBy) {}
 
-    public record Detail(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    public record Detail(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency,
             int studentsUsing, String status, LastChange lastChange, LastChange deactivation, List<ValuePoint> valueHistory) {}
 
     /** Alcance da consulta: unitIds nulo = todas as unidades da organização. */
@@ -74,30 +74,17 @@ public class Plans {
         }
     }
 
-    public Summary summary(AccountPrincipal who, UUID unitId) {
+    public Summary summary(AccountPrincipal who) {
         requireAccess(who);
-        Scope scope = new Scope(who.organizationId(), reach(who, unitId));
+        Scope scope = new Scope(who.organizationId(), reach(who));
         PlanCounts plans = scope.unitIds() != null && scope.unitIds().isEmpty() ? new PlanCounts(0, 0, 0, null, null) : counts(scope);
         return new Summary(plans, benefits(scope));
     }
 
-    /** Alcance: nulo = todas as unidades; o Administrador fica nas dele (fora do alcance, vazio). */
-    public Set<UUID> reach(AccountPrincipal who, UUID unitId) {
-        if (who.role() == Role.ADMINISTRATOR) {
-            Set<UUID> own = who.units() == null ? Set.of() : who.units();
-            return unitId == null ? own : own.contains(unitId) ? Set.of(unitId) : Set.of();
-        }
-        return unitId == null ? null : Set.of(unitId);
-    }
-
-    /** Várias unidades (R3): as de fora do alcance do Administrador somem; nulo = todas as unidades. */
-    public Set<UUID> reach(AccountPrincipal who, List<UUID> unitIds) {
-        List<UUID> wanted = MultiFilter.of("unitId", unitIds);
-        if (who.role() == Role.ADMINISTRATOR) {
-            Set<UUID> own = who.units() == null ? Set.of() : who.units();
-            return wanted == null ? own : new java.util.HashSet<>(MultiFilter.within(wanted, own));
-        }
-        return wanted == null ? null : new java.util.HashSet<>(wanted);
+    /** Alcance: nulo = todas as unidades; o Administrador fica nas dele (sem unidade, vazio). */
+    public Set<UUID> reach(AccountPrincipal who) {
+        if (who.role() != Role.ADMINISTRATOR) return null;
+        return who.units() == null ? Set.of() : who.units();
     }
 
     /** RN-MOD-03 (issue 1198): o plano de modalidade desativada pela organização fica fora da lista e do resumo; reativada, ele volta. Alias {@code p}. */
@@ -105,15 +92,15 @@ public class Plans {
             + "and om.modality_id = p.modality_id and not om.active)";
 
     private static final String ROW_SQL = "select p.id, u.id, u.name, m.id, m.name, a.id, a.name, p.name, p.value_cents, p.weekly_frequency, "
-            + "p.valid_other_units, p.status from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id "
+            + "p.status from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id "
             + "left join age_range a on a.id = p.age_range_id where ";
 
     private Row row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         UUID id = rs.getObject(1, UUID.class);
         UUID age = rs.getObject(6, UUID.class);
         return new Row(id, new Ref(rs.getObject(2, UUID.class), rs.getString(3)), new Ref(rs.getObject(4, UUID.class), rs.getString(5)),
-                age == null ? null : new Ref(age, rs.getString(7)), rs.getString(8), rs.getLong(9), (Integer) rs.getObject(10), rs.getBoolean(11),
-                repricing.students(id), rs.getString(12));
+                age == null ? null : new Ref(age, rs.getString(7)), rs.getString(8), rs.getLong(9), (Integer) rs.getObject(10),
+                repricing.students(id), rs.getString(11));
     }
 
     /** RN-PLA-07: "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", com " · <Faixa etária>" quando há faixa. */
@@ -127,7 +114,7 @@ public class Plans {
         requireAccess(who);
         String st = f.status() == null || f.status().isBlank() ? null : f.status().strip().toUpperCase(Locale.ROOT);
         if (st != null && !Set.of("ACTIVE", "INACTIVE").contains(st)) throw new ApiValidationException("status", "valor inválido");
-        Set<UUID> reach = reach(who, f.unitId());
+        Set<UUID> reach = reach(who);
         if (reach != null && reach.isEmpty()) return PageResponse.of(List.of(), page, 0);
 
         StringBuilder where = new StringBuilder("p.organization_id = :org").append(MODALITY_NOT_OFF);
@@ -150,12 +137,6 @@ public class Plans {
             where.append(" and p.status = :status");
             params.put("status", st);
         }
-        String other = f.validOtherUnits() == null || f.validOtherUnits().isBlank() ? null : f.validOtherUnits().strip();
-        if (other != null) {
-            if (!other.equals("true") && !other.equals("false")) throw new ApiValidationException("validOtherUnits", "true ou false");
-            where.append(" and p.valid_other_units = :other");
-            params.put("other", Boolean.parseBoolean(other));
-        }
         return transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from plan p where " + where).params(params).query(Long.class).single();
             List<Row> rows = jdbc.sql(ROW_SQL + where + " order by p.created_at desc, p.id desc limit :limit offset :offset")
@@ -170,8 +151,8 @@ public class Plans {
         return transactions.execute(() -> {
             Row r = jdbc.sql(ROW_SQL + "p.organization_id = :org and p.id = :id")
                     .param("org", who.organizationId()).param("id", id).query(this::row).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            Set<UUID> reach = reach(who, r.unit().id());
-            if (reach != null && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            Set<UUID> reach = reach(who);
+            if (reach != null && !reach.contains(r.unit().id())) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             return r;
         });
     }
@@ -188,7 +169,7 @@ public class Plans {
                     + "where h.organization_id = :org and h.plan_id = :id order by h.starts_on desc, h.created_at desc")
                     .param("org", who.organizationId()).param("id", id)
                     .query((rs, n) -> new ValuePoint(rs.getObject(1, LocalDate.class), rs.getLong(2), rs.getString(3))).list();
-            return new Detail(r.id(), r.unit(), r.modality(), r.ageRange(), r.name(), r.valueCents(), r.weeklyFrequency(), r.validOtherUnits(), r.studentsUsing(),
+            return new Detail(r.id(), r.unit(), r.modality(), r.ageRange(), r.name(), r.valueCents(), r.weeklyFrequency(), r.studentsUsing(),
                     r.status(), last, off, history);
         });
     }

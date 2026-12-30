@@ -35,7 +35,6 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
   }, [teacher.id, tick]);
   const current = loaded?.tick === tick ? loaded : undefined;
   const summary = current?.summary;
-  const names = (list: { name: string }[]) => list.map((u) => u.name).join(", ");
 
   async function confirm() {
     setForm(undefined);
@@ -66,12 +65,6 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
         {!current && <LoadingState />}
         {current?.forbidden && <ForbiddenState />}
         {current && !summary && !current.forbidden && <ErrorState onRetry={() => setTick((n) => n + 1)} />}
-        {summary && (
-          <>
-            <p>{t("teachers.panel.removeAccess.losing", { units: names(summary.removed) })}</p>
-            {summary.kept.length > 0 && <Banner tone="warn">{t("teachers.panel.removeAccess.stillHas", { units: names(summary.kept) })}</Banner>}
-          </>
-        )}
         {form && <Banner tone="danger">{form}</Banner>}
       </div>
     </ConfirmDialog>

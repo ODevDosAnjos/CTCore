@@ -17,11 +17,9 @@ const session = (role: string): SessionView => ({
   activeLinkId: "l1",
   twoFactor: { enabled: false, required: false },
 });
-const options = (cross: PlanOptions["crossUnitTraining"] = "plan"): PlanOptions => ({
-  crossUnitTraining: cross,
+const options = (): PlanOptions => ({
   units: [
-    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu", classDays: 3 }, { id: "m2", name: "Judô", classDays: 3 }] },
-    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô", classDays: 0 }] },
+    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu", classDays: 3 }, { id: "m2", name: "Judô", classDays: 3 }, { id: "m3", name: "Muay Thai", classDays: 0 }] },
   ],
   ageRanges: [
     { id: "a1", name: "Infantil" },
@@ -36,7 +34,6 @@ const plan = (over: Partial<PlanRow> = {}): PlanRow => ({
   name: "Jiu-Jitsu · 2x por semana",
   valueCents: 15000,
   weeklyFrequency: 2,
-  validOtherUnits: false,
   studentsUsing: 58,
   status: "ACTIVE",
   ...over,
@@ -49,7 +46,7 @@ let impactCalls: string[];
 let impact = { studentsAffected: 58, unpaidCharges: 6 };
 let lastChange: PlanDetail["lastChange"] = { at: "2026-09-12T17:30:00Z", by: "Marcos Leão" };
 
-function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse?: () => Response | Promise<Response>; post?: () => Response } = {}) {
+function setup(opts: { optionsResponse?: () => Response | Promise<Response>; post?: () => Response } = {}) {
   sent = [];
   impactCalls = [];
   listCalls = 0;
@@ -58,14 +55,14 @@ function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
 
     http.get("/api/v1/plans", () => {
       listCalls += 1;
       return HttpResponse.json({ items: rows, page: 1, size: 25, total: rows.length });
     }),
-    http.get("/api/v1/plans/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options(opts.cross)))),
+    http.get("/api/v1/plans/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options()))),
     http.get("/api/v1/plans/p1", () => HttpResponse.json({ ...plan(), lastChange, deactivation: null, valueHistory: [] })),
     http.get("/api/v1/plans/p1/value-impact", ({ request }) => {
       impactCalls.push(new URL(request.url).searchParams.get("valueCents")!);
@@ -109,14 +106,14 @@ beforeEach(() => {
 describe("PlanFormDialog · novo plano (R7)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA12: Judô, Livre e Infantil mostram o nome gerado; sem campo Nome; valor vazio R$ 0,00; frequência com 1x; Sim e Não", async () => {
+  it("CA12: Judô, Livre e Infantil mostram o nome gerado; sem campo Nome; valor vazio R$ 0,00; frequência com 1x; sem escolha de outras unidades", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(screen.getByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    expect(d.getByRole("status", { name: /^Nome do plano$/i })).toHaveTextContent("Escolha a modalidade para ver o nome");
+    expect(await d.findByRole("status", { name: /^Nome do plano$/i })).toHaveTextContent("Escolha a modalidade para ver o nome");
+    expect(d.queryByLabelText(/^Unidade/)).toBeNull();
     await user.selectOptions(d.getByLabelText(/^Modalidade/), "m2");
     await user.selectOptions(d.getByLabelText("Frequência"), "");
     await user.selectOptions(d.getByLabelText("Faixa Etária"), "a1");
@@ -124,11 +121,10 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     expect(d.queryByRole("textbox", { name: /^Nome/ })).toBeNull();
     expect(d.getByLabelText(/^Valor mensal/i)).toHaveAttribute("placeholder", "R$ 0,00");
     expect(within(d.getByLabelText("Frequência")).getAllByRole("option").map((o) => o.textContent)).toContain("1x por Semana");
-    const other = within(d.getByRole("radiogroup", { name: /^Vale em Outras Unidades$/i }));
-    expect(other.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Sim", "Não"]);
+    expect(d.queryByText(/outras unidades/i)).toBeNull();
   });
 
-  it("CA6, CA9: abre com Unidade e Modalidade escolhíveis, sem Valor atual nem Última alteração; erros no campo sem chamar a API; salvar envia centavos, fecha e recarrega", async () => {
+  it("CA6, CA9: abre com a Modalidade escolhível, sem campo de unidade, sem Valor atual nem Última alteração; erros no campo sem chamar a API; salvar envia centavos, fecha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Jiu-Jitsu · 2x por semana");
@@ -137,11 +133,9 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     const modality = await d.findByLabelText(/^Modalidade/);
     expect(d.queryByLabelText("Valor Atual")).toBeNull();
     expect(d.queryByText(/Última alteração|Ainda sem alterações/)).toBeNull();
-    expect(modality).toBeDisabled(); // CA10: a modalidade só abre depois da unidade
-    await user.selectOptions(d.getByLabelText(/^Unidade/), "u2");
     expect(modality).toBeEnabled();
-    expect(within(modality).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Judô"]);
-    await user.selectOptions(d.getByLabelText(/^Unidade/), "u1");
+    expect(d.queryByLabelText(/^Unidade/)).toBeNull();
+    expect(within(modality).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Jiu-Jitsu", "Judô", "Muay Thai"]);
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
     expect(await d.findByText("Escolha a modalidade.")).toBeInTheDocument();
     expect(d.getByText("Informe um valor de R$ 0,01 a R$ 999.999,99.")).toBeInTheDocument();
@@ -151,11 +145,10 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     expect(d.queryByText("Escolha a modalidade.")).toBeNull(); // CA14: o erro some ao corrigir, sem novo envio
     await user.type(d.getByLabelText(/^Valor mensal/i), "123450");
     await user.selectOptions(d.getByLabelText("Frequência"), "3");
-    await user.click(d.getByRole("radio", { name: /^Sim$/i }));
     const before = listCalls;
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent).toEqual([{ method: "POST", url: "/plans", body: { ageRangeId: null, valueCents: 123450, weeklyFrequency: 3, validOtherUnits: true, unitId: "u1", modalityId: "m2" } }]);
+    expect(sent).toEqual([{ method: "POST", url: "/plans", body: { ageRangeId: null, valueCents: 123450, weeklyFrequency: 3, unitId: "u1", modalityId: "m2" } }]);
     await waitFor(() => expect(listCalls).toBeGreaterThan(before));
   });
 
@@ -172,15 +165,14 @@ describe("PlanFormDialog · novo plano (R7)", () => {
 
   it("CA9: 400 do servidor mostra o erro no campo e a janela continua aberta", async () => {
     const user = userEvent.setup();
-    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "ageRangeId", message: "escolha uma faixa etária da organização" }] }, { status: 400 }) });
+    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "ageRangeId", message: "escolha uma faixa etária da academia" }] }, { status: 400 }) });
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
-    const field = await d.findByText("Escolha uma faixa etária da organização.");
+    const field = await d.findByText("Escolha uma faixa etária da academia.");
     expect(d.getByLabelText("Faixa Etária")).toHaveAccessibleDescription(field.textContent!);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
@@ -191,11 +183,10 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
-    expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com esta modalidade, frequência e faixa etária nesta unidade. Nada foi salvo.");
+    expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com esta modalidade, frequência e faixa etária na academia. Nada foi salvo.");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
@@ -213,9 +204,8 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.queryByLabelText(/^Unidade/)).toBeNull();
     expect(d.getByLabelText("Modalidade")).toHaveValue("Jiu-Jitsu");
     expect(d.getByLabelText("Modalidade")).toBeDisabled();
-    expect(d.getByText("Unidade: Centro")).toBeInTheDocument();
+    expect(d.queryByText("Unidade: Centro")).toBeNull();
     expect(await d.findByText(/Última alteração em 12\/09\/2026 .* por Marcos Leão/)).toBeInTheDocument();
-    expect(d.getByRole("radio", { name: /^Não$/i })).toBeChecked();
     // R12: o aviso de alunos afetados existe desde a abertura; as escolhas de cobrança só aparecem com valor novo.
     expect(await d.findByText(/afetados a partir/i)).toBeInTheDocument();
     expect(d.queryByText(/Cobranças Já Geradas/i)).toBeNull();
@@ -223,7 +213,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.getByRole("status", { name: /^Nome do plano$/i })).toHaveTextContent("Jiu-Jitsu · 2x por semana · Adulto");
     await user.click(d.getByRole("button", { name: /^Salvar plano$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent).toEqual([{ method: "PUT", url: "/plans/p1", body: { ageRangeId: "a3", valueCents: 15000, weeklyFrequency: 2, validOtherUnits: false } }]);
+    expect(sent).toEqual([{ method: "PUT", url: "/plans/p1", body: { ageRangeId: "a3", valueCents: 15000, weeklyFrequency: 2 } }]);
     expect([...new Set(impactCalls)]).toEqual(["15000"]); // só o valor atual, para o aviso fixo
   });
 
@@ -251,7 +241,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     await user.click(unpaid.getByRole("radio", { name: /Ajustar para o valor novo/i }));
     await user.click(d.getByRole("button", { name: /^Salvar plano$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent[0].body).toEqual({ ageRangeId: null, valueCents: 18000, weeklyFrequency: 2, validOtherUnits: false, unpaidCharges: "ADJUST" });
+    expect(sent[0].body).toEqual({ ageRangeId: null, valueCents: 18000, weeklyFrequency: 2, unpaidCharges: "ADJUST" });
   });
 
   it("CA8: sem escolha envia KEEP; sem cobranças em aberto a escolha não aparece; um aluno vai ao singular", async () => {
@@ -266,18 +256,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.queryByRole("group")).toBeNull();
     await user.click(d.getByRole("button", { name: /^Salvar plano$/i }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].body).toEqual({ ageRangeId: null, valueCents: 18000, weeklyFrequency: 2, validOtherUnits: false, unpaidCharges: "KEEP" });
-  });
-
-  it("CA14: com allowed ou denied não há o controle Sim ou Não e a nota da política aparece", async () => {
-    const user = userEvent.setup();
-    const view = setup({ cross: "allowed" });
-    const d = await openEdit(user);
-    expect(await d.findByText("Definido nas regras da organização.")).toBeInTheDocument();
-    expect(d.queryByRole("radiogroup", { name: /^Vale em Outras Unidades$/i })).toBeNull();
-    view.unmount();
-    setup({ cross: "denied" });
-    expect(await (await openEdit(user)).findByText("Definido nas regras da organização.")).toBeInTheDocument();
+    expect(sent[0].body).toEqual({ ageRangeId: null, valueCents: 18000, weeklyFrequency: 2, unpaidCharges: "KEEP" });
   });
 
   it("CA5: a frequência vai de 1x até os dias com turma e Livre; sem turma só Livre; na edição a atual continua listada", async () => {
@@ -287,12 +266,10 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
     const freq = () => within(d.getByLabelText("Frequência")).getAllByRole("option").map((o) => o.textContent);
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     expect(freq()).toEqual(["1x por Semana", "2x por Semana", "3x por Semana", "Livre"]);
     await user.selectOptions(d.getByLabelText("Frequência"), "3");
-    await user.selectOptions(d.getByLabelText(/^Unidade/), "u2");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m2");
+    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m3");
     expect(freq()).toEqual(["Livre"]);
     expect(d.getByLabelText("Frequência")).toHaveValue("");
   });

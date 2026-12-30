@@ -277,7 +277,7 @@ public class ChargeActions {
             for (Locked c : found) permissions.require(who, Permission.RENEGOTIATION, c.unit());
             Locked head = found.stream().min(Comparator.comparing(Locked::dueOn).thenComparing(Locked::id)).orElseThrow();
             if (found.stream().anyMatch(c -> !c.unit().equals(head.unit()) || !c.student().equals(head.student()))) {
-                throw new ApiValidationException("chargeIds", "do mesmo aluno e da mesma unidade");
+                throw new ApiValidationException("chargeIds", "do mesmo aluno e da mesma academia");
             }
             // RN-COB-09, RN-INA-01: as parcelas têm uma modalidade só; misturar tiraria dívida do bloqueio ou a passaria para outra modalidade.
             if (found.stream().anyMatch(c -> !Objects.equals(c.modalityRow(), head.modalityRow()))) {

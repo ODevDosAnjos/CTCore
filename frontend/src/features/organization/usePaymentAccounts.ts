@@ -10,28 +10,32 @@ export interface PaymentAccount {
   status: Extract<PaymentAccountState, "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED">;
   statusAt: string;
   connectedBy: string | null;
-  isDefault: boolean;
-  units: { id: string; name: string }[];
   pendingPayments: number;
 }
 
 // Só o Coordenador lê; o servidor responde 403 aos demais.
 export function usePaymentAccounts() {
   const q = useApiQuery<PaymentAccount[]>("/payment-accounts");
-  const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";
-  // Depois de cada mudança a lista é lida de novo e a faixa vermelha da moldura também.
+  const key = useApiQuery<{ enabled: boolean }>("/payment-accounts/online-payment");
+  const failed = [q.status, key.status].find((s) => s !== "ready" && s !== "loading" && s !== "idle");
+  const status = failed === "forbidden" ? "forbidden" : failed ? "error" : q.status === "ready" && key.status === "ready" ? "ready" : "loading";
+  // Depois de cada mudança a conta e a chave são lidas de novo e a faixa vermelha da moldura também.
   const after = async (request: Promise<unknown>) => {
     await request;
-    await q.refresh();
+    await Promise.all([q.refresh(), key.refresh()]);
     notifyPaymentConnection();
   };
   return {
     status,
-    accounts: q.data ?? [],
-    retry: q.reload,
-    connect: (nickname: string) => after(api("/payment-accounts", { method: "POST", body: { nickname } })),
+    account: q.data?.[0],
+    online: key.data?.enabled ?? true,
+    retry: () => {
+      q.reload();
+      key.reload();
+    },
+    connect: () => after(api("/payment-accounts", { method: "POST" })),
     reconnect: (id: string) => after(api(`/payment-accounts/${id}/connection`, { method: "POST" })),
     disconnect: (id: string, reauthToken: string) => after(api(`/payment-accounts/${id}/connection`, { method: "DELETE", headers: { "X-Reauth-Token": reauthToken } })),
-    makeDefault: (id: string) => after(api(`/payment-accounts/${id}/default`, { method: "PUT" })),
+    setOnline: (enabled: boolean) => after(api("/payment-accounts/online-payment", { method: "PUT", body: { enabled } })),
   } as const;
 }

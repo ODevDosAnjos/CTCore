@@ -23,8 +23,6 @@ import { ActionError } from "@/components/errors/ActionError";
 
 const HEAD = "px-4 py-3 font-medium text-muted-foreground";
 const CELL = "px-4 py-3 align-middle";
-const list = (items: string[]) =>
-  new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(items);
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -35,12 +33,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-// RF-MOD-01 (issue 633): "2 unidades · 6 turmas · 84 alunos", no alcance do perfil (D1).
+// RF-MOD-01 (issue 633): "6 turmas · 84 alunos", no alcance do perfil (D1).
 function useCounts() {
   const { t } = useTranslation();
   return (m: Modality) =>
     [
-      t("modalities.counts.units", { count: m.offeredUnits.length }),
       t("modalities.counts.classes", { count: m.activeClasses }),
       t("modalities.counts.students", { count: m.activeStudents }),
     ].join(" · ");
@@ -128,7 +125,6 @@ function ReadOnlyTable({ items, onGraduation }: { items: Modality[]; onGraduatio
             <tr>
               <th scope="col" className={HEAD}>{t("modalities.table.modality")}</th>
               <th scope="col" className={HEAD}>{t("modalities.table.graduation")}</th>
-              <th scope="col" className={HEAD}>{t("modalities.table.units")}</th>
               <th scope="col" className={HEAD}>{t("modalities.table.status")}</th>
             </tr>
           </thead>
@@ -149,7 +145,6 @@ function ReadOnlyTable({ items, onGraduation }: { items: Modality[]; onGraduatio
                     ? [m.graduationEnabled ? t("modalities.table.on") : t("modalities.table.off"), m.graduationEnabled && m.levelCount > 0 ? t("modalities.levels", { count: m.levelCount }) : null].filter(Boolean).join(" · ")
                     : t("modalities.table.none")}
                 </td>
-                <td className={CELL}>{m.offeredUnits.length > 0 ? list(m.offeredUnits) : t("modalities.table.none")}</td>
                 <td className={CELL}>
                   <StatusBadge status={m.active ? "ACTIVE" : "INACTIVE"} label={m.active ? t("modalities.table.active") : t("modalities.table.available")} />
                 </td>

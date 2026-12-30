@@ -77,8 +77,7 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
     expect((await send("GET", "/students/lookup?email=nao-existe@alfa.test")).status).toBe(404);
   });
 
-  describe("troca de turma, de plano e transferência (RN-MAT-15, RN-MAT-20, RN-ORG-12)", () => {
-    const NORTE = "00000000-0000-0000-0000-000000000022";
+  describe("troca de turma e de plano (RN-MAT-15)", () => {
     const row = async (student = ADULT) => (await (await send("GET", `/students/${student}/enrollment`)).json()).modalities[0].id as string;
     const matricular = async () => {
       await login("ana@exemplo.com");
@@ -86,12 +85,12 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
       return row();
     };
 
-    it("o contrato declara as três rotas e os esquemas", () => {
+    it("o contrato declara as duas rotas e não tem mais a transferência (issue 1268)", () => {
       const base = "/students/{id}/modalities/{modalityRowId}";
       expect(Object.keys(openapi.paths[`${base}/class`].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "422"]));
       expect(Object.keys(openapi.paths[`${base}/plan`].put.responses)).toEqual(expect.arrayContaining(["200", "422"]));
-      expect(Object.keys(openapi.paths[`${base}/transfer`].post.responses)).toEqual(expect.arrayContaining(["200", "403", "404", "422"]));
-      expect(openapi.components.schemas.EnrollmentTransfer.required).toEqual(["unitId", "primaryClassId", "planId"]);
+      expect(openapi.paths[`${base}/transfer`]).toBeUndefined();
+      expect(openapi.components.schemas.EnrollmentTransfer).toBeUndefined();
     });
 
     it("sem sessão 401, Professor 403, modalidade inexistente 404", async () => {
@@ -128,14 +127,12 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
       expect(cleared.nextPlan).toBeNull();
     });
 
-    it("motivo opcional das três trocas: código fora da lista ou Outro sem texto de 3 a 200 dão 400; da lista ou ausente seguem (D5, #468)", async () => {
+    it("motivo opcional das duas trocas: código fora da lista ou Outro sem texto de 3 a 200 dão 400; da lista ou ausente seguem (D5, #468)", async () => {
       const id = await matricular();
       const base = `/students/${ADULT}/modalities/${id}`;
-      const transfer = { unitId: NORTE, primaryClassId: BJJ_CLASS, planId: BJJ_PLAN, dueDay: 5 };
       const calls: [string, string, Record<string, unknown>][] = [
         ["PUT", `${base}/class`, { primaryClassId: BJJ_CLASS }],
         ["PUT", `${base}/plan`, { planId: BJJ_PLAN }],
-        ["POST", `${base}/transfer`, transfer],
       ];
       for (const [method, url, body] of calls) {
         for (const extra of [{ reason: "ab" }, { reason: "OTHER" }, { reason: "OTHER", reasonText: "ab" }, { reason: "OTHER", reasonText: "x".repeat(201) }]) {
@@ -146,33 +143,6 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
       }
       expect((await send("PUT", `${base}/class`, { primaryClassId: BJJ_CLASS, reason: "SCHEDULE_CHANGE" })).status).toBe(200);
       expect((await send("PUT", `${base}/class`, { primaryClassId: BJJ_CLASS, reason: "" })).status).toBe(200);
-    });
-
-    it("transferência: mesma unidade e unidade desativada dão 422, unidade inexistente 404, Administrador fora do alcance 403", async () => {
-      const id = await matricular();
-      const url = `/students/${ADULT}/modalities/${id}/transfer`;
-      const to = { primaryClassId: BJJ_CLASS, planId: BJJ_PLAN, dueDay: 5 };
-      expect((await send("POST", url, { ...to, unitId: CENTRO })).status).toBe(422);
-      expect((await send("POST", url, { ...to, unitId: NORTE })).status).toBe(422);
-      expect((await send("POST", url, { ...to, unitId: "00000000-0000-0000-0000-00000000ffff" })).status).toBe(404);
-      expect((await send("POST", url, { unitId: NORTE })).status).toBe(400);
-      await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-      expect((await send("POST", url, { ...to, unitId: NORTE })).status).toBe(403);
-    });
-
-    it("transfere a mesma linha para a unidade nova, com turma, plano e vencimento dela", async () => {
-      const id = await matricular();
-      const unit = (await (await send("POST", "/units", { name: "Unidade Sul" })).json()).unit.id as string;
-      const teacher = await (await send("POST", "/teachers", { name: "Professora Sul", unitIds: [unit], modalities: [{ modalityId: "00000000-0000-0000-0000-000000000103" }] })).json();
-      const klass = await (await send("POST", "/classes", { unitId: unit, modalityId: "00000000-0000-0000-0000-000000000103", headTeacherId: teacher.id, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }] })).json();
-      const plan = await (await send("POST", "/plans", { unitId: unit, modalityId: "00000000-0000-0000-0000-000000000103", name: "BJJ Sul", valueCents: 20000 })).json();
-      const url = `/students/${ADULT}/modalities/${id}/transfer`;
-      expect((await send("POST", url, { unitId: unit, primaryClassId: klass.id, planId: BJJ_PLAN, dueDay: 5 })).status).toBe(422);
-      const moved = await send("POST", url, { unitId: unit, primaryClassId: klass.id, planId: plan.id, dueDay: 9 }); // ignorado: vale o dia da unidade nova
-      expect(moved.status).toBe(200);
-      const m = (await moved.json()).modalities;
-      expect(m).toHaveLength(1);
-      expect(m[0]).toMatchObject({ id, unit: { id: unit }, primaryClass: { id: klass.id }, plan: { id: plan.id }, nextPlan: null, dueDay: 10 });
     });
   });
 });

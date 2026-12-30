@@ -60,7 +60,7 @@ function setup(opts: { role?: string; list?: () => Response | Promise<Response>;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ ...jiu, active: true }, { ...muay, active: true }])),
     http.get("/api/v1/benefits", ({ request }) => {
       const q = new URL(request.url).searchParams;
@@ -84,17 +84,14 @@ function setup(opts: { role?: string; list?: () => Response | Promise<Response>;
 describe("BenefitsPage (RF-BEN-01)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA1: sem subtítulo (com unidade e em todas), botão Conceder com o + (Lista B)", async () => {
-    const user = userEvent.setup();
+  it("CA1: sem subtítulo, botão Conceder com o + (Lista B)", async () => {
     setup();
     await screen.findByText("Davi Nogueira");
     expect(screen.queryByText(/no máximo um benefício ativo/)).toBeNull();
     const grant = screen.getByRole("button", { name: /^Conceder benefício$/i });
     expect(grant.querySelector("svg")).not.toBeNull();
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
-    await user.click(screen.getByRole("button", { name: /^Tijuca$/i }));
-    expect(screen.queryByText(/no máximo um benefício ativo/)).toBeNull();
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
   });
 
   it("issue 954 CA14: o padrão Ativos não vira etiqueta nem conta em Filtros; Todos tira a situação; outra escolha vira etiqueta e Limpar volta ao padrão", async () => {
@@ -144,17 +141,12 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("type")).toBe("AMOUNT"));
   });
 
-  it("#654 CA14: em Todas as unidades as colunas são Aluno, Unidade, Modalidade, Plano, Tipo, Valor, Motivo, Lançado por, Validade e Situação; com uma unidade, sem Unidade", async () => {
-    const user = userEvent.setup();
+  it("#654 CA14: as colunas são Aluno, Modalidade, Plano, Tipo, Valor, Motivo, Lançado por, Validade e Situação, sem Unidade", async () => {
     setup();
     await screen.findByText("Davi Nogueira");
     const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent?.trim()).filter(Boolean);
-    expect(headers()).toEqual(["Aluno", "Unidade", "Modalidade", "Plano", "Tipo", "Valor", "Motivo", "Lançado por", "Validade", "Situação", "Ações"]); // "Ações" é o rótulo oculto da coluna de Editar
+    expect(headers()).toEqual(["Aluno", "Modalidade", "Plano", "Tipo", "Valor", "Motivo", "Lançado por", "Validade", "Situação", "Ações"]); // "Ações" é o rótulo oculto da coluna de Editar
     expect(within(screen.getByText("Davi Nogueira").closest("tr")!).getByText("Kids 2x")).toBeInTheDocument();
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
-    await user.click(screen.getByRole("button", { name: /^Tijuca$/i }));
-    await waitFor(() => expect(headers()).not.toContain("Unidade"));
-    expect(headers()).toContain("Plano");
   });
 
   it("CA4: linhas com avatar, valor, validade e situação, sem selo nem nota de rodapé", async () => {

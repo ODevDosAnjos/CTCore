@@ -18,18 +18,18 @@ import org.springframework.http.HttpMethod;
 class ClassWithoutTeacherIT extends TeacherPeopleBase {
     private static final String LIST = "/classes?withoutActiveHead=true";
 
-    /** Ana é titular de duas turmas em X (a unidade da organização) e de uma em Y; Beto ensina Judô nas duas. */
-    private record Setup(Tenant t, UUID y, UUID judo, Person ana, UUID beto, UUID x1, UUID x2, UUID y1) {}
+    /** Ana é titular de três turmas (Manhã, Noite e Tarde) na unidade da academia; Beto também ensina Judô. */
+    private record Setup(Tenant t, UUID judo, Person ana, UUID beto, UUID x1, UUID x2, UUID y1) {}
 
     private Setup setup() {
         var t = tenant();
-        UUID y = unit(t, "Y"), judo = modality(t, "Judô", t.unitId(), y);
-        var ana = person(t, "Ana", t.unitId(), y);
-        UUID beto = teacher(t, "Beto", email(), t.unitId(), y);
+        UUID judo = modality(t, "Judô", t.unitId());
+        var ana = person(t, "Ana", t.unitId());
+        UUID beto = teacher(t, "Beto", email(), t.unitId());
         teaches(t, ana.teacher(), judo);
         teaches(t, beto, judo);
-        return new Setup(t, y, judo, ana, beto, klass(t, t.unitId(), "Judô Manhã", judo, ana.teacher(), "ACTIVE"),
-                klass(t, t.unitId(), "Judô Noite", judo, ana.teacher(), "ACTIVE"), klass(t, y, "Judô Tarde", judo, ana.teacher(), "ACTIVE"));
+        return new Setup(t, judo, ana, beto, klass(t, t.unitId(), "Judô Manhã", judo, ana.teacher(), "ACTIVE"),
+                klass(t, t.unitId(), "Judô Noite", judo, ana.teacher(), "ACTIVE"), klass(t, t.unitId(), "Judô Tarde", judo, ana.teacher(), "ACTIVE"));
     }
 
     private JsonNode get(String path, AccountPrincipal who) throws Exception {
@@ -77,7 +77,7 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         assertThat(ids(get(LIST, coord))).isEmpty();
         replaceAndDeactivate(s.ana().teacher(), s.x1(), s.beto(), coord);
 
-        assertThat(home("coordinator", coord)).isEqualTo(Map.of(s.t().unitId().toString(), 1L, s.y().toString(), 1L));
+        assertThat(home("coordinator", coord)).isEqualTo(Map.of(s.t().unitId().toString(), 2L));
         var list = get(LIST, coord);
         assertThat(ids(list)).containsExactlyInAnyOrder(s.x2().toString(), s.y1().toString());
         assertThat(list.get("total").asLong()).isEqualTo(2);
@@ -91,15 +91,17 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
     }
 
     @Test
-    @DisplayName("CA2: o Administrador só conta e lista as da unidade dele; outra organização não vê nada; Professor 403")
+    @DisplayName("CA2: o Administrador conta e lista as da unidade dele; sem unidade no vínculo ou em outra organização, nada; Professor 403")
     void reachAndIsolation() throws Exception {
         var s = setup();
         var other = tenant();
         deactivate(s.ana().teacher(), coordinator(s.t()));
-        var admin = administrator(s.t(), s.y());
-        assertThat(home("administrator", admin)).isEqualTo(Map.of(s.y().toString(), 1L));
-        assertThat(ids(get(LIST, admin))).containsExactly(s.y1().toString());
-        assertThat(ids(get(LIST + "&unitId=" + s.t().unitId(), admin))).isEmpty();
+        var admin = administrator(s.t(), s.t().unitId());
+        assertThat(home("administrator", admin)).isEqualTo(Map.of(s.t().unitId().toString(), 3L));
+        assertThat(ids(get(LIST, admin))).containsExactlyInAnyOrder(s.x1().toString(), s.x2().toString(), s.y1().toString());
+        var nowhere = administrator(s.t());
+        assertThat(home("administrator", nowhere)).isEmpty();
+        assertThat(ids(get(LIST, nowhere))).isEmpty();
         assertThat(home("coordinator", coordinator(other))).isEqualTo(Map.of(other.unitId().toString(), 0L));
         assertThat(ids(get(LIST, coordinator(other)))).isEmpty();
         assertThat(send(HttpMethod.GET, LIST, null, who(s.t(), Role.TEACHER)).getStatus()).isEqualTo(403);
@@ -132,7 +134,7 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         body(send(HttpMethod.PUT, "/classes/" + s.x1(), newHead(s, s.beto()), coord), 200);
         body(send(HttpMethod.POST, "/classes/" + s.y1() + "/deactivate", null, coord), 200);
         assertThat(ids(get(LIST, coord))).containsExactly(s.x2().toString());
-        assertThat(home("coordinator", coord)).isEqualTo(Map.of(s.t().unitId().toString(), 1L, s.y().toString(), 0L));
+        assertThat(home("coordinator", coord)).isEqualTo(Map.of(s.t().unitId().toString(), 1L));
     }
 
     @Test
@@ -141,15 +143,16 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         var s = setup();
         UUID own = link(s.t(), s.ana().account(), Role.ADMINISTRATOR, "ACTIVE", s.t().unitId());
         var x = administrator(s.t(), s.t().unitId());
-        var y = administrator(s.t(), s.y());
+        var y = administrator(s.t()); // sem unidade no vínculo: não recebe
         var coord = coordinator(s.t());
         replaceAndDeactivate(s.ana().teacher(), s.x1(), s.beto(), coord);
 
-        assertThat(told(x)).containsExactly("Judô Noite");
-        assertThat(told(y)).containsExactly("Judô Tarde");
+        assertThat(told(x)).containsExactly("Judô Noite", "Judô Tarde");
+        assertThat(told(y)).isEmpty();
         assertThat(told(coord)).isEmpty();
         assertThat(adminJdbc().queryForObject("select count(*) from notification where link_id = ?", Integer.class, own)).isZero();
-        var item = get("/notifications", x).get("items").get(0);
+        var items = get("/notifications", x).get("items");
+        var item = items.get(0).get("params").get("className").asText().equals("Judô Noite") ? items.get(0) : items.get(1);
         assertThat(item.get("type").asText()).isEqualTo("CLASS_WITHOUT_TEACHER");
         assertThat(item.get("refId").isNull()).isTrue();
         assertThat(item.get("unitId").asText()).isEqualTo(s.t().unitId().toString());
@@ -169,16 +172,16 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         var x = administrator(s.t(), s.t().unitId());
         var coord = coordinator(s.t());
         assertThat(send(HttpMethod.POST, "/teachers/" + s.ana().teacher() + "/deactivate", Map.of("reason", "NOPE"), coord).getStatus()).isEqualTo(400);
-        assertThat(deactivate(s.ana().teacher(), x).getStatus()).isEqualTo(403);
+        assertThat(deactivate(s.ana().teacher(), administrator(s.t())).getStatus()).isEqualTo(404); // Administrador sem unidade não alcança ninguém
         assertThat(notices(s.t())).isZero();
 
         deactivate(s.ana().teacher(), coord);
-        assertThat(told(x)).containsExactly("Judô Manhã", "Judô Noite");
+        assertThat(told(x)).containsExactly("Judô Manhã", "Judô Noite", "Judô Tarde");
         assertThat(deactivate(s.ana().teacher(), coord).getStatus()).isEqualTo(409);
-        assertThat(told(x)).hasSize(2);
+        assertThat(told(x)).hasSize(3);
 
         adminJdbc().update("update training_class set head_teacher_id = ? where id = ?", s.beto(), s.x1());
         assertThat(deactivate(s.beto(), coord).getStatus()).isEqualTo(200);
-        assertThat(told(x)).containsExactly("Judô Manhã", "Judô Manhã", "Judô Noite");
+        assertThat(told(x)).containsExactly("Judô Manhã", "Judô Manhã", "Judô Noite", "Judô Tarde");
     }
 }

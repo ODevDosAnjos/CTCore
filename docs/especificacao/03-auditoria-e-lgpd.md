@@ -20,7 +20,7 @@ Saber quem fez o quê, quando e onde, e cumprir a LGPD: a organização é a con
 - **RN-AUD-02.** Entram na auditoria: toda criação, alteração e exclusão de dado de negócio; todo pagamento, estorno, cancelamento, renegociação; mudanças de vínculo e de permissão; exportações e importações; aceites; acessos e ações do suporte da plataforma; mudanças de situação da assinatura; ações vindas do portal e dos formulários públicos, com origem portal (a dispensa de avisos, o aceite, o pedido e a troca de e-mail pelo portal, "Baixar meus dados" e "Excluir minha conta").
 - **RN-AUD-03.** Senha, tokens e dados de cartão nunca entram na auditoria.
 - **RN-AUD-04.** Guardada por 5 anos enquanto a organização for cliente. Depois do cancelamento, segue o prazo de exclusão dos dados. Uma rotina diária apaga, por organização, o registro com 5 anos ou mais; é o único caminho de apagar auditoria e cada rodada que apaga grava um registro `audit.retention_purged`, sem os dados apagados.
-- **RN-AUD-05.** O Coordenador vê a auditoria da organização inteira; o Administrador, só a das suas unidades; o Professor não vê.
+- **RN-AUD-05.** O Coordenador vê a auditoria da organização inteira; o Administrador, só a operação da academia (o que foi registrado sem unidade, como o que é só do Coordenador, não aparece para ele); o Professor não vê.
 
 ### LGPD
 
@@ -43,7 +43,7 @@ Os prazos desta seção são decisões de produto e precisam da confirmação de
 
 ## Requisitos
 
-- **RF-AUD-01.** Configurações › Dados e segurança › Auditoria: lista com quando, quem (nome e perfil), o que aconteceu e onde. Filtros por período, pessoa, unidade e área (Alunos, Financeiro, Agenda, Comunicação, Configurações, Acesso).
+- **RF-AUD-01.** Configurações › Dados e segurança › Auditoria: lista com quando, quem (nome e perfil), o que aconteceu e onde. Filtros por período, pessoa e área (Alunos, Financeiro, Agenda, Comunicação, Configurações, Acesso).
 - **RF-AUD-02.** O painel do registro mostra o valor antes e depois de cada campo, o motivo e o atalho para o item.
 - **RF-AUD-03.** Exportar a auditoria filtrada em CSV (vai para a própria auditoria).
 - **RF-LGP-01.** Botão "Baixar meus dados" em Minha conta › Privacidade, para qualquer conta, e "Baixar dados do aluno" na ficha (RN-LGP-04). Para quem não é aluno nem responsável, o arquivo traz a conta (nome, e-mail, telefone, foto), os vínculos, os consentimentos e os acessos registrados; para aluno e responsável, o que a RN-LGP-04 lista. (Alterado em 19/11/2026: antes só no portal.)

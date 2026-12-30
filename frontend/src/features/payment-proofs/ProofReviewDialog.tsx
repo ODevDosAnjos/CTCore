@@ -57,7 +57,6 @@ export function ProofReviewDialog({
               <Person name={group.studentName} />
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("paymentProofs.review.sent", {
-                  unit: group.unit,
                   date: formatDate(group.sentAt).slice(0, 5),
                   time: formatTime(group.sentAt),
                 })}

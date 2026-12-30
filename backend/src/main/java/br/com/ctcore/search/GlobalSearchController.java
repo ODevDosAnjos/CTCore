@@ -1,7 +1,6 @@
 package br.com.ctcore.search;
 
 import br.com.ctcore.identity.AccountPrincipal;
-import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,8 +20,7 @@ class GlobalSearchController {
     }
 
     @GetMapping
-    ResponseEntity<GlobalSearch.Result> search(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) UUID unitId) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(search.search(who, q, unitId));
+    ResponseEntity<GlobalSearch.Result> search(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(search.search(who, q));
     }
 }

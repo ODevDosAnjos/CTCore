@@ -4,7 +4,7 @@ import { PermissionsContext, useLoadPermissions } from "@/features/permissions/u
 import { UnitScopeProvider } from "@/features/units/UnitScopeProvider";
 
 // issue 789 (D1, D7): o Professor usa a moldura do portal, mas as telas de Agenda e de comunicado leem as permissões e o alcance de unidades da gestão.
-// Esta camada lê `/permissions` uma vez e os entrega; sem seletor de unidade na barra, o escopo serve só às telas que escolhem a unidade pelo destino.
+// Esta camada lê `/permissions` uma vez e os entrega; o escopo da unidade serve às telas que a usam no destino.
 export function TeacherProviders({ children }: { children: ReactNode }) {
   const perms = useLoadPermissions();
   if (!perms.permissions) {

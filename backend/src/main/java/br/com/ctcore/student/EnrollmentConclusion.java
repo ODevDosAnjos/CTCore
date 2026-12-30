@@ -374,7 +374,7 @@ public class EnrollmentConclusion {
             if (!units.containsKey(m.unitId())) {
                 UnitRow row = unit(org, m.unitId());
                 requireManage(who, m.unitId());
-                if (!row.active()) throw rule("unitId", "unidade desativada");
+                if (!row.active()) throw rule("unitId", "academia desativada");
                 units.put(m.unitId(), row);
             }
         }
@@ -382,7 +382,7 @@ public class EnrollmentConclusion {
         if (req.units() != null) {
             for (UnitRequest u : req.units()) {
                 if (u == null || u.unitId() == null) throw new ApiValidationException("units", "obrigatório");
-                if (!units.containsKey(u.unitId()) || asked.put(u.unitId(), u) != null) throw rule("units", "unidade fora do pedido ou repetida");
+                if (!units.containsKey(u.unitId()) || asked.put(u.unitId(), u) != null) throw rule("units", "academia fora do pedido ou repetida");
             }
         }
         List<ModalitySummary> modalities = new ArrayList<>();
@@ -392,7 +392,7 @@ public class EnrollmentConclusion {
                     .param("id", m.planId()).query((rs, n) -> new Object[] {rs.getString(1), rs.getLong(2), rs.getObject(3, UUID.class),
                             rs.getObject(4, UUID.class), rs.getString(5)}).optional().orElseThrow(EnrollmentConclusion::missing);
             if (!m.unitId().equals(plan[2]) || !m.modalityId().equals(plan[3]) || !"ACTIVE".equals(plan[4])) {
-                throw rule("planId", "plano inativo ou de outra unidade ou modalidade");
+                throw rule("planId", "plano inativo ou de outra modalidade");
             }
             long planCents = (Long) plan[1], monthly = planCents;
             if (m.benefit() != null) {
@@ -414,7 +414,7 @@ public class EnrollmentConclusion {
             Clean reason = null;
             if (ask != null && Boolean.TRUE.equals(ask.feeExempt())) {
                 Clean why = feeReason(ask);
-                if (!unit.feeEnabled()) throw rule("feeExemptReason", "a unidade não cobra taxa de matrícula");
+                if (!unit.feeEnabled()) throw rule("feeExemptReason", "a academia não cobra taxa de matrícula");
                 if (standard > 0) {
                     charged = 0;
                     reason = why;

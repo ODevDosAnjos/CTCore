@@ -231,7 +231,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
             assertThat(r.getStatus()).as(bad).isEqualTo(400);
             assertThat(r.getContentAsString()).contains("confirmation");
         }
-        admin.token("DEACTIVATE_UNIT", "other-action");
+        admin.token("FULL_EXPORT", "other-action");
         adminJdbc().update("insert into reauth_token (account_id, session_id, action, token_hash, expires_at) values (?, ?, 'ANONYMIZE_STUDENT', ?, now() - interval '1 minute')",
                 admin.who.accountId(), admin.session, br.com.ctcore.identity.Codes.hash("expired"));
         for (String token : new String[] {null, "other-action", "expired", "unknown"}) {
@@ -309,8 +309,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
             assertThat(check(s.who, mine).getStatus()).as(role.name()).isEqualTo(403);
             assertThat(anonymize(s, mine).getStatus()).as(role.name()).isEqualTo(403);
         }
-        UUID far = secondUnit(a);
-        Staff outside = new Staff(a, Role.ADMINISTRATOR, far);
+        Staff outside = new Staff(a, Role.ADMINISTRATOR); // vínculo sem academia
         assertThat(check(outside.who, mine).getStatus()).isEqualTo(404);
         assertThat(anonymize(outside, mine).getStatus()).isEqualTo(404);
         assertThat(check(coord.who, foreign).getStatus()).isEqualTo(404);

@@ -59,7 +59,7 @@ public class AuditLog {
 
     public record Export(List<Item> items) {}
 
-    public record Options(List<Ref> people, List<Ref> units) {}
+    public record Options(List<Ref> people) {}
 
     public record Change(String field, JsonNode before, JsonNode after) {}
 
@@ -69,9 +69,9 @@ public class AuditLog {
 
     private record Stored(String entityType, String entityId, String before, String after, String reason, String reasonCode) {}
 
-    public record Filter(String from, String to, UUID actorId, UUID unitId, String area, Integer page, Integer size) {}
+    public record Filter(String from, String to, UUID actorId, String area, Integer page, Integer size) {}
 
-    private record Query(PageRequest page, LocalDate from, LocalDate to, UUID actor, UUID unit, AuditArea area) {}
+    private record Query(PageRequest page, LocalDate from, LocalDate to, UUID actor, AuditArea area) {}
 
     private static final Pattern SHAPE = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
     private static final Pattern UUIDS = Pattern.compile(SHAPE.pattern(), Pattern.CASE_INSENSITIVE);
@@ -125,25 +125,18 @@ public class AuditLog {
             if (query.from() != null) used.put("from", query.from().toString());
             if (query.to() != null) used.put("to", query.to().toString());
             if (query.actor() != null) used.put("actorId", query.actor().toString());
-            if (query.unit() != null) used.put("unitId", query.unit().toString());
             if (query.area() != null) used.put("area", query.area().name());
             used.put("rows", items.size());
             audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "audit.exported", "audit",
-                    who.organizationId().toString(), exportUnit(who, query.unit()), null, used, null, ip));
+                    who.organizationId().toString(), exportUnit(who), null, used, null, ip));
             return new Export(items);
         });
     }
 
-    /** D6: a unidade filtrada, se estiver no alcance; senão, a única do Administrador; senão, nenhuma. */
-    private UUID exportUnit(AccountPrincipal who, UUID filtered) {
-        if (who.role() == Role.COORDINATOR) {
-            if (filtered == null) return null;
-            return jdbc.sql("select id from unit where id = :unit and organization_id = :org").param("unit", filtered)
-                    .param("org", who.organizationId()).query(UUID.class).optional().orElse(null);
-        }
+    /** D6: a única unidade do Administrador, para ele ver a linha; a do Coordenador é da organização. */
+    private static UUID exportUnit(AccountPrincipal who) {
         Set<UUID> units = who.units() == null ? Set.of() : who.units();
-        if (filtered != null && units.contains(filtered)) return filtered;
-        return units.size() == 1 ? units.iterator().next() : null;
+        return who.role() != Role.COORDINATOR && units.size() == 1 ? units.iterator().next() : null;
     }
 
     private String where(AccountPrincipal who, Query query, Map<String, Object> params) {
@@ -159,10 +152,6 @@ public class AuditLog {
         if (query.actor() != null) {
             where.append(" and a.actor_id = :actor and ").append(PEOPLE);
             params.put("actor", query.actor());
-        }
-        if (query.unit() != null) {
-            where.append(" and a.unit_id = :unit");
-            params.put("unit", query.unit());
         }
         if (query.area() != null) where.append(area(query.area(), params));
         return where.toString();
@@ -317,16 +306,14 @@ public class AuditLog {
         return text.isEmpty() ? json.nullNode() : json.getNodeFactory().textNode(text);
     }
 
-    /** Opções dos filtros Pessoa e Unidade, só com o que está no alcance. */
+    /** Opções do filtro Pessoa, só com o que está no alcance. */
     public Options filters(AccountPrincipal who) {
         require(who);
         Map<String, Object> params = new HashMap<>();
         String where = scope(who, params);
-        String units = who.role() == Role.COORDINATOR ? "" : " and u.id in (:reach)";
         return transactions.execute(() -> new Options(
                 refs("select c.id, coalesce(nullif(btrim(c.name), ''), c.email) as label from account c where c.id in (select a.actor_id from audit_log a where "
-                        + where + " and " + PEOPLE + ") order by lower(coalesce(nullif(btrim(c.name), ''), c.email)), c.id", params),
-                refs("select u.id, u.name from unit u where u.organization_id = :org" + units + " order by lower(u.name), u.id", params)));
+                        + where + " and " + PEOPLE + ") order by lower(coalesce(nullif(btrim(c.name), ''), c.email)), c.id", params)));
     }
 
     private List<Ref> refs(String sql, Map<String, Object> params) {
@@ -373,7 +360,7 @@ public class AuditLog {
             }
             LocalDate from = MultiFilter.date("from", f.from()), to = MultiFilter.date("to", f.to());
             if (from != null && to != null && from.isAfter(to)) throw new ApiValidationException("to", "antes de from");
-            return new Query(PageRequest.of(f.page(), f.size(), null, Set.of()), from, to, f.actorId(), f.unitId(), area);
+            return new Query(PageRequest.of(f.page(), f.size(), null, Set.of()), from, to, f.actorId(), area);
         } catch (ApiValidationException e) {
             throw new ApiStatusException(ErrorCode.UNPROCESSABLE, e.fields);
         }

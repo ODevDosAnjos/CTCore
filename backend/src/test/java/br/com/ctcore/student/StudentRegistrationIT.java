@@ -56,13 +56,6 @@ class StudentRegistrationIT extends OrganizationBase {
         return adminJdbc().queryForObject("select count(*) from student", Long.class);
     }
 
-    private UUID unit(Tenant t, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, ?)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12), active);
-        return id;
-    }
-
     private AccountPrincipal admin(Tenant t, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
     }
@@ -154,13 +147,13 @@ class StudentRegistrationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-ALU-05: CA4: CPF repetido dá 409 só com id, nome e foto, também para o Administrador de outra unidade; outra organização cria")
+    @DisplayName("RN-ALU-05: CA4: CPF repetido dá 409 só com id, nome e foto, também para o Administrador; sem academia no vínculo, 403 sem dados; outra organização cria")
     void cpfExists() throws Exception {
         Tenant t = tenant();
         String id = ok(send(HttpMethod.POST, "", adult(t, "Aluno Existente", CPF), coordinator(t)), 201).get("id").asText();
-        UUID other = unit(t, true);
-        ObjectNode again = adult(t, "Outro Nome", CPF).put("registeredUnitId", other.toString());
-        JsonNode error = ok(send(HttpMethod.POST, "", again, admin(t, other)), 409);
+        ObjectNode again = adult(t, "Outro Nome", CPF);
+        assertThat(ok(send(HttpMethod.POST, "", again, admin(t)), 403).toString()).doesNotContain("Aluno Existente").doesNotContain(id);
+        JsonNode error = ok(send(HttpMethod.POST, "", again, admin(t, t.unitId())), 409);
         assertThat(error.get("code").asText()).isEqualTo("STUDENT_CPF_EXISTS");
         assertThat(error.get("fields")).hasSize(3);
         assertThat(error.get("fields").get(0).get("message").asText()).isEqualTo(id);
@@ -193,12 +186,11 @@ class StudentRegistrationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-ALU-06: CA6: busca por CPF devolve só id, nome, foto e etapa do rascunho do aluno de qualquer unidade; inexistente, outra organização e inválido")
+    @DisplayName("RN-ALU-06: CA6: busca por CPF devolve só id, nome, foto e etapa do rascunho do aluno, também sem academia no vínculo; inexistente, outra organização e inválido")
     void lookup() throws Exception {
         Tenant t = tenant();
         String id = ok(send(HttpMethod.POST, "", adult(t, "Aluno Busca", CPF), coordinator(t)), 201).get("id").asText();
-        UUID other = unit(t, true);
-        JsonNode found = ok(send(HttpMethod.GET, "/lookup?cpf=" + CPF, null, admin(t, other)), 200);
+        JsonNode found = ok(send(HttpMethod.GET, "/lookup?cpf=" + CPF, null, admin(t)), 200);
         assertThat(found.get("id").asText()).isEqualTo(id);
         assertThat(found.get("name").asText()).isEqualTo("Aluno Busca");
         assertThat(found.size()).isEqualTo(4); // id, nome, foto e etapa do rascunho (RN-MAT-24); a situação não sai (#1203)
@@ -219,7 +211,7 @@ class StudentRegistrationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA20: perfis sem STUDENT_MANAGE dão 403, sem sessão 401; alcance do Administrador e unidade inválida")
+    @DisplayName("CA20: perfis sem STUDENT_MANAGE dão 403, sem sessão 401; alcance do Administrador e unidade inativa ou inválida")
     void permissionsAndScope() throws Exception {
         Tenant t = tenant();
         String id = ok(send(HttpMethod.POST, "", adult(t, "Aluno Alcance", CPF), coordinator(t)), 201).get("id").asText();
@@ -231,15 +223,15 @@ class StudentRegistrationIT extends OrganizationBase {
         }
         assertThat(send(HttpMethod.GET, "/" + id, null, null).getStatus()).isEqualTo(401);
         assertThat(send(HttpMethod.POST, "", adult(t, "X Y", OTHER_CPF), null).getStatus()).isEqualTo(401);
-        UUID other = unit(t, true), inactive = unit(t, false);
-        AccountPrincipal outsider = admin(t, other);
+        AccountPrincipal outsider = admin(t); // vínculo sem academia
         assertThat(send(HttpMethod.GET, "/" + id, null, outsider).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/" + id, null, admin(t, t.unitId())).getStatus()).isEqualTo(200);
         assertThat(send(HttpMethod.POST, "", adult(t, "X Y", OTHER_CPF), outsider).getStatus()).isEqualTo(403);
-        ok(send(HttpMethod.POST, "", adult(t, "X Y", OTHER_CPF).put("registeredUnitId", other.toString()), coordinator(t)), 201);
-        assertThat(send(HttpMethod.POST, "", adult(t, "X Z", "12345678909").put("registeredUnitId", inactive.toString()), coordinator(t)).getStatus()).isEqualTo(400);
+        ok(send(HttpMethod.POST, "", adult(t, "X Y", OTHER_CPF), coordinator(t)), 201);
         assertThat(send(HttpMethod.POST, "", adult(t, "X Z", "12345678909").put("registeredUnitId", UUID.randomUUID().toString()), coordinator(t)).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.POST, "", adult(t, "X Z", "12345678909").put("registeredUnitId", tenant().unitId().toString()), coordinator(t)).getStatus()).isEqualTo(400);
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(send(HttpMethod.POST, "", adult(t, "X Z", "12345678909"), coordinator(t)).getStatus()).isEqualTo(400);
     }
 
     @Test

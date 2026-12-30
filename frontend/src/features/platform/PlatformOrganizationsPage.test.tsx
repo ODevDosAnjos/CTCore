@@ -11,7 +11,7 @@ import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
-// RF-PNL-02: Plataforma › Organizações, dentro da moldura da plataforma.
+// RF-PNL-02: Plataforma › Academias, dentro da moldura da plataforma.
 const staff: SessionView = {
   account: { id: "a", email: "plataforma@x.example", name: "Vitor Lima" },
   links: [],
@@ -53,7 +53,7 @@ function setup(path = "/plataforma/organizacoes", session: SessionView = staff, 
     </ThemeProvider>,
   );
 }
-const ready = () => screen.findByRole("heading", { name: "Plataforma › Organizações", level: 1 });
+const ready = () => screen.findByRole("heading", { name: "Plataforma › Academias", level: 1 });
 const rowOf = (name: string) => screen.getAllByRole("row").find((r) => within(r).queryByText(name)) as HTMLElement;
 
 beforeEach(() => localStorage.clear());
@@ -64,9 +64,9 @@ describe("PlatformOrganizationsPage (RF-PNL-02)", () => {
     await ready();
     await screen.findByText("Team Rocha");
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
-    expect(within(nav).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Academias" })).toHaveAttribute("aria-current", "page");
     const head = screen.getAllByRole("columnheader").map((c) => c.textContent);
-    expect(head).toEqual(expect.arrayContaining(["Organização", "Coordenador", "Cidade", "Unidades", "Administradores", "Desconto", "Fatura", "Assinatura", "Mercado Pago", "Último Acesso", "Entrada"]));
+    expect(head).toEqual(expect.arrayContaining(["Academia", "Dono", "Cidade", "Auxiliares", "Desconto", "Fatura", "Assinatura", "Mercado Pago", "Último Acesso", "Entrada"]));
 
     const rocha = within(rowOf("Team Rocha"));
     expect(rocha.getByText("Marcos Rocha")).toBeInTheDocument();
@@ -114,9 +114,9 @@ describe("PlatformOrganizationsPage (RF-PNL-02)", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("q=ACAO");
   });
 
-  it("lista vazia mostra Nenhuma Organização", async () => {
+  it("lista vazia mostra Nenhuma Academia", async () => {
     setup("/plataforma/organizacoes", staff, () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { all: 0, overdue: 0, courtesy: 0, noAccess: 0, incomplete: 0, atRisk: 0 } }));
-    expect(await screen.findByText("Nenhuma Organização")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma Academia")).toBeInTheDocument();
   });
 
   it("erro com nova tentativa só na área central", async () => {
@@ -140,7 +140,7 @@ describe("PlatformOrganizationsPage (RF-PNL-02)", () => {
   it("CA11: quem tem vínculo abre /plataforma/organizacoes e vê página não encontrada na moldura dele", async () => {
     setup("/plataforma/organizacoes", coordinator);
     expect(await screen.findByRole("heading", { name: "Página Não Encontrada", level: 1 })).toBeInTheDocument();
-    expect(screen.queryByText("Plataforma › Organizações")).not.toBeInTheDocument();
+    expect(screen.queryByText("Plataforma › Academias")).not.toBeInTheDocument();
   });
 
   it.each([false, true])("axe sem violações (escuro: %s)", async (dark) => {

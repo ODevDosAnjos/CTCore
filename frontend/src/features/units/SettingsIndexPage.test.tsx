@@ -23,7 +23,7 @@ function setup(role: string) {
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
   );
   return render(
     <ThemeProvider>
@@ -46,26 +46,24 @@ describe("SettingsIndexPage (R8, GMConfig)", () => {
     setup("COORDINATOR");
     const items = await list();
     expect(items.getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Organização", "Unidades", "Assinatura", "Dados e Segurança",
+      "Academia", "Assinatura", "Dados e Segurança",
     ]);
-    expect(items.getByRole("link", { name: "Unidades" })).toHaveAttribute("href", "/configuracoes/unidades");
     expect(items.queryByRole("link", { name: "Visão Geral" })).not.toBeInTheDocument();
-    expect(items.getByRole("link", { name: "Organização" })).toHaveAttribute("href", "/configuracoes/organizacao");
+    expect(items.getByRole("link", { name: "Academia" })).toHaveAttribute("href", "/configuracoes/academia");
     expect(items.getByRole("link", { name: "Dados e Segurança" })).toHaveAttribute("href", "/configuracoes/dados-e-seguranca");
     expect(items.getByRole("link", { name: "Assinatura" })).toHaveAttribute("href", "/configuracoes/assinatura");
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
-    await user.click(items.getByRole("link", { name: "Organização" }));
+    await user.click(items.getByRole("link", { name: "Academia" }));
     expect(screen.queryByRole("heading", { name: "Configurações", level: 1 })).not.toBeInTheDocument();
   });
 
   it("CA17: o Administrador vê a lista filtrada pela permissão, sem a nota sobre Assinatura e Unidades", async () => {
     setup("ADMINISTRATOR");
     const items = await list();
-    expect(items.getByRole("link", { name: "Organização" })).toBeInTheDocument();
+    expect(items.getByRole("link", { name: "Academia" })).toBeInTheDocument();
     expect(screen.queryByText("Assinatura e Unidades aparecem só para o Coordenador.")).not.toBeInTheDocument();
     expect(items.queryByText("Assinatura")).not.toBeInTheDocument();
-    expect(items.getByRole("link", { name: "Unidades" })).toBeInTheDocument();
-    expect(items.getAllByRole("link")[0]).toHaveTextContent("Organização");
+    expect(items.getAllByRole("link")[0]).toHaveTextContent("Academia");
     expect(items.getByRole("link", { name: "Dados e Segurança" })).toBeInTheDocument();
   });
 

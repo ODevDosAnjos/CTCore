@@ -46,9 +46,9 @@ class GenerationPreviewIT extends OrganizationBase {
         return generation("2027-03-20T12:00:00Z");
     }
 
-    private MonthlyGeneration.Preview preview(AccountPrincipal who, UUID unit) {
+    private MonthlyGeneration.Preview preview(AccountPrincipal who) {
         try (var ignored = br.com.ctcore.isolation.OrganizationContext.open(who)) {
-            return generation().preview(who, unit);
+            return generation().preview(who);
         }
     }
 
@@ -85,7 +85,7 @@ class GenerationPreviewIT extends OrganizationBase {
         BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(c), c, LocalDate.parse("2027-03-01"), null, 7000, "CANCELED");
         long before = adminJdbc().queryForObject("select count(*) from charge", Long.class);
 
-        var preview = preview(admin, t.unitId());
+        var preview = preview(admin);
 
         assertThat(adminJdbc().queryForObject("select count(*) from charge", Long.class)).isEqualTo(before);
         assertThat(preview.referenceMonth()).isEqualTo(LocalDate.parse("2027-04-01"));
@@ -117,19 +117,20 @@ class GenerationPreviewIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA16: Professor, Aluno e Responsável 403; sem sessão 401; unidade fora do alcance vem vazia; o parâmetro antigo days é ignorado")
+    @DisplayName("CA16: Professor, Aluno e Responsável 403; sem sessão 401; outra academia não entra; o parâmetro antigo days é ignorado")
     void rules() throws Exception {
         var t = tenant();
         var other = tenant();
         row(t, 10, 20000);
+        row(other, 10, 15000);
         var admin = account(t, Role.ADMINISTRATOR);
-        String url = "/api/v1/billing/generation-preview?unitId=" + t.unitId();
+        String url = "/api/v1/billing/generation-preview";
 
         assertThat(call(MockMvcRequestBuilders.get(url), null).getResponse().getStatus()).isEqualTo(401);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(call(MockMvcRequestBuilders.get(url), account(t, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
         }
-        for (String query : new String[] {"", "&days=0", "&days=60"}) {
+        for (String query : new String[] {"", "?days=0", "?days=60"}) {
             var ok = call(MockMvcRequestBuilders.get(url + query), admin).getResponse();
             assertThat(ok.getStatus()).as(query).isEqualTo(200);
             var body = json.readTree(ok.getContentAsString());
@@ -139,11 +140,9 @@ class GenerationPreviewIT extends OrganizationBase {
         }
         assertThat(call(MockMvcRequestBuilders.get(url), account(t, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(200);
 
-        var foreign = call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview?unitId=" + other.unitId()), admin).getResponse();
-        assertThat(foreign.getStatus()).isEqualTo(200);
-        assertThat(json.readTree(foreign.getContentAsString()).get("count").asInt()).isZero();
-        assertThat(preview(account(t, Role.COORDINATOR), other.unitId()).count()).isZero();
-        assertThat(preview(admin, t.unitId()).referenceMonth()).isEqualTo(LocalDate.parse("2027-04-01"));
+        assertThat(preview(account(t, Role.COORDINATOR)).totalCents()).isEqualTo(20000);
+        assertThat(preview(admin).totalCents()).isEqualTo(20000);
+        assertThat(preview(admin).referenceMonth()).isEqualTo(LocalDate.parse("2027-04-01"));
     }
 
     @Test
@@ -155,7 +154,7 @@ class GenerationPreviewIT extends OrganizationBase {
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, null, "ACTIVE");
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-02-10 12:00:00Z' where id = ?", ended);
 
-        var preview = preview(admin, t.unitId());
+        var preview = preview(admin);
 
         var lines = preview.days().stream().flatMap(d -> d.lines().stream()).toList();
         assertThat(lines).hasSize(1).allMatch(l -> l.modalityRowId().equals(a));
@@ -163,37 +162,28 @@ class GenerationPreviewIT extends OrganizationBase {
         assertThat(preview.skipped()).noneMatch(s -> s.studentId().equals(student(ended)));
     }
 
-    private UUID secondUnit(Tenant t, int dueDay) {
-        UUID unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zona Norte', 'Norte')", unit, t.orgId());
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), unit);
-        row(new Tenant(t.orgId(), unit), dueDay, 5000);
-        return unit;
-    }
-
     @Test
-    @DisplayName("#915 CA4: sem unitId o Coordenador soma as unidades, dias em ordem; dias iguais viram um; o Administrador só as dele")
-    void allUnits() throws Exception {
+    @DisplayName("#915 CA4: as mensalidades da academia viram um dia só, somadas; o Administrador sem a academia no vínculo não vê nada")
+    void reach() {
         var t = tenant();
         row(t, 10, 20000);
-        UUID north = secondUnit(t, 5);
+        row(t, 10, 5000);
         var coordinator = account(t, Role.COORDINATOR);
         var admin = account(t, Role.ADMINISTRATOR);
 
-        var all = preview(coordinator, null);
-        assertThat(all.days()).extracting(MonthlyGeneration.Day::dueOn).containsExactly(LocalDate.parse("2027-04-05"), LocalDate.parse("2027-04-10"));
+        var all = preview(coordinator);
+        assertThat(all.days()).extracting(MonthlyGeneration.Day::dueOn).containsExactly(LocalDate.parse("2027-04-10"));
+        assertThat(all.days().get(0).count()).isEqualTo(2);
         assertThat(all.count()).isEqualTo(2);
         assertThat(all.totalCents()).isEqualTo(25000);
-        assertThat(all.days().get(0).lines()).extracting(MonthlyGeneration.Line::unit).containsExactly("Zona Norte");
-        assertThat(preview(admin, null).totalCents()).isEqualTo(20000);
-        assertThat(preview(admin, north).count()).isZero();
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview"), coordinator).getResponse().getStatus()).isEqualTo(200);
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/billing/generation-preview"), null).getResponse().getStatus()).isEqualTo(401);
+        assertThat(preview(admin).totalCents()).isEqualTo(25000);
 
-        adminJdbc().update("update unit_settings set due_day = 10 where unit_id = ?", north);
-        var same = preview(coordinator, null);
-        assertThat(same.days()).hasSize(1);
-        assertThat(same.days().get(0).count()).isEqualTo(2);
+        var nobody = preview(new AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of()));
+        assertThat(nobody.days()).isEmpty();
+        assertThat(nobody.count()).isZero();
+        assertThat(nobody.totalCents()).isZero();
+        assertThat(nobody.previousMonthTotalCents()).isZero();
+        assertThat(nobody.skipped()).isEmpty();
     }
 
     @Test
@@ -209,7 +199,7 @@ class GenerationPreviewIT extends OrganizationBase {
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-02-10 12:00:00Z' where id = ?", old);
         br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(again), t.unitId(), "ACTIVE", 0, null);
 
-        var preview = preview(admin, t.unitId());
+        var preview = preview(admin);
 
         assertThat(preview.skipped()).extracting(s -> s.studentId() + ":" + s.reason())
                 .containsExactlyInAnyOrder(student(full) + ":FULL_BENEFIT", student(closing) + ":END_REQUESTED", student(ended) + ":MODALITY_ENDED");
@@ -228,7 +218,7 @@ class GenerationPreviewIT extends OrganizationBase {
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(lasting), lasting, "PERCENT", 50, "2027-04-01", "ACTIVE");
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, "2027-03-31", "ACTIVE");
 
-        var preview = preview(admin, t.unitId());
+        var preview = preview(admin);
 
         assertThat(preview.skipped()).isEmpty();
         var previewed = preview.days().get(0).lines().stream().map(l -> l.modalityRowId() + ":" + l.discountCents() + ":" + l.amountCents()).toList();

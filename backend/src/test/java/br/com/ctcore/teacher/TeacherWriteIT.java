@@ -52,13 +52,6 @@ class TeacherWriteIT extends OrganizationBase {
         return id;
     }
 
-    private UUID unit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12), active);
-        return id;
-    }
-
     private AccountPrincipal admin(Tenant t, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
     }
@@ -170,11 +163,11 @@ class TeacherWriteIT extends OrganizationBase {
     @DisplayName("CA1, CA11: Coordenador cria com todos os campos; 201 com detalhe, telefone só com dígitos, aparece na lista e a auditoria não traz contato")
     void create() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
+        var other = tenant();
         UUID jj = modality("Jiu-Jitsu", true, true, t);
         UUID blue = level(t, jj, "Azul", 4);
         UUID judo = modality("Judô", true, false, t);
-        ObjectNode in = input("  Ana Souza ", t.unitId(), second).put("email", "ana.secreta@synthetic.example").put("phone", "(11) 98888-7777")
+        ObjectNode in = input("  Ana Souza ", t.unitId(), other.unitId()).put("email", "ana.secreta@synthetic.example").put("phone", "(11) 98888-7777")
                 .put("bio", "Faixa preta").put("directoryConsent", true).put("consentDeclaredByManagement", true);
         mod(mod(in, jj, blue, 2), judo, null, null);
         var r = ok(send(HttpMethod.POST, "", in, who(t, Role.COORDINATOR)), 201);
@@ -185,7 +178,8 @@ class TeacherWriteIT extends OrganizationBase {
         assertThat(r.get("email").asText()).isEqualTo("ana.secreta@synthetic.example");
         assertThat(r.get("directoryConsent").asBoolean()).isTrue();
         assertThat(r.get("consentDeclaredByManagement").asBoolean()).isTrue();
-        assertThat(r.get("units").findValuesAsText("name")).containsExactly("Unit", "Zona Sul");
+        assertThat(r.get("units").findValuesAsText("name")).containsExactly("Unit");
+        assertThat(r.toString()).doesNotContain(other.unitId().toString());
         var mods = r.get("modalities");
         assertThat(mods.findValuesAsText("name")).containsExactly("Jiu-Jitsu", "Judô");
         assertThat(mods.get(0).get("levelId").asText()).isEqualTo(blue.toString());
@@ -200,7 +194,7 @@ class TeacherWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA2: nome, e-mail, telefone, apresentação e unidades inválidos dão 400 com o campo e nada é gravado")
+    @DisplayName("CA2: nome, e-mail, telefone e apresentação inválidos dão 400 com o campo e nada é gravado")
     void invalid() throws Exception {
         var t = tenant();
         var c = who(t, Role.COORDINATOR);
@@ -211,8 +205,7 @@ class TeacherWriteIT extends OrganizationBase {
                 new Case("name", input("    ", t.unitId())),
                 new Case("email", input("Ana", t.unitId()).put("email", "sem-arroba")),
                 new Case("phone", input("Ana", t.unitId()).put("phone", "123")),
-                new Case("bio", input("Ana", t.unitId()).put("bio", "x".repeat(301))),
-                new Case("unitIds", input("Ana")))) {
+                new Case("bio", input("Ana", t.unitId()).put("bio", "x".repeat(301))))) {
             var r = send(HttpMethod.POST, "", k.body(), c);
             assertThat(r.getStatus()).as(k.field()).isEqualTo(400);
             assertThat(r.getContentAsString()).contains(k.field());
@@ -222,21 +215,22 @@ class TeacherWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA3, CA11: PUT substitui unidades e modalidades, mantém situação e conta, funciona em inativo e audita sem contato")
+    @DisplayName("CA3, CA11: PUT substitui as modalidades, mantém situação e conta, funciona em inativo e audita sem contato")
     void update() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
+        var other = tenant();
         UUID judo = modality("Judô", true, false, t);
         UUID boxe = modality("Boxe", true, false, t);
         UUID id = create(t, mod(input("Ana", t.unitId()).put("email", "velho@synthetic.example"), judo, null, null));
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", id);
         var c = who(t, Role.COORDINATOR);
-        var r = ok(send(HttpMethod.PUT, "/" + id, mod(input("Ana Maria", second).put("email", "novo@synthetic.example").put("phone", "11 3333-4444"),
+        var r = ok(send(HttpMethod.PUT, "/" + id, mod(input("Ana Maria", other.unitId()).put("email", "novo@synthetic.example").put("phone", "11 3333-4444"),
                 boxe, null, null), c), 200);
         assertThat(r.get("name").asText()).isEqualTo("Ana Maria");
         assertThat(r.get("status").asText()).isEqualTo("INACTIVE");
         assertThat(r.get("access").asText()).isEqualTo("NONE");
-        assertThat(r.get("units").findValuesAsText("name")).containsExactly("Zona Sul");
+        assertThat(r.get("units").findValuesAsText("name")).containsExactly("Unit");
+        assertThat(adminJdbc().queryForList("select unit_id from teacher_unit where teacher_id = ?", UUID.class, id)).containsExactly(t.unitId());
         assertThat(r.get("modalities").findValuesAsText("name")).containsExactly("Boxe");
         assertThat(adminJdbc().queryForObject("select name_key from teacher where id = ?", String.class, id)).isEqualTo("ana maria");
         var logged = audits(t, "teacher.updated");
@@ -371,29 +365,17 @@ class TeacherWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5: Administrador só adiciona unidade dele (403 fora), preserva as de fora no PUT e pode sair de todas as dele (#1185); Coordenador escolhe qualquer; inativa dá 400")
+    @DisplayName("Issue 1268: o corpo não escolhe a unidade; o Administrador sem unidade não cadastra (403) nem alcança o professor (404)")
     void adminReach() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "B", true);
-        UUID inactive = unit(t, "Inativa", false);
+        UUID b = tenant().unitId();
         var a = admin(t, t.unitId());
-        assertThat(send(HttpMethod.POST, "", input("Ana", b), a).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.POST, "", input("Ana", t.unitId(), b), a).getStatus()).isEqualTo(403);
-        UUID id = UUID.fromString(ok(send(HttpMethod.POST, "", input("Ana", t.unitId()), a), 201).get("id").asText());
-        // professor compartilhado: A (dele) e B (de fora)
-        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), id, b);
-        UUID c2 = unit(t, "C", true);
-        var a2 = admin(t, t.unitId(), c2);
-        var r = ok(send(HttpMethod.PUT, "/" + id, input("Ana 2", c2), a2), 200);
-        assertThat(r.get("units").findValuesAsText("name")).containsExactly("B", "C");
-        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 3", b), a2).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 3"), a2).getStatus()).isEqualTo(204);
-        var coordinator = who(t, Role.COORDINATOR);
-        ok(send(HttpMethod.PUT, "/" + id, input("Ana 4", b, c2), coordinator), 200);
-        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 5", inactive), coordinator).getStatus()).isEqualTo(400);
-        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 5", UUID.randomUUID()), coordinator).getStatus()).isEqualTo(400);
-        // sem alcance sobre o professor: 404
-        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 6", t.unitId()), admin(t, t.unitId())).getStatus()).isEqualTo(404);
+        UUID id = UUID.fromString(ok(send(HttpMethod.POST, "", input("Ana", b), a), 201).get("id").asText());
+        assertThat(adminJdbc().queryForList("select unit_id from teacher_unit where teacher_id = ?", UUID.class, id)).containsExactly(t.unitId());
+        var loose = admin(t);
+        assertThat(send(HttpMethod.POST, "", input("Beto", t.unitId()), loose).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.PUT, "/" + id, input("Ana 2", t.unitId()), loose).getStatus()).isEqualTo(404);
+        assertThat(teachers()).isEqualTo(1);
     }
 
     @Test
@@ -479,13 +461,13 @@ class TeacherWriteIT extends OrganizationBase {
         var a = admin(t, t.unitId());
         ok(call(photo(id, image("png", 512, 512)), a).getResponse(), 200);
         ok(call(MockMvcRequestBuilders.delete("/api/v1/teachers/" + id + "/photo"), a).getResponse(), 200);
-        var noReach = admin(t, unit(t, "Outra", true));
+        var noReach = admin(t);
         assertThat(call(photo(id, image("png", 512, 512)), noReach).getResponse().getStatus()).isEqualTo(404);
         assertThat(call(MockMvcRequestBuilders.delete("/api/v1/teachers/" + id + "/photo"), noReach).getResponse().getStatus()).isEqualTo(404);
     }
 
     @Test
-    @DisplayName("CA10: unidade, modalidade e nível de outra organização dão 400; PUT e foto de professor de outra organização dão 404; RLS com ctcore_app")
+    @DisplayName("CA10: modalidade e nível de outra organização dão 400 e a unidade de outra no corpo não tem efeito; PUT e foto de professor de outra organização dão 404; RLS com ctcore_app")
     void isolation() throws Exception {
         var a = tenant();
         var b = tenant();
@@ -495,7 +477,9 @@ class TeacherWriteIT extends OrganizationBase {
         UUID judoA = modality("Judô", true, true, a);
         UUID levelA = level(a, judoA, "Faixa", 4);
         UUID ofB = create(b, input("Ana", b.unitId()));
-        assertThat(send(HttpMethod.POST, "", input("X", b.unitId()), c).getStatus()).isEqualTo(400);
+        var sent = ok(send(HttpMethod.POST, "", input("Xavier", b.unitId()), c), 201);
+        assertThat(sent.toString()).doesNotContain(b.unitId().toString());
+        assertThat(adminJdbc().queryForList("select unit_id from teacher_unit where teacher_id = ?", UUID.class, UUID.fromString(sent.get("id").asText()))).containsExactly(a.unitId());
         assertThat(send(HttpMethod.POST, "", mod(input("X", a.unitId()), jjB, levelB, 1), c).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.POST, "", mod(input("X", a.unitId()), judoA, levelB, 1), c).getStatus()).isEqualTo(400);
         assertThat(send(HttpMethod.PUT, "/" + ofB, input("Invadido", a.unitId()), c).getStatus()).isEqualTo(404);

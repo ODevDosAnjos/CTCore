@@ -126,7 +126,7 @@ public class GraduationRegistration {
 
     public Context context(AccountPrincipal who, UUID studentId) {
         requireAccess(who);
-        Set<UUID> reach = plans.reach(who, (UUID) null);
+        Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
         return transactions.execute(() -> {
             Student student = student(org, studentId, reach, "");
@@ -151,7 +151,7 @@ public class GraduationRegistration {
         required("teacherId", i.teacherId());
         String note = i.note() == null || i.note().isBlank() ? null : i.note().strip();
         if (note != null && note.length() > MAX_NOTE) throw new ApiValidationException("note", "no máximo " + MAX_NOTE + " caracteres");
-        Set<UUID> reach = plans.reach(who, (UUID) null);
+        Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
         Saved saved = transactions.execute(() -> {
             // A trava na linha do aluno serializa dois envios: o segundo já vê o registro do primeiro e é recusado.
@@ -194,7 +194,7 @@ public class GraduationRegistration {
         required("levelId", i.levelId());
         required("degree", i.degree());
         required("achievedOn", i.achievedOn());
-        Set<UUID> reach = plans.reach(who, (UUID) null);
+        Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
         return transactions.execute(() -> {
             UUID studentId = jdbc.sql("select student_id from student_graduation where organization_id = :org and id = :id").param("org", org)
@@ -279,7 +279,7 @@ public class GraduationRegistration {
     public BatchContext batchContext(AccountPrincipal who, UUID classId) {
         requireAccess(who);
         required("classId", classId);
-        Set<UUID> reach = plans.reach(who, (UUID) null);
+        Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
         return transactions.execute(() -> {
             ClassRow c = trainingClass(org, classId, reach);
@@ -304,7 +304,7 @@ public class GraduationRegistration {
         if (b.items() == null || b.items().isEmpty() || b.items().size() > MAX_BATCH) {
             throw new ApiValidationException("items", "de 1 a " + MAX_BATCH + " alunos");
         }
-        Set<UUID> reach = plans.reach(who, (UUID) null);
+        Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
         boolean notify = b.notifyStudents() == null || b.notifyStudents();
         List<Saved> saved = new ArrayList<>();

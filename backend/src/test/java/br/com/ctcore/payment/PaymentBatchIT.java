@@ -78,19 +78,19 @@ class PaymentBatchIT extends PaymentBatchBase {
     }
 
     @Test
-    @DisplayName("RN-COB-16 (T7): o lote pode misturar unidades, e cada uma segue a própria sequência de recibos")
+    @DisplayName("RN-COB-16 (T7): cada academia segue a própria sequência de recibos, também entre um lote e outro")
     void numbersPerUnit() throws Exception {
         var t = tenant();
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Unidade B', ?)", other, t.orgId(), "b-" + other);
-        var admin = account(t, Role.ADMINISTRATOR, t.unitId(), other);
-        Item a = open(t, "Ana", 100), b = new Item(charge(t, other, student(t, other, "Bia"), 200, "OPEN"), 200);
-        Item c = open(t, "Caio", 300), d = new Item(charge(t, other, student(t, other, "Davi"), 400, "OPEN"), 400);
+        var other = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        Item a = open(t, "Ana", 100), b = open(other, "Bia", 200), c = open(t, "Caio", 300), d = open(other, "Davi", 400), e = open(t, "Elisa", 500);
 
-        ok(post(body(UUID.randomUUID(), "", a, b, c, d), admin), 201);
+        ok(post(body(UUID.randomUUID(), "", a, c), admin), 201);
+        ok(post(body(UUID.randomUUID(), "", b, d), account(other, Role.ADMINISTRATOR)), 201);
+        ok(post(body(UUID.randomUUID(), "", e), admin), 201);
 
-        assertThat(receiptNumbers(t.unitId())).containsExactly(1, 2);
-        assertThat(receiptNumbers(other)).containsExactly(1, 2);
+        assertThat(receiptNumbers(t.unitId())).containsExactly(1, 2, 3);
+        assertThat(receiptNumbers(other.unitId())).containsExactly(1, 2);
     }
 
     @Test

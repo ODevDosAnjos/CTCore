@@ -121,7 +121,7 @@ for (const [width, height] of [
       await login(page, "reduzido@exemplo.com");
       await openTab(page);
       await expect(page.getByRole("heading", { name: "Dados Pessoais" })).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Contato da Unidade" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Contato da Academia" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Termos" })).toBeVisible();
       for (const name of ["Treinos", "Plano e mensalidade", "Graduação", "Últimos Pedidos"]) await expect(page.getByRole("heading", { name })).toHaveCount(0);
       expect(await noOverflow(page)).toBe(true);

@@ -44,7 +44,7 @@ describe("AreaUnavailablePage", () => {
     setup(one);
     expect(await screen.findByRole("heading", { level: 1, name: TITLE })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(screen.getByText(/fale com o Administrador da sua unidade/)).toBeInTheDocument();
+    expect(screen.getByText(/fale com o Auxiliar da sua academia/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ir para o Início" })).toHaveAttribute("href", "/");
   });
 

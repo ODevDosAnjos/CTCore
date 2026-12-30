@@ -48,13 +48,6 @@ class TeacherAccessIT extends OrganizationBase {
         return e;
     }
 
-    private UUID unit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12), active);
-        return id;
-    }
-
     private UUID teacher(Tenant t, String email, String status, UUID... units) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key, email, status) values (?, ?, 'Ana', ?, ?, ?)",
@@ -94,18 +87,17 @@ class TeacherAccessIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4, CA5: Coordenador dá acesso (sem unitIds usa as unidades do professor): vínculo PENDING, conta ligada, convite, access PENDING e auditoria sem código")
+    @DisplayName("CA4, CA5: Coordenador dá acesso na unidade do professor: vínculo PENDING, conta ligada, convite, access PENDING e auditoria sem código")
     void grants() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
         String email = email();
-        UUID id = teacher(t, email, "ACTIVE", t.unitId(), second);
+        UUID id = teacher(t, email, "ACTIVE", t.unitId());
         var r = grant(id, null, who(t, Role.COORDINATOR));
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(body(r).get("access").asText()).isEqualTo("PENDING");
         assertThat(pending(t, email)).isEqualTo(1);
         assertThat(adminJdbc().queryForList("select unit_id from account_link_unit u join account_link l on l.id = u.link_id join account a on a.id = l.account_id "
-                + "where a.email = ?", UUID.class, email)).containsExactlyInAnyOrder(t.unitId(), second);
+                + "where a.email = ?", UUID.class, email)).containsExactly(t.unitId());
         assertThat(adminJdbc().queryForObject("select account_id from teacher where id = ?", UUID.class, id)).isNotNull();
         assertThat(adminJdbc().queryForObject("select count(*) from account_invite i join account a on a.id = i.account_id where a.email = ? "
                 + "and i.used_at is null and i.canceled_at is null", Integer.class, email)).isEqualTo(1);
@@ -130,22 +122,17 @@ class TeacherAccessIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5: Administrador marca só unidade dele; unidade fora do alcance 403; fora do professor ou inativa 400; sem unitIds usa as dele; nada é criado nas recusas")
+    @DisplayName("CA5 (issue 1268): o corpo não escolhe a unidade; a de outra academia não tem efeito nem vaza; o Administrador sem unidade não alcança")
     void units() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
-        UUID closed = unit(t, "Fechada", false);
-        UUID elsewhere = unit(t, "Sem professor", true);
+        var foreign = tenant();
         String email = email();
-        UUID id = teacher(t, email, "ACTIVE", t.unitId(), second, closed);
-        var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(grant(id, units(second), admin).getStatus()).isEqualTo(403);
-        var coordinator = who(t, Role.COORDINATOR);
-        assertThat(grant(id, units(elsewhere), coordinator).getStatus()).isEqualTo(400);
-        assertThat(grant(id, units(closed), coordinator).getStatus()).isEqualTo(400);
+        UUID id = teacher(t, email, "ACTIVE", t.unitId());
+        assertThat(grant(id, null, principal(t, Role.ADMINISTRATOR, Set.of())).getStatus()).isEqualTo(404);
         assertThat(pending(t, email)).isZero();
-        var ok = grant(id, null, admin);
-        assertThat(ok.getStatus()).isEqualTo(200);
+        var ok = grant(id, units(foreign.unitId()), who(t, Role.COORDINATOR));
+        assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(200);
+        assertThat(ok.getContentAsString()).doesNotContain(foreign.unitId().toString());
         assertThat(adminJdbc().queryForList("select unit_id from account_link_unit u join account_link l on l.id = u.link_id join account a on a.id = l.account_id "
                 + "where a.email = ?", UUID.class, email)).containsExactly(t.unitId());
     }
@@ -199,7 +186,6 @@ class TeacherAccessIT extends OrganizationBase {
     @DisplayName("CA7: reenviar com PENDING invalida o convite antigo e audita; NONE e ACTIVE 409; Administrador sem alcance 404")
     void resends() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
         String email = email();
         UUID id = teacher(t, email, "ACTIVE", t.unitId());
         var c = who(t, Role.COORDINATOR);
@@ -211,7 +197,7 @@ class TeacherAccessIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select count(*) from account_invite i join account a on a.id = i.account_id where a.email = ? "
                 + "and i.canceled_at is not null", Integer.class, email)).isEqualTo(1);
         assertThat(audit(t, "teacher.invite_resent")).hasSize(1);
-        var farAdmin = principal(t, Role.ADMINISTRATOR, Set.of(second));
+        var farAdmin = principal(t, Role.ADMINISTRATOR, Set.of());
         assertThat(resend(id, farAdmin).getStatus()).isEqualTo(404);
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id = (select id from account where email = ?)", email);
         assertThat(resend(id, c).getStatus()).isEqualTo(409);
@@ -222,7 +208,6 @@ class TeacherAccessIT extends OrganizationBase {
     void permissionsAndIsolation() throws Exception {
         var a = tenant();
         var b = tenant();
-        UUID second = unit(a, "Zona Sul", true);
         String email = email();
         UUID id = teacher(a, email, "ACTIVE", a.unitId());
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
@@ -233,7 +218,7 @@ class TeacherAccessIT extends OrganizationBase {
         assertThat(resend(id, null).getStatus()).isEqualTo(401);
         assertThat(grant(id, null, who(b, Role.COORDINATOR)).getStatus()).isEqualTo(404);
         assertThat(resend(id, who(b, Role.COORDINATOR)).getStatus()).isEqualTo(404);
-        var far = principal(a, Role.ADMINISTRATOR, Set.of(second));
+        var far = principal(a, Role.ADMINISTRATOR, Set.of());
         assertThat(grant(id, null, far).getStatus()).isEqualTo(404);
         assertThat(pending(a, email)).isZero();
         assertThat(adminJdbc().queryForObject("select account_id from teacher where id = ?", UUID.class, id)).isNull();

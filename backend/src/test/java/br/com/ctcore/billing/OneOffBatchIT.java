@@ -141,7 +141,7 @@ class OneOffBatchIT extends OneOffBatchBase {
         assertThat(r.get("fields").get(0).get("field").asText()).isEqualTo("studentIds[1]");
         assertThat(r.get("fields").get(0).get("message").asText()).isEqualTo("Bia Braga: menor sem responsável financeiro");
         assertThat(r.get("fields").get(1).get("field").asText()).isEqualTo("studentIds[2]");
-        assertThat(r.get("fields").get(1).get("message").asText()).isEqualTo("aluno sem matrícula nesta unidade");
+        assertThat(r.get("fields").get(1).get("message").asText()).isEqualTo("aluno sem matrícula nesta academia");
         assertThat(unprocessable.getContentAsString()).doesNotContain("Nome Que Nao Sai");
         nothingStored();
 
@@ -215,15 +215,15 @@ class OneOffBatchIT extends OneOffBatchBase {
     }
 
     @Test
-    @DisplayName("RN-COB-11 (T5): turma inexistente, de outra organização ou de outra unidade é 404")
+    @DisplayName("RN-COB-11 (T5): turma inexistente ou de outra organização, e Administrador sem a academia no vínculo, é 404")
     void unknownClass() throws Exception {
         Tenant t = tenant(), other = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
-        UUID s = enrolled(t, "Ana Alves", ADULT), unit = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", unit, t.orgId(), "u" + unit.toString().substring(0, 12));
-        UUID elsewhere = klass(t, unit).id(), theirs = klass(other, other.unitId()).id();
+        UUID s = enrolled(t, "Ana Alves", ADULT);
+        UUID mine = klass(t, t.unitId()).id(), theirs = klass(other, other.unitId()).id();
 
-        for (UUID classId : new UUID[] {UUID.randomUUID(), elsewhere, theirs}) ok(post(body(UUID.randomUUID(), t.unitId(), classId, s), admin), 404);
+        for (UUID classId : new UUID[] {UUID.randomUUID(), theirs}) ok(post(body(UUID.randomUUID(), t.unitId(), classId, s), admin), 404);
+        ok(post(body(UUID.randomUUID(), t.unitId(), mine, s), withoutUnit(t)), 404);
         nothingStored();
     }
 }

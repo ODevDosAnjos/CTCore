@@ -5,7 +5,7 @@ import { setDevicePrefersDark } from "@/test/device";
 import { UnitTeacherTab } from "./UnitTeacherTab";
 import { renderTab } from "./unitTabKit";
 
-const tab = (p: Parameters<typeof renderTab>[0] extends (x: infer P) => unknown ? P : never) => <UnitTeacherTab d={p.d} set={p.set} unitId="u1" />;
+const tab = (p: Parameters<typeof renderTab>[0] extends (x: infer P) => unknown ? P : never) => <UnitTeacherTab d={p.d} set={p.set} />;
 
 describe("UnitTeacherTab (R6)", () => {
   it("CA15: mostra o título, os três interruptores com as descrições e a faixa do cadeado", () => {
@@ -13,7 +13,7 @@ describe("UnitTeacherTab (R6)", () => {
     expect(screen.getByRole("heading", { name: "Permissões do Professor", level: 2 })).toBeInTheDocument();
     expect(screen.getAllByRole("switch")).toHaveLength(3);
     expect(screen.queryByRole("switch", { name: "Ver Aulas Experimentais" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ver Tabela de Permissões" })).toHaveAttribute("href", "/configuracoes/unidades/u1/permissoes");
+    expect(screen.getByRole("link", { name: "Ver Tabela de Permissões" })).toHaveAttribute("href", "/configuracoes/academia/permissoes");
     expect(screen.getByText("Das turmas dele ou em que é substituto")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Ver Ficha do Aluno" })).not.toBeChecked();
     expect(screen.getByText(/O Professor nunca vê valores, plano, benefício, CPF, endereço nem situação financeira/i)).toBeInTheDocument();

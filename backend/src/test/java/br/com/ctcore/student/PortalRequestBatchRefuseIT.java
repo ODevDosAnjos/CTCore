@@ -53,7 +53,7 @@ class PortalRequestBatchRefuseIT extends PortalRequestBase {
         var coordinator = manager(t, Role.ADMINISTRATOR, t.unitId());
         assertThat(manage("POST", "/refuse", coordinator, "{\"requestIds\":[\"" + mine + "\"]}").getStatus()).isEqualTo(400);
         assertThat(manage("POST", "/refuse", manager(t, Role.TEACHER), body(mine)).getStatus()).isEqualTo(403);
-        assertThat(manage("POST", "/refuse", manager(t, Role.ADMINISTRATOR, secondUnit(t)), body(mine)).getStatus()).isEqualTo(404);
+        assertThat(manage("POST", "/refuse", manager(t, Role.ADMINISTRATOR), body(mine)).getStatus()).isEqualTo(404);
         assertThat(manage("POST", "/refuse", coordinator, body(mine, theirs)).getStatus()).isEqualTo(404);
         assertThat(requests("status = 'OPEN'")).isEqualTo(2);
     }

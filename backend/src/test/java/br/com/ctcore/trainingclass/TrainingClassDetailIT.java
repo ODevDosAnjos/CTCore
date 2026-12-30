@@ -50,12 +50,6 @@ class TrainingClassDetailIT extends OrganizationBase {
         return adminJdbc().queryForObject("select id from modality where name = ?", UUID.class, name);
     }
 
-    private UUID unit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        return id;
-    }
-
     private UUID teacher(Tenant t, String name, UUID unit) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, ?, ?)", id, t.orgId(), name, Modalities.normalize(name));
@@ -151,13 +145,16 @@ class TrainingClassDetailIT extends OrganizationBase {
     @DisplayName("CA2: Administrador só abre turma da unidade dele (404 fora); Professor, Aluno e Responsável 403; anônimo 401; outra organização 404 e RLS")
     void access() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
+        var elsewhere = tenant();
         UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()));
-        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second));
+        UUID other = klass(elsewhere, elsewhere.unitId(), "Alheia", teacher(elsewhere, "Beto", elsewhere.unitId()));
+        var noUnits = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(get(mine, admin).getStatus()).isEqualTo(200);
         assertThat(get(other, admin).getStatus()).isEqualTo(404);
-        assertThat(get(other, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        assertThat(get(mine, noUnits).getStatus()).isEqualTo(404);
+        assertThat(get(other, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(get(mine, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get(mine, who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -248,11 +245,13 @@ class TrainingClassDetailIT extends OrganizationBase {
     @DisplayName("CA6: Administrador sem alcance 404, Administrador com alcance 200, Professor 403, anônimo 401; nada muda")
     void deactivatePermissions() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul");
-        UUID other = klass(t, second, "Alheia", teacher(t, "Beto", second));
+        var elsewhere = tenant();
+        UUID other = klass(elsewhere, elsewhere.unitId(), "Alheia", teacher(elsewhere, "Beto", elsewhere.unitId()));
         UUID mine = klass(t, t.unitId(), "Minha", teacher(t, "Ana", t.unitId()));
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(deactivate(other, admin).getStatus()).isEqualTo(404);
+        var noUnits = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
+        assertThat(deactivate(mine, noUnits).getStatus()).isEqualTo(404);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(deactivate(mine, who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }

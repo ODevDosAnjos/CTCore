@@ -18,7 +18,7 @@ test("@critical Coordenador busca pelo Ctrl+K e abre a ficha dentro da moldura",
   const campo = page.getByRole("combobox", { name: "Buscar" });
   await expect(campo).toBeFocused();
   await campo.fill("adulto");
-  await expect(page.getByRole("option", { name: /Fictício Aluno · Unidade Centro · 35 anos/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /Fictício Aluno · 35 anos/ })).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/alunos/${ADULTO}$`));
   await expect(page.getByRole("combobox")).toHaveCount(0);

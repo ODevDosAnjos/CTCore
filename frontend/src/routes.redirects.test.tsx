@@ -16,7 +16,7 @@ function open(from: string) {
   render(
     <MemoryRouter initialEntries={[from]}>
       <Routes>
-        <Route path={old.path} element={<Moved to={old.redirect!} />} />
+        <Route path={old.path} element={<Moved to={old.redirect!} tabs={old.tabs} />} />
         <Route path="*" element={<Where />} />
       </Routes>
     </MemoryRouter>,
@@ -56,6 +56,27 @@ describe("endereços antigos de Pedidos e Comunicados (R6)", () => {
     expect(activeItemOf(findRoute("/cobrancas/abc"))).toBe("collections");
     expect(activeItemOf(findRoute("/contas-a-pagar"))).toBe("payables");
     expect(activeItemOf(findRoute("/contas-a-pagar/resumo"))).toBe("payables");
+  });
+});
+
+describe("endereços antigos de Organização e de Unidade (issue 1268)", () => {
+  it.each([
+    ["/configuracoes/organizacao", "/configuracoes/academia"],
+    ["/configuracoes/organizacao?aba=geral", "/configuracoes/academia?aba=dados"],
+    ["/configuracoes/organizacao?aba=termos&termo=IMAGE_USE", "/configuracoes/academia?aba=termos&termo=IMAGE_USE"],
+    ["/configuracoes/unidades", "/configuracoes/academia"],
+    ["/configuracoes/unidades/nova", "/configuracoes/academia"],
+    ["/configuracoes/unidade?aba=links", "/configuracoes/academia?aba=links"],
+    ["/configuracoes/unidade?aba=payments", "/configuracoes/academia?aba=recebimento"],
+    ["/configuracoes/unidades/u1?aba=data", "/configuracoes/academia?aba=dados"],
+    ["/configuracoes/unidades/u1?aba=modalities", "/configuracoes/academia?aba=modalidades"],
+    ["/configuracoes/unidades/u1?aba=payments", "/configuracoes/academia?aba=recebimento"],
+    ["/configuracoes/unidades/u1?aba=rules", "/configuracoes/academia?aba=regras"],
+    ["/configuracoes/modalidades", "/configuracoes/academia?aba=modalidades"],
+    ["/configuracoes/unidades/u1/permissoes", "/configuracoes/academia/permissoes"],
+    ["/configuracoes/usuarios/permissoes", "/configuracoes/academia/permissoes"],
+  ])("%s vai para %s", (from, to) => {
+    expect(open(from)).toBe(to);
   });
 });
 

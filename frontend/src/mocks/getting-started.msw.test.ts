@@ -11,7 +11,7 @@ const steps = () => send("GET", "/home/getting-started");
 
 describe("Primeiros passos x OpenAPI (RF-CAD-05)", () => {
   it("o contrato declara a rota e as respostas", () => {
-    expect(Object.keys(openapi.paths["/home/getting-started"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/home/getting-started"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
   });
 
   it("sem sessão 401", async () => {

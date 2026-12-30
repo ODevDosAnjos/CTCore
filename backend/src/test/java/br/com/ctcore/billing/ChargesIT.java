@@ -53,13 +53,13 @@ class ChargesIT extends OrganizationBase {
     }
 
     private static Charges.Filter none() {
-        return new Charges.Filter(null, null, null, null, null, null, null, null, null);
+        return new Charges.Filter(null, null, null, null, null, null, null, null);
     }
 
     private Charges.Filter with(String field, Object value) {
         Map<String, Object> m = new HashMap<>();
         m.put(field, value);
-        return new Charges.Filter((String) m.get("q"), (UUID) m.get("unit"), (String) m.get("quick"), (String) m.get("from"), (String) m.get("to"),
+        return new Charges.Filter((String) m.get("q"), (String) m.get("quick"), (String) m.get("from"), (String) m.get("to"),
                 (String) m.get("status"), (String) m.get("type"), (UUID) m.get("modality"), (UUID) m.get("class"));
     }
 
@@ -67,11 +67,11 @@ class ChargesIT extends OrganizationBase {
         return BillingFixtures.student(adminJdbc(), t.orgId(), unit, name, "1990-01-01");
     }
 
-    private UUID unit(Tenant t, String zone) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active, timezone) values (?, ?, 'Outra', ?, true, ?)", id, t.orgId(),
-                "u" + id.toString().substring(0, 12), zone);
-        return id;
+    /** Outra academia, com a unidade no fuso dado: cada academia tem uma unidade só. */
+    private Tenant tenantIn(String zone) {
+        Tenant t = tenant();
+        adminJdbc().update("update unit set timezone = ? where id = ?", zone, t.unitId());
+        return t;
     }
 
     /** Cobrança avulsa com vencimento, tolerância e situação gravada; o pagamento, quando há, é confirmado em {@code paidAt} (UTC). */
@@ -159,13 +159,12 @@ class ChargesIT extends OrganizationBase {
     @Test
     @DisplayName("CA3: o hoje é o do fuso da unidade; a mesma data vence hoje em São Paulo e já está em atraso em Auckland")
     void unitTimezone() {
-        Tenant t = tenant();
-        UUID auckland = unit(t, "Pacific/Auckland");
-        UUID s = student(t, t.unitId(), "Caio");
-        charge(t, t.unitId(), s, "sp", "ONE_OFF", "2026-10-15", 0, 100, "OPEN", null, null);
-        charge(t, auckland, s, "nz", "ONE_OFF", "2026-10-15", 0, 100, "OPEN", null, null);
+        Tenant t = tenant(), nz = tenantIn("Pacific/Auckland");
+        charge(t, t.unitId(), student(t, t.unitId(), "Caio"), "sp", "ONE_OFF", "2026-10-15", 0, 100, "OPEN", null, null);
+        charge(nz, nz.unitId(), student(nz, nz.unitId(), "Caio"), "nz", "ONE_OFF", "2026-10-15", 0, 100, "OPEN", null, null);
 
-        assertThat(statuses(list(who(t, Role.COORDINATOR), none()))).containsEntry("sp", "DUE_TODAY").containsEntry("nz", "OVERDUE");
+        assertThat(statuses(list(who(t, Role.COORDINATOR), none()))).isEqualTo(Map.of("sp", "DUE_TODAY"));
+        assertThat(statuses(list(who(nz, Role.COORDINATOR), none()))).isEqualTo(Map.of("nz", "OVERDUE"));
     }
 
     @Test
@@ -184,23 +183,25 @@ class ChargesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4: o Administrador vê só as unidades dele; unitId de fora dá lista vazia; sem unidades, vazia; o Coordenador vê todas")
+    @DisplayName("CA4: o Administrador vê só o que está no alcance, nas linhas e nas contagens; sem a academia no vínculo, vazia; o Coordenador vê a academia")
     void reach() {
-        Tenant t = tenant();
-        UUID b = unit(t, "America/Sao_Paulo");
+        Tenant t = tenant(), other = tenant();
         UUID s = student(t, t.unitId(), "Eva");
         charge(t, t.unitId(), s, "a", "ONE_OFF", "2026-10-20", 0, 100, "OPEN", null, null);
-        charge(t, b, s, "b", "ONE_OFF", "2026-10-20", 0, 100, "OPEN", null, null);
+        charge(other, other.unitId(), student(other, other.unitId(), "Fora"), "b", "ONE_OFF", "2026-10-20", 0, 100, "OPEN", null, null);
         var admin = who(t, Role.ADMINISTRATOR);
 
-        assertThat(descriptions(list(admin, none()))).containsExactly("a");
-        assertThat(list(admin, with("unit", b)).items()).isEmpty();
-        assertThat(list(admin, with("unit", b)).counts()).isEqualTo(new Charges.Counts(0, 0, 0, 0, 0));
-        assertThat(list(admin, with("unit", t.unitId())).items()).hasSize(1);
+        var mine = list(admin, none());
+        assertThat(descriptions(mine)).containsExactly("a");
+        assertThat(mine.counts()).isEqualTo(new Charges.Counts(0, 0, 0, 0, 1));
+        assertThat(mine.totals().count()).isEqualTo(1);
         var nobody = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
         assertThat(list(nobody, none()).total()).isZero();
-        assertThat(descriptions(list(who(t, Role.COORDINATOR), none()))).containsExactlyInAnyOrder("a", "b");
-        assertThat(descriptions(list(who(t, Role.COORDINATOR), with("unit", b)))).containsExactly("b");
+        assertThat(list(nobody, none()).counts()).isEqualTo(new Charges.Counts(0, 0, 0, 0, 0));
+        // Vínculo que só lista a unidade de outra academia: o filtro do código tira tudo.
+        var foreignUnit = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(other.unitId()));
+        assertThat(list(foreignUnit, none()).total()).isZero();
+        assertThat(descriptions(list(who(t, Role.COORDINATOR), none()))).containsExactly("a");
     }
 
     @Test
@@ -225,7 +226,7 @@ class ChargesIT extends OrganizationBase {
         assertThat(descriptions(list(c, with("quick", "DUE_TODAY")))).containsExactly("hoje");
         assertThat(descriptions(list(c, with("quick", "IN_REVIEW")))).containsExactly("revisao");
         assertThat(descriptions(list(c, with("quick", "PAID_MONTH")))).containsExactlyInAnyOrder("pago-mes", "pago-tarde-mes");
-        assertThat(descriptions(list(c, new Charges.Filter(null, null, null, "2026-10-10", "2026-10-15", null, null, null, null)))).containsExactlyInAnyOrder("mensal", "hoje");
+        assertThat(descriptions(list(c, new Charges.Filter(null, null, "2026-10-10", "2026-10-15", null, null, null, null)))).containsExactlyInAnyOrder("mensal", "hoje");
         assertThat(descriptions(list(c, with("status", "PAID_LATE")))).containsExactlyInAnyOrder("pago-tarde-mes", "pago-antes");
         assertThat(descriptions(list(c, with("type", "ENROLLMENT_FEE")))).containsExactly("hoje");
         assertThat(descriptions(list(c, with("modality", modality)))).containsExactly("mensal");
@@ -234,7 +235,7 @@ class ChargesIT extends OrganizationBase {
         assertThat(descriptions(list(c, with("q", "BIA lim")))).hasSize(4);
         assertThat(descriptions(list(c, with("q", "  ")))).hasSize(7);
         assertThat(list(c, with("q", "%")).items()).isEmpty();
-        assertThat(descriptions(list(c, new Charges.Filter("ana", null, "PAID_MONTH", null, "2026-10-02", "PAID_LATE", "ONE_OFF", null, null)))).containsExactly("pago-tarde-mes");
+        assertThat(descriptions(list(c, new Charges.Filter("ana", "PAID_MONTH", null, "2026-10-02", "PAID_LATE", "ONE_OFF", null, null)))).containsExactly("pago-tarde-mes");
     }
 
     @Test
@@ -253,7 +254,7 @@ class ChargesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA9: modalidade, turma ou unidade inexistente ou de outra organização dá 404; valores inválidos dão 400")
+    @DisplayName("CA9: modalidade ou turma inexistente ou de outra organização dá 404; valores inválidos dão 400")
     void validation() {
         Tenant t = tenant(), other = tenant();
         var c = who(t, Role.COORDINATOR);
@@ -264,9 +265,8 @@ class ChargesIT extends OrganizationBase {
         assertThatThrownBy(() -> list(c, with("modality", foreignModality))).isInstanceOf(ApiStatusException.class);
         assertThatThrownBy(() -> list(c, with("modality", UUID.randomUUID()))).isInstanceOf(ApiStatusException.class);
         assertThatThrownBy(() -> list(c, with("class", enrolled.klass()))).isInstanceOf(ApiStatusException.class);
-        assertThatThrownBy(() -> list(c, with("unit", other.unitId()))).isInstanceOf(ApiStatusException.class);
         for (Charges.Filter bad : List.of(with("status", "X"), with("type", "X"), with("quick", "X"), with("from", "2026-13-01"), with("to", "ontem"),
-                new Charges.Filter(null, null, null, "2026-10-20", "2026-10-10", null, null, null, null))) {
+                new Charges.Filter(null, null, "2026-10-20", "2026-10-10", null, null, null, null))) {
             assertThatThrownBy(() -> list(c, bad)).isInstanceOf(ApiValidationException.class);
         }
         assertThatThrownBy(() -> PageRequest.of(null, 30, null, Charges.SORT_FIELDS)).isInstanceOf(ApiValidationException.class);
@@ -282,18 +282,17 @@ class ChargesIT extends OrganizationBase {
         charge(t, t.unitId(), ana, "a", "ONE_OFF", "2026-10-03", 0, 100, "OPEN", null, null);
         charge(t, t.unitId(), ana, "b", "MONTHLY", "2026-10-02", 0, 100, "OPEN", null, null);
         charge(t, t.unitId(), ana, "c", "INSTALLMENT", "2026-10-01", 0, 100, "OPEN", null, null);
-        assertThat(descriptions(list(c, new Charges.Filter(null, null, null, null, null, null, List.of("ONE_OFF", "MONTHLY"), null, null, null)))).containsExactlyInAnyOrder("a", "b");
-        assertThat(descriptions(list(c, new Charges.Filter(null, List.of(t.unitId()), null, "2026-10-02", "2026-10-03", null, null, null, null, null)))).containsExactlyInAnyOrder("a", "b");
-        assertThatThrownBy(() -> list(c, new Charges.Filter(null, null, null, "2024-01-01", "2026-10-03", null, null, null, null, null))).isInstanceOf(ApiValidationException.class);
+        assertThat(descriptions(list(c, new Charges.Filter(null, null, null, null, null, List.of("ONE_OFF", "MONTHLY"), null, null, null)))).containsExactlyInAnyOrder("a", "b");
+        assertThat(descriptions(list(c, new Charges.Filter(null, null, "2026-10-02", "2026-10-03", null, null, null, null, null)))).containsExactlyInAnyOrder("a", "b");
+        assertThatThrownBy(() -> list(c, new Charges.Filter(null, null, "2024-01-01", "2026-10-03", null, null, null, null, null))).isInstanceOf(ApiValidationException.class);
         List<String> many = java.util.Collections.nCopies(51, "MONTHLY");
-        assertThatThrownBy(() -> list(c, new Charges.Filter(null, null, null, null, null, null, many, null, null, null))).isInstanceOf(ApiValidationException.class);
+        assertThatThrownBy(() -> list(c, new Charges.Filter(null, null, null, null, null, many, null, null, null))).isInstanceOf(ApiValidationException.class);
     }
 
     @Test
-    @DisplayName("CA10: totais somam tudo o que está filtrado em qualquer página; as contagens ignoram os outros filtros e mudam com a unidade")
+    @DisplayName("CA10: totais somam tudo o que está filtrado em qualquer página; as contagens ignoram os outros filtros e seguem o alcance")
     void countsAndTotals() {
-        Tenant t = tenant();
-        UUID b = unit(t, "America/Sao_Paulo");
+        Tenant t = tenant(), other = tenant();
         var c = who(t, Role.COORDINATOR);
         UUID s = student(t, t.unitId(), "Gil");
         charge(t, t.unitId(), s, "1", "ONE_OFF", "2026-10-01", 0, 10000, "OPEN", null, null);
@@ -301,14 +300,19 @@ class ChargesIT extends OrganizationBase {
         charge(t, t.unitId(), s, "3", "ONE_OFF", "2026-10-03", 0, 5000, "OPEN", null, null);
         charge(t, t.unitId(), s, "4", "MONTHLY", "2026-10-15", 0, 700, "OPEN", null, null);
         charge(t, t.unitId(), s, "5", "ONE_OFF", "2026-10-20", 0, 800, "IN_REVIEW", null, null);
-        charge(t, b, s, "6", "ONE_OFF", "2026-10-01", 0, 900, "OPEN", null, null);
+        charge(other, other.unitId(), student(other, other.unitId(), "Fora"), "6", "ONE_OFF", "2026-10-01", 0, 900, "OPEN", null, null);
 
-        var page2 = list(c, new Charges.Filter(null, t.unitId(), null, null, null, "OVERDUE", "ONE_OFF", null, null), PageRequest.of(2, 25, null, Charges.SORT_FIELDS));
+        // A cobrança da outra academia não entra em linha, total nem contagem; sem a academia no vínculo, nada entra.
+        var nobody = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of());
+        assertThat(list(nobody, none()).counts()).isEqualTo(new Charges.Counts(0, 0, 0, 0, 0));
+        assertThat(list(nobody, none()).totals().count()).isZero();
+        var page2 = list(who(t, Role.ADMINISTRATOR), new Charges.Filter(null, null, null, null, "OVERDUE", "ONE_OFF", null, null), PageRequest.of(2, 25, null, Charges.SORT_FIELDS));
         assertThat(page2.totals()).isEqualTo(new Charges.Totals(3, 30000L, 0L, 30000, 30000));
         assertThat(page2.items()).isEmpty();
         assertThat(page2.total()).isEqualTo(3);
         assertThat(page2.counts()).isEqualTo(new Charges.Counts(3, 1, 1, 0, 5));
-        assertThat(list(c, none()).counts()).isEqualTo(new Charges.Counts(4, 1, 1, 0, 6));
+        assertThat(list(c, none()).counts()).isEqualTo(new Charges.Counts(3, 1, 1, 0, 5));
+        assertThat(list(who(other, Role.COORDINATOR), none()).counts()).isEqualTo(new Charges.Counts(1, 0, 0, 0, 1));
     }
 
     @Test
@@ -349,13 +353,12 @@ class ChargesIT extends OrganizationBase {
     @Test
     @DisplayName("CA12, CA13: dias de atraso pela data do fuso da unidade, valor pago, contagem Todas e totais Pago e Em aberto sem cancelada, renegociada e estornada")
     void daysAndPaidOpenTotals() {
-        Tenant t = tenant();
-        UUID auckland = unit(t, "Pacific/Auckland");
+        Tenant t = tenant(), nz = tenantIn("Pacific/Auckland");
         var c = who(t, Role.COORDINATOR);
         UUID s = student(t, t.unitId(), "Ivo");
         open(t, s, "atraso", "2026-09-20", 0);
         open(t, s, "hoje", "2026-10-15", 0);
-        charge(t, auckland, s, "nz", "ONE_OFF", "2026-10-15", 0, 100, "OPEN", null, null);
+        charge(nz, nz.unitId(), student(nz, nz.unitId(), "Ivo"), "nz", "ONE_OFF", "2026-10-15", 0, 100, "OPEN", null, null);
         charge(t, t.unitId(), s, "paga", "ONE_OFF", "2026-10-10", 0, 18090, "PAID", "2026-10-10T15:00:00Z", null);
         charge(t, t.unitId(), s, "paga-tarde", "ONE_OFF", "2026-10-01", 0, 5000, "PAID", "2026-10-12T15:00:00Z", null);
         charge(t, t.unitId(), s, "conf", "ONE_OFF", "2026-10-10", 0, 700, "IN_REVIEW", null, null);
@@ -368,19 +371,23 @@ class ChargesIT extends OrganizationBase {
         var byName = new HashMap<String, Charges.Row>();
         l.items().forEach(r -> byName.put(r.description(), r));
         assertThat(byName.get("atraso").daysLate()).isEqualTo(25);
-        assertThat(byName.get("nz").daysLate()).isEqualTo(1);
+        // O mesmo dia 15 já passou em Auckland: o atraso conta pelo fuso da unidade.
+        var abroad = list(who(nz, Role.COORDINATOR), none());
+        assertThat(abroad.items()).extracting(Charges.Row::daysLate).containsExactly(1);
+        assertThat(abroad.totals().openCents()).isEqualTo(100);
+        assertThat(abroad.totals().overdueCents()).isEqualTo(100);
         assertThat(byName.get("hoje").daysLate()).isNull();
         assertThat(byName.get("paga").daysLate()).isNull();
         assertThat(byName.get("paga").payment().amountCents()).isEqualTo(18090);
         assertThat(byName.get("atraso").payment()).isNull();
-        assertThat(l.counts().all()).isEqualTo(9);
+        assertThat(l.counts().all()).isEqualTo(8);
         assertThat(l.totals().paidCents()).isEqualTo(23090);
-        assertThat(l.totals().openCents()).isEqualTo(10000 + 10000 + 100 + 700);
-        assertThat(l.totals().overdueCents()).isEqualTo(10000 + 100);
-        assertThat(l.totals().amountCents()).isEqualTo(23090 + 20800 + 27000);
+        assertThat(l.totals().openCents()).isEqualTo(10000 + 10000 + 700);
+        assertThat(l.totals().overdueCents()).isEqualTo(10000);
+        assertThat(l.totals().amountCents()).isEqualTo(23090 + 20700 + 27000);
         var onlyOpen = list(c, with("status", "OVERDUE"));
         assertThat(onlyOpen.totals().paidCents()).isZero();
-        assertThat(onlyOpen.counts().all()).isEqualTo(9);
+        assertThat(onlyOpen.counts().all()).isEqualTo(8);
     }
 
     @Test
@@ -394,7 +401,7 @@ class ChargesIT extends OrganizationBase {
             charge(t, t.unitId(), s, "paga " + i, "ONE_OFF", "2025-03-10", 0, 100, "CANCELED", null, null);
         }
         charge(t, t.unitId(), s, "paga", "ONE_OFF", "2026-09-10", 0, 500, "PAID", "2026-09-10T15:00:00Z", null);
-        var mine = new Charges.Filter(null, null, null, null, null, null, null, null, null, s);
+        var mine = new Charges.Filter(null, null, null, null, null, null, null, null, s);
 
         var l = list(c, mine, PageRequest.of(1, 25, null, Charges.SORT_FIELDS));
 
@@ -406,7 +413,7 @@ class ChargesIT extends OrganizationBase {
         assertThat(l.studentSummary().paid()).isEqualTo(new Charges.PaidSum(1, 500, "2026"));
         assertThat(l.studentSummary().nextDue()).isEqualTo(new Charges.DueSum(java.time.LocalDate.parse("2021-01-05"), 1, 10000));
         assertThat(list(c, none()).studentSummary()).isNull();
-        var empty = list(c, new Charges.Filter(null, null, null, null, null, null, null, null, null, student(t, t.unitId(), "Sem")));
+        var empty = list(c, new Charges.Filter(null, null, null, null, null, null, null, null, student(t, t.unitId(), "Sem")));
         assertThat(empty.studentSummary().open().count()).isZero();
         assertThat(empty.studentSummary().nextDue()).isNull();
     }

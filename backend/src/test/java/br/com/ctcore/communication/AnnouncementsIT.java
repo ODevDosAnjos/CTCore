@@ -48,21 +48,21 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("RNF-51: tipo, turma e unidade em lista (OU, sem repetir), ordem pela criação, período e 50 valores; fora do alcance some")
+    @DisplayName("RNF-51: tipo e turma em lista (OU, sem repetir), ordem pela criação, período e 50 valores; fora do alcance some")
     void multiFilters() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
-        UUID second = secondUnit(t);
         UUID teacher = teacher(t, null);
         UUID klass = klass(t, "Turma Sintetica", teacher);
         announcement(t, coordinator, "CLASS", t.unitId(), klass, "CANCELED_CLASS", "Primeiro", null, "2026-10-01T15:00:00Z");
-        announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Segundo", null, "2026-10-09T15:00:00Z");
+        announcement(t, coordinator, "UNIT", t.unitId(), null, "GENERAL", "Segundo", null, "2026-10-09T15:00:00Z");
+        Tenant other = tenant();
+        sentToUnit(other, account(other, Role.COORDINATOR), "De outra academia", "2026-10-08T15:00:00Z");
         announcement(t, coordinator, "UNIT", t.unitId(), null, "NO_CLASS_DAY", "Terceiro", null, "2026-10-05T15:00:00Z");
         // D3: sem ordem, o último criado vem primeiro, qualquer que seja a data de envio
         assertThat(titles("", coordinator)).containsExactly("Terceiro", "Segundo", "Primeiro");
         assertThat(titles("?type=CANCELED_CLASS,GENERAL", coordinator)).containsExactly("Segundo", "Primeiro");
-        assertThat(titles("?type=CANCELED_CLASS,GENERAL&unitId=" + second + "," + t.unitId() + "&classId=" + klass + "," + UUID.randomUUID(), coordinator)).containsExactly("Primeiro");
-        assertThat(titles("?unitId=" + second + "," + t.unitId(), coordinator)).hasSize(3);
+        assertThat(titles("?type=CANCELED_CLASS,GENERAL&classId=" + klass + "," + UUID.randomUUID(), coordinator)).containsExactly("Primeiro");
         // R4: período pelo envio, até 366 dias
         assertThat(titles("?from=2026-10-02&to=2026-10-06", coordinator)).containsExactly("Terceiro");
         assertThat(send(HttpMethod.GET, "/announcements?from=2026-10-06&to=2026-10-02", coordinator).getStatus()).isEqualTo(400);
@@ -70,11 +70,10 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(send(HttpMethod.GET, "/announcements?type=NOPE,GENERAL", coordinator).getStatus()).isEqualTo(400);
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
         assertThat(send(HttpMethod.GET, "/announcements?classId=" + many, coordinator).getStatus()).isEqualTo(400);
-        // R3, R17: unidade fora do alcance do Administrador some do resultado, sem erro; unidade de outra organização é 404
+        // R3, R17: o que está fora do alcance do Administrador não aparece, sem erro
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(titles("?unitId=" + second + "," + t.unitId() + "&sort=date,desc", admin)).containsExactly("Terceiro", "Primeiro");
-        assertThat(titles("?unitId=" + second, admin)).isEmpty();
-        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + tenant().unitId(), coordinator).getStatus()).isEqualTo(404);
+        assertThat(titles("?sort=date,desc", admin)).containsExactly("Segundo", "Terceiro", "Primeiro");
+        assertThat(titles("?sort=date,desc", accountIn(t, Role.ADMINISTRATOR))).isEmpty();
     }
 
     @Test
@@ -124,34 +123,34 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA3: unitId de outra organização dá 404; Administrador com unidade fora do alcance recebe lista vazia; unitId filtra")
-    void unitFilter() throws Exception {
-        Tenant t = tenant(), other = tenant();
+    @DisplayName("CA3: o Administrador só recebe os da unidade dele, mesmo com a de outra academia na URL; sem unidade, lista vazia")
+    void unitReach() throws Exception {
+        Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
-        UUID second = secondUnit(t);
+        Tenant other = tenant();
         sentToUnit(t, coordinator, "Na primeira", "2026-10-05T15:00:00Z");
-        announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Na segunda", null, "2026-10-05T15:00:00Z");
-        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + other.unitId(), coordinator).getStatus()).isEqualTo(404);
-        assertThat(titles("?unitId=" + second, coordinator)).containsExactly("Na segunda");
+        sentToUnit(other, account(other, Role.COORDINATOR), "Na outra academia", "2026-10-05T15:00:00Z");
+        assertThat(titles("", coordinator)).containsExactly("Na primeira");
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(titles("?unitId=" + second, admin)).isEmpty();
-        assertThat(titles("?unitId=" + t.unitId(), admin)).containsExactly("Na primeira");
+        assertThat(titles("", admin)).containsExactly("Na primeira");
+        assertThat(titles("?unitId=" + other.unitId(), admin)).containsExactly("Na primeira");
         assertThat(titles("", accountIn(t, Role.ADMINISTRATOR))).isEmpty();
     }
 
     @Test
-    @DisplayName("CA4: o Coordenador vê tudo; o Administrador só as unidades dele e nunca o de todas as unidades")
+    @DisplayName("CA4: o Coordenador vê tudo; o Administrador os das unidades dele e os da academia inteira; sem unidade no vínculo, nada")
     void administratorReach() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
-        UUID second = secondUnit(t);
+        Tenant other = tenant();
         sentToUnit(t, coordinator, "Unidade 1", "2026-10-05T15:00:00Z");
-        announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Unidade 2", null, "2026-10-04T15:00:00Z");
+        sentToUnit(other, account(other, Role.COORDINATOR), "Da outra academia", "2026-10-04T15:00:00Z");
         announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "Todas", null, "2026-10-03T15:00:00Z");
-        assertThat(titles("?sort=date,desc", coordinator)).containsExactly("Unidade 1", "Unidade 2", "Todas");
-        assertThat(ok(send(HttpMethod.GET, "/announcements?sort=date,desc", coordinator), 200).get("items").get(2).get("target").get("name").isNull()).isTrue();
-        assertThat(titles("", accountIn(t, Role.ADMINISTRATOR, t.unitId()))).containsExactly("Unidade 1");
-        assertThat(titles("", accountIn(t, Role.ADMINISTRATOR, second))).containsExactly("Unidade 2");
+        assertThat(titles("?sort=date,desc", coordinator)).containsExactly("Unidade 1", "Todas");
+        assertThat(ok(send(HttpMethod.GET, "/announcements?sort=date,desc", coordinator), 200).get("items").get(1).get("target").get("name").isNull()).isTrue();
+        assertThat(titles("?sort=date,desc", accountIn(t, Role.ADMINISTRATOR, t.unitId()))).containsExactly("Unidade 1", "Todas");
+        assertThat(titles("?sort=date,desc", accountIn(other, Role.ADMINISTRATOR, other.unitId()))).containsExactly("Da outra academia");
+        assertThat(titles("", accountIn(t, Role.ADMINISTRATOR))).isEmpty();
     }
 
     @Test
@@ -228,7 +227,7 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA10: o Professor não cancela nem o agendado dele (403, issue 904); Administrador de outra unidade: 403")
+    @DisplayName("CA10: o Professor não cancela nem o agendado dele (403, issue 904); Administrador sem unidade: 403, de outra academia: 404; o da academia inteira o Administrador cancela")
     void cancelScope() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
@@ -238,13 +237,14 @@ class AnnouncementsIT extends AnnouncementBase {
         UUID own = announcement(t, teacher, "CLASS", t.unitId(), klass, "GENERAL", "Meu", "2099-01-01T12:00:00Z", null);
         UUID all = announcement(t, coordinator, "ORGANIZATION", null, null, "GENERAL", "Todas", "2099-01-01T12:00:00Z", null);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + others, teacher).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.DELETE, "/announcements/" + all, accountIn(t, Role.ADMINISTRATOR, t.unitId())).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.DELETE, "/announcements/" + others, accountIn(t, Role.ADMINISTRATOR, secondUnit(t))).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + all, accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + others, accountIn(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(403);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + others, account(tenant(), Role.ADMINISTRATOR)).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + own, teacher).getStatus()).isEqualTo(403);
         adminJdbc().update("update unit_settings set teacher_permissions = '{false,true,true,true,false}' where unit_id = ?", t.unitId());
         assertThat(send(HttpMethod.DELETE, "/announcements/" + own, teacher).getStatus()).isEqualTo(403);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + own, coordinator).getStatus()).isEqualTo(204);
-        assertThat(send(HttpMethod.DELETE, "/announcements/" + all, coordinator).getStatus()).isEqualTo(204);
+        assertThat(send(HttpMethod.DELETE, "/announcements/" + all, accountIn(t, Role.ADMINISTRATOR, t.unitId())).getStatus()).isEqualTo(204);
         assertThat(count("select count(*) from announcement")).isEqualTo(1);
     }
 

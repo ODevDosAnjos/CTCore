@@ -65,38 +65,46 @@ class PlatformOrganizationDetailIT extends PlatformBase {
     }
 
     @Test
-    @DisplayName("RF-PNL-03: CA4: unidades com Mercado Pago de cada uma e os Administradores ativos dela")
+    @DisplayName("RF-PNL-03: CA4: a unidade com o Mercado Pago dela e os Administradores ativos dela")
     void units() {
         UUID o = org("Unidades", "2026-12-10T12:00:00Z");
         UUID a = unit(o, "Alfa", "Niterói", true, "ref", null, null);
-        UUID b = unit(o, "Beta", "Rio", true, null, "DISCONNECTED", "2026-12-07T15:00:00Z");
-        unit(o, "Antiga", "Velha", false, null, null, null);
-        person(o, "Zilda", "ADMINISTRATOR", "ACTIVE", a, b);
-        person(o, "Bia", "ADMINISTRATOR", "ACTIVE", b);
+        person(o, "Zilda", "ADMINISTRATOR", "ACTIVE", a);
+        person(o, "Bia", "ADMINISTRATOR", "ACTIVE", a);
         person(o, "Pendente", "ADMINISTRATOR", "PENDING", a);
+        UUID lost = org("Perdida", "2026-12-10T12:00:00Z");
+        unit(lost, "Beta", "Rio", true, null, "DISCONNECTED", "2026-12-07T15:00:00Z");
+        UUID old = org("Parada", "2026-12-10T12:00:00Z");
+        unit(old, "Antiga", "Velha", false, null, null, null);
 
         var u = detail(o).units();
-        assertThat(u).extracting(PlatformOrganizations.DetailUnit::name).containsExactly("Alfa", "Beta", "Antiga");
+        assertThat(u).extracting(PlatformOrganizations.DetailUnit::name).containsExactly("Alfa");
         assertThat(u.get(0).paymentAccount()).isEqualTo(new PlatformOrganizations.PaymentAccount("CONNECTED", null));
-        assertThat(u.get(0).administrators()).containsExactly("Zilda");
-        assertThat(u.get(1).paymentAccount().state()).isEqualTo("DISCONNECTED");
-        assertThat(u.get(1).paymentAccount().since()).isEqualTo(OffsetDateTime.parse("2026-12-07T15:00:00Z"));
-        assertThat(u.get(1).administrators()).containsExactly("Bia", "Zilda");
-        assertThat(u.get(2).active()).isFalse();
-        assertThat(u.get(2).paymentAccount().state()).isEqualTo("NOT_CONNECTED");
-        assertThat(u.get(2).administrators()).isEmpty();
+        assertThat(u.get(0).administrators()).containsExactly("Bia", "Zilda");
+        var disconnected = detail(lost).units().get(0);
+        assertThat(disconnected.paymentAccount().state()).isEqualTo("DISCONNECTED");
+        assertThat(disconnected.paymentAccount().since()).isEqualTo(OffsetDateTime.parse("2026-12-07T15:00:00Z"));
+        assertThat(disconnected.administrators()).isEmpty();
+        var inactive = detail(old).units().get(0);
+        assertThat(inactive.active()).isFalse();
+        assertThat(inactive.paymentAccount().state()).isEqualTo("NOT_CONNECTED");
+        assertThat(inactive.administrators()).isEmpty();
     }
 
     @Test
     @DisplayName("Issue 1006: CA16: unidade sem pagamento online não conta na situação da organização e sai não conectada no detalhe")
     void unitWithoutOnlinePayment() {
-        UUID o = org("Mista", "2026-12-10T12:00:00Z");
-        unit(o, "Alfa", "Niterói", true, "ref", null, null);
-        UUID b = unit(o, "Beta", "Rio", true, null, null, null);
-        admin.update("update unit_settings set payment_online_disabled = true where unit_id = ?", b);
+        UUID o = org("Desligada", "2026-12-10T12:00:00Z");
+        UUID a = unit(o, "Alfa", "Niterói", true, "ref", null, null);
+        UUID lost = org("Perdida", "2026-12-10T12:00:00Z");
+        UUID b = unit(lost, "Beta", "Rio", true, null, "DISCONNECTED", "2026-12-07T15:00:00Z");
+        admin.update("update unit_settings set payment_online_disabled = true, payment_account_id = null where unit_id in (?, ?)", a, b);
 
-        assertThat(row("Mista").paymentAccount().state()).isEqualTo("CONNECTED");
-        assertThat(detail(o).units()).extracting(u -> u.paymentAccount().state()).containsExactly("CONNECTED", "NOT_CONNECTED");
+        for (String name : new String[] {"Desligada", "Perdida"}) {
+            assertThat(row(name).paymentAccount().state()).as(name).isEqualTo("NOT_CONNECTED");
+        }
+        assertThat(detail(o).units()).extracting(u -> u.paymentAccount().state()).containsExactly("NOT_CONNECTED");
+        assertThat(detail(lost).units()).extracting(u -> u.paymentAccount().state()).containsExactly("NOT_CONNECTED");
     }
 
     @Test
@@ -104,8 +112,7 @@ class PlatformOrganizationDetailIT extends PlatformBase {
     void people() {
         UUID o = org("Pessoas", "2026-12-10T12:00:00Z");
         UUID a = unit(o, "Alfa", "Niterói", true, "ref", null, null);
-        UUID b = unit(o, "Beta", "Rio", true, "ref", null, null);
-        person(o, "Ana", "ADMINISTRATOR", "ACTIVE", a, b);
+        person(o, "Ana", "ADMINISTRATOR", "ACTIVE", a);
         person(o, "Pedro", "ADMINISTRATOR", "PENDING", a);
         person(o, "Ex", "ADMINISTRATOR", "ENDED", a);
         UUID both = person(o, "Cora", "COORDINATOR", "ACTIVE");
@@ -115,7 +122,8 @@ class PlatformOrganizationDetailIT extends PlatformBase {
 
         var d = detail(o);
         assertThat(d.people()).extracting(PlatformOrganizations.Person::name).containsExactly("Cora", "Ana", "Pedro");
-        assertThat(d.people().get(1).units()).containsExactly("Alfa", "Beta");
+        assertThat(d.people().get(1).units()).containsExactly("Alfa");
+        assertThat(d.people().get(0).units()).containsExactly("Alfa");
         assertThat(d.people().get(2).status()).isEqualTo("PENDING");
         assertThat(d.organization().administrators()).isEqualTo(1);
     }

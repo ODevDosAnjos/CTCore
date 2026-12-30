@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { PageHeader } from "@/components/ui/page-header";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { QuickGrid } from "./QuickGrid";
 
-// RF-MAT-06: cadastro rápido em grade, na unidade escolhida no topo (RNF-58).
+// RF-MAT-06: cadastro rápido em grade, na unidade da academia (RNF-58).
 export function QuickRegistrationPage() {
   const { t } = useTranslation();
   const { status, retry } = useUnitScope();
@@ -19,7 +19,7 @@ export function QuickRegistrationPage() {
       ) : status === "error" ? (
         <ErrorState onRetry={retry} />
       ) : !unitId ? (
-        <EmptyState text={t("students.quickRegistration.noUnit")} />
+        <ForbiddenState />
       ) : (
         <QuickGrid key={unitId} unitId={unitId} />
       )}

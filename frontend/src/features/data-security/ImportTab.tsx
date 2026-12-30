@@ -7,11 +7,11 @@ import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import type { Page, Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
-import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
+import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { api, apiBlob, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { invalidateAll } from "@/lib/queryClient";
@@ -186,13 +186,12 @@ function UnitImports({ unitId }: { unitId: string }) {
   );
 }
 
-/** RF-IMP-01: uma unidade por vez (RN-IMP-01); a unidade é a escolhida no topo. */
+/** RF-IMP-01, RN-IMP-01: a importação é da unidade da academia; sem unidade ao alcance, sem permissão. */
 export function ImportTab() {
-  const { t } = useTranslation();
   const scope = useUnitScope();
   if (scope.status === "loading") return <LoadingState />;
   if (scope.status === "forbidden") return <ForbiddenState />;
   if (scope.status === "error") return <ErrorState onRetry={scope.retry} />;
-  if (!scope.selected || scope.selected === ALL) return <EmptyState title={t("imports.pickUnit.title")} text={t("imports.pickUnit.text")} />;
-  return <UnitImports key={scope.selected} unitId={scope.selected} />;
+  if (!scope.unit) return <ForbiddenState />;
+  return <UnitImports key={scope.unit.id} unitId={scope.unit.id} />;
 }

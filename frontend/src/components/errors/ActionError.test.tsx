@@ -80,6 +80,6 @@ describe("ActionError", () => {
     without.unmount();
     asCoordinator();
     view();
-    expect(screen.getByRole("link", { name: "Ativar a Modalidade" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=modalidades");
+    expect(screen.getByRole("link", { name: "Ativar a Modalidade" })).toHaveAttribute("href", "/configuracoes/academia?aba=modalidades");
   });
 });

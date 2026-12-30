@@ -12,7 +12,8 @@ const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${p
 const ADULT = "00000000-0000-0000-0000-000000000701";
 const MINOR = "00000000-0000-0000-0000-000000000702";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE_CLASS = "00000000-0000-0000-0000-000000000603";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
+const FOREIGN_CLASS = "00000000-0000-0000-0000-0000000009ff";
 const BJJ_CLASS = "00000000-0000-0000-0000-000000000601";
 const BJJ_PLAN = "00000000-0000-0000-0000-000000000602";
 const JUDO_KIDS = "00000000-0000-0000-0000-000000000602"; // turma Judô Infantil (4 a 12 anos)
@@ -98,27 +99,25 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     }
   });
 
-  it("#1179: o Administrador matricula aluno de outra unidade na dele; a ficha é 404 até concluir e unidade alheia é 403, nunca 409", async () => {
+  it("#1179: o Administrador matricula aluno novo na unidade dele; unidade que não é da academia é 404, nunca 409", async () => {
     await login("ana@exemplo.com");
-    const other = (await (await send("POST", "/units", { name: "Unidade Oeste Fictícia" })).json()).unit.id;
-    const person = { registeredUnitId: other, name: "Aluno do Norte Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "norte@ficticia.example", phone: "11987654321" };
+    const person = { registeredUnitId: CENTRO, name: "Aluno Novo Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "novo@ficticia.example", phone: "11987654321" };
     const { id } = await (await send("POST", "/students", person)).json();
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    expect((await send("GET", `/students/${id}/enrollment`)).status).toBe(404);
+    expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(0);
     const body = { modalities: [bjj()], units: [{ unitId: CENTRO }] };
     const warnings = await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`);
     expect(warnings.status).toBe(200);
     expect(Object.keys(await warnings.json()).sort()).toEqual(["ageOutOfRange", "ageRange", "studentAge"]); // issue 1282: só a faixa etária
-    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${NORTE_CLASS}`)).status).toBe(403);
+    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${FOREIGN_CLASS}`)).status).toBe(404);
     expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
-      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: other })] })).status).toBe(403);
+      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(404);
     }
-    expect((await send("GET", `/students/${id}/record`)).status).toBe(404);
     expect((await send("POST", `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
     expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(1);
-    // já ativo na Centro: a unidade alheia continua 403, antes do 409 da modalidade repetida
-    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: other })] })).status).toBe(403);
+    // já ativo na academia: a unidade de fora continua 404, antes do 409 da modalidade repetida
+    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(404);
     expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj()] })).status).toBe(409);
   });
 
@@ -170,7 +169,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect(Object.keys(draft.delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404"]));
     expect([...openapi.components.schemas.EnrollmentDraft.required].sort()).toEqual(["data", "step", "updatedAt"]);
     expect(openapi.components.schemas.StudentLookup.required).toContain("draftStep");
-    for (const [path, verb] of [["/students/{id}/enrollment/conclude", "post"], ["/students/{id}/enrollment/preview", "post"], ["/students/{id}/modalities", "post"], ["/students/{id}/modalities/{modalityRowId}/class", "put"], ["/students/{id}/modalities/{modalityRowId}/transfer", "post"]] as const) {
+    for (const [path, verb] of [["/students/{id}/enrollment/conclude", "post"], ["/students/{id}/enrollment/preview", "post"], ["/students/{id}/modalities", "post"], ["/students/{id}/modalities/{modalityRowId}/class", "put"]] as const) {
       expect(openapi.paths[path][verb].description).toContain("RN-MAT-23");
       expect(Object.keys(openapi.paths[path][verb].responses)).toContain("422");
     }

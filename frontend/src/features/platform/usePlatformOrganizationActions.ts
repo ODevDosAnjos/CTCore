@@ -13,7 +13,7 @@ export function usePlatformOrganizationActions(id: string, reload: () => void) {
   function message(e: unknown) {
     const unexpected = createElement(ActionError, { plain: true, error: e });
     if (!(e instanceof ApiError)) return unexpected;
-    const k = e.code === "LAST_UNIT_ADMINISTRATOR" ? e.code : { 400: "validation", 403: "forbidden", 404: "notFound", 409: "conflict", 422: "unprocessable", 429: "tooMany" }[e.status];
+    const k = { 400: "validation", 403: "forbidden", 404: "notFound", 409: "conflict", 422: "unprocessable", 429: "tooMany" }[e.status];
     return k ? t(`platform.organization.actions.errors.${k}`) : unexpected;
   }
   async function run(path: string, method: "POST" | "PUT" | "DELETE", body: unknown, done: string) {

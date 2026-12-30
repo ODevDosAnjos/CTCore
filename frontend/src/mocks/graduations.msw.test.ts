@@ -18,7 +18,7 @@ describe("graduações x OpenAPI (RF-GRA-01)", () => {
     expect((await fetch("/api/v1/graduations/options")).status).toBe(401);
     const get = openapi.paths["/graduations"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
-    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(["q", "modalityId", "classId", "levelId", "unitId", "from", "to"]);
+    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(["q", "modalityId", "classId", "levelId", "from", "to"]);
   });
 
   it("CA3, CA4: linhas no formato do contrato, resumo do filtro inteiro, filtros e inválidos 400", async () => {
@@ -42,15 +42,12 @@ describe("graduações x OpenAPI (RF-GRA-01)", () => {
     }
   });
 
-  it("CA6: Administrador só a unidade dele, também nas opções", async () => {
+  it("CA6: Administrador só a unidade dele", async () => {
     await login("admin@exemplo.com");
     const data = await body();
     expect(data.total).toBeGreaterThan(0);
     const units = new Set(data.items.map((i: { unit: { id: string } }) => i.unit.id));
     expect(units).toEqual(new Set(["00000000-0000-0000-0000-000000000021"]));
-    expect((await body("?unitId=00000000-0000-0000-0000-000000000022")).total).toBe(0);
-    const options = await (await fetch("/api/v1/graduations/options?unitId=00000000-0000-0000-0000-000000000022")).json();
-    expect(options.classes).toEqual([]);
   });
 
   it("CA7: Professor 403 nas duas rotas", async () => {

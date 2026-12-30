@@ -27,7 +27,7 @@ export function PayableDialog({ unitId, payable, onClose, onDone }: { unitId: st
   const [amount, setAmount] = useState<number | null>(payable?.amountCents ?? null);
   const [dueOn, setDueOn] = useState(payable?.dueOn ?? "");
   const [observation, setObservation] = useState(payable?.observation ?? "");
-  const teachers = useApiQuery<{ items: { id: string; name: string }[] }>(category === "TEACHER_PAY" ? `/teachers?unitId=${payable?.unitId ?? unitId}&status=ACTIVE&size=100` : null);
+  const teachers = useApiQuery<{ items: { id: string; name: string }[] }>(category === "TEACHER_PAY" ? "/teachers?status=ACTIVE&size=100" : null);
   // Variável sem valor: o campo some (na edição) ou fica opcional (no lançamento).
   const noAmount = payable ? payable.amountCents === null : false;
   const amountOptional = kind === "VARIABLE";

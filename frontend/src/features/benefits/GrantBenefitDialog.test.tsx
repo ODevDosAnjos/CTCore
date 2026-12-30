@@ -18,7 +18,7 @@ const session: SessionView = {
   activeLinkId: "l1",
   twoFactor: { enabled: false, required: false },
 };
-const fixed: GrantTarget = { studentId: "s1", studentName: "Davi Nogueira", modalityRowId: "m1", modalityName: "Jiu-Jitsu", unitName: "Tijuca" };
+const fixed: GrantTarget = { studentId: "s1", studentName: "Davi Nogueira", modalityRowId: "m1", modalityName: "Jiu-Jitsu" };
 const current: BenefitRow = {
   id: "b0",
   student: { id: "s1", name: "Davi Nogueira" },
@@ -84,7 +84,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     setup();
     const dialog = screen.getByRole("dialog", { name: "Conceder benefício em Jiu-Jitsu" });
     expect(within(dialog).getByText("Davi Nogueira")).toBeInTheDocument();
-    expect(within(dialog).getByText("Tijuca")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Tijuca")).toBeNull();
     expect(await within(dialog).findByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
     expect(within(dialog).getByRole("radio", { name: /Bolsa/ })).toBeChecked();
     expect(within(dialog).queryByText("Percentual de 1 a 100%")).toBeNull();
@@ -242,16 +242,15 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
           enrollmentOf([
             modalityRow(),
             modalityRow({ id: "m3", modality: { id: "mod3", name: "Judô" }, plan: { id: "p3", name: "Plano Judô" } }),
-            modalityRow({ id: "m4", unit: { id: "u2", name: "Norte" }, modality: { id: "mod4", name: "Boxe" } }),
             modalityRow({ id: "m2", canEdit: false }),
           ]),
         ),
       ),
       http.get("/api/v1/students/s2/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ status: "ENDED" })]))),
-      http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5", unit: { id: "u2", name: "Norte" } })]))),
+      http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5" })]))),
     );
     setup(previewOf(), undefined, {});
-    expect(screen.getByLabelText("Unidade")).toBeDisabled();
+    expect(screen.queryByLabelText("Academia")).toBeNull();
     expect(screen.getByLabelText("Modalidade")).toBeDisabled();
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
     await user.click(await screen.findByRole("button", { name: /Beto Lima/ }));
@@ -259,13 +258,8 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     await user.click(screen.getByRole("button", { name: "Trocar o aluno Beto Lima" }));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
     await user.click(await screen.findByRole("button", { name: /Davi Nogueira/ }));
-    const unit = screen.getByLabelText("Unidade");
-    await waitFor(() => expect(unit).toBeEnabled());
-    expect(within(unit).getAllByRole("option").map((o) => o.textContent).slice(1)).toEqual(["Centro", "Norte"]);
-    expect(screen.getByLabelText("Modalidade")).toBeDisabled();
-    await user.selectOptions(unit, "u1");
     const modality = screen.getByLabelText("Modalidade");
-    expect(modality).toBeEnabled();
+    await waitFor(() => expect(modality).toBeEnabled());
     expect(within(modality).getAllByRole("option").map((o) => o.textContent).slice(1)).toEqual(["Jiu-Jitsu", "Judô"]);
     await user.selectOptions(modality, "m1");
     expect(await screen.findByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
@@ -277,17 +271,16 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     await waitFor(() => expect(granted[0]).toMatchObject({ studentId: "s1", modalityRowId: "m1" }));
   });
 
-  it("#654 CA11 (D5): aluno com uma unidade e uma modalidade já vem com elas escolhidas", async () => {
+  it("#654 CA11 (D5): aluno com uma modalidade já vem com ela escolhida", async () => {
     const user = userEvent.setup();
     server.use(
       http.get("/api/v1/students", () => HttpResponse.json({ items: [{ id: "s3", name: "Caio Reis" }], page: 1, size: 25, total: 1 })),
-      http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5", unit: { id: "u2", name: "Norte" } })]))),
+      http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5" })]))),
     );
     setup(previewOf(), undefined, {});
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "ca");
     await user.click(await screen.findByRole("button", { name: /Caio Reis/ }));
-    await waitFor(() => expect(screen.getByLabelText("Unidade")).toHaveValue("u2"));
-    expect(screen.getByLabelText("Modalidade")).toHaveValue("m5");
+    await waitFor(() => expect(screen.getByLabelText("Modalidade")).toHaveValue("m5"));
     expect(await screen.findByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
   });
 

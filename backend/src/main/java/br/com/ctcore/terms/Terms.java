@@ -80,7 +80,7 @@ public class Terms {
     public View view(AccountPrincipal who, String kindName) {
         boolean manage = access(who) == Access.FULL;
         Kind kind = Kind.parse(kindName);
-        List<UUID> reachable = kind == Kind.ENROLLMENT ? unitScope.reachable(who).units().stream().map(UnitScope.Reachable::id).toList() : List.of();
+        List<UUID> reachable = kind == Kind.ENROLLMENT ? unitScope.reachable(who).stream().map(UnitScope.Reachable::id).toList() : List.of();
         return transactions.execute(() -> {
             var versions = versions(who.organizationId(), kind);
             Version current = versions.isEmpty() ? model(kind) : versions.get(0);

@@ -182,24 +182,22 @@ class InvitePendingJobIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("Issue 1188: o id da notificação não abre nada a mais: a ficha responde 200 a quem a alcança e o mesmo 404 de sempre a outra unidade e a outra organização")
+    @DisplayName("Issue 1188: o id da notificação não abre nada a mais: a ficha responde 200 a quem a alcança e o mesmo 404 de sempre a quem não tem unidade no vínculo e a outra organização")
     void recordKeepsItsReach() throws Exception {
         Tenant a = tenant(), b = tenant();
         linked(a.orgId(), Role.COORDINATOR, "invnot-");
-        UUID teacherAccount = guest(), studentAccount = guest(), otherUnit = UUID.randomUUID();
+        UUID teacherAccount = guest(), studentAccount = guest();
         teacher(a, teacherAccount);
         adult(a, studentAccount);
         invited(a, teacherAccount, Role.TEACHER);
         invited(a, studentAccount, Role.STUDENT);
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Segunda', ?, true)", otherUnit, a.orgId(), "u" + otherUnit.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", a.orgId(), otherUnit);
         AccountPrincipal admin = who(a, Role.ADMINISTRATOR);
-        AccountPrincipal elsewhere = new AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), a.orgId(), Role.ADMINISTRATOR, Set.of(otherUnit));
+        AccountPrincipal elsewhere = new AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), a.orgId(), Role.ADMINISTRATOR, Set.of());
         new InvitePendingJob(transactions, jdbc, notifications, clock).runOnce();
 
         for (String path : new String[] {"/teachers/" + notified(a, Role.TEACHER).get("record"), "/students/" + notified(a, Role.STUDENT).get("record")}) {
             assertThat(status(path, who(a, Role.COORDINATOR))).as(path).isEqualTo(200);
-            assertThat(status(path, elsewhere)).as("outra unidade " + path).isEqualTo(404);
+            assertThat(status(path, elsewhere)).as("sem unidade " + path).isEqualTo(404);
             assertThat(status(path, who(b, Role.COORDINATOR))).as("outra organização " + path).isEqualTo(404);
             String missing = path.substring(0, path.lastIndexOf('/') + 1) + UUID.randomUUID();
             assertThat(status(missing, who(b, Role.COORDINATOR))).isEqualTo(404);

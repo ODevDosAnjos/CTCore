@@ -7,8 +7,8 @@ import { useOrganization, type OrganizationView } from "./useOrganization";
 
 export type Api = ReturnType<typeof useOrganization>;
 
-// Estados, "Última alteração" e aviso de leitura que a Geral e as Regras repetem (RF-ORG-01, RF-ORG-08).
-export function OrganizationPane({ canEdit, children }: { canEdit: boolean; children: (view: OrganizationView, api: Api) => ReactNode }) {
+// Estados, "Última alteração" e aviso de leitura que os dados e as regras da academia repetem (RF-ORG-01, RF-ORG-08).
+export function OrganizationPane({ canEdit, readOnlyText, children }: { canEdit: boolean; readOnlyText: string; children: (view: OrganizationView, api: Api) => ReactNode }) {
   const { t } = useTranslation();
   const api = useOrganization();
   if (api.status === "loading") return <LoadingState />;
@@ -16,7 +16,7 @@ export function OrganizationPane({ canEdit, children }: { canEdit: boolean; chil
   if (!api.view) return <ErrorState onRetry={api.retry} />;
   return (
     <div className="flex flex-col gap-4">
-      {!canEdit && <Banner tone="info">{t("organization.readOnly")}</Banner>}
+      {!canEdit && <Banner tone="info">{t(readOnlyText)}</Banner>}
       {children(api.view, api)}
       {/* R5: o texto de estado vem depois do conteúdo. */}
       <LastChange value={api.view.lastChange} />

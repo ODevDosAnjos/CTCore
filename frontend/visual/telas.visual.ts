@@ -21,7 +21,7 @@ async function sairDaMoldura(page: Page) {
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], unidadesCanvas?: "lista" | "unica", modalidadesCanvas?: "lista" | "administrador" | "desativar" | "recusa", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, unidadeUnica = false, modoSuporte = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: "lista" | "administrador" | "desativar", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -42,7 +42,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await expect(page.getByRole("region", { name: "Modo suporte" })).toBeVisible();
     }
     if (oferta) {
-      // a Coordenação liga Jiu-Jitsu na unidade Centro para o assistente oferecer a modalidade
+      // a Coordenação liga Jiu-Jitsu na unidade da academia para o assistente oferecer a modalidade
       await page.evaluate(async () => {
         await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
         await fetch("/api/v1/modalities/00000000-0000-0000-0000-000000000103/activation", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: true }) });
@@ -63,35 +63,33 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
     }
     if (planosCanvas) {
-      // #480: a unidade única "Tijuca" (a Sul do MSW) com os planos do canvas e o resumo do canvas; o cenário compartilhado tem outros planos e benefícios
+      // #480: os planos do canvas (ids 6a1 a 6a5 do MSW) com o resumo do canvas; o cenário compartilhado tem outros planos e benefícios
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async () => {
-        type Json = { units: { id: string; name: string }[]; items: { name: string; status: string }[]; plans: object; [k: string]: unknown };
+        type Plan = { id: string; status: string; valueCents: number; studentsUsing: number };
+        type Json = { items: Plan[]; plans: object; [k: string]: unknown };
         const get = async (url: string) => (await (await fetch(`/api/v1${url}`)).json()) as Json;
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const reach = await get("/units/reachable");
-        const sul = { ...reach.units.find((u: { name: string }) => u.name === "Unidade Sul"), name: "Tijuca" };
-        const lista = await get(`/plans?size=100&unitId=${sul.id}`);
-        const items = lista.items.filter((p: { name: string }) => p.name !== "Jiu-Jitsu Sul Mensal").sort((a: { status: string }, b: { status: string }) => Number(a.status === "INACTIVE") - Number(b.status === "INACTIVE")); // o canvas põe o desativado por último
-        const resumo = await get(`/plans/summary?unitId=${sul.id}`);
-        override({ method: "get", path: "/units/reachable", status: 200, body: { ...reach, allUnits: false, units: [sul] } });
+        const lista = await get("/plans?size=100");
+        const items = lista.items.filter((p) => p.id.startsWith("00000000-0000-0000-0000-0000000006a")).sort((a, b) => Number(a.status === "INACTIVE") - Number(b.status === "INACTIVE")); // o canvas põe o desativado por último
+        const resumo = await get("/plans/summary");
+        const valores = items.filter((p) => p.status === "ACTIVE").map((p) => p.valueCents);
+        const planos = { active: 4, inactive: 1, studentsUsing: items.reduce((n, p) => n + p.studentsUsing, 0), minValueCents: Math.min(...valores), maxValueCents: Math.max(...valores) };
         override({ method: "get", path: "/plans", status: 200, body: { ...lista, items, total: items.length } });
-        override({ method: "get", path: "/plans/summary", status: 200, body: { ...resumo, plans: { ...resumo.plans, active: 4, inactive: 1 }, benefits: { active: 14 } } });
+        override({ method: "get", path: "/plans/summary", status: 200, body: { ...resumo, plans: planos, benefits: { active: 14 } } });
       });
     }
     if (beneficios) {
-      // #481: a unidade única "Tijuca" e os cinco benefícios do canvas (contagens 14 e 9); `davi` e `marina` acrescentam o aluno, a matrícula e o resumo das janelas (marina já tem benefício na modalidade); o cenário compartilhado não muda
+      // #481: os cinco benefícios do canvas (contagens 14 e 9); `davi` e `marina` acrescentam o aluno, a matrícula e o resumo das janelas (marina já tem benefício na modalidade); o cenário compartilhado não muda
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async (cenario) => {
-        type Json = { units: { id: string; name: string }[]; [k: string]: unknown };
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const reach = (await (await fetch("/api/v1/units/reachable")).json()) as Json;
-        const sul = { ...reach.units.find((u) => u.name === "Unidade Sul"), name: "Tijuca" } as { id: string; name: string };
+        const unit = (await (await fetch("/api/v1/units/current")).json()) as { id: string; name: string };
         const modalities = (await (await fetch("/api/v1/modalities")).json()) as { id: string; name: string }[];
         const jiu = modalities.find((m) => m.name === "Jiu-Jitsu") ?? modalities[0];
         const muay = modalities.find((m) => m.name === "Muay Thai") ?? modalities[1];
         const row = (id: string, name: string, modality: { id: string; name: string }, type: string, value: number, reason: string, validUntil: string | null, status: string, monthly: number) => ({
-          id, student: { id: `s-${id}`, name }, unit: sul, modality: { id: modality.id, name: modality.name }, plan: { id: "p1", name: "Kids 2x" }, modalityRowId: "r1", type, value, reason: null, reasonText: reason, grantedBy: "Carla Mendes", validUntil, status, monthlyValueCents: monthly, planValueCents: 15000, nextChargeMonth: "2026-11",
+          id, student: { id: `s-${id}`, name }, unit, modality: { id: modality.id, name: modality.name }, plan: { id: "p1", name: "Kids 2x" }, modalityRowId: "r1", type, value, reason: null, reasonText: reason, grantedBy: "Carla Mendes", validUntil, status, monthlyValueCents: monthly, planValueCents: 15000, nextChargeMonth: "2026-11",
         });
         const davi = row("b1", "Davi Nogueira", jiu, "PERCENT", 50, "Atleta da equipe kids", "2026-12-31", "ACTIVE", 7500);
         const marina = row("b4", "Marina Teixeira", jiu, "AMOUNT", 3000, "Indicação de amigo", "2026-12-31", "ACTIVE", 15000);
@@ -102,13 +100,12 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           { ...marina, reasonText: "Indicou 2 alunos", validUntil: "2026-11-30" },
           row("b5", "Olívia Ramos", muay, "PERCENT", 60, "Campanha de retorno", "2026-09-30", "EXPIRED", 6000),
         ];
-        override({ method: "get", path: "/units/reachable", status: 200, body: { ...reach, allUnits: false, units: [sul] } });
         override({ method: "get", path: "/benefits", status: 200, body: { items, page: 1, size: 25, total: items.length, counts: { active: 14, closed: 9 } } });
         if (cenario === "lista") return;
         const aluno = cenario === "davi" ? davi : marina;
         const student = { id: aluno.student.id, name: aluno.student.name, photoUrl: null };
         override({ method: "get", path: "/students", status: 200, body: { items: [student], page: 1, size: 25, total: 1 } });
-        override({ method: "get", path: `/students/${student.id}/enrollment`, status: 200, body: { id: "e1", status: "ACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [{ id: "r1", unit: sul, modality: jiu, primaryClass: { id: "k1", name: "Kids" }, otherClasses: [], plan: { id: "p1", name: "Kids 2x" }, nextPlan: null, dueDay: 5, status: "ACTIVE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null }] } });
+        override({ method: "get", path: `/students/${student.id}/enrollment`, status: 200, body: { id: "e1", status: "ACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [{ id: "r1", unit, modality: jiu, primaryClass: { id: "k1", name: "Kids" }, otherClasses: [], plan: { id: "p1", name: "Kids 2x" }, nextPlan: null, dueDay: 5, status: "ACTIVE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null }] } });
         const next = cenario === "davi" ? 4500 : 12000; // marina: desconto de R$ 30,00 sobre R$ 150,00 (a edição parte do atual)
         override({ method: "post", path: "/benefits/preview", status: 200, body: { plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: cenario === "davi" ? null : aluno, newMonthlyValueCents: next, effectiveFrom: "2026-11" } });
       }, beneficios);
@@ -135,42 +132,36 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             coordinator: { name: "Marcos Leão", email: "marcos@academialeao.example", twoFactorEnabled: true },
           },
         });
-        // issue 1006: uma conta padrão conectada e uma caída, para a aba Recebimento
+        // issue 1006: a conta em uso, para a aba Recebimento
         const conta = { statusAt: "2026-10-05T19:22:00Z", pendingPayments: 0 };
         override({
           method: "get",
           path: "/payment-accounts",
           status: 200,
-          body: [
-            { ...conta, id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", connectedBy: "Marcos Leão", isDefault: true, units: [{ id: "u1", name: "Tijuca" }] },
-            { ...conta, id: "00000000-0000-0000-0000-0000000000e2", nickname: "Barra", status: "DISCONNECTED", connectedBy: null, isDefault: false, units: [{ id: "u2", name: "Barra" }] },
-          ],
+          body: [{ ...conta, id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", connectedBy: "Marcos Leão" }],
         });
         override({
           method: "get",
           path: "/users",
           status: 200,
-          body: [{ linkId: "00000000-0000-0000-0000-0000000000c1", name: "Carla Mendes", email: "carla@academialeao.example", role: "ADMINISTRATOR", units: [{ id: "u1", name: "Tijuca" }, { id: "u2", name: "Barra" }], lastAccessAt: null, status: "ACTIVE", canManage: true }],
+          body: [{ linkId: "00000000-0000-0000-0000-0000000000c1", name: "Carla Mendes", email: "carla@academialeao.example", role: "ADMINISTRATOR", lastAccessAt: null, status: "ACTIVE", canManage: true }],
         });
       });
     }
     if (unidadeCanvas) {
-      // #483: a unidade única "Tijuca" (a Sul do MSW) com os dados de ConfigUnidade, a taxa de matrícula de ConfigPagamentos, as modalidades com turmas e planos e a conta do Mercado Pago conectada ou não; o cenário compartilhado não muda
+      // #483: a unidade única "Tijuca" (a da academia no MSW) com os dados de ConfigUnidade, a taxa de matrícula de ConfigPagamentos e a conta do Mercado Pago conectada ou não; o cenário compartilhado não muda
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async (conta) => {
-        type Json = { units: { id: string; name: string }[]; [k: string]: unknown };
+        type Json = { [k: string]: unknown };
         const get = async (url: string) => (await (await fetch(`/api/v1${url}`)).json()) as Json;
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const reach = await get("/units/reachable");
-        const sul = { ...reach.units.find((u) => u.name === "Unidade Sul"), name: "Tijuca" } as { id: string; name: string; shortName: string };
-        const base = (await get(`/units/${sul.id}`)) as Json & { settings: Record<string, unknown> };
-        const modalities = (await get("/modalities")) as unknown as { id: string; name: string }[];
-        const jiu = modalities.find((m) => m.name === "Jiu-Jitsu") ?? modalities[0];
-        const muay = modalities.find((m) => m.name === "Muay Thai") ?? modalities[1];
-        override({ method: "get", path: "/units/reachable", status: 200, body: { ...reach, allUnits: false, units: [sul] } });
+        // A unidade da academia, a mesma que a moldura já carregou (issue 1268).
+        const atual = (await get("/units/current")) as { id: string };
+        const tijuca = { id: atual.id, name: "Tijuca" };
+        const base = (await get(`/units/${tijuca.id}`)) as Json & { settings: Record<string, unknown> };
         override({
           method: "get",
-          path: `/units/${sul.id}`,
+          path: `/units/${tijuca.id}`,
           status: 200,
           body: {
             ...base,
@@ -185,7 +176,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             lastChange: { at: "2026-10-05T19:22:00Z", by: "Carla Mendes" },
             // Issue 627: capa, duas fotos da estrutura, horário de segunda a sábado e a apresentação
             about: "Tatame de 200 m², vestiário com chuveiro e estacionamento conveniado.",
-            instagram: null,
             openingHours: [1, 2, 3, 4, 5].flatMap((weekday) => [{ weekday, start: "06:00", end: "12:00" }, { weekday, start: "16:00", end: "22:00" }]).concat([{ weekday: 6, start: "09:00", end: "13:00" }]),
             coverPhoto: { id: "capa", url: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='%2394a3b8'/></svg>" },
             photos: ["%2364748b", "%23cbd5e1"].map((cor, i) => ({ id: `foto-${i + 1}`, url: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='${cor}'/></svg>` })),
@@ -205,35 +195,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             },
           },
         });
-        // issue 1006: o campo "Conta que Recebe" lê as contas da organização
-        override({ method: "get", path: "/payment-accounts", status: 200, body: [{ id: "00000000-0000-0000-0000-0000000000e1", nickname: "Matriz", status: "CONNECTED", statusAt: "2026-10-05T19:22:00Z", connectedBy: "Carla Mendes", isDefault: true, units: [], pendingPayments: 0 }] });
-        // Issue 97: a faixa vermelha da moldura lê as unidades da pessoa
-        override({ method: "get", path: "/units/mine", status: 200, body: [{ id: sul.id, name: "Tijuca", shortName: "Tijuca", city: "Rio de Janeiro", active: true, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] }] });
-        (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê as unidades de novo
-        override({
-          method: "get",
-          path: `/units/${sul.id}/modalities`,
-          status: 200,
-          body: { canManage: true, items: [{ ...jiu, offered: true, classCount: 5, planCount: 4, graduationEnabled: true }, { ...muay, offered: true, classCount: 1, planCount: 1, graduationEnabled: true }] },
-        });
+        // Issue 97: a faixa vermelha da moldura lê a unidade da academia
+        override({ method: "get", path: "/units/current", status: 200, body: { id: tijuca.id, name: "Tijuca", coverUrl: null, paymentAccount: { conectada: "CONNECTED", desconectada: "DISCONNECTED", expirada: "TOKEN_EXPIRED" }[conta] } });
+        (globalThis as unknown as EventTarget).dispatchEvent(new Event("ctcore:payment-connection-changed")); // a moldura já abriu: a faixa lê a unidade de novo
       }, unidadeCanvas);
     }
-    if (unidadesCanvas) {
-      // #484: a lista do canvas (Tijuca, Barra e Méier desativada em 30/06/2026) ou só "Academia Leão · Tijuca"; a Barra tem 83 alunos e 5 turmas ativos, sem cobrança em conferência
-      await page.waitForFunction("window.__mswOverride");
-      await page.evaluate(async (cenario) => {
-        const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const base = { shortNameAdjusted: false, city: "Rio de Janeiro/RJ", active: true, deactivatedAt: null as string | null };
-        const tijuca = { ...base, id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca", shortName: "academia-leao-tijuca", activeStudents: 131, administrators: [{ name: "Carla Mendes" }] };
-        const barra = { ...base, id: "00000000-0000-0000-0000-0000000004a2", name: "Barra", shortName: "academia-leao-barra", activeStudents: 83, administrators: [{ name: "Carla Mendes" }, { name: "Diego Alves" }] };
-        const meier = { ...base, id: "00000000-0000-0000-0000-0000000004a3", name: "Méier", shortName: "academia-leao-meier", activeStudents: 0, administrators: [], active: false, deactivatedAt: "2026-06-30T15:00:00Z" };
-        const unica = { ...tijuca, name: "Academia Leão · Tijuca", city: "Rio de Janeiro" };
-        override({ method: "get", path: "/units", status: 200, body: cenario === "unica" ? [unica] : [tijuca, barra, meier] });
-        override({ method: "get", path: `/units/${barra.id}/deactivation-check`, status: 200, body: { activeStudents: 83, activeClasses: 5, pendingProofs: 0, lastActiveUnit: false, canDeactivate: false } });
-      }, unidadesCanvas);
-    }
     if (modalidadesCanvas) {
-      // #485: Jiu-Jitsu (19 níveis) e Muay Thai (8) ativas em Tijuca e Barra, as outras do catálogo disponíveis; "desativar" recusa o Muay Thai (3 turmas e 63 alunos); "recusa" recusa desmarcar o Muay Thai na Tijuca (a turma da noite, 26 alunos)
+      // #485: Jiu-Jitsu (19 níveis) e Muay Thai (8) ativas, as outras do catálogo disponíveis; "desativar" recusa o Muay Thai (3 turmas e 63 alunos)
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(async (cenario) => {
         type Item = { id: string; name: string };
@@ -243,7 +211,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const muay = catalogo.find((m) => m.name === "Muay Thai") ?? catalogo[1];
         // issue 633: contagens do cartão (Jiu-Jitsu 6 turmas e 84 alunos; Muay Thai 3 e 63) e o Judô ativo sem turma e com a graduação desligada.
         const judo = catalogo.find((m) => m.name === "Judô") ?? catalogo[2];
-        const ativa = (m: Item, niveis: number, canManage: boolean, turmas: number, alunos: number) => ({ ...m, active: true, canManage, graduationEnabled: true, levelCount: niveis, offeredUnits: ["Tijuca", "Barra"], activeClasses: turmas, activeStudents: alunos });
+        const ativa = (m: Item, niveis: number, canManage: boolean, turmas: number, alunos: number) => ({ ...m, active: true, canManage, graduationEnabled: true, levelCount: niveis, activeClasses: turmas, activeStudents: alunos });
         const todas = (canManage: boolean) =>
           catalogo.map((m) =>
             m.id === jiu.id
@@ -251,11 +219,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
               : m.id === muay.id
                 ? ativa(m, 8, canManage, 3, 63)
                 : m.id === judo.id
-                  ? { ...m, active: true, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: ["Tijuca"], activeClasses: 0, activeStudents: 0 }
-                  : { ...m, active: false, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [], activeClasses: 0, activeStudents: 0 },
+                  ? { ...m, active: true, canManage, graduationEnabled: false, levelCount: 0, activeClasses: 0, activeStudents: 0 }
+                  : { ...m, active: false, canManage, graduationEnabled: false, levelCount: 0, activeClasses: 0, activeStudents: 0 },
           );
         const admin = cenario === "administrador";
-        if (cenario !== "recusa") override({ method: "get", path: "/modalities", status: 200, body: admin ? todas(false).filter((m) => m.active) : todas(true) });
+        override({ method: "get", path: "/modalities", status: 200, body: admin ? todas(false).filter((m) => m.active) : todas(true) });
         const nivel = (id: string, name: string, color: string, minAge: number | null, maxAge: number | null, maxDegree = 4, kids = false) => ({ id, name, color, secondaryColor: null, maxDegree, minAge, maxAge, kids });
         const niveis = [
           nivel("n1", "Branca", "#FFFFFF", 4, null), nivel("n2", "Cinza (e variações)", "#9E9E9E", 4, 15, 4, true), nivel("n3", "Amarela (e variações)", "#E8C23A", 7, 15, 4, true),
@@ -284,18 +252,9 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
               code: "MODALITY_IN_USE", message: "Em uso.", changed: false, traceId: "t",
               fields: [
                 { field: "activeClasses", message: "3" }, { field: "activeStudents", message: "63" },
-                { field: "class", message: "Muay Thai Adulto · Noite (Tijuca)" }, { field: "class", message: "Muay Thai Iniciante (Barra)" }, { field: "class", message: "Muay Thai Avançado (Barra)" },
+                { field: "class", message: "Muay Thai Adulto · Noite" }, { field: "class", message: "Muay Thai Iniciante" }, { field: "class", message: "Muay Thai Avançado" },
               ],
             },
-          });
-        }
-        if (cenario === "recusa") {
-          const reach = (await (await fetch("/api/v1/units/reachable")).json()) as { units: { id: string }[] };
-          override({
-            method: "put",
-            path: `/units/${reach.units[0].id}/modalities/${muay.id}`,
-            status: 409,
-            body: { code: "UNIT_MODALITY_IN_USE", message: "Há turmas ativas.", changed: false, traceId: "t", fields: [{ field: "class", message: "Muay Thai Adulto · Noite" }, { field: "classStudents", message: "26" }] },
           });
         }
       }, modalidadesCanvas);
@@ -318,26 +277,23 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       });
     }
     if (usuariosCanvas) {
-      // #487: Tijuca e Barra e a equipe do canvas que a regra permite à Coordenação (só Administradores): Carla Mendes (Tijuca e Barra), Diego Alves (Barra) e o convite pendente de Paula Ribeiro (Barra)
+      // #487: a equipe do canvas que a regra permite à Coordenação (só Administradores): Carla Mendes, Diego Alves e o convite pendente de Paula Ribeiro
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate(() => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const tijuca = { id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca" };
-        const barra = { id: "00000000-0000-0000-0000-0000000004a2", name: "Barra" };
-        const pessoa = (n: number, name: string, email: string, units: object[], lastAccessAt: string | null, status: string) => {
+        const pessoa = (n: number, name: string, email: string, lastAccessAt: string | null, status: string) => {
           // issue 1287: a primeira com as três liberações, o segundo só com o cancelamento e o convite pendente sem nenhuma
           const permissions = { refund: n === 1, cancelCharge: n !== 3, revenue: n === 1 };
-          return { linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", units, lastAccessAt, status, canManage: true, permissions };
+          return { linkId: `00000000-0000-0000-0000-0000000004b${n}`, name, email, role: "ADMINISTRATOR", lastAccessAt, status, canManage: true, permissions };
         };
-        override({ method: "get", path: "/units/reachable", status: 200, body: { allUnits: true, units: [tijuca, barra].map((u) => ({ ...u, shortName: u.name.toLowerCase() })) } });
         override({
           method: "get",
           path: "/users",
           status: 200,
           body: [
-            pessoa(1, "Carla Mendes", "carla@academialeao.example", [tijuca, barra], "2026-10-29T10:42:00Z", "ACTIVE"),
-            pessoa(2, "Diego Alves", "diego@academialeao.example", [barra], "2026-10-28T15:00:00Z", "ACTIVE"),
-            pessoa(3, "Paula Ribeiro", "paula.ribeiro@email.example", [barra], null, "PENDING"),
+            pessoa(1, "Carla Mendes", "carla@academialeao.example", "2026-10-29T10:42:00Z", "ACTIVE"),
+            pessoa(2, "Diego Alves", "diego@academialeao.example", "2026-10-28T15:00:00Z", "ACTIVE"),
+            pessoa(3, "Paula Ribeiro", "paula.ribeiro@email.example", null, "PENDING"),
           ],
         });
       });
@@ -349,20 +305,18 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const versao = (version: number, publishedAt: string, acceptances: number, body: string) => ({ version, body, reaccept: false, publishedAt, publishedBy: "Marcos Leão", acceptances });
         const corpo = "Termo de matrícula · Academia Leão\n\n1. A mensalidade vence no dia escolhido na matrícula e é cobrada por modalidade.\n2. Não há juros, multa ou pagamento parcial. A taxa do meio de pagamento online é somada ao valor.\n3. Com 30 dias de atraso, a modalidade é bloqueada até o pagamento.\n4. O aluno declara estar apto à prática esportiva. A academia não guarda dados de saúde.\n5. O encerramento pode ser pedido pelo portal a qualquer momento.";
         const versions = [versao(3, "2026-09-01T15:00:00Z", 187, corpo), versao(2, "2025-01-10T15:00:00Z", 142, corpo + " "), versao(1, "2022-03-05T15:00:00Z", 96, corpo + "  ")];
-        const units = [{ id: "00000000-0000-0000-0000-000000000741", name: "Tijuca", header: "Unidade: Tijuca\nRazão social: Academia Leão Tijuca Ltda.\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 100, Rio de Janeiro, CEP 20000-000", missing: [] }];
+        const units = [{ id: "00000000-0000-0000-0000-000000000741", name: "Tijuca", header: "Academia: Tijuca\nRazão social: Academia Leão Tijuca Ltda.\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 100, Rio de Janeiro, CEP 20000-000", missing: [] }];
         (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/organization/terms/ENROLLMENT", status: 200, body: { canManage: true, current: versions[0], versions, units } });
       });
     }
 
     if (comunicadosCanvas) {
-      // #491: a unidade única "Tijuca" (a Barra só nos destinos) e os comunicados do canvas. lista: os cinco de Comunicados, 0 enviados hoje; curta: o agendado e o enviado de Cancelar/Celular, 3 de 20; limite: os mesmos com 20 de 20;
+      // #491: a unidade "Tijuca" e os comunicados do canvas. lista: os cinco de Comunicados, 0 enviados hoje; curta: o agendado e o enviado de Cancelar/Celular, 3 de 20; limite: os mesmos com 20 de 20;
       // novo e novo-celular: o formulário com a turma do canvas e a prévia (26 e 33 pessoas)
       await page.waitForFunction("window.__mswOverride");
       await page.evaluate((cenario) => {
         const override = (spec: unknown) => (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.(spec);
-        const tijuca = { id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca", shortName: "tijuca" };
-        const barra = { id: "00000000-0000-0000-0000-0000000004a2", name: "Barra", shortName: "barra" };
-        override({ method: "get", path: "/units/reachable", status: 200, body: { allUnits: false, units: [tijuca] } });
+        const tijuca = { id: "00000000-0000-0000-0000-0000000004a1", name: "Tijuca" };
         const item = (n: number, date: string, kind: string, name: string, title: string, type: string, author: string, status: string, recipients: number | null, reads: number, pinnedUntil: string | null, estimatedRecipients: number | null) => ({
           id: `00000000-0000-0000-0000-0000000005a${n}`, date, target: { kind, id: `00000000-0000-0000-0000-0000000006a${n}`, name }, title, type, author, status, recipients, reads, pinnedUntil, estimatedRecipients,
         });
@@ -370,7 +324,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const quinta = item(2, "2026-10-08T13:02:00Z", "CLASS", "Muay Thai Adulto · Noite", "Aula de quinta cancelada", "CANCELED_CLASS", "Bianca Torres", "SENT", 26, 18, null, null);
         const lista = [
           item(3, "2026-10-08T13:00:00Z", "CLASS", "Muay Thai Adulto · Noite", "Aula de quinta cancelada", "CANCELED_CLASS", "Carla Mendes", "SENT", 26, 19, null, null),
-          item(4, "2026-12-01T12:00:00Z", "UNIT", "Tijuca e Barra", "Recesso de fim de ano", "NO_CLASS_DAY", "Marcos Leão", "SCHEDULED", null, 0, null, 214),
+          item(4, "2026-12-01T12:00:00Z", "UNIT", "Tijuca", "Recesso de fim de ano", "NO_CLASS_DAY", "Marcos Leão", "SCHEDULED", null, 0, null, 214),
           item(5, "2026-10-06T21:12:00Z", "MODALITY", "Jiu-Jitsu", "Seminário de raspagens no sábado", "GENERAL", "Rafael Duarte", "SENT", 98, 71, "2026-10-17", null),
           item(6, "2026-10-01T12:30:00Z", "CLASS", "Jiu-Jitsu Adulto · Manhã", "Troca de professor na sexta", "TEACHER_CHANGE", "Carla Mendes", "SENT", 18, 15, null, null),
           item(7, "2026-09-20T17:05:00Z", "CLASS", "Jiu-Jitsu Adulto · Noite", "Novo horário a partir de outubro", "SCHEDULE_CHANGE", "Carla Mendes", "SENT", 31, 28, null, null),
@@ -378,10 +332,10 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const items = cenario === "lista" ? lista : [seminario, quinta];
         override({ method: "get", path: "/announcements", status: 200, body: { items, page: 1, size: 25, total: items.length } });
         const used = cenario === "lista" ? 0 : cenario === "limite" ? 20 : 3;
-        override({ method: "get", path: "/announcements/daily-limit", status: 200, body: { unit: { id: tijuca.id, name: "Tijuca", used, limit: 20 }, organization: { used: 1, limit: 20 } } });
+        override({ method: "get", path: "/announcements/daily-limit", status: 200, body: { used, limit: 20 } });
         const muay = { id: "00000000-0000-0000-0000-000000000c91", name: "Muay Thai Adulto · Noite (Tijuca)", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c92" };
         const jiu = { id: "00000000-0000-0000-0000-000000000c93", name: "Jiu-Jitsu Adulto · Noite", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c94" };
-        override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca, barra], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }, { id: jiu.modalityId, name: "Jiu-Jitsu", unitId: tijuca.id }], classes: [muay, jiu] } });
+        override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }, { id: jiu.modalityId, name: "Jiu-Jitsu", unitId: tijuca.id }], classes: [muay, jiu] } });
         // modelos do canvas
         const modelo = (title: string, body: string) => ({ title, body });
         const templates = {
@@ -719,8 +673,8 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
           status: 200,
           body: {
             modalities: ({ turma: [jiu], plano: [jiu], modalidade: [jiu], bloqueado: [muay], desligado: [jiu] } as Record<string, object[]>)[variante] ?? [jiu, muay],
-            offers: nova ? [oferta("00000000-0000-0000-0000-000000000021", "Tijuca"), oferta("00000000-0000-0000-0000-000000000022", "Barra")] : [{ unitId: "00000000-0000-0000-0000-000000000021", unit: "Tijuca", modalityId: "00000000-0000-0000-0000-000000000108", modality: "Boxe" }],
-            units: [unidade("00000000-0000-0000-0000-000000000022", "Barra"), unidade("00000000-0000-0000-0000-000000000021", "Tijuca", variante !== "desligado")].filter((u) => nova || u.unit === "Tijuca"),
+            offers: nova ? [oferta("00000000-0000-0000-0000-000000000021", "Tijuca")] : [{ unitId: "00000000-0000-0000-0000-000000000021", unit: "Tijuca", modalityId: "00000000-0000-0000-0000-000000000108", modality: "Boxe" }],
+            units: [unidade("00000000-0000-0000-0000-000000000021", "Tijuca", variante !== "desligado")],
           },
         });
         const pedido = (n: number, over: object) => ({
@@ -762,15 +716,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         { status: assinatura, completo: perfil !== "admin@exemplo.com" },
       );
     }
-    if (unidadeUnica) {
-      // issue 793: a Coordenação enxerga só a Unidade Centro, para a tela de contas a pagar mostrar Nova conta e o ⋯ (em Todas as unidades ela só consulta)
-      await page.waitForFunction("window.__mswOverride");
-      await page.evaluate(async () => {
-        const reach = (await (await fetch("/api/v1/units/reachable")).json()) as { units: { name: string }[] };
-        const centro = reach.units.find((u) => u.name === "Unidade Centro");
-        (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({ method: "get", path: "/units/reachable", status: 200, body: { ...reach, allUnits: false, units: [centro] } });
-      });
-    }
     if (faixaAviso) {
       // issue 142: dois avisos da plataforma no ar, um importante e um comum (o MSW vive na página)
       await page.waitForFunction("window.__mswOverride");
@@ -787,15 +732,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       );
     }
     if (dias) {
-      // #474, issue 657: a Coordenação lança os recessos do canvas (recesso em duas unidades e graduação); os feriados são automáticos no MSW
+      // #474, issue 657: a Coordenação lança os recessos do canvas (recesso de fim de ano e graduação); os feriados são automáticos no MSW
       await page.evaluate(async () => {
         const call = (method: string, url: string, body?: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
         await call("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const lista = (await (await call("GET", "/units/reachable")).json()) as { units: { id: string }[] };
-        const unitIds = lista.units.map((u) => u.id);
         const lancar = async (body: object) => { const r = await call("POST", "/no-class-days", body); if (!r.ok) throw new Error(`recesso do caso: ${r.status} ${await r.text()}`); };
-        await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [] });
-        await lancar({ unitIds: [unitIds[0]], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [] });
+        await lancar({ startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [] });
+        await lancar({ startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [] });
       });
     }
     if (pedidosAprovar) {
@@ -808,7 +751,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
         await send("PUT", `/modalities/${NOVA}/activation`, { active: true });
         await send("PUT", `/units/${CENTRO}/modalities/${NOVA}`, { offered: true });
-        const plano = (await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", valueCents: 22000, weeklyFrequency: 2, validOtherUnits: false })).json()) as { id: string };
+        const plano = (await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", valueCents: 22000, weeklyFrequency: 2 })).json()) as { id: string };
         const linha = ((await (await send("GET", `/students/${ADULTO}/enrollment`)).json()) as { modalities: { id: string }[] }).modalities[0].id;
         await send("POST", "/auth/login", { email: "varios@exemplo.com", password: "segredo123" });
         await send("PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000012" });
@@ -821,11 +764,11 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       }, perfil);
     }
     if (feriadoHoje) {
-      // #688: o mock não trata mais "hoje" como dia sem aula; o caso lança o feriado de hoje (AGORA) na unidade Centro e volta ao perfil do caso
+      // #688: o mock não trata mais "hoje" como dia sem aula; o caso lança o feriado de hoje (AGORA) na unidade da academia e volta ao perfil do caso
       await page.evaluate(async (email) => {
         const call = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await call("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await call("/no-class-days", { unitIds: ["00000000-0000-0000-0000-000000000021"], startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [] });
+        const r = await call("/no-class-days", { startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [] });
         if (!r.ok) throw new Error(`feriado do caso: ${r.status} ${await r.text()}`);
         await call("/auth/login", { email, password: "segredo123" });
       }, perfil);
@@ -914,7 +857,7 @@ for (const caso of casos) {
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
         if (caso.precoDoSite) await page.route("**/api/v1/public/prices", (r) => r.fulfill(caso.precoDoSite === "falha" ? { status: 503 } : { json: { baseCents: 15000 } }));
-        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.unidadesCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.unidadeUnica, caso.modoSuporte);
+        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });

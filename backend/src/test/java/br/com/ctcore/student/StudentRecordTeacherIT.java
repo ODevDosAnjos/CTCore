@@ -39,13 +39,6 @@ class StudentRecordTeacherIT extends OrganizationBase {
         return p;
     }
 
-    private UUID unit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private UUID student(Tenant t, String name) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, cpf, email, phone, postal_code, street, number, "
@@ -97,26 +90,25 @@ class StudentRecordTeacherIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA23, CA24 (R16): a chave vale na unidade da turma, não em qualquer unidade")
+    @DisplayName("CA23, CA24 (R16): a chave vale na unidade da turma; a de outra academia não vale")
     void keysPerUnit() throws Exception {
-        Tenant t = tenant();
-        UUID b = unit(t);
-        AccountPrincipal me = teacher(t, t.unitId(), b);
+        Tenant t = tenant(), other = tenant();
+        AccountPrincipal me = teacher(t, t.unitId());
         UUID myTeacher = EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), me.accountId());
         UUID student = student(t, "Aluno da A");
         EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student, t.unitId(), "ACTIVE", 0, myTeacher);
 
-        // Ficha desligada na unidade da turma (A), ligada na outra (B): 403.
+        // Ficha desligada na unidade da turma, ligada na de outra academia: 403.
         keys(t.unitId(), "{true,true,true,true,false}");
-        keys(b, "{true,true,true,true,true}");
+        keys(other.unitId(), "{true,true,true,true,true}");
         assertThat(record(student, me).getStatus()).isEqualTo(403);
-        // Ligada na unidade da turma: 200; contatos só se ligados lá, mesmo ligados na outra.
+        // Ligada na unidade da turma: 200; contatos só se ligados lá, mesmo ligados na outra academia.
         keys(t.unitId(), "{true,true,false,true,true}");
         JsonNode withoutContacts = json.readTree(record(student, me).getContentAsString());
         assertThat(withoutContacts.has("contact")).isFalse();
         assertThat(withoutContacts.has("emergency")).isFalse();
         keys(t.unitId(), "{true,true,true,true,true}");
-        keys(b, "{true,true,false,true,false}");
+        keys(other.unitId(), "{true,true,false,true,false}");
         assertThat(json.readTree(record(student, me).getContentAsString()).has("contact")).isTrue();
     }
 

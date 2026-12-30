@@ -107,7 +107,7 @@ describe("AnnounceLessonDialog", () => {
       expect(within(d).getByLabelText("Tipo")).toHaveValue("EXTRA_CLASS");
       expect(within(d).getByLabelText("Título")).toHaveValue("Aula Avulsa");
       expect(within(d).getByLabelText("Texto")).toHaveValue("Aula extra em 12/03/2026, às 19:00.");
-      const dest = within(d).getByRole("combobox", { name: /^Unidade$/i });
+      const dest = within(d).getByRole("combobox", { name: /^Academia$/i });
       expect(dest).toBeDisabled();
       expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
       const footer = () => within(d).getAllByRole("button").map((b) => b.textContent).filter((n) => ["Cancelar", "Agendar", "Enviar Agora", "Voltar", "Confirmar Agendamento"].includes(n ?? ""));
@@ -174,7 +174,7 @@ describe("AnnounceLessonDialog", () => {
     await ready();
     const d = dialog();
     expect(within(d).getByText("Aberto a partir da aula Quinta, 12/03")).toBeInTheDocument();
-    const dest = within(d).getByRole("combobox", { name: /^Unidade$/i });
+    const dest = within(d).getByRole("combobox", { name: /^Academia$/i });
     expect(dest).toBeDisabled();
     expect(dest).toHaveValue("u1");
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);

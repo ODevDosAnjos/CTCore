@@ -52,8 +52,10 @@ class ChargesIsolationIT extends OrganizationBase {
             assertThat(students.get("total").asInt()).isEqualTo(1);
             assertThat(students.get("counts").get("overdue").asInt()).isEqualTo(1);
         }
-        // Unidade da outra organização: 404, sem vazar que existe.
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/charges?unitId=" + b.unitId()), who(a, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(404);
+        // Unidade da outra organização na URL não muda nada nem vaza.
+        JsonNode crafted = body("/api/v1/charges?unitId=" + b.unitId(), who(a, Role.COORDINATOR));
+        assertThat(crafted.get("items")).hasSize(1);
+        assertThat(crafted.get("items").get(0).get("student").get("name").asText()).isEqualTo("Aluno A");
         // RLS: sem nenhum filtro no SQL, a organização da sessão só enxerga as próprias linhas.
         var principal = who(b, Role.COORDINATOR);
         try (var ignored = OrganizationContext.open(principal)) {
@@ -63,17 +65,18 @@ class ChargesIsolationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5: perfis sem cobranças recebem 403 e o Administrador sem unidade na lista não vê as de outra unidade da organização")
+    @DisplayName("CA5: perfis sem cobranças recebem 403 e o Administrador sem a academia no vínculo não vê nada")
     void profiles() throws Exception {
         Tenant a = tenant();
         lateStudent(a, "Aluno");
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(call(MockMvcRequestBuilders.get("/api/v1/charges"), who(a, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
         }
-        UUID other = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Outra', ?, true)", other, a.orgId(), "u" + other.toString().substring(0, 12));
-        var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, java.util.Set.of(other));
-        assertThat(body("/api/v1/charges", admin).get("items")).isEmpty();
-        assertThat(body("/api/v1/charges", admin).get("counts").get("overdue").asInt()).isZero();
+        // Sem unidade no vínculo, e com um vínculo que só lista a unidade de outra academia (o filtro do código, além da RLS).
+        for (java.util.Set<UUID> units : java.util.List.of(java.util.Set.<UUID>of(), java.util.Set.of(tenant().unitId()))) {
+            var admin = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), a.orgId(), Role.ADMINISTRATOR, units);
+            assertThat(body("/api/v1/charges", admin).get("items")).isEmpty();
+            assertThat(body("/api/v1/charges", admin).get("counts").get("overdue").asInt()).isZero();
+        }
     }
 }

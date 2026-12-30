@@ -43,10 +43,6 @@ export function TeacherEditPage() {
           renderFooter={(buttons) => <FormFooter>{buttons}</FormFooter>}
           onClose={() => void navigate(panel)}
           onSaved={() => toast.success(t("teachers.form.saved"))}
-          onLeft={() => {
-            void navigate(list);
-            toast.success(t("teachers.form.left", { name: loaded.teacher?.name }));
-          }}
         />
       )}
     </div>

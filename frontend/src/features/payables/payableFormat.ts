@@ -23,7 +23,7 @@ export const amountText = (t: (k: string) => string, p: Pick<Payable, "amountCen
 /** Tom do selo: a situação OPEN pinta "a pagar" no tom de informação; as demais seguem o mapa único. */
 export const TONE_STATUS = { PAYABLE: "OPEN", OVERDUE: "OVERDUE", PAID: "PAID", CANCELED: "CANCELED" } as const;
 
-/** Ações permitidas pela situação (D6); "Todas as unidades" e perfil sem escrita não chegam aqui. */
+/** Ações permitidas pela situação (D6); sem unidade ao alcance e perfil sem escrita não chegam aqui. */
 export function payableActions(p: Pick<Payable, "status" | "amountCents" | "recurrenceActive">) {
   const open = p.status === "PAYABLE" || p.status === "OVERDUE";
   return {

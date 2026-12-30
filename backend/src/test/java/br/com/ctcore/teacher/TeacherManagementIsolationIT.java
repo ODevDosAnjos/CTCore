@@ -36,13 +36,6 @@ class TeacherManagementIsolationIT extends OrganizationBase {
         return new AccountPrincipal(account, UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
     }
 
-    private UUID unit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12), active);
-        return id;
-    }
-
     /** linkStatus nulo: professor sem acesso dado (sem conta). */
     private Prof teacher(Tenant t, String linkStatus, String status, UUID... units) {
         UUID id = UUID.randomUUID(), account = linkStatus == null ? null : UUID.randomUUID();
@@ -65,9 +58,12 @@ class TeacherManagementIsolationIT extends OrganizationBase {
         return new Prof(id, account, email);
     }
 
-    private MockHttpServletResponse put(UUID teacher, UUID unit, boolean enabled, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.put("/api/v1/teachers/" + teacher + "/units/" + unit + "/management").contentType("application/json")
-                .content("{\"enabled\":" + enabled + "}"), who).getResponse();
+    private MockHttpServletResponse put(UUID teacher, boolean enabled, AccountPrincipal who) throws Exception {
+        return put(teacher, "{\"enabled\":" + enabled + "}", who);
+    }
+
+    private MockHttpServletResponse put(UUID teacher, String body, AccountPrincipal who) throws Exception {
+        return call(MockMvcRequestBuilders.put("/api/v1/teachers/" + teacher + "/management").contentType("application/json").content(body), who).getResponse();
     }
 
     private int adminLinks(Tenant t) {
@@ -80,9 +76,9 @@ class TeacherManagementIsolationIT extends OrganizationBase {
         var t = tenant();
         var p = teacher(t, "ACTIVE", "ACTIVE", t.unitId());
         for (Role role : new Role[] {Role.ADMINISTRATOR, Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(put(p.id(), t.unitId(), true, person(t, role, t.unitId())).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(put(p.id(), true, person(t, role, t.unitId())).getStatus()).as(role.name()).isEqualTo(403);
         }
-        assertThat(put(p.id(), t.unitId(), true, null).getStatus()).isEqualTo(401);
+        assertThat(put(p.id(), true, null).getStatus()).isEqualTo(401);
         assertThat(adminLinks(t)).isZero();
     }
 
@@ -93,63 +89,56 @@ class TeacherManagementIsolationIT extends OrganizationBase {
         var b = tenant();
         var p = teacher(a, "ACTIVE", "ACTIVE", a.unitId());
         var other = person(b, Role.COORDINATOR, b.unitId());
-        assertThat(put(p.id(), a.unitId(), true, other).getStatus()).isEqualTo(404);
+        assertThat(put(p.id(), true, other).getStatus()).isEqualTo(404);
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + p.id()), other).getResponse().getStatus()).isEqualTo(404);
         assertThat(adminLinks(a)).isZero();
         // liga na organização certa e confere a lista da outra
-        assertThat(put(p.id(), a.unitId(), true, person(a, Role.COORDINATOR, a.unitId())).getStatus()).isEqualTo(200);
+        // a unidade de outra organização no corpo não tem efeito nem vaza: a gestão entra na da academia da sessão
+        var on = put(p.id(), "{\"enabled\":true,\"unitId\":\"" + b.unitId() + "\"}", person(a, Role.COORDINATOR, a.unitId()));
+        assertThat(on.getStatus()).isEqualTo(200);
+        assertThat(on.getContentAsString()).doesNotContain(b.unitId().toString());
+        assertThat(adminJdbc().queryForList("select lu.unit_id from account_link_unit lu join account_link l on l.id = lu.link_id where l.organization_id = ? "
+                + "and l.role = 'ADMINISTRATOR'", UUID.class, a.orgId())).containsExactly(a.unitId());
         String list = call(MockMvcRequestBuilders.get("/api/v1/users"), other).getResponse().getContentAsString();
         assertThat(list).doesNotContain(p.email());
-        // a unidade de outra organização é 400, não vaza
-        assertThat(put(p.id(), b.unitId(), true, person(a, Role.COORDINATOR, a.unitId())).getStatus()).isEqualTo(400);
     }
 
     @Test
-    @DisplayName("CA10: sem acesso 409, inativo 409 ao ligar, unidade que não é do professor ou inativa 400; desligar professor inativo é permitido")
+    @DisplayName("CA10: sem acesso 409 e inativo 409 ao ligar; desligar professor inativo é permitido")
     void refusals() throws Exception {
         var t = tenant();
         var c = person(t, Role.COORDINATOR, t.unitId());
-        UUID off = unit(t, "Fechada", false), stranger = unit(t, "Alheia", true);
         var none = teacher(t, null, "ACTIVE", t.unitId());
-        assertThat(put(none.id(), t.unitId(), true, c).getStatus()).isEqualTo(409);
+        assertThat(put(none.id(), true, c).getStatus()).isEqualTo(409);
         var inactive = teacher(t, "ACTIVE", "INACTIVE", t.unitId());
-        assertThat(put(inactive.id(), t.unitId(), true, c).getStatus()).isEqualTo(409);
-        var p = teacher(t, "ACTIVE", "ACTIVE", t.unitId(), off);
-        assertThat(put(p.id(), stranger, true, c).getStatus()).isEqualTo(400);
-        assertThat(put(p.id(), off, true, c).getStatus()).isEqualTo(400);
-        assertThat(put(p.id(), UUID.randomUUID(), true, c).getStatus()).isEqualTo(400);
+        assertThat(put(inactive.id(), true, c).getStatus()).isEqualTo(409);
         assertThat(adminLinks(t)).isZero();
         // liga com o professor ativo; depois o cadastro é inativado e desligar continua permitido
-        assertThat(put(p.id(), t.unitId(), true, c).getStatus()).isEqualTo(200);
-        adminJdbc().update("insert into account (id, email, name, status) values (gen_random_uuid(), 'o@synthetic.example', 'O', 'ACTIVE')");
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into account_link (id, account_id, organization_id, role, status) select ?, id, ?, 'ADMINISTRATOR', 'ACTIVE' from account where email = 'o@synthetic.example'", second, t.orgId());
-        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", second, t.orgId(), t.unitId());
+        var p = teacher(t, "ACTIVE", "ACTIVE", t.unitId());
+        assertThat(put(p.id(), true, c).getStatus()).isEqualTo(200);
         adminJdbc().update("update teacher set status = 'INACTIVE' where id = ?", p.id());
-        assertThat(put(p.id(), t.unitId(), false, c).getStatus()).isEqualTo(200);
+        assertThat(put(p.id(), false, c).getStatus()).isEqualTo(200);
     }
 
     @Test
-    @DisplayName("CA1: o Coordenador lê uma chave por unidade com canChange; o Administrador lê só as dele, em leitura; Professor 403")
+    @DisplayName("CA1: o Coordenador lê a chave com canChange; o Administrador só a lê; sem unidade, não alcança; Professor 403")
     void reading() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "B", true);
-        var p = teacher(t, "ACTIVE", "ACTIVE", t.unitId(), b);
+        var p = teacher(t, "ACTIVE", "ACTIVE", t.unitId());
         var c = person(t, Role.COORDINATOR, t.unitId());
-        assertThat(put(p.id(), b, true, c).getStatus()).isEqualTo(200);
+        assertThat(put(p.id(), true, c).getStatus()).isEqualTo(200);
         JsonNode asCoordinator = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + p.id()), c).getResponse().getContentAsString()).get("management");
         assertThat(asCoordinator.get("canChange").asBoolean()).isTrue();
-        assertThat(asCoordinator.get("units")).hasSize(2);
-        var admin = person(t, Role.ADMINISTRATOR, b);
+        assertThat(asCoordinator.get("enabled").asBoolean()).isTrue();
+        var admin = person(t, Role.ADMINISTRATOR, t.unitId());
         JsonNode asAdmin = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + p.id()), admin).getResponse().getContentAsString()).get("management");
         assertThat(asAdmin.get("canChange").asBoolean()).isFalse();
-        assertThat(asAdmin.get("units")).hasSize(1);
-        assertThat(asAdmin.get("units").get(0).get("unitId").asText()).isEqualTo(b.toString());
-        assertThat(asAdmin.get("units").get(0).get("enabled").asBoolean()).isTrue();
+        assertThat(asAdmin.get("enabled").asBoolean()).isTrue();
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + p.id()), person(t, Role.ADMINISTRATOR)).getResponse().getStatus()).isEqualTo(404);
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + p.id()), person(t, Role.TEACHER, t.unitId())).getResponse().getStatus()).isEqualTo(403);
-        // professor sem acesso: chaves desligadas
+        // professor sem acesso: chave desligada
         var none = teacher(t, null, "ACTIVE", t.unitId());
         JsonNode m = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/teachers/" + none.id()), c).getResponse().getContentAsString()).get("management");
-        assertThat(m.get("units").get(0).get("enabled").asBoolean()).isFalse();
+        assertThat(m.get("enabled").asBoolean()).isFalse();
     }
 }

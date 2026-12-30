@@ -1,6 +1,6 @@
 # 99b · De-para por código
 
-> **Histórico, só para achar a origem de um código.** Não vale como regra: a que vale é a do arquivo do módulo. Há linhas que citam o que já saiu (WhatsApp, cor da academia, horário por dia, dias de vencimento 1, 5, 10 e 15).
+> **Histórico, só para achar a origem de um código.** Não vale como regra: a que vale é a do arquivo do módulo. Há linhas que citam o que já saiu (várias unidades, que saíram na issue #1268; WhatsApp, cor da academia, horário por dia, dias de vencimento 1, 5, 10 e 15).
 
 Liga cada código dos documentos antigos aos códigos desta especificação, complementando o de-para por fase de `99-de-para.md`. Os códigos antigos são citados com o prefixo do documento de origem: `G:` Gestão, `P:` Portal, `S:` Site e acesso, `E:` Evolução para SaaS. A coluna "Situação" usa quatro valores: **Mantido** (mesmo significado), **Alterado** (coberto, mas a regra mudou), **Retirado** (deixou de valer) e **Absorvido** (coberto de forma genérica, por exemplo por um RNF ou por um padrão de tela). Quando não há código novo equivalente, a coluna aponta a seção do arquivo (ex.: `00` §9) ou fica com "—".
 

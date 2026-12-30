@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import { BellButton } from "./BellButton";
 
 const state = { count: 0 };
-vi.mock("@/features/units/UnitScopeProvider", () => ({ ALL: "all", useUnitScope: () => ({ selected: null }) }));
 vi.mock("./useNotifications", () => ({ useUnreadCount: () => ({ count: state.count, forbidden: false, refresh: () => {}, setCount: () => {} }) }));
 vi.mock("./NotificationPanel", () => ({ NotificationPanel: () => null }));
 

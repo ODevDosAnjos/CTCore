@@ -9,14 +9,13 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { CodeField } from "@/features/auth/CodeField";
 import { useSession, type SessionView } from "@/features/auth/SessionProvider";
-import type { UnitSummary } from "@/features/units/useUnits";
 import type { StaffUser } from "@/features/users/useUsers";
 import { ApiError, api } from "@/lib/api";
 import { ActionError } from "@/components/errors/ActionError";
 
 type Phase = "form" | "sending" | "failed" | "forbidden";
 type Errors = { email?: string; confirmation?: string; password?: string; code?: string; form?: string };
-type Admins = { status: "loading" } | { status: "error" } | { status: "forbidden" } | { status: "ready"; list: StaffUser[]; units: UnitSummary[] };
+type Admins = { status: "loading" } | { status: "error" } | { status: "forbidden" } | { status: "ready"; list: StaffUser[] };
 
 const FORM_ID = "transfer-coordination-form";
 
@@ -29,7 +28,8 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
   const [admins, setAdmins] = useState<Admins>({ status: "loading" });
   const [reload, setReload] = useState(0);
   const [linkId, setLinkId] = useState("");
-  const [keep, setKeep] = useState<string[]>([]);
+  // D8 (issue 1268): desmarcada por padrão; sem marcar, quem sai perde o acesso de gestão.
+  const [keep, setKeep] = useState(false);
   const [word, setWord] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -40,8 +40,8 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    Promise.all([api<StaffUser[]>("/users?status=ACTIVE"), api<UnitSummary[]>("/units")]).then(
-      ([list, all]) => alive && setAdmins({ status: "ready", list: list.filter((u) => u.role === "ADMINISTRATOR" && u.status === "ACTIVE"), units: all.filter((u) => u.active) }),
+    api<StaffUser[]>("/users?status=ACTIVE").then(
+      (list) => alive && setAdmins({ status: "ready", list: list.filter((u) => u.role === "ADMINISTRATOR" && u.status === "ACTIVE") }),
       (e) => alive && setAdmins({ status: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
     );
     return () => {
@@ -50,20 +50,14 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
   }, [open, reload]);
 
   const list = admins.status === "ready" ? admins.list : [];
-  const units = admins.status === "ready" ? admins.units : [];
   const chosen = list.find((u) => u.linkId === linkId);
-  // R10: unidade que o escolhido administra sozinho; sem marcar, ela ficaria sem Administrador.
-  const alone = new Set(
-    (chosen?.units ?? []).filter((x) => units.some((u) => u.id === x.id) && !list.some((o) => o !== chosen && o.units.some((y) => y.id === x.id))).map((x) => x.id),
-  );
-  const keptNames = units.filter((u) => keep.includes(u.id)).map((u) => u.name);
   const ready = !!chosen && word.trim().toUpperCase() === t("organization.transfer.word") && password !== "" && (!withCode || code !== "");
   const sending = phase === "sending";
 
   function close() {
     setAdmins({ status: "loading" });
     setLinkId("");
-    setKeep([]);
+    setKeep(false);
     setWord("");
     setPassword("");
     setCode("");
@@ -90,7 +84,7 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
       return fail(status === 403 ? "forbidden" : "failed");
     }
     try {
-      await api("/organization/coordination-transfer", { method: "POST", body: { email: chosen.email, confirmation: word.trim(), keepUnitIds: keep }, headers: { "X-Reauth-Token": token } });
+      await api("/organization/coordination-transfer", { method: "POST", body: { email: chosen.email, confirmation: word.trim(), keepAsAdministrator: keep }, headers: { "X-Reauth-Token": token } });
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
       if (e instanceof ApiError && status === 400) {
@@ -98,20 +92,14 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
         return fail("form", {
           email: has("email") ? t("organization.transfer.emailInvalid") : undefined,
           confirmation: has("confirmation") ? t("organization.transfer.confirmationInvalid") : undefined,
-          form: has("keepUnitIds") ? t("organization.transfer.keepInvalid") : undefined,
         });
-      }
-      if (e instanceof ApiError && status === 409 && e.code === "LAST_UNIT_ADMINISTRATOR") {
-        const ids = (e.fields.find((f) => f.field === "unitIds")?.message ?? "").split(",");
-        const names = units.filter((u) => ids.includes(u.id)).map((u) => u.name);
-        return fail("form", { form: t("organization.transfer.lastAdmin", { units: names.join(t("organization.transfer.unitsJoin")) }) });
       }
       if (status === 429) return fail("form", { form: t("organization.transfer.tooMany") });
       setFailure(e);
       return fail(status === 403 ? "forbidden" : "failed");
     }
-    // R11 / RN-ACE-20: sem unidade marcada a sessão de gestão acabou; vai ao login com o aviso.
-    if (keep.length === 0) {
+    // R11 / RN-ACE-20: sem seguir como Administrador a sessão de gestão acabou; vai ao login com o aviso.
+    if (!keep) {
       close();
       return clear(true);
     }
@@ -130,8 +118,6 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
     setPhase(next);
   }
 
-  const unitNames = (u: StaffUser) => u.units.map((x) => x.name).join(t("organization.transfer.unitsJoin"));
-  const toggle = (id: string) => setKeep((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]));
   const first = chosen?.name.split(" ")[0] ?? t("organization.transfer.summary.generic");
   const body =
     admins.status === "loading" ? (
@@ -161,31 +147,19 @@ export function TransferCoordinationDialog({ open, onClose, onDone }: { open: bo
               <option value="">{list.length === 0 ? t("organization.transfer.noneActive") : t("organization.transfer.choose")}</option>
               {list.map((u) => (
                 <option key={u.linkId} value={u.linkId}>
-                  {t("organization.transfer.option", { name: u.name, units: unitNames(u) })}
+                  {t("organization.transfer.option", { name: u.name })}
                 </option>
               ))}
             </Select>
           )}
         </Field>
-        <fieldset className="flex flex-col gap-1" disabled={sending}>
-          <legend className="text-sm font-medium">{t("organization.transfer.keepLegend")}</legend>
-          {units.map((u) => (
-            <div key={u.id}>
-              <Checkbox label={u.name} checked={keep.includes(u.id)} onChange={() => toggle(u.id)} />
-              {alone.has(u.id) && !keep.includes(u.id) && (
-                <div className="ml-6">
-                  <Banner tone="warn">{t("organization.transfer.aloneWarning", { name: first })}</Banner>
-                </div>
-              )}
-            </div>
-          ))}
-        </fieldset>
+        <Checkbox label={t("organization.transfer.keep")} checked={keep} disabled={sending} onChange={() => setKeep((now) => !now)} />
         <SummaryBox
           label={t("organization.transfer.summaryLabel")}
           items={[
             t("organization.transfer.summary.mail", { name: first }),
             t("organization.transfer.summary.assets", { name: first }),
-            keep.length === 0 ? t("organization.transfer.summary.lose") : t("organization.transfer.summary.stay", { units: keptNames.join(t("organization.transfer.unitsJoin")) }),
+            t(keep ? "organization.transfer.summary.stay" : "organization.transfer.summary.lose"),
           ]}
         />
         <p className="text-sm">

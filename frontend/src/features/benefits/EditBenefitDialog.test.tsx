@@ -54,12 +54,12 @@ function setup(put: () => Response = () => HttpResponse.json(benefit), newMonthl
 const save = () => screen.getByRole("button", { name: "Salvar" });
 
 describe("janela Editar benefício (RF-BEN-03, RN-BEN-03)", () => {
-  it("#654 CA13: vem preenchida, com aluno, unidade, modalidade e plano só para leitura; salvar chama PUT, avisa e recarrega", async () => {
+  it("#654 CA13: vem preenchida, com aluno, modalidade e plano só para leitura, sem unidade; salvar chama PUT, avisa e recarrega", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = screen.getByRole("dialog", { name: "Editar Benefício" });
     expect(within(dialog).getByText("Marina Teixeira")).toBeInTheDocument();
-    expect(within(dialog).getByText("Tijuca")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Tijuca")).toBeNull();
     expect(within(dialog).getByText("Kids 2x · R$ 150,00")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Percentual")).toHaveValue("30");
     expect(within(dialog).getByRole("combobox", { name: /Motivo/ })).toHaveValue("FAMILY");

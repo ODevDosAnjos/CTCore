@@ -40,14 +40,14 @@ function entriesOf(data: SearchResult | undefined, term: string, t: (key: string
   };
   for (const p of data.people) {
     const parts =
-      p.type === "STUDENT" ? [t("search.roles.STUDENT"), p.unitName, p.age === null ? null : t("search.age", { count: p.age })]
-      : p.type === "GUARDIAN" ? [t("search.guardianOf", { student: p.studentName }), p.unitName]
-      : [t("search.roles.TEACHER"), p.unitName];
+      p.type === "STUDENT" ? [t("search.roles.STUDENT"), p.age === null ? null : t("search.age", { count: p.age })]
+      : p.type === "GUARDIAN" ? [t("search.guardianOf", { student: p.studentName })]
+      : [t("search.roles.TEACHER")];
     const to = p.type === "TEACHER" ? hrefOf("teacherPanel", { id: p.id }) : hrefOf("studentRecord", { id: p.type === "GUARDIAN" ? p.studentId! : p.id });
     out.push({ key: `${p.type}-${p.id}`, group: "people", to, title: p.name, line: parts.filter(Boolean).join(" · "), photo: { name: p.name, url: p.photoUrl } });
   }
   seeAll("people", data.peopleTotal);
-  for (const c of data.classes) out.push({ key: `class-${c.id}`, group: "classes", to: hrefOf("classPanel", { id: c.id }), title: c.name, line: [c.modalityName, c.unitName].join(" · ") });
+  for (const c of data.classes) out.push({ key: `class-${c.id}`, group: "classes", to: hrefOf("classPanel", { id: c.id }), title: c.name, line: c.modalityName });
   seeAll("classes", data.classesTotal);
   for (const c of data.charges) {
     const what = c.description ?? (c.referenceMonth ? `${c.referenceMonth.slice(5, 7)}/${c.referenceMonth.slice(0, 4)}` : null);
@@ -56,7 +56,7 @@ function entriesOf(data: SearchResult | undefined, term: string, t: (key: string
       group: "charges",
       to: hrefOf("chargePanel", { id: c.id }),
       title: c.studentName,
-      line: [what, formatMoney(c.amountCents), t(`charges.status.${c.status}`), c.unitName].filter(Boolean).join(" · "),
+      line: [what, formatMoney(c.amountCents), t(`charges.status.${c.status}`)].filter(Boolean).join(" · "),
     });
   }
   seeAll("charges", data.chargesTotal);

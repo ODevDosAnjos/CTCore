@@ -18,13 +18,11 @@ export function AppLayout({
   groups,
   activeId,
   mobileActiveId = activeId,
-  unit,
   search,
   bell,
   userMenu,
   org,
   orgImage,
-  unitIsBrand,
   roleLabel,
   badges,
   trail,
@@ -40,17 +38,13 @@ export function AppLayout({
   activeId: string;
   /** Item marcado no celular (cabeçalho e abas); no "sem acesso" fica o Início, como no canvas (D7). */
   mobileActiveId?: string;
-  /** Seletor de unidade, no alto do menu: "side" (aberto), "rail" (recolhido) ou "mobile" (tela cheia). */
-  unit?: (variant: "side" | "rail" | "mobile") => ReactNode;
   /** Busca global na barra de cima (RF-BUS-01). */
   search?: ReactNode;
   bell?: ReactNode;
   userMenu?: ReactNode;
   org?: string;
-  /** Foto da unidade no lugar da inicial da marca (issue 954). */
+  /** Imagem da academia no lugar da inicial da marca (RF-ORG-05). */
   orgImage?: string | null;
-  /** O seletor de unidade é a marca do menu (issue 954): a marca não se repete acima dele. */
-  unitIsBrand?: boolean;
   roleLabel?: string;
   badges?: Record<string, number>;
   trail?: TrailPart[];
@@ -72,7 +66,7 @@ export function AppLayout({
   useFocusOnRoute(main);
   const fade = useRef<HTMLDivElement>(null);
   useRouteFade(fade);
-  const side = { groups, activeId, org, orgImage, unitIsBrand, roleLabel, badges, onLogout, switchLink };
+  const side = { groups, activeId, org, orgImage, roleLabel, badges, onLogout, switchLink };
   return (
     <div className="min-h-screen md:flex">
       <a
@@ -86,7 +80,7 @@ export function AppLayout({
         {t("layout.skip")}
       </a>
       <aside className="sticky top-0 z-30 hidden h-screen shrink-0 md:block">
-        <Sidebar {...side} collapsed={collapsed} onToggle={toggle} unitSlot={unit?.(collapsed ? "rail" : "side")} />
+        <Sidebar {...side} collapsed={collapsed} onToggle={toggle} />
       </aside>
       <div className="min-w-0 flex-1">
         {notice}
@@ -97,7 +91,7 @@ export function AppLayout({
             {children}
           </div>
         </main>
-        <MobileTabs tabs={tabs} {...side} activeId={mobileActiveId} unitSlot={unit?.("mobile")} />
+        <MobileTabs tabs={tabs} {...side} activeId={mobileActiveId} />
       </div>
     </div>
   );

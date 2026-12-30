@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** RNF-31 em GET/PUT /units/{id} e GET /units/mine: perfis, anônimo e unidade de outra organização. */
+/** RNF-31 em GET/PUT /units/{id}: perfis, anônimo e unidade de outra organização. GET /units/current está no {@link CurrentUnitRouteIT}. */
 class UnitSettingsRouteIT extends UnitBase {
     private static String clean(String json) {
         return json.replaceAll("\"traceId\":\"[^\"]*\"", "");
@@ -20,23 +20,18 @@ class UnitSettingsRouteIT extends UnitBase {
     }
 
     @Test
-    @DisplayName("CA2 / CA5: anônimo 401; Professor, Aluno, Responsável, sem vínculo e Administrador de outra unidade 403 em GET, PUT e mine, sem efeito")
+    @DisplayName("CA2 / CA5: anônimo 401; Professor, Aluno, Responsável, sem vínculo e Administrador sem a unidade no vínculo 403 em GET e PUT, sem efeito")
     void denied() throws Exception {
         var a = tenant();
-        UUID other = addUnit(a, "Outra", "outra-" + a.orgId(), null);
         String before = adminJdbc().queryForList("select * from unit where id = ?", a.unitId()).toString();
         assertThat(call(read(a.unitId()), null).getResponse().getStatus()).isEqualTo(401);
         assertThat(call(put(a.unitId(), payload()), null).getResponse().getStatus()).isEqualTo(401);
-        assertThat(call(mine(), null).getResponse().getStatus()).isEqualTo(401);
         var noLink = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), null, null, null, Set.of());
-        for (AccountPrincipal who : new AccountPrincipal[] {who(a, Role.TEACHER), who(a, Role.STUDENT), who(a, Role.GUARDIAN), noLink, admin(a, other)}) {
+        for (AccountPrincipal who : new AccountPrincipal[] {who(a, Role.TEACHER), who(a, Role.STUDENT), who(a, Role.GUARDIAN), noLink, admin(a)}) {
             assertThat(call(read(a.unitId()), who).getResponse().getStatus()).as(String.valueOf(who.role())).isEqualTo(403);
             var response = call(put(a.unitId(), payload()), who).getResponse();
             assertThat(response.getStatus()).as(String.valueOf(who.role())).isEqualTo(403);
             assertThat(response.getContentAsString()).contains("FORBIDDEN");
-        }
-        for (AccountPrincipal who : new AccountPrincipal[] {who(a, Role.TEACHER), who(a, Role.STUDENT), who(a, Role.GUARDIAN), noLink}) {
-            assertThat(call(mine(), who).getResponse().getStatus()).isEqualTo(403);
         }
         assertThat(adminJdbc().queryForList("select * from unit where id = ?", a.unitId()).toString()).isEqualTo(before);
         assertThat(audit(a, "unit.update")).isEmpty();
@@ -72,8 +67,6 @@ class UnitSettingsRouteIT extends UnitBase {
             assertThat(call(put(b.unitId(), payload()), who).getResponse().getStatus()).isEqualTo(404);
             assertThat(call(put(UUID.randomUUID(), payload()), who).getResponse().getStatus()).isEqualTo(404);
         }
-        var mineOfA = call(mine(), who(a, Role.COORDINATOR)).getResponse().getContentAsString();
-        assertThat(mineOfA).contains(a.unitId().toString()).doesNotContain(b.unitId().toString());
         assertThat(adminJdbc().queryForList("select u.*, s.* from unit u join unit_settings s on s.unit_id = u.id where u.id = ?", b.unitId()).toString())
                 .isEqualTo(beforeB);
         assertThat(audit(b, "unit.update")).isEmpty();

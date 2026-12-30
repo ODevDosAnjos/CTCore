@@ -3,12 +3,14 @@ package br.com.ctcore.billing;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -23,6 +25,12 @@ public abstract class ChargeActionsBase extends OrganizationBase {
         AccountPrincipal p = who(t, role);
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Gestora Sintética', 'ACTIVE')", p.accountId(), "act-" + p.accountId() + "@example.com");
         return p;
+    }
+
+    /** Administrador sem a academia no vínculo: não alcança nada. A conta existe, para nada falhar antes da recusa. */
+    protected AccountPrincipal withoutUnit(Tenant t) {
+        AccountPrincipal p = account(t, Role.ADMINISTRATOR);
+        return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), p.organizationId(), p.role(), Set.of()).withKeys(AdminKeys.ALL);
     }
 
     /** O "hoje" da unidade de teste (fuso padrão da unidade): a JVM roda em UTC e a data dela passa para o dia seguinte às 21h de Brasília (#331). */

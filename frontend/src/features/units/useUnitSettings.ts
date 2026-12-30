@@ -2,15 +2,14 @@ import type { LastChangeValue } from "@/components/LastChange";
 import type { OpeningPeriod } from "@/features/organization/publicData";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
-import { notifyPaymentConnection } from "./paymentConnectionEvents";
 
 // Espelham UnitDetail e UnitUpdate do OpenAPI (RF-ORG-04, docs/openapi.yaml). Valores em centavos.
-export interface UnitChoice {
+export interface CurrentUnit {
   id: string;
   name: string;
-  city: string | null;
-  active: boolean;
-  paymentAccount: PaymentAccountState;
+  coverUrl: string | null;
+  /** Nulo para quem não configura a unidade. */
+  paymentAccount: PaymentAccountState | null;
 }
 /** Situação da conexão de pagamentos da unidade (RF-PAG-01); a referência da conta nunca chega ao navegador. */
 export type PaymentAccountState = "NOT_CONNECTED" | "CONNECTED" | "DISCONNECTED" | "TOKEN_EXPIRED" | "NOT_USED";
@@ -78,7 +77,6 @@ export interface UnitDetail {
   version: number;
   lastChange: LastChangeValue | null;
   about: string | null;
-  instagram: string | null;
   openingHours: OpeningPeriod[];
   coverPhoto: UnitPhoto | null;
   photos: UnitPhoto[];
@@ -88,7 +86,7 @@ export interface UnitPhoto {
   id: string;
   url: string;
 }
-export type UnitUpdate = Omit<UnitDetail, "id" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
+export type UnitUpdate = Omit<UnitDetail, "id" | "name" | "active" | "timezone" | "settings" | "version" | "lastChange" | "coverPhoto" | "photos"> & {
   settings: Omit<UnitSettingsData, "paymentAccount" | "paymentAccountAt" | "paymentAccountBy" | "paymentChoice" | "paymentAccountId" | "paymentAccountName" | "enrollmentFeeCents"> & { enrollmentFeeCents: number | null };
 };
 
@@ -102,8 +100,8 @@ const photoForm = (photo: Blob) => {
 
 type Status = "loading" | "ready" | "forbidden" | "notFound" | "error";
 
-export function useUnitDetail(id: string) {
-  const q = useApiQuery<UnitDetail>(`/units/${id}`);
+export function useUnitDetail(id: string | null | undefined) {
+  const q = useApiQuery<UnitDetail>(id ? `/units/${id}` : null);
   // O servidor distingue: 403 na unidade fora do alcance, 404 na que não existe na organização.
   const status: Status = q.status === "idle" ? "loading" : q.status;
   const apply = async (request: Promise<UnitDetail>) => {
@@ -115,14 +113,10 @@ export function useUnitDetail(id: string) {
     status,
     detail: q.data,
     retry: q.reload,
+    refresh: q.refresh,
     save: async (body: UnitUpdate, version = q.data?.version) => apply(api<UnitDetail>(`/units/${id}`, { method: "PUT", body, headers: { "If-Match": String(version) } })),
     fetchCurrent: () => api<UnitDetail>(`/units/${id}`),
     adopt: (detail: UnitDetail) => q.setData(() => detail),
-    assignAccount: async (choice: PaymentChoice, accountId?: string) => {
-      await api(`/units/${id}/payment-account`, { method: "PUT", body: { choice, accountId } });
-      await q.refresh();
-      notifyPaymentConnection();
-    },
     photos: {
       uploadCover: (photo: Blob) => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "PUT", body: photoForm(photo) })),
       removeCover: () => apply(api<UnitDetail>(`/units/${id}/photos/cover`, { method: "DELETE" })),

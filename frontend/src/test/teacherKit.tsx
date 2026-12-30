@@ -51,7 +51,7 @@ export const detail = (over: Partial<TeacherDetail> = {}): TeacherDetail => ({
   city: null,
   state: null,
   remuneration: { kind: "NONE", amountCents: null, dueDay: null, unitId: null },
-  management: { canChange: true, units: [{ unitId: "u1", name: "Centro", enabled: false, invitePending: false }] },
+  management: { canChange: true, enabled: false, invitePending: false },
   ...over,
 });
 
@@ -95,7 +95,7 @@ export function setup(opts: { role?: string; path?: string; optionsResponse?: ()
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/teachers", () => (opts.listResponse ? opts.listResponse() : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }))),
     http.get("/api/v1/teachers/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options))),
@@ -106,7 +106,7 @@ export function setup(opts: { role?: string; path?: string; optionsResponse?: ()
       return HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa" }), { status: 201 });
     }),
     http.post("/api/v1/teachers/n1/access", async ({ request }) => {
-      sent.push({ method: "POST", url: "/teachers/n1/access", body: await request.json() });
+      sent.push({ method: "POST", url: "/teachers/n1/access", body: await request.text() });
       return HttpResponse.json(detail({ id: "n1", name: "Nova Pessoa", access: "PENDING" }));
     }),
     http.put("/api/v1/teachers/t1", async ({ request }) => {
@@ -132,7 +132,6 @@ export const fillNew = async (user: ReturnType<typeof userEvent.setup>, dialog: 
   await user.type(await within(dialog).findByLabelText(/^Nome completo \*$/i), "Nova Pessoa");
   await user.type(within(dialog).getByLabelText(/^E-mail \*$/i), "nova@alfa.test");
   await user.type(within(dialog).getByLabelText(/^Celular \*$/i), "11988887777");
-  await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
 };
 
 export const openNew = async (user: ReturnType<typeof userEvent.setup>) => {

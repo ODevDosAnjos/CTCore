@@ -8,7 +8,6 @@ export interface PlatformOrganizationRow {
   name: string;
   coordinatorName: string | null;
   city: string | null;
-  units: number;
   /** Pessoas com vínculo de Administrador ativo, sem o Coordenador. */
   administrators: number;
   discount: { kind: "PERCENT" | "FIXED"; value: number } | null;

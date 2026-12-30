@@ -32,13 +32,6 @@ abstract class AnnouncementBase extends OrganizationBase {
         return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), p.organizationId(), role, Set.of(units));
     }
 
-    protected UUID secondUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, 'Segunda', ?, true)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     protected UUID modality(Tenant t) {
         UUID id = adminJdbc().queryForObject("select id from modality where name = 'Jiu-Jitsu'", UUID.class);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), id);

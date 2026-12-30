@@ -51,13 +51,6 @@ abstract class StaffBase extends PostgresIT {
         return new Tenant(input.id(), input.unitId());
     }
 
-    protected UUID addUnit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name, "u-" + id, active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     protected Member member(Tenant t, Role role, String name, String status, UUID... units) {
         UUID account = UUID.randomUUID();
         UUID link = UUID.randomUUID();
@@ -98,10 +91,6 @@ abstract class StaffBase extends PostgresIT {
         return MockMvcRequestBuilders.post("/api/v1/users/" + link + "/resend");
     }
 
-    protected static MockHttpServletRequestBuilder units(UUID link, UUID... units) {
-        return MockMvcRequestBuilders.put("/api/v1/users/" + link + "/units").contentType("application/json").content(unitsBody(units));
-    }
-
     protected static MockHttpServletRequestBuilder permissions(UUID link, boolean refund, boolean cancelCharge, boolean revenue) {
         return permissions(link, "{\"refund\":" + refund + ",\"cancelCharge\":" + cancelCharge + ",\"revenue\":" + revenue + "}");
     }
@@ -124,16 +113,10 @@ abstract class StaffBase extends PostgresIT {
         return MockMvcRequestBuilders.delete("/api/v1/users/" + link);
     }
 
-    protected static MockHttpServletRequestBuilder appoint(UUID... units) {
-        return MockMvcRequestBuilders.post("/api/v1/users/coordinator-appointment").contentType("application/json").content(unitsBody(units));
-    }
-
-    protected static String unitsBody(UUID... units) {
-        return "{\"unitIds\":[" + String.join(",", java.util.Arrays.stream(units).map(u -> "\"" + u + "\"").toList()) + "]}";
-    }
-
+    /** As unidades vão no corpo de propósito: o servidor escolhe a unidade pela sessão e as ignora (issue 1268). */
     protected static String inviteBody(String email, String name, UUID... units) {
-        return "{\"email\":\"" + email + "\",\"name\":\"" + name + "\",\"unitIds\":" + unitsBody(units).substring(11);
+        String ids = String.join(",", java.util.Arrays.stream(units).map(u -> "\"" + u + "\"").toList());
+        return "{\"email\":\"" + email + "\",\"name\":\"" + name + "\",\"unitIds\":[" + ids + "]}";
     }
 
     protected static List<String> names(JsonNode rows) {

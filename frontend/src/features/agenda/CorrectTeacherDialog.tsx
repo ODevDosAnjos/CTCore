@@ -13,7 +13,7 @@ import { ApiError } from "@/lib/api";
 import { br, weekday } from "./agendaDates";
 import { lessonName } from "./lessonText";
 import type { LessonDetail } from "./useLesson";
-import { editLesson, useUnitTeachers } from "./useLessonActions";
+import { editLesson, useDayTeachers } from "./useLessonActions";
 import { ActionError } from "@/components/errors/ActionError";
 
 // RF-AGE-03, RN-AGE-08: corrigir o professor de aula concluída (até 30 dias), com motivo. Data e horário não mudam. O servidor reconfere.
@@ -25,7 +25,7 @@ export function CorrectTeacherDialog({ lesson, onClose, onSaved }: { lesson: Les
 function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () => void; onSaved: () => void }) {
   const { t } = useTranslation();
   const formId = useId();
-  const options = useUnitTeachers(lesson.unit.id, lesson.date);
+  const options = useDayTeachers(lesson.date);
   const [teacherId, setTeacherId] = useState(lesson.teacher?.id ?? "");
   const [reason, setReason] = useState(EMPTY_REASON);
   const [failure, setFailure] = useState<unknown>(null);

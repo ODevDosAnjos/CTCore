@@ -15,7 +15,6 @@ import type { HomeBelt, HomeCharge, HomeLesson, PortalHomeData } from "./usePort
 const jiu = { id: "m1", name: "Jiu-Jitsu" };
 const judo = { id: "m2", name: "Judô" };
 const centro = { id: "u1", name: "Centro" };
-const norte = { id: "u2", name: "Norte" };
 const charge = (over: Partial<HomeCharge> = {}): HomeCharge => ({
   id: "c1", studentId: "s1", description: "Kimono", referenceMonth: null, dueOn: "2026-10-20", amountCents: 15000, situation: "OVERDUE", canPay: true, modality: jiu, unit: centro, ...over,
 });
@@ -77,7 +76,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
     serve(home({ lessons: [lesson({ teacherName: null })] }));
     view();
     await screen.findByRole("region", { name: "Sua Próxima Aula" });
-    expect(within(next()).getByText(/^Professor a Definir · /)).toBeInTheDocument();
+    expect(within(next()).getByText(/^Professor a Definir/)).toBeInTheDocument();
   });
 
   it("CA1: cabeçalho com o nome e a data; primeiro o que pede ação", async () => {
@@ -96,14 +95,14 @@ describe("PortalHomePage (RF-POR-02)", () => {
   });
 
   for (const [date, when] of [["2026-10-28", "Hoje 19h"], ["2026-10-29", "Amanhã 19h"], ["2026-11-07", "Sáb 07/11 19h"]]) {
-    it(`CA2: destaque em ${date} mostra ${when}, turma, professor e unidade`, async () => {
+    it(`CA2: destaque em ${date} mostra ${when}, turma e professor, sem a unidade`, async () => {
       serve(home({ lessons: [lesson({ date })] }));
       view();
       await screen.findByText("Vencida");
       const card = within(next());
       expect(card.getByText(when)).toBeInTheDocument();
       expect(card.getByText("Jiu-Jitsu Adulto")).toBeInTheDocument();
-      expect(card.getByText("Professora Lia · Centro")).toBeInTheDocument();
+      expect(card.getByText("Professora Lia")).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: "Próximas Aulas" })).not.toBeInTheDocument();
       expect(card.getByRole("link", { name: /Ver agenda/i })).toBeInTheDocument();
     });
@@ -129,8 +128,8 @@ describe("PortalHomePage (RF-POR-02)", () => {
     expect(list.getByText("Motivo: Feriado")).toBeInTheDocument();
     expect(list.getByText("Sex 7h30")).toBeInTheDocument();
     expect(list.getByText("Avulsa")).toBeInTheDocument();
-    expect(list.getByText("Centro")).toBeInTheDocument();
-    expect(list.getByText("Centro · Jiu-Jitsu")).toBeInTheDocument();
+    expect(list.getByText("Jiu-Jitsu")).toBeInTheDocument();
+    expect(list.queryByText(/Centro/)).not.toBeInTheDocument();
   });
 
   it("CA3: só canceladas não há destaque; sem aula nenhuma há só a linha", async () => {
@@ -198,19 +197,19 @@ describe("PortalHomePage (RF-POR-02)", () => {
     expect(await screen.findByText("pix@alfa.test")).toBeInTheDocument();
   });
 
-  it("RN-POR-04: com duas combinações de modalidade e unidade há filtro; com uma só, não", async () => {
+  it("RN-POR-04: com duas modalidades há filtro, sem a unidade; com uma só, não", async () => {
     serve(
       home({
-        charges: { items: [charge(), charge({ id: "c2", description: "Faixa nova", modality: judo, unit: norte })], nextDueOn: null, payer: true },
-        lessons: [lesson(), lesson({ id: "l2", title: "Judô Adulto", modality: judo, unit: norte })],
+        charges: { items: [charge(), charge({ id: "c2", description: "Faixa nova", modality: judo })], nextDueOn: null, payer: true },
+        lessons: [lesson(), lesson({ id: "l2", title: "Judô Adulto", modality: judo })],
         belts: [belt(), belt({ modality: judo, levelName: "Amarela", degree: 0 })],
       }),
     );
     const user = userEvent.setup();
     const { unmount } = view();
-    await user.click(await screen.findByRole("button", { name: /Modalidade e unidade/i }));
+    await user.click(await screen.findByRole("button", { name: /^Modalidade/i }));
     expect(screen.getByText("Também em aberto: R$ 150,00")).toBeInTheDocument();
-    await user.click(screen.getByRole("option", { name: "Jiu-Jitsu · Centro" }));
+    await user.click(screen.getByRole("option", { name: "Jiu-Jitsu" }));
     expect(screen.queryByText(/Também em aberto/)).not.toBeInTheDocument();
     expect(screen.queryByText("Judô Adulto")).not.toBeInTheDocument();
     expect(screen.queryByText("Faixa amarela · 0 grau")).not.toBeInTheDocument();
@@ -220,7 +219,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
     serve(home());
     view();
     await screen.findByText("Vencida");
-    expect(screen.queryByRole("button", { name: /Modalidade e unidade/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Modalidade/i })).not.toBeInTheDocument();
   });
 
   it("RN-POR-09: nada de presença, frequência nem progresso na tela", async () => {
@@ -301,7 +300,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
   for (const dark of [false, true]) {
     it(`CA15: sem violações de acessibilidade no tema ${dark ? "escuro" : "claro"}`, async () => {
       setDevicePrefersDark(dark);
-      serve(home({ charges: { items: [charge(), charge({ id: "c2", situation: "IN_REVIEW", canPay: false, modality: judo, unit: norte })], nextDueOn: null, payer: true }, lessons: [lesson({ status: "CANCELLED", cancelReason: "Feriado" }), lesson({ id: "l2", changed: true, modality: judo, unit: norte })] }));
+      serve(home({ charges: { items: [charge(), charge({ id: "c2", situation: "IN_REVIEW", canPay: false, modality: judo, unit: centro })], nextDueOn: null, payer: true }, lessons: [lesson({ status: "CANCELLED", cancelReason: "Feriado" }), lesson({ id: "l2", changed: true, modality: judo, unit: centro })] }));
       const { container } = view();
       await screen.findByText("Vencida");
       await waitFor(async () => expect(await axeViolations(container)).toEqual([]));

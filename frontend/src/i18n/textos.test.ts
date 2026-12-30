@@ -44,7 +44,6 @@ describe("régua de textos (R9)", () => {
 
   it.each([
     ["portalFinance.open.selected", { value: "R$ 90,00" }, "1 selecionada · R$ 90,00", "2 selecionadas · R$ 90,00"],
-    ["units.studentsLine", {}, "1 aluno ativo", "2 alunos ativos"],
     ["students.record.enrollment.enrolled", {}, "1 aluno", "2 alunos"],
     ["notifications.time.days", {}, "há 1 dia", "há 2 dias"],
     ["charges.preview.cardLine", { total: "R$ 90,00" }, "1 mensalidade · R$ 90,00", "2 mensalidades · R$ 90,00"],

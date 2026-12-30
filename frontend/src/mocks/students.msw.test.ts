@@ -14,7 +14,7 @@ const ADULT = "00000000-0000-0000-0000-000000000701";
 const MINOR = "00000000-0000-0000-0000-000000000702";
 const GUARDIAN = "00000000-0000-0000-0000-000000000801";
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
+const FOREIGN_UNIT = "00000000-0000-0000-0000-000000000022"; // id que não é da academia
 const adultBody = (extra: Record<string, unknown> = {}) => ({
   registeredUnitId: CENTRO, name: "Novo Aluno", birthDate: "1991-02-03", postalCode: "01001-000", street: "Rua", number: "5", district: "Centro", city: "Rio", state: "rj",
   cpf: "111.444.777-35", email: "novo@alfa.test", phone: "(21) 91234-5678", ...extra,
@@ -40,7 +40,7 @@ describe("alunos e responsáveis x OpenAPI (RF-ALU-01, CA23)", () => {
     expect((await send("POST", "/students", adultBody())).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("GET", `/students/${ADULT}`)).status).toBe(200);
-    expect((await send("POST", "/students", adultBody({ registeredUnitId: NORTE }))).status).toBe(400);
+    expect((await send("POST", "/students", adultBody({ registeredUnitId: FOREIGN_UNIT }))).status).toBe(400);
     await login("ana@exemplo.com");
     const other = await (await send("POST", "/students", adultBody())).json();
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
@@ -142,29 +142,28 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await send("GET", "/students")).status).toBe(403);
     await login("ana@exemplo.com");
-    for (const bad of ["?size=10", "?page=0", "?sort=age", "?unitId=x", "?ageRangeId=x"]) expect((await send("GET", `/students${bad}`)).status).toBe(400);
+    for (const bad of ["?size=10", "?page=0", "?sort=age", "?ageRangeId=x"]) expect((await send("GET", `/students${bad}`)).status).toBe(400);
     expect((await send("GET", "/students?ageRangeId=00000000-0000-0000-0000-0000000009ff")).status).toBe(404);
   });
 
   it("RNF-51: vários valores por filtro (OU), período, ordem padrão pela criação e contrato em lista", async () => {
-    for (const name of ["unitId", "ageRangeId", "modalityId", "classId"]) {
+    for (const name of ["ageRangeId", "modalityId", "classId"]) {
       expect(openapi.paths["/students"].get.parameters.find((p: { name: string }) => p.name === name)).toMatchObject({ style: "form", explode: false, schema: { type: "array", maxItems: 50 } });
     }
     await login("ana@exemplo.com");
     const names = async (qs: string) => ((await (await send("GET", `/students${qs}`)).json()).items as { name: string }[]).map((s) => s.name);
     expect(await names("")).toEqual(["Aluno Menor Fictício", "Aluno Adulto Fictício"]);
     expect(await names("?sort=name,desc")).toEqual(["Aluno Menor Fictício", "Aluno Adulto Fictício"]);
-    expect(await names(`?unitId=${CENTRO},${NORTE}`)).toHaveLength(2);
     const ids = ((await (await send("GET", "/students")).json()) as { items: { ageRange: { id: string } }[] }).items.map((s) => s.ageRange.id);
     expect(await names(`?ageRangeId=${ids.join(",")}`)).toHaveLength(2);
     expect(await names("?from=2026-01-10&to=2026-01-10")).toHaveLength(2);
     expect(await names("?from=2026-02-01")).toEqual([]);
     expect((await send("GET", "/students?from=2026-02-01&to=2026-01-01")).status).toBe(400);
     expect((await send("GET", "/students?from=2025-01-01&to=2026-12-31")).status).toBe(400);
-    expect((await send("GET", `/students?unitId=${Array.from({ length: 51 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`).join(",")}`)).status).toBe(400);
+    expect((await send("GET", `/students?classId=${Array.from({ length: 51 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`).join(",")}`)).status).toBe(400);
   });
 
-  it("lista no formato do servidor, ordenada por nome, sem dado pessoal, e filtra por nome, unidade e faixa", async () => {
+  it("lista no formato do servidor, ordenada por nome, sem dado pessoal, e filtra por nome e faixa", async () => {
     await login("ana@exemplo.com");
     const all = await (await send("GET", "/students?sort=name")).json();
     expect(all).toMatchObject({ page: 1, size: 25, total: 2 });
@@ -177,8 +176,7 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
     expect(all.items[1]).toMatchObject({ minor: true, ageRange: { name: "Infantil" } });
     const names = async (qs: string) => (await (await send("GET", `/students${qs}`)).json()).items.map((s: { name: string }) => s.name);
     expect(await names("?q=MENOR")).toEqual(["Aluno Menor Fictício"]);
-    expect(await names(`?unitId=${NORTE}`)).toEqual([]);
-    expect(await names(`?unitId=${CENTRO}&q=adulto`)).toEqual(["Aluno Adulto Fictício"]);
+    expect(await names("?q=adulto")).toEqual(["Aluno Adulto Fictício"]);
     const ranges = await (await send("GET", "/age-ranges")).json();
     const adulto = ranges.items.find((r: { name: string }) => r.name === "Adulto").id;
     expect(await names(`?ageRangeId=${adulto}`)).toEqual(["Aluno Adulto Fictício"]);
@@ -207,10 +205,9 @@ describe("lista de alunos x OpenAPI (RF-ALU-01, CA11)", () => {
     expect((await rows("?seal=BIRTHDAY_TODAY")).map((r) => [r.name, r.seals])).toEqual([["Aniversariante Hoje", ["BIRTHDAY_TODAY"]]]);
   });
 
-  it("Administrador vê a unidade de cadastro dele; unitId fora do alcance devolve vazio", async () => {
+  it("Administrador vê a unidade de cadastro dele", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await send("GET", "/students")).json()).total).toBe(2);
-    expect(await (await send("GET", `/students?unitId=${NORTE}`)).json()).toMatchObject({ items: [], total: 0 });
   });
 });
 
@@ -250,7 +247,7 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     expect(await ids(`classId=${BJJ_CLASS}`)).toEqual([ADULT]);
     expect(await ids(`classId=${JUDO_CLASS}`)).toEqual([]);
     expect(await ids(`modalityId=${BJJ}&classId=${JUDO_CLASS}`)).toEqual([]);
-    expect(await ids(`seal=NEW&unitId=${CENTRO}`)).toEqual([ADULT]);
+    expect(await ids("seal=NEW")).toEqual([ADULT]);
     expect(await ids(`levelId=${UNKNOWN}`)).toEqual([]);
     // #1180: o nível é a faixa atual (Azul), na mesma linha da modalidade e da turma, e a faixa antiga não conta.
     const blue = adult.modalities[0].level.id as string;
@@ -258,10 +255,9 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     expect(await ids(`modalityId=${BJJ}&levelId=${blue}`)).toEqual([ADULT]);
     expect(await ids(`classId=${JUDO_CLASS}&levelId=${blue}`)).toEqual([]);
     expect(await ids("levelId=00000000-0000-0000-0000-000000000b01")).toEqual([]);
-    // As contagens ignoram o filtro rápido e os demais filtros, e acompanham a unidade.
+    // As contagens ignoram o filtro rápido e os demais filtros.
     expect((await (await send("GET", "/students?status=FORMER")).json()).counts).toEqual({ active: 1, former: 0, overdue: 0, blocked: 0 });
     expect((await send("GET", `/students?classId=${UNKNOWN}`)).status).toBe(404);
-    expect((await send("GET", `/students?unitId=${UNKNOWN}`)).status).toBe(404);
     expect((await send("GET", "/students?status=OUTRO")).status).toBe(400);
   });
 
@@ -279,10 +275,10 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect(await (await send("GET", `/students/simple?classId=${BJJ_CLASS}`)).json()).toEqual(mine);
     expect((await send("GET", `/students/simple?classId=${JUDO_CLASS}`)).status).toBe(404);
-    // Administrador: só a turma da unidade dele.
+    // Administrador: a turma da academia; turma de fora dela, 404.
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("GET", `/students/simple?classId=${BJJ_CLASS}`)).status).toBe(200);
-    expect((await send("GET", `/students/simple?classId=00000000-0000-0000-0000-000000000603`)).status).toBe(404);
+    expect((await send("GET", `/students/simple?classId=00000000-0000-0000-0000-0000000009ff`)).status).toBe(404);
   });
 });
 

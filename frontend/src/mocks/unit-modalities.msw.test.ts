@@ -5,7 +5,6 @@ import { parse } from "yaml";
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
 const FIRST = "00000000-0000-0000-0000-000000000021";
-const SECOND = "00000000-0000-0000-0000-000000000022";
 const login = async (email: string, linkId?: string) => {
   await fetch("/api/v1/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password: "segredo123" }) });
   if (linkId) await fetch("/api/v1/auth/session/link", { method: "PUT", headers: json, body: JSON.stringify({ linkId }) });
@@ -24,7 +23,7 @@ describe("modalidades da unidade x OpenAPI (RF-MOD-03, CA9)", () => {
     expect(declared("/units/{unitId}/modalities/{modalityId}", "put")).toContain("401");
   });
 
-  it("Coordenador: lista só as ativas no formato do contrato; marca, repete, desmarca; 404 e 400 do contrato; marcação por unidade", async () => {
+  it("Coordenador: lista só as ativas no formato do contrato; marca, repete, desmarca; 404 e 400 do contrato", async () => {
     await login("ana@exemplo.com");
     const catalog = await (await fetch("/api/v1/modalities")).json();
     const judo = catalog.find((m: { name: string }) => m.name === "Judô").id;
@@ -38,15 +37,14 @@ describe("modalidades da unidade x OpenAPI (RF-MOD-03, CA9)", () => {
     expect(view.canManage).toBe(true);
     expect(view.items.map((m: { name: string }) => m.name)).toEqual(["Boxe", "Judô"]);
     for (const m of view.items) expect(Object.keys(m).sort()).toEqual(required("UnitModality"));
-    // CA19: contagens só de turmas e planos ativos da unidade e da modalidade (Judô tem turma e plano ativos na unidade; Boxe, nenhum).
-    expect(view.items.map((m: { classCount: number; planCount: number }) => [m.classCount, m.planCount])).toEqual([[0, 0], [1, 1]]);
+    // CA19: contagens só de turmas e planos ativos da modalidade (Judô tem uma turma e um plano ativos; Boxe tem um plano ativo e a turma desativada).
+    expect(view.items.map((m: { classCount: number; planCount: number }) => [m.classCount, m.planCount])).toEqual([[0, 1], [1, 1]]);
 
     const marked = await offer(FIRST, judo, { offered: true });
     expect(marked.status).toBe(200);
     expect(Object.keys(await marked.json()).sort()).toEqual(required("UnitModality"));
     expect((await offer(FIRST, judo, { offered: true })).status).toBe(200);
     expect((await (await list(FIRST)).json()).items[1].offered).toBe(true);
-    expect((await (await list(SECOND)).json()).items[1].offered).toBe(false);
     // Judô tem turma ativa na unidade (RN-MOD-06): desmarcar vale só para modalidade sem turma ativa.
     expect((await (await offer(FIRST, boxe, { offered: false })).json()).offered).toBe(false);
 
@@ -64,14 +62,14 @@ describe("modalidades da unidade x OpenAPI (RF-MOD-03, CA9)", () => {
     const boxe = catalog.find((m: { name: string }) => m.name === "Boxe").id;
     for (const id of [judo, boxe]) await fetch(`/api/v1/modalities/${id}/activation`, { method: "PUT", headers: json, body: JSON.stringify({ active: true }) });
     await offer(FIRST, judo, { offered: true });
-    await offer(SECOND, boxe, { offered: true });
+    await offer(FIRST, boxe, { offered: true });
     const refused = await offer(FIRST, judo, { offered: false });
     expect(refused.status).toBe(409);
     const body = await refused.json();
     expect(body.code).toBe("UNIT_MODALITY_IN_USE");
     expect(body.fields).toEqual([{ field: "class", message: "Judô Infantil" }, { field: "classStudents", message: "22" }]);
     expect((await (await list(FIRST)).json()).items.find((m: { id: string }) => m.id === judo).offered).toBe(true);
-    expect((await offer(SECOND, boxe, { offered: false })).status).toBe(200);
+    expect((await offer(FIRST, boxe, { offered: false })).status).toBe(200);
     expect(declared("/units/{unitId}/modalities/{modalityId}", "put")).toContain("409");
   });
 

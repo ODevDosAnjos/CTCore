@@ -40,7 +40,7 @@ describe("SubscriptionBanner (RF-ASS-04)", () => {
   it("CA4: o Administrador vê só o aviso, sem botão nem valor", async () => {
     setup("ADMINISTRATOR", home, { view: admin("OVERDUE") });
     const region = await banner();
-    expect(region).toHaveTextContent("Avise o Coordenador da organização.");
+    expect(region).toHaveTextContent("Avise o Dono da academia.");
     expect(screen.queryByRole("link", { name: "Pagar fatura" })).not.toBeInTheDocument();
     expect(region).not.toHaveTextContent(/R\$|\d{2}\/\d{2}/);
   });

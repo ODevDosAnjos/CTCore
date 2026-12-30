@@ -32,7 +32,6 @@ const plan = (id: string, name: string, over: Partial<PlanRow> = {}): PlanRow =>
   name,
   valueCents: 18000,
   weeklyFrequency: 3,
-  validOtherUnits: true,
   studentsUsing: 58,
   status: "ACTIVE",
   ...over,
@@ -41,12 +40,11 @@ const plan = (id: string, name: string, over: Partial<PlanRow> = {}): PlanRow =>
 const rows = (): PlanRow[] => [
   plan("p1", "Jiu-Jitsu · 3x por semana · Adulto"),
   plan("p2", "Jiu-Jitsu · Livre", { ageRange: null, valueCents: 22000, weeklyFrequency: null, studentsUsing: 21 }),
-  plan("p3", "Jiu-Jitsu · 2x por semana · Infantil", { ageRange: infantil, valueCents: 15000, weeklyFrequency: 2, studentsUsing: 22, validOtherUnits: false }),
-  plan("p4", "Muay Thai · 2x por semana · Adulto", { modality: muay, valueCents: 16000, weeklyFrequency: 2, studentsUsing: 30, validOtherUnits: false }),
-  plan("p5", "Jiu-Jitsu · 2x por semana · Adulto", { valueCents: 15000, weeklyFrequency: 2, studentsUsing: 3, validOtherUnits: false, status: "INACTIVE" }),
+  plan("p3", "Jiu-Jitsu · 2x por semana · Infantil", { ageRange: infantil, valueCents: 15000, weeklyFrequency: 2, studentsUsing: 22 }),
+  plan("p4", "Muay Thai · 2x por semana · Adulto", { modality: muay, valueCents: 16000, weeklyFrequency: 2, studentsUsing: 30 }),
+  plan("p5", "Jiu-Jitsu · 2x por semana · Adulto", { valueCents: 15000, weeklyFrequency: 2, studentsUsing: 3, status: "INACTIVE" }),
 ];
-const options = (cross: PlanOptions["crossUnitTraining"] = "plan"): PlanOptions => ({
-  crossUnitTraining: cross,
+const options = (): PlanOptions => ({
   units: [{ id: "u1", name: "Tijuca", modalities: [{ ...jiu, classDays: 3 }, { ...muay, classDays: 3 }] }],
   ageRanges: [infantil, adulto],
 });
@@ -64,7 +62,7 @@ let listCalls: URLSearchParams[];
 let activated: string[];
 
 function setup(
-  opts: { role?: string; list?: () => Response; cross?: PlanOptions["crossUnitTraining"]; planes?: PlanRow[]; activate?: () => Response; permissions?: Record<string, string>; path?: string } = {},
+  opts: { role?: string; list?: () => Response; planes?: PlanRow[]; activate?: () => Response; permissions?: Record<string, string>; path?: string } = {},
 ) {
   listCalls = [];
   activated = [];
@@ -75,16 +73,15 @@ function setup(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ ...jiu, active: true }, { ...muay, active: true }])),
-    http.get("/api/v1/plans/options", () => HttpResponse.json(options(opts.cross))),
+    http.get("/api/v1/plans/options", () => HttpResponse.json(options())),
     http.get("/api/v1/plans", ({ request }) => {
       const q = new URL(request.url).searchParams;
       listCalls.push(q);
       if (opts.list) return opts.list();
       const found = data
-        .filter((r) => !q.get("modalityId") || r.modality.id === q.get("modalityId"))
-        .filter((r) => !q.get("validOtherUnits") || String(r.validOtherUnits) === q.get("validOtherUnits"));
+        .filter((r) => !q.get("modalityId") || r.modality.id === q.get("modalityId"));
       return HttpResponse.json({ items: found, page: 1, size: 25, total: found.length });
     }),
     http.get("/api/v1/plans/:id", ({ params }) => HttpResponse.json(detail(data.find((r) => r.id === params.id)!))),
@@ -125,21 +122,19 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(await screen.findByRole("dialog", { name: "Novo Plano" })).toBeInTheDocument();
   });
 
-  it("CA6: com várias unidades, Unidade é coluna própria (o nome não leva mais a unidade) e Alunos fica centralizado", async () => {
+  it("CA6: não há coluna Unidade (o nome não leva a unidade) e Alunos fica centralizado", async () => {
     setup();
     const table = within(await screen.findByRole("table"));
     const headers = table.getAllByRole("columnheader");
-    expect(headers.map((h) => h.textContent)).toContain("Unidade");
-    const column = headers.findIndex((h) => h.textContent === "Unidade");
+    expect(headers.map((h) => h.textContent)).not.toContain("Academia");
     const row = table.getByText("Jiu-Jitsu · Livre").closest("tr")!;
     const cells = within(row).getAllByRole("cell");
-    expect(cells[column]).toHaveTextContent("Tijuca");
-    expect(within(table.getByText("Jiu-Jitsu · Livre").parentElement!).queryByText("Tijuca")).toBeNull();
+    expect(within(row).queryByText("Tijuca")).toBeNull();
     const students = headers.findIndex((h) => h.textContent === "Alunos");
     expect(cells[students].className).toMatch(/text-center/);
   });
 
-  it("CA11: cada linha mostra a faixa (ou —), Sim ou Não em Outras unidades e Editar; o filtro Modalidade leva modalityId", async () => {
+  it("CA11: cada linha mostra a faixa (ou —), e Editar; o filtro Modalidade leva modalityId", async () => {
     const user = userEvent.setup();
     setup();
     const table = within(await screen.findByRole("table"));
@@ -150,12 +145,10 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(livre.getByText("R$ 220,00")).toBeInTheDocument();
     expect(livre.getByText("Livre")).toBeInTheDocument();
     expect(livre.getByText("21")).toBeInTheDocument();
-    expect(livre.getByText("Sim")).toBeInTheDocument();
     expect(livre.getByText("Ativo")).toBeInTheDocument();
     expect(livre.getByRole("button", { name: "Ações do plano Jiu-Jitsu · Livre" })).toBeVisible();
     const kids = within(table.getByText("Jiu-Jitsu · 2x por semana · Infantil").closest("tr")!);
     expect(kids.getByText("Infantil")).toBeInTheDocument();
-    expect(kids.getByText("Não")).toBeInTheDocument();
     expect(within(table.getByText("Jiu-Jitsu · 2x por semana · Adulto").closest("tr")!).getByText("Desativado")).toBeInTheDocument();
     expect(screen.getByRole("searchbox", { name: "Buscar" })).toBeInTheDocument();
     await check(user, await openFilters(user), "Modalidade", "Muay Thai");
@@ -176,22 +169,11 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     }
   });
 
-  it("CA11: o filtro Outras unidades: Sim deixa só os planos que valem em outras unidades", async () => {
+  it("issue 1268: não há coluna nem filtro Outras unidades", async () => {
     const user = userEvent.setup();
-    setup({ cross: "plan" });
-    await screen.findByText("Jiu-Jitsu · 2x por semana · Infantil");
-    await check(user, await openFilters(user), "Outras Unidades", "Sim");
-    await waitFor(() => expect(listCalls.at(-1)!.get("validOtherUnits")).toBe("true"));
-    await waitFor(() => expect(screen.queryByText("Jiu-Jitsu · 2x por semana · Infantil")).toBeNull());
-    expect(screen.getByText("Jiu-Jitsu · 3x por semana · Adulto")).toBeInTheDocument();
-    expect(screen.getByText("Jiu-Jitsu · Livre")).toBeInTheDocument();
-  });
-
-  it.each(["allowed", "denied"] as const)("CA14: com a política %s não há coluna nem filtro Outras unidades", async (cross) => {
-    const user = userEvent.setup();
-    setup({ cross });
+    setup();
     await screen.findByRole("table");
-    await waitFor(() => expect(screen.queryByRole("columnheader", { name: "Outras Unidades" })).toBeNull());
+    expect(screen.queryByRole("columnheader", { name: "Outras Unidades" })).toBeNull();
     const dialog = await openFilters(user);
     expect(within(dialog).getByRole("group", { name: "Modalidade" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("group", { name: "Outras Unidades" })).toBeNull();
@@ -256,7 +238,6 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(await drawer.findByText("Desativado em 01/08/2026 por Carla Mendes")).toBeInTheDocument();
     expect(drawer.getByText("Plano desativado: só consulta. Reative para editar ou voltar a oferecer.")).toBeInTheDocument();
     expect(drawer.getByText("Alunos que Ainda Usam")).toBeInTheDocument();
-    expect(drawer.getByText("Vale em Outras Unidades").nextSibling).toHaveTextContent("Não");
     const history = drawer.getAllByRole("row").slice(1);
     expect(history[0]).toHaveTextContent("01/03/2025R$ 150,00Carla Mendes");
     expect(history[1]).toHaveTextContent("01/01/2024R$ 130,00—");

@@ -47,9 +47,9 @@ describe("Avisos do portal x OpenAPI (RF-POR-06, #93)", () => {
     expect(view).toMatchObject({ reduced: false, filter: "ALL", unreadCount: 3, allCount: 3, academyCount: 3, financialCount: 0, total: 3, page: 1, size: 20 });
     expect(view.students.map((s: { unreadCount: number }) => s.unreadCount)).toEqual([3, 3]);
     expect(view.modalities.map((m: { name: string; count: number }) => [m.name, m.count])).toEqual([["Jiu-Jitsu", 3], ["Judô", 2]]);
-    expect(view.items[0]).toMatchObject({ pinnedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), summary: expect.stringContaining("sábado"), modality: null, unit: "Unidade Centro" });
+    expect(view.items[0]).toMatchObject({ pinnedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), summary: expect.stringContaining("sábado"), modality: null, unit: "Academia Alfa" });
     expect(JSON.stringify(view)).not.toContain("groupLink");
-    expect(view.items[0]).toMatchObject({ pinned: true, unread: true, destination: { kind: "UNIT", names: ["Unidade Centro"] } });
+    expect(view.items[0]).toMatchObject({ pinned: true, unread: true, destination: { kind: "UNIT", names: ["Academia Alfa"] } });
     expect((await list("?filter=UNREAD")).items).toHaveLength(3);
 
     const judo = view.modalities.find((m: { name: string }) => m.name === "Judô");

@@ -130,7 +130,7 @@ public class Payables {
     }
 
     /** Todas as contas do filtro, das mais recentes (cadastro) para as mais antigas, com as contagens por aba e o total em centavos. */
-    public PayableList list(AccountPrincipal who, UUID unitId, List<String> categories, String status, String dueFrom, String dueTo, String paidFrom, String paidTo, PageRequest page) {
+    public PayableList list(AccountPrincipal who, List<String> categories, String status, String dueFrom, String dueTo, String paidFrom, String paidTo, PageRequest page) {
         requireManager(who);
         List<String> category = MultiFilter.of("category", categories);
         if (category != null && !PayableRules.CATEGORIES.containsAll(category)) throw new ApiValidationException("category", "categoria inválida");
@@ -138,8 +138,8 @@ public class Payables {
         LocalDate dueA = MultiFilter.date("dueFrom", dueFrom), dueB = MultiFilter.date("dueTo", dueTo), paidA = MultiFilter.date("paidFrom", paidFrom), paidB = MultiFilter.date("paidTo", paidTo);
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-        // RN-CPG-01: unidade fora do alcance do Administrador some do resultado, sem erro.
-        if (admin && (reach.isEmpty() || unitId != null && !reach.contains(unitId))) return new PayableList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0), 0);
+        // RN-CPG-01: o Administrador só vê as contas do alcance dele.
+        if (admin && reach.isEmpty()) return new PayableList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0), 0);
         return transactions.execute(() -> {
             Map<String, Object> params = new HashMap<>();
             params.put("org", who.organizationId());
@@ -148,10 +148,6 @@ public class Payables {
             if (admin) {
                 where.append(" and p.unit_id in (:reach)");
                 params.put("reach", reach);
-            }
-            if (unitId != null) {
-                where.append(" and p.unit_id = :unit");
-                params.put("unit", unitId);
             }
             if (category != null) {
                 where.append(" and p.category in (:category)");

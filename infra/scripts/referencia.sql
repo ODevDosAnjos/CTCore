@@ -1,11 +1,10 @@
--- Base de referência do desempenho (issue 112, RNF-01, RNF-38): 200 organizações; a primeira com 10 unidades, 2.000 alunos e 5 anos de cobranças.
+-- Base de referência do desempenho (issue 112, RNF-01, RNF-38): 200 organizações, cada uma com a sua unidade (issue 1268); a primeira com 2.000 alunos e 5 anos de cobranças.
 -- Só dados fictícios, só para um banco separado (ctcore_perf), com o usuário da migração e o esquema já migrado. NÃO é arquivo de infra/seed.
--- Idempotente (ids por md5, on conflict do nothing). Escala: set perf.orgs / perf.units / perf.students / perf.months antes de rodar (o ReferenceDataIT usa poucos).
+-- Idempotente (ids por md5, on conflict do nothing). Escala: set perf.orgs / perf.students / perf.months antes de rodar (o ReferenceDataIT usa poucos).
 -- Organização n = md5('ctcore-perf-org-' || n). Contas em .test: os hashes e o segredo das duas etapas são os de teste de infra/seed/03-contas.sql e 25-duas-etapas-local.sql.
 
 create temp view perf as select
     coalesce(nullif(current_setting('perf.orgs', true), ''), '200')::int as orgs,
-    coalesce(nullif(current_setting('perf.units', true), ''), '10')::int as units,
     coalesce(nullif(current_setting('perf.students', true), ''), '2000')::int as students,
     coalesce(nullif(current_setting('perf.months', true), ''), '60')::int as months,
     md5('ctcore-perf-org-1')::uuid as org;
@@ -21,18 +20,18 @@ select md5('ctcore-perf-org-' || n)::uuid from perf, generate_series(1, perf.org
 insert into organization_limits (organization_id)
 select md5('ctcore-perf-org-' || n)::uuid from perf, generate_series(1, perf.orgs) n on conflict do nothing;
 
--- Unidade k da organização n. Só a primeira organização tem perf.units unidades; as demais têm uma.
+-- A unidade de cada organização, com o mesmo nome dela.
 create temp view perf_unit as
-select n, k, md5('ctcore-perf-org-' || n)::uuid as org, md5('ctcore-perf-unit-' || n || '-' || k)::uuid as id
-from perf, generate_series(1, perf.orgs) n, generate_series(1, perf.units) k where n = 1 or k = 1;
+select n, md5('ctcore-perf-org-' || n)::uuid as org, md5('ctcore-perf-unit-' || n)::uuid as id
+from perf, generate_series(1, perf.orgs) n;
 
 insert into unit (id, organization_id, name, short_name, city, address, created_at)
-select id, org, 'Referência ' || n || ' · Unidade ' || k, 'ref-' || n || '-' || k, 'Rio de Janeiro', 'Rua Sintética, ' || k, now() - interval '6 years'
+select id, org, 'Academia Referência ' || n, 'ref-' || n, 'Rio de Janeiro', 'Rua Sintética, ' || n, now() - interval '6 years'
 from perf_unit on conflict do nothing;
 
 -- Sem pagamento online: chave Pix sempre à mostra e bloqueio por atraso valendo.
 insert into unit_settings (organization_id, unit_id, pix_key, payment_online_disabled, teacher_permissions)
-select org, id, 'pix-' || n || '-' || k || '@referencia.example', true, array[true, true, true, true, true] from perf_unit on conflict do nothing;
+select org, id, 'pix-' || n || '@referencia.example', true, array[true, true, true, true, true] from perf_unit on conflict do nothing;
 
 insert into subscription (organization_id, status, cycle_start, cycle_end, cycle_anchor_day, activated_at, status_changed_at)
 select md5('ctcore-perf-org-' || n)::uuid, 'ACTIVE', date_trunc('month', current_date)::date, (date_trunc('month', current_date) + interval '1 month')::date, 1, now(), now()
@@ -49,7 +48,7 @@ select perf.org, m.id, true from perf join modality m on m.name in ('Jiu-Jitsu',
 insert into unit_modality (organization_id, unit_id, modality_id, offered)
 select u.org, u.id, m.id, true from perf_unit u join modality m on m.name in ('Jiu-Jitsu', 'Judô', 'Muay Thai') where u.n = 1 on conflict do nothing;
 
--- ---- contas: 1 Coordenador, 2 Administrador (metade das unidades), 3 Professor, 4 aluno de portal (aluno 1), 5 Dono da plataforma ----
+-- ---- contas: 1 Coordenador, 2 Administrador, 3 Professor, 4 aluno de portal (aluno 1), 5 Dono da plataforma ----
 insert into account (id, email, name, password_hash, status)
 select md5('ctcore-perf-account-' || n)::uuid, email, name, hash, 'ACTIVE'
 from (values
@@ -71,29 +70,28 @@ from perf, (values (1, 'COORDINATOR'), (2, 'ADMINISTRATOR'), (3, 'TEACHER'), (4,
 insert into platform_staff (account_id, role) select md5('ctcore-perf-account-5')::uuid, 'OWNER' on conflict do nothing;
 
 insert into account_link_unit (link_id, organization_id, unit_id)
-select md5('ctcore-perf-link-2')::uuid, u.org, u.id from perf, perf_unit u where u.n = 1 and u.k <= greatest(1, perf.units / 2)
-union all select md5('ctcore-perf-link-3')::uuid, u.org, u.id from perf_unit u where u.n = 1 and u.k = 1
+select md5('ctcore-perf-link-' || l.n)::uuid, u.org, u.id from perf_unit u, (values (2), (3)) l(n) where u.n = 1
 on conflict do nothing;
 
--- ---- professores, turmas e planos: 3 por unidade, um por modalidade (k = unidade, m = modalidade 1 a 3) ----
+-- ---- professores, turmas e planos: um por modalidade (m = 1 a 3) ----
 create temp view perf_offer as
-select u.k, m.m, u.org, u.id as unit_id, md.id as modality_id, md.name as modality,
-       md5('ctcore-perf-teacher-' || u.k || '-' || m.m)::uuid as teacher_id,
-       md5('ctcore-perf-class-' || u.k || '-' || m.m)::uuid as class_id,
-       md5('ctcore-perf-plan-' || u.k || '-' || m.m)::uuid as plan_id
+select m.m, u.org, u.id as unit_id, md.id as modality_id, md.name as modality,
+       md5('ctcore-perf-teacher-' || m.m)::uuid as teacher_id,
+       md5('ctcore-perf-class-' || m.m)::uuid as class_id,
+       md5('ctcore-perf-plan-' || m.m)::uuid as plan_id
 from perf_unit u cross join (values (1, 'Jiu-Jitsu'), (2, 'Judô'), (3, 'Muay Thai')) m(m, name) join modality md on md.name = m.name
 where u.n = 1;
 
 insert into teacher (id, organization_id, name, name_key, email, status, account_id)
-select teacher_id, org, 'Professor ' || k || ' ' || modality, lower('professor ' || k || ' ' || modality), 'prof-' || k || '-' || m || '@referencia.example', 'ACTIVE',
-       case when k = 1 and m = 1 then md5('ctcore-perf-account-3')::uuid end
+select teacher_id, org, 'Professor ' || modality, lower('professor ' || modality), 'prof-' || m || '@referencia.example', 'ACTIVE',
+       case when m = 1 then md5('ctcore-perf-account-3')::uuid end
 from perf_offer on conflict do nothing;
 
 insert into teacher_unit (organization_id, teacher_id, unit_id) select org, teacher_id, unit_id from perf_offer on conflict do nothing;
 insert into teacher_modality (organization_id, teacher_id, modality_id) select org, teacher_id, modality_id from perf_offer on conflict do nothing;
 
 insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, capacity, head_teacher_id, status)
-select class_id, org, unit_id, modality || ' · Turma ' || k, lower(modality || ' · turma ' || k), modality_id, 30, teacher_id, 'ACTIVE'
+select class_id, org, unit_id, modality || ' · Turma 1', lower(modality || ' · turma 1'), modality_id, 30, teacher_id, 'ACTIVE'
 from perf_offer on conflict do nothing;
 
 insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at)
@@ -110,7 +108,7 @@ select plan_id, org, unit_id, modality_id, modality || ' · Livre', lower(modali
 
 -- ---- alunos (todos adultos) ----
 insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, email, phone, created_at, account_id)
-select md5('ctcore-perf-student-' || n)::uuid, perf.org, md5('ctcore-perf-unit-1-' || (1 + (n - 1) % perf.units))::uuid,
+select md5('ctcore-perf-student-' || n)::uuid, perf.org, md5('ctcore-perf-unit-1')::uuid,
        'Aluno Sintético ' || lpad(n::text, 4, '0'), 'aluno sintetico ' || lpad(n::text, 4, '0'), date '1990-01-01' + n % 3000,
        'aluno-' || n || '@referencia.example', '+55 21 90000-' || lpad((n % 10000)::text, 4, '0'), now() - interval '5 years',
        case when n = 1 then md5('ctcore-perf-account-4')::uuid end
@@ -131,7 +129,7 @@ select s.n, md5('ctcore-perf-em-' || s.n || '-' || e.e)::uuid as id, o.org, o.un
 from (select n from perf, generate_series(1, perf.students) n) s
 join (values (1), (2)) e(e) on e.e = 1 or s.n % 4 = 1
 cross join perf
-join perf_offer o on o.k = 1 + (s.n - 1) % perf.units and o.m = 1 + (s.n + e.e) % 3;
+join perf_offer o on o.m = 1 + (s.n + e.e) % 3;
 
 insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at)
 select id, org, md5('ctcore-perf-enrollment-' || n)::uuid, md5('ctcore-perf-student-' || n)::uuid, unit_id, modality_id, class_id, plan_id, 'ACTIVE', now() - interval '5 years'
@@ -175,23 +173,23 @@ where p.charge_id = c.id and p.status = 'PENDING' and c.organization_id = perf.o
 
 -- ---- o resto das listas: notificações (30 dias), auditoria, comunicados, contas a pagar, pedidos e e-mails ----
 insert into notification (id, organization_id, link_id, unit_id, type, ref_type, ref_id, params, created_at)
-select md5('ctcore-perf-notification-' || l.n || '-' || i)::uuid, perf.org, md5('ctcore-perf-link-' || l.n)::uuid, md5('ctcore-perf-unit-1-1')::uuid, 'PAYMENT_RECEIVED',
+select md5('ctcore-perf-notification-' || l.n || '-' || i)::uuid, perf.org, md5('ctcore-perf-link-' || l.n)::uuid, md5('ctcore-perf-unit-1')::uuid, 'PAYMENT_RECEIVED',
        'payment', md5('ctcore-perf-ref-' || i)::uuid, jsonb_build_object('studentName', 'Aluno Sintético', 'amountCents', 15000), now() - make_interval(mins => i * 20)
 from perf, (values (1), (2), (3)) l(n), generate_series(1, perf.students) i on conflict do nothing;
 
 insert into audit_log (id, organization_id, unit_id, actor_type, actor_id, actor_profile, action, entity_type, entity_id, occurred_at)
-select md5('ctcore-perf-audit-' || n || '-' || i)::uuid, perf.org, md5('ctcore-perf-unit-1-' || (1 + (n - 1) % perf.units))::uuid, 'ACCOUNT', md5('ctcore-perf-account-1')::uuid,
+select md5('ctcore-perf-audit-' || n || '-' || i)::uuid, perf.org, md5('ctcore-perf-unit-1')::uuid, 'ACCOUNT', md5('ctcore-perf-account-1')::uuid,
        'COORDINATOR', (array['student.updated', 'payment.registered', 'charge.canceled'])[1 + i % 3], 'student', md5('ctcore-perf-student-' || n)::uuid::text,
        now() - make_interval(days => i * 3, mins => n % 600)
 from perf, generate_series(1, perf.students) n, generate_series(1, case when n = 1 then 500 else 30 end) i on conflict do nothing;
 
 insert into announcement (id, organization_id, unit_id, target_kind, type, title, body, sent_at, recipient_count, author_account_id, created_at)
-select md5('ctcore-perf-announcement-' || i)::uuid, perf.org, md5('ctcore-perf-unit-1-' || (1 + i % perf.units))::uuid, 'UNIT', 'GENERAL', 'Comunicado ' || i,
+select md5('ctcore-perf-announcement-' || i)::uuid, perf.org, null::uuid, 'ORGANIZATION', 'GENERAL', 'Comunicado ' || i,
        'Texto sintético.', now() - make_interval(days => i), 200, md5('ctcore-perf-account-1')::uuid, now() - make_interval(days => i)
 from perf, generate_series(1, perf.students / 4) i on conflict do nothing;
 
 insert into payable (id, organization_id, unit_id, description, category, amount_cents, due_on, due_day, kind, status)
-select md5('ctcore-perf-payable-' || u.k || '-' || i || '-' || c.c)::uuid, u.org, u.id, 'Despesa sintética ' || c.c, c.category, 100000,
+select md5('ctcore-perf-payable-' || i || '-' || c.c)::uuid, u.org, u.id, 'Despesa sintética ' || c.c, c.category, 100000,
        (date_trunc('month', current_date) - make_interval(months => i - 1))::date + 9, 10, 'ONE_TIME', 'PAYABLE'
 from perf, perf_unit u, generate_series(0, perf.months - 1) i, (values (1, 'RENT'), (2, 'ENERGY'), (3, 'WATER'), (4, 'MATERIAL_EQUIPMENT'), (5, 'CLEANING_MAINTENANCE')) c(c, category)
 where u.n = 1 on conflict do nothing;

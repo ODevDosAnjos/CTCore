@@ -14,7 +14,7 @@ import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/features/units/Text";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { MAX_PAYABLE_CENTS } from "@/features/payables/types";
 import {
@@ -28,7 +28,7 @@ import {
   type TeacherOptions,
   type TeacherRemuneration,
 } from "./useTeachers";
-import { Field, Select, Input } from "@/components/ui/field";
+import { Select, Input } from "@/components/ui/field";
 import { Banner } from "@/components/ui/banner";
 import { DegreeCounter } from "@/components/ui/degree-counter";
 import { ActionError } from "@/components/errors/ActionError";
@@ -42,9 +42,9 @@ const EMAIL_INVITE = ["ALREADY_LINKED", "FORBIDDEN"];
 const list = (items: string[]) => new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(items);
 // Campo do servidor -> campo da tela.
 const FIELD: Record<string, string> = {
-  name: "name", email: "email", phone: "phone", unitIds: "units", modalities: "modalities", consentDeclaredByManagement: "declared",
+  name: "name", email: "email", phone: "phone", modalities: "modalities", consentDeclaredByManagement: "declared",
   cpf: "cpf", postalCode: "postalCode", street: "street", number: "number", complement: "complement", district: "district", city: "city", state: "state",
-  "remuneration.kind": "payKind", "remuneration.amountCents": "payAmount", "remuneration.dueDay": "payDay", "remuneration.unitId": "payUnit",
+  "remuneration.kind": "payKind", "remuneration.amountCents": "payAmount", "remuneration.dueDay": "payDay",
 };
 const PAY_KINDS = ["NONE", "FIXED", "VARIABLE"] as const;
 
@@ -52,9 +52,9 @@ export const TEACHER_FORM_ID = "teacher-form";
 
 // RF-PRO-03: formulário do professor, único para a janela de cadastro e a tela de edição (sem `teacher` cria; com ele edita).
 // O servidor reconfere tudo (inclusive alcance). `renderFooter` põe os botões onde cada lugar quer (rodapé da janela ou FormFooter).
-export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved, onLeft }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void; onLeft?: () => void }) {
+export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void }) {
   const { t } = useTranslation();
-  const { units } = useUnitScope();
+  const selected = useSelectedUnit().unitId ?? null;
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(teacher?.name ?? "");
   const [email, setEmail] = useState(teacher?.email ?? "");
@@ -66,16 +66,14 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   });
   const { postalCode, street, number, complement, district, city, state } = address;
   const hasAddress = [teacher?.postalCode, teacher?.street, teacher?.number, teacher?.complement, teacher?.district, teacher?.city, teacher?.state].some(Boolean);
-  const [unitIds, setUnitIds] = useState(() => (teacher?.units ?? []).map((u) => u.id).filter((id) => units.some((r) => r.id === id)));
   // RN-PRO-10: a remuneração é só do Coordenador, e professor inativo não recebe.
   const { state: auth } = useSession();
   const showsPay = auth.status === "ready" && auth.session.links.find((l) => l.id === auth.session.activeLinkId)?.role === "COORDINATOR" && teacher?.status !== "INACTIVE";
   const [payKind, setPayKind] = useState<TeacherRemuneration["kind"]>(teacher?.remuneration?.kind ?? "NONE");
   const [payAmount, setPayAmount] = useState(teacher?.remuneration?.amountCents ?? null);
   const [payDay, setPayDay] = useState(String(teacher?.remuneration?.dueDay ?? ""));
-  const [payUnit, setPayUnit] = useState(teacher?.remuneration?.unitId ?? "");
-  // A unidade que paga é uma das marcadas; com uma só, já vem preenchida.
-  const paying = unitIds.includes(payUnit) ? payUnit : unitIds.length === 1 ? unitIds[0] : "";
+  // Quem paga é a unidade do professor, a única da academia (issue 1268): a gravada, a do cadastro ou, no novo, a da academia.
+  const paying = teacher?.units.find((u) => u.id === teacher.remuneration?.unitId)?.id ?? teacher?.units[0]?.id ?? selected;
   const [picked, setPicked] = useState<Picked>(() => gravadas(teacher, options));
   // RN-PRO-03: desmarcar e marcar de novo antes de salvar devolve o nível e o grau (os da última escolha ou, na edição, os gravados).
   const remembered = useRef<Picked>(gravadas(teacher, options));
@@ -92,7 +90,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   const [serverErrors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<unknown>(null);
   const [blocking, setBlocking] = useState<string[]>([]);
-  const [unitBlocking, setUnitBlocking] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   // Cadastro já salvo, mas foto ou convite pendentes: cada passo pode ser repetido sem salvar de novo (D1).
   const [saved, setSaved] = useState<TeacherDetail>();
@@ -118,19 +115,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     .filter((l) => l.head.length + l.assistant.length > 0);
   // Desativada na academia: o formulário não a oferece e o servidor a mantém.
   const keptModalities = (teacher?.modalities ?? []).filter((m) => !options.modalities.some((o) => o.id === m.id)).map((m) => m.name);
-  // RN-TUR-05: unidade desmarcada agora, com turma ativa dele. A turma traz só o nome da unidade; se outra de mesmo nome fica, quem decide é o servidor.
-  const dropped = (teacher?.units ?? []).filter((u) => units.some((r) => r.id === u.id) && !unitIds.includes(u.id));
-  const leavingUnits = dropped
-    .filter((u) => !units.some((r) => unitIds.includes(r.id) && r.name === u.name))
-    .map((u) => {
-      const own = (teacher?.classes ?? []).filter((c) => c.unitName === u.name);
-      return { unit: u.name, head: own.filter((c) => c.role === "HEAD"), assistant: own.filter((c) => c.role === "ASSISTANT") };
-    })
-    .filter((l) => l.head.length + l.assistant.length > 0);
-  const stillManaged = teacher?.management.canChange ? teacher.management.units.filter((m) => m.enabled && dropped.some((u) => u.id === m.unitId)).map((m) => m.name) : [];
   const identityLocked = teacher?.canChangeIdentity === false;
-  // RN-PRO-05: há unidade fora do alcance (é o que trava a identidade), então dá para tirá-lo de todas as minhas; se nenhuma das outras está ativa, o servidor recusa.
-  const leavingAll = identityLocked && unitIds.length === 0;
   const inviteDropped = teacher?.access === "PENDING" && email.trim().toLowerCase() !== (teacher.email ?? "").toLowerCase();
 
   function toggle(id: string, on: boolean) {
@@ -162,7 +147,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     } else if (!email.trim()) found.email = t("teachers.form.emailRequired");
     else if (!EMAIL.test(email.trim())) found.email = t("teachers.form.emailInvalid");
     if (!phone) found.phone = t("teachers.form.phoneRequired");
-    if (unitIds.length === 0 && !leavingAll) found.units = t("administrators.invite.unitsRequired");
     for (const o of options.modalities) if (o.graduationEnabled && picked[o.id] && !picked[o.id].levelId) found[`level-${o.id}`] = t("teachers.form.levelRequired");
     if (!identityLocked && cpf && !isValidCpf(cpf)) found.cpf = t("teachers.form.cpfInvalid");
     // Endereço opcional, mas todo ou nada (só o complemento é opcional).
@@ -178,7 +162,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     if (showsPay && payKind !== "NONE") {
       if (payKind === "FIXED" && !payAmount) found.payAmount = t("teachers.form.payAmountRequired");
       if (!(Number(payDay) >= 1 && Number(payDay) <= 31)) found.payDay = t("teachers.form.payDayInvalid");
-      if (!paying) found.payUnit = t("teachers.form.payUnitRequired");
     }
     return found;
   }
@@ -203,7 +186,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       state: state || null,
       directoryConsent: consent,
       consentDeclaredByManagement: declared,
-      unitIds,
       ...(showsPay && {
         remuneration:
           payKind === "NONE"
@@ -236,7 +218,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
     }
     if (invite && !s.invite) {
       try {
-        await grantAccess(current.id, unitIds);
+        await grantAccess(current.id);
         s.invite = true;
       } catch (e) {
         setInviteCode(e instanceof ApiError ? e.code : undefined);
@@ -269,8 +251,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       if (!current) {
         const id = teacher?.id ?? correcting?.id;
         current = id ? await updateTeacher(id, input()) : await createTeacher(input());
-        // Fora do alcance: foto e convite dariam 404.
-        if (!current) return onLeft?.();
         setSaved(current);
       }
       await finish(current);
@@ -279,10 +259,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
       // RN-PRO-09: modalidade retirada com turma ativa (409): mostra as turmas que impedem.
       const inUse = e instanceof ApiError && e.code === "TEACHER_MODALITY_IN_USE";
       setBlocking(inUse ? e.fields.filter((f) => f.field === "class").map((f) => f.message) : []);
-      const unitInUse = e instanceof ApiError && e.code === "TEACHER_UNIT_IN_USE";
-      setUnitBlocking(unitInUse ? e.fields.filter((f) => f.field === "class").map((f) => f.message) : []);
       if (inUse) next.modalities = t("teachers.form.modalityInUse");
-      else if (unitInUse) next.units = t("teachers.form.modalityInUse");
       else if (e instanceof ApiError && e.fields.length) for (const f of e.fields) next[FIELD[f.field] ?? "form"] = f.message;
       else setFailure(e);
       setErrors(next);
@@ -459,53 +436,16 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               {leaving.map((l) => (
                 <Banner key={l.modality} tone="danger">
                   <p className="font-semibold">{t(`${k}leaves`, { modality: l.modality, name: first })}</p>
-                  {l.head.length > 0 && <p>{t(`${k}leavesHead`, { classes: list(l.head.map((c) => c.name)), units: list([...new Set(l.head.map((c) => c.unitName))]) })}</p>}
-                  {l.assistant.length > 0 && <p>{t(`${k}leavesAssistant`, { classes: list(l.assistant.map((c) => c.name)), units: list([...new Set(l.assistant.map((c) => c.unitName))]) })}</p>}
+                  {l.head.length > 0 && <p>{t(`${k}leavesHead`, { classes: list(l.head.map((c) => c.name)) })}</p>}
+                  {l.assistant.length > 0 && <p>{t(`${k}leavesAssistant`, { classes: list(l.assistant.map((c) => c.name)) })}</p>}
                   <p>{t(`${k}leavesHelp`)}</p>
                 </Banner>
               ))}
             </div>
           </FormCard>
           </FormBlock>
-          <FormBlock open={dataOpen}>
-          <FormCard title={t(`${k}sections.units`)} heading={heading}>
-            <div className="flex flex-col gap-4">
-            <fieldset aria-describedby={errors.units ? "teacher-units-erro" : "teacher-units-dica"}>
-              <legend className="mb-1 text-sm font-medium">{t(`${k}units`)}</legend>
-              <div className="flex flex-wrap gap-2">{units.map((u) => chip(u.name, unitIds.includes(u.id), (on) => setUnitIds(on ? [...unitIds, u.id] : unitIds.filter((id) => id !== u.id))))}</div>
-              <p id="teacher-units-dica" className="mt-1 text-xs text-muted-foreground">
-                {t(`${k}unitsHelp`)}
-              </p>
-              {errors.units && (
-                <p id="teacher-units-erro" className="text-xs text-danger-foreground">
-                  {errors.units}
-                </p>
-              )}
-            </fieldset>
-            {errors.units && unitBlocking.length > 0 && (
-              <Banner tone="danger">
-                <ul className="list-disc pl-5">
-                  {unitBlocking.map((n) => (
-                    <li key={n}>{n}</li>
-                  ))}
-                </ul>
-              </Banner>
-            )}
-            {leavingUnits.map((l) => (
-              <Banner key={l.unit} tone="danger">
-                <p className="font-semibold">{t(`${k}leavesUnit`, { unit: l.unit, name: first })}</p>
-                {l.head.length > 0 && <p>{t(`${k}leavesUnitHead`, { classes: list(l.head.map((c) => c.name)) })}</p>}
-                {l.assistant.length > 0 && <p>{t(`${k}leavesUnitAssistant`, { classes: list(l.assistant.map((c) => c.name)) })}</p>}
-                <p>{t(`${k}leavesHelp`)}</p>
-              </Banner>
-            ))}
-            {leavingAll && leavingUnits.length === 0 && <Banner tone="warn">{t(`${k}leavesAll`, { name: first })}</Banner>}
-            {stillManaged.length > 0 && <Banner tone="warn">{t(`${k}managementStays`, { units: list(stillManaged) })}</Banner>}
-            </div>
-          </FormCard>
-          </FormBlock>
           {showsPay && (
-            <FormBlock open={dataOpen && unitIds.length > 0}>
+            <FormBlock open={dataOpen}>
               <FormCard title={t(`${k}sections.pay`)} heading={heading}>
                 <div className="flex flex-col gap-4">
                   <fieldset aria-describedby={errors.payKind ? "teacher-pay-erro" : undefined}>
@@ -524,20 +464,6 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                   {payKind !== "NONE" && (
                     <>
                       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                        <Field label={t(`${k}payUnit`)} required error={errors.payUnit}>
-                          {(control) => (
-                            <Select {...control} className="min-h-11" value={paying} onChange={(e) => setPayUnit(e.target.value)}>
-                              <option value="">{t(`${k}payUnitChoose`)}</option>
-                              {units
-                                .filter((u) => unitIds.includes(u.id))
-                                .map((u) => (
-                                  <option key={u.id} value={u.id}>
-                                    {u.name}
-                                  </option>
-                                ))}
-                            </Select>
-                          )}
-                        </Field>
                         <Text label={t(`${k}payDay`)} required inputMode="numeric" value={payDay} onChange={(v) => setPayDay(v.replace(/\D/g, "").slice(0, 2))} error={errors.payDay} help={t(`${k}payDayHelp`)} onBlur={() => form.touch("payDay")} />
                         {payKind === "FIXED" && <MoneyField label={t(`${k}payAmount`)} required max={MAX_PAYABLE_CENTS} initial={payAmount} onChange={setPayAmount} error={errors.payAmount} />}
                       </div>
@@ -548,7 +474,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               </FormCard>
             </FormBlock>
           )}
-          <FormBlock open={dataOpen && unitIds.length > 0}>
+          <FormBlock open={dataOpen}>
           <FormCard title={t(`${k}sections.access`)} heading={heading}>
             <div className="flex flex-col gap-3">
               {teacher && <p className="text-sm">{t(`teachers.panel.accessStates.${teacher.access}`)}</p>}
@@ -592,7 +518,7 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
                 {t(`${k}inviteFix`)}
               </Button>
             ) : (
-              <Button key="submit" type="submit" form={TEACHER_FORM_ID} className="min-h-11" loading={busy} disabled={leaving.length + leavingUnits.length > 0}>
+              <Button key="submit" type="submit" form={TEACHER_FORM_ID} className="min-h-11" loading={busy} disabled={leaving.length > 0}>
                 {retrying ? (photoFailed ? t(`${k}photoRetry`) : t(`${k}inviteRetry`)) : invite ? t(`${k}saveInvite`) : t(`${k}save`)}
               </Button>
             )}

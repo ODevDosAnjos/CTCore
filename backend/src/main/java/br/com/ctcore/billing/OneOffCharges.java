@@ -177,7 +177,7 @@ public class OneOffCharges {
                 conflict = true;
             } else if (!target.enrolled()) {
                 // Sem nome: pode ser aluno de uma unidade que quem pede não alcança.
-                failures.add(new ApiError.Field(at, "aluno sem matrícula nesta unidade"));
+                failures.add(new ApiError.Field(at, "aluno sem matrícula nesta academia"));
             } else if (classId != null && !target.inClass()) {
                 failures.add(new ApiError.Field(at, target.name() + ": não está mais nesta turma"));
                 conflict = true;

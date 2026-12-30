@@ -23,7 +23,7 @@ describe("PaymentTab · dados de cobrança", () => {
   it("#1238 (RN-ASS-07): a dica diz quais avisos o E-mail das Faturas recebe", async () => {
     setup("COORDINATOR", at);
     expect(await screen.findByLabelText(/^E-mail das Faturas/)).toHaveAccessibleDescription(
-      "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Coordenador.",
+      "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Dono.",
     );
   });
 

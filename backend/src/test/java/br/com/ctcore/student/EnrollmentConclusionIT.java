@@ -70,13 +70,6 @@ class EnrollmentConclusionIT extends OrganizationBase {
         return new Offer(unit, m, klass, plan);
     }
 
-    private UUID otherUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", id, t.orgId(), "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), id);
-        return id;
-    }
-
     private UUID level(Tenant t, Offer o, boolean requireProof) {
         adminJdbc().update("update organization_modality set graduation_enabled = true, require_origin_proof = ? where organization_id = ? and modality_id = ?",
                 requireProof, t.orgId(), o.modality());
@@ -231,15 +224,14 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5, CA16, CA17: plano de outra unidade desfaz tudo; repetir dá 409; ids de outra organização dão 404")
+    @DisplayName("CA5, CA16, CA17: plano de outra modalidade desfaz tudo; repetir dá 409; ids de outra organização dão 404")
     void atomic() throws Exception {
         var t = tenant();
-        var u2 = otherUnit(t);
         var o = offer(t, t.unitId(), 0);
-        var o2 = offer(t, u2, 1);
-        var c = as(t, Role.COORDINATOR, t.unitId(), u2);
+        var o2 = offer(t, t.unitId(), 1);
+        var c = coordinator(t);
         var s = adult(t);
-        var bad = new Offer(u2, o2.modality(), o2.klass(), o.plan());
+        var bad = new Offer(t.unitId(), o2.modality(), o2.klass(), o.plan());
         rejected(post(s, "conclude", body(modality(o, 10), modality(bad, 10)), c), 422, "planId");
         assertThat(nothingWritten()).isZero();
 
@@ -450,12 +442,10 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA14: Professor e Aluno 403, Administrador fora do alcance 403 sem gravar, sem sessão 401")
+    @DisplayName("CA14: Professor e Aluno 403, Auxiliar sem academia no vínculo 403 sem gravar, sem sessão 401")
     void profiles() throws Exception {
         var t = tenant();
-        var u2 = otherUnit(t);
         var o = offer(t, t.unitId(), 0);
-        var o2 = offer(t, u2, 1);
         var s = adult(t);
         var b = body(modality(o, 10));
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
@@ -465,8 +455,9 @@ class EnrollmentConclusionIT extends OrganizationBase {
             assertThat(proof(s, pdf(), who).getStatus()).isEqualTo(403);
         }
         var admin = as(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(post(s, "preview", body(modality(o, 10), modality(o2, 10)), admin).getStatus()).isEqualTo(403);
-        assertThat(post(s, "conclude", body(modality(o, 10), modality(o2, 10)), admin).getStatus()).isEqualTo(403);
+        var noUnit = as(t, Role.ADMINISTRATOR);
+        assertThat(post(s, "preview", b, noUnit).getStatus()).isEqualTo(403);
+        assertThat(post(s, "conclude", b, noUnit).getStatus()).isEqualTo(403);
         assertThat(nothingWritten()).isZero();
         assertThat(post(s, "preview", b, null).getStatus()).isEqualTo(401);
         assertThat(post(s, "conclude", b, null).getStatus()).isEqualTo(401);
@@ -591,22 +582,21 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA22: openDebt soma as cobranças em aberto do aluno nas unidades do pedido e só elas")
+    @DisplayName("CA22: openDebt soma as cobranças em aberto do aluno e só as dele")
     void openDebt() throws Exception {
         var t = tenant();
-        var u2 = otherUnit(t);
         var o = offer(t, t.unitId(), 0);
         var c = coordinator(t);
         var s = adult(t);
         assertThat(ok(post(s, "preview", body(modality(o, 10)), c), 200).at("/openDebt/count").asInt()).isZero();
         var row = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ENDED", 3, null).row();
-        var other = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, u2, "ENDED", 4, null).row();
         var billing = new Object[][] {{t.unitId(), row, "2026-01-01", 20000, "OPEN"}, {t.unitId(), row, "2026-02-01", 5000, "OPEN"},
-                {t.unitId(), row, "2026-03-01", 9900, "PAID"}, {t.unitId(), row, "2026-04-01", 9900, "CANCELED"}, {u2, other, "2026-01-01", 7000, "OPEN"}};
+                {t.unitId(), row, "2026-03-01", 9900, "PAID"}, {t.unitId(), row, "2026-04-01", 9900, "CANCELED"}};
         for (Object[] b : billing) {
             br.com.ctcore.billing.BillingFixtures.charge(adminJdbc(), t.orgId(), (UUID) b[0], s, (UUID) b[1], LocalDate.parse((String) b[2]), null, ((Integer) b[3]).longValue(),
                     (String) b[4]);
         }
+        br.com.ctcore.billing.BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), adult(t), 7000, "OPEN");
         var debt = ok(post(s, "preview", body(modality(o, 10)), c), 200).get("openDebt");
         assertThat(debt.get("count").asInt()).isEqualTo(2);
         assertThat(debt.get("totalCents").asLong()).isEqualTo(25000);

@@ -53,7 +53,7 @@ export function PortalAnnouncementView({ id, studentId, onBack, onRead }: { id: 
 
   const where =
     detail &&
-    [detail.modality, detail.destination.kind === "CLASS" || detail.destination.kind === "CLASSES" ? detail.destination.names.join(", ") : null, detail.unit]
+    [detail.modality, detail.destination.kind === "CLASS" || detail.destination.kind === "CLASSES" ? detail.destination.names.join(", ") : null]
       .filter(Boolean)
       .join(" · ");
   const automatic = detail?.origin === "AUTOMATIC";

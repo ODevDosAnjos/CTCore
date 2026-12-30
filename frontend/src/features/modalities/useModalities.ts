@@ -9,7 +9,6 @@ export interface Modality {
   canManage: boolean;
   graduationEnabled: boolean;
   levelCount: number;
-  offeredUnits: string[];
   activeClasses: number;
   activeStudents: number;
 }
@@ -21,7 +20,7 @@ export interface ModalityRequest {
   createdAt: string;
 }
 
-// Catálogo com a situação da organização e pedidos de Configurações › Modalidades (RF-MOD-01). O servidor decide quem acessa (403).
+// Catálogo com a situação da organização e pedidos de Configurações › Academia › Modalidades (RF-MOD-01). O servidor decide quem acessa (403).
 export function useModalities() {
   const q = useApiQuery<Modality[]>("/modalities", false, { quiet: true }); // a escrita ajusta a linha na hora; refazer a lista por cima a desfaria
   const status = q.status === "ready" ? "ready" : q.status === "forbidden" ? "forbidden" : q.status === "loading" || q.status === "idle" ? "loading" : "error";

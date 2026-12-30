@@ -100,13 +100,13 @@ test("Ficha do aluno: benefícios ativos e aba Matrícula com ações no ⋯, a 
   await main.getByRole("tab", { name: "Matrícula" }).click();
   await expect(main.getByRole("table")).toBeVisible();
   await expect(main.getByText(/até 10 modalidades/)).toHaveCount(0);
-  await main.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Transferir", "Encerrar"]);
+  await main.getByRole("button", { name: "Ações de Jiu-Jitsu", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Encerrar"]);
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 360, height: 800 });
   await expect(main.getByRole("table")).toHaveCount(0);
-  await expect(main.getByRole("button", { name: /^Ações de Jiu-Jitsu, / })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Ações de Jiu-Jitsu", exact: true })).toBeVisible();
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
@@ -172,7 +172,7 @@ test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois tema
     expect(await violations(page)).toEqual([]);
   }
   await main.getByRole("tab", { name: "Matrícula" }).click();
-  await main.getByRole("button", { name: /^Ações de Judô, / }).click();
+  await main.getByRole("button", { name: "Ações de Judô", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Encerrar"]);
 });
 

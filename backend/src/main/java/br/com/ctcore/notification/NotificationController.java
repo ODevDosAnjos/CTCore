@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** RF-NOT-01, RN-NOT-08: {@code unitId} opcional filtra lista e contador pela unidade escolhida. O vínculo é sempre o ativo da sessão; marca uma (RN-NOT-07) ou todas; não há rota de apagar (D5, D7). */
+/** RF-NOT-01, RN-NOT-08: o vínculo é sempre o ativo da sessão; marca uma (RN-NOT-07) ou todas; não há rota de apagar (D5, D7). */
 @RestController
 @RequestMapping("/api/v1/notifications")
 class NotificationController {
@@ -30,13 +30,13 @@ class NotificationController {
 
     @GetMapping
     Notifications.Listing list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String filter,
-            @RequestParam(required = false) UUID unitId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return notifications.list(who, filter, unitId, PageRequest.of(page, size, null, Set.of()));
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return notifications.list(who, filter, PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/unread-count")
-    Map<String, Long> unreadCount(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return Map.of("count", notifications.unreadCount(who, unitId));
+    Map<String, Long> unreadCount(@AuthenticationPrincipal AccountPrincipal who) {
+        return Map.of("count", notifications.unreadCount(who));
     }
 
     @PostMapping("/read-all")

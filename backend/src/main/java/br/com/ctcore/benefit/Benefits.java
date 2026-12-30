@@ -34,7 +34,7 @@ public class Benefits {
 
     public record BenefitList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    public record Filter(String q, List<String> type, List<UUID> modalityId, List<UUID> unitId, String status, String from, String to, UUID studentId) {}
+    public record Filter(String q, List<String> type, List<UUID> modalityId, String status, String from, String to, UUID studentId) {}
 
     /** Situação calculada: encerrado, vencido (validade anterior a hoje no fuso da unidade) ou ativo. */
     public static final String STATUS_SQL = "case when b.status = 'ENDED' then 'ENDED' when b.valid_until is not null "
@@ -69,7 +69,7 @@ public class Benefits {
         String status = enumValue("status", f.status(), Set.of("ACTIVE", "EXPIRED", "ENDED", "CLOSED"));
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         List<UUID> modalities = MultiFilter.of("modalityId", f.modalityId());
-        Set<UUID> reach = plans.reach(who, f.unitId());
+        Set<UUID> reach = plans.reach(who);
         if (reach != null && reach.isEmpty()) return new BenefitList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
 
         StringBuilder where = new StringBuilder("b.organization_id = :org");
@@ -112,7 +112,7 @@ public class Benefits {
             params.put("status", status);
         }
         return transactions.execute(() -> {
-            // RF-BEN-01: contagem das abas com busca, tipo, modalidade e unidade, sem a situação.
+            // RF-BEN-01: contagem das abas com busca, tipo, modalidade e alcance, sem a situação.
             Counts counts = jdbc.sql("select count(*) filter (where " + STATUS_SQL + " = 'ACTIVE'), count(*) filter (where " + STATUS_SQL
                     + " <> 'ACTIVE') from " + FULL_FROM + " where " + base)
                     .params(params).query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2))).single();

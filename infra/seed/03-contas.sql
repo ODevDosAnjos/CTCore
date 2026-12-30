@@ -32,10 +32,10 @@ from (values
 ) as l(n, account_n, org_n, role, status)
 on conflict do nothing;
 
--- Unidades de quem tem escopo por unidade: Administrador de uma unidade (3), de duas (4) e os Professores (2 e 7).
+-- A unidade de quem tem escopo por unidade: os Administradores (3 e 4) e os Professores (2 e 7).
 insert into account_link_unit (link_id, organization_id, unit_id)
 select md5('ctcore-seed-link-' || u.link_n)::uuid, md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-unit-' || u.unit_n)::uuid
-from (values (2, 1), (3, 1), (4, 1), (4, 3), (7, 1)) as u(link_n, unit_n)
+from (values (2, 1), (3, 1), (4, 1), (7, 1)) as u(link_n, unit_n)
 on conflict do nothing;
 
 -- Convite pendente (#644): o Administrador convidado ainda não aceitou (o código é de teste e não serve para entrar).

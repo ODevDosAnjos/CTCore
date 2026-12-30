@@ -1,7 +1,6 @@
 package br.com.ctcore.home;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 
 import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.db.AccountFixtures;
@@ -25,9 +24,9 @@ class GettingStartedIT extends OrganizationBase {
 
     @Autowired GettingStarted gettingStarted;
 
-    private List<GettingStarted.Step> read(AccountPrincipal who, UUID unitId) {
+    private List<GettingStarted.Step> read(AccountPrincipal who) {
         try (var ignored = OrganizationContext.open(who)) {
-            return gettingStarted.read(who, unitId).steps();
+            return gettingStarted.read(who).steps();
         }
     }
 
@@ -39,21 +38,12 @@ class GettingStartedIT extends OrganizationBase {
         return steps.stream().filter(s -> s.id() == id).findFirst().orElseThrow();
     }
 
-    private static MockHttpServletRequestBuilder route(UUID unitId) {
-        var r = MockMvcRequestBuilders.get("/api/v1/home/getting-started");
-        return unitId == null ? r : r.param("unitId", unitId.toString());
+    private static MockHttpServletRequestBuilder route() {
+        return MockMvcRequestBuilders.get("/api/v1/home/getting-started");
     }
 
     private AccountPrincipal admin(Tenant t, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
-    }
-
-    private UUID addUnit(Tenant t, String name, boolean active) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name, active) values (?, ?, ?, ?, ?)", id, t.orgId(), name,
-                "u" + id.toString().substring(0, 12), active);
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
     }
 
     private UUID modality() {
@@ -108,7 +98,7 @@ class GettingStartedIT extends OrganizationBase {
     @DisplayName("RF-CAD-05: CA1: organização nova tem os dez passos pendentes, em ordem, com a unidade nos passos de unidade")
     void fresh() {
         var t = tenant();
-        var steps = read(who(t, Role.COORDINATOR), null);
+        var steps = read(who(t, Role.COORDINATOR));
         assertThat(steps).extracting(GettingStarted.Step::id).containsExactlyElementsOf(ALL);
         assertThat(done(steps)).isEmpty();
         for (var s : steps) {
@@ -126,9 +116,9 @@ class GettingStartedIT extends OrganizationBase {
         teacher(t, t.unitId(), "INACTIVE");
         klass(t, t.unitId(), "INACTIVE");
         AccountFixtures.set(t.unitId(), null, "DISCONNECTED", "2026-12-01T00:00:00Z");
-        assertThat(done(read(coordinator, null))).isEmpty();
+        assertThat(done(read(coordinator))).isEmpty();
         AccountFixtures.set(t.unitId(), null, "TOKEN_EXPIRED", "2026-12-01T00:00:00Z");
-        assertThat(done(read(coordinator, null))).isEmpty();
+        assertThat(done(read(coordinator))).isEmpty();
 
         adminJdbc().update("update organization set logo_url = 'logo-x.png' where id = ?", t.orgId());
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true)", t.orgId(), modality());
@@ -136,66 +126,58 @@ class GettingStartedIT extends OrganizationBase {
         administrator(t, t.unitId(), "PENDING");
         adminJdbc().update("update unit_settings set payment_online_disabled = true, payment_account_id = null where unit_id = ?", t.unitId());
 
-        var steps = read(coordinator, null);
+        var steps = read(coordinator);
         assertThat(done(steps)).containsExactlyElementsOf(ALL);
         assertThat(steps).extracting(GettingStarted.Step::unitId).containsOnlyNulls();
     }
 
     @Test
-    @DisplayName("RF-CAD-05: CA3: com duas unidades o passo de todas fica pendente com a outra; o filtro olha só a escolhida; desativada é ignorada")
-    void units() {
+    @DisplayName("RF-CAD-05: CA3: a unidade desativada é ignorada: sem unidade ativa não há passos")
+    void inactiveUnit() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta", true);
-        addUnit(t, "Antiga", false);
         var coordinator = who(t, Role.COORDINATOR);
-        pixKey(t.unitId());
-        unitData(t.unitId());
-        administrator(t, t.unitId(), "ACTIVE");
-
-        var all = read(coordinator, null);
-        assertThat(List.of(step(all, GettingStarted.Id.PIX_KEY), step(all, GettingStarted.Id.UNIT_DATA), step(all, GettingStarted.Id.ADMINISTRATORS)))
-                .extracting(GettingStarted.Step::done, GettingStarted.Step::unitId).containsOnly(tuple(false, b));
-        assertThat(done(read(coordinator, t.unitId()))).contains(GettingStarted.Id.PIX_KEY, GettingStarted.Id.UNIT_DATA, GettingStarted.Id.ADMINISTRATORS);
-
-        pixKey(b);
-        unitData(b);
-        administrator(t, b, "ACTIVE");
-        assertThat(done(read(coordinator, null))).containsExactly(GettingStarted.Id.UNIT_DATA, GettingStarted.Id.PIX_KEY, GettingStarted.Id.ADMINISTRATORS);
+        everything(t, t.unitId());
+        assertThat(read(coordinator)).isNotEmpty();
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(read(coordinator)).isEmpty();
+        assertThat(read(admin(t, t.unitId()))).isEmpty();
     }
 
     @Test
-    @DisplayName("RF-CAD-05: CA4: o Administrador recebe seis passos, só das unidades dele; outra unidade e outra organização não marcam")
+    @DisplayName("RF-CAD-05: CA4: o Administrador recebe seis passos, só do que está no alcance dele; outra organização não marca e sem unidade não há passos")
     void administratorView() {
         var t = tenant();
         var other = tenant();
-        UUID out = addUnit(t, "Fora", true);
-        everything(t, out);
         everything(other, other.unitId());
 
-        var steps = read(admin(t, t.unitId()), null);
+        var steps = read(admin(t, t.unitId()));
         assertThat(steps).extracting(GettingStarted.Step::id).containsExactly(GettingStarted.Id.UNIT_DATA, GettingStarted.Id.PLANS,
                 GettingStarted.Id.TEACHERS, GettingStarted.Id.CLASSES, GettingStarted.Id.STUDENTS, GettingStarted.Id.PIX_KEY);
         assertThat(done(steps)).isEmpty();
-        assertThat(done(read(admin(t, out), null))).hasSize(6);
+        everything(t, t.unitId());
+        assertThat(done(read(admin(t, t.unitId())))).hasSize(6);
+        assertThat(read(admin(t))).isEmpty();
+        assertThat(read(admin(t, other.unitId()))).isEmpty();
     }
 
     @Test
-    @DisplayName("RF-CAD-05: CA5: Professor e portal 403; sem sessão 401; unidade fora do alcance 404; sem auditoria")
+    @DisplayName("RF-CAD-05: CA5: Professor e portal 403; sem sessão 401; unidade fora do alcance e a desativada não aparecem, vínculo sem unidade não vê nada; sem auditoria")
     void access() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID out = addUnit(t, "Fora", true), closed = addUnit(t, "Antiga", false);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(call(route(null), who(t, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(call(route(), who(t, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
         }
-        assertThat(raw(route(null), null).getResponse().getStatus()).isEqualTo(401);
-        var ok = call(route(t.unitId()), who(t, Role.ADMINISTRATOR)).getResponse();
+        assertThat(raw(route(), null).getResponse().getStatus()).isEqualTo(401);
+        var ok = call(route(), who(t, Role.ADMINISTRATOR)).getResponse();
         assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(200);
-        assertThat(ok.getContentAsString()).contains("\"UNIT_DATA\"");
-        for (UUID unit : new UUID[] {out, closed, other.unitId(), UUID.randomUUID()}) {
-            assertThat(call(route(unit), who(t, Role.ADMINISTRATOR)).getResponse().getStatus()).isEqualTo(404);
-        }
-        assertThat(call(route(closed), who(t, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(404);
+        assertThat(ok.getContentAsString()).contains("\"UNIT_DATA\"", t.unitId().toString())
+                .doesNotContain(other.unitId().toString());
+        assertThat(call(route(), who(t, Role.COORDINATOR)).getResponse().getContentAsString()).doesNotContain(other.unitId().toString());
+        assertThat(read(admin(t))).isEmpty();
+        assertThat(read(admin(t, other.unitId()))).isEmpty();
+        adminJdbc().update("update unit set active = false where id = ?", t.unitId());
+        assertThat(call(route(), who(t, Role.COORDINATOR)).getResponse().getContentAsString()).doesNotContain(t.unitId().toString());
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ?", Integer.class, t.orgId())).isZero();
     }
 }

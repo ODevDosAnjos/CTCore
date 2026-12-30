@@ -12,7 +12,7 @@ const last30 = () => new Date(Date.now() - 30 * 86_400_000).toISOString().slice(
 // Query da tela (RNF-27) -> GET /announcements; erro sobe com o status (403 vira "sem permissão").
 export async function fetchAnnouncements(q: Query): Promise<Page<AnnouncementItem>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho), sort: sortOf(q.ordem) });
-  for (const k of ["from", "to", "authorId", "unitId", "modalityId", "classId", "type"]) if (q.filtros[k]) p.set(k, q.filtros[k]);
+  for (const k of ["from", "to", "authorId", "modalityId", "classId", "type"]) if (q.filtros[k]) p.set(k, q.filtros[k]);
   if (!q.filtros.from && !q.filtros.to) p.set("from", last30());
   const data = await api<AnnouncementList>(`/announcements?${p}`);
   return { rows: data.items, total: data.total };
@@ -33,11 +33,8 @@ export const fetchAuthors = () => api<{ items: { id: string; name: string }[] }>
 export const previewAnnouncement = (draft: AnnouncementDraft) => api<AnnouncementPreview>("/announcements/preview", { method: "POST", body: draft });
 export const createAnnouncement = (draft: AnnouncementDraft) => api<AnnouncementCreated>("/announcements", { method: "POST", body: draft });
 
-// RN-COM-07: quantos comunicados a unidade (e, só para o Coordenador, a organização) já usou hoje do limite diário.
-export const fetchDailyLimit = (unitId?: string) => api<AnnouncementDailyLimit>(`/announcements/daily-limit${unitId ? `?unitId=${unitId}` : ""}`);
-
-// Uso do limite do dia da unidade; sem unidade (todas) não consulta. A escrita (cancelar) invalida e a consulta é refeita. Erro: sem contagem, a tela segue sem faixa.
-export function useDailyLimit(unitId: string | undefined) {
-  const q = useApiQuery<AnnouncementDailyLimit>(unitId ? `/announcements/daily-limit?unitId=${unitId}` : null);
-  return unitId && q.data?.unit.id === unitId ? q.data : null;
+// RN-COM-07: uso do limite do dia da academia. A escrita (cancelar) invalida e a consulta é refeita. Erro: sem contagem, a tela segue sem faixa.
+export function useDailyLimit(enabled: boolean) {
+  const q = useApiQuery<AnnouncementDailyLimit>(enabled ? "/announcements/daily-limit" : null);
+  return enabled ? (q.data ?? null) : null;
 }

@@ -14,7 +14,6 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { StaffUser } from "./useUsers";
 
 const CENTRO = { id: "u1", name: "Unidade Centro" };
-const NORTE = { id: "u2", name: "Unidade Norte" };
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.com", name: "X" },
   links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [] }],
@@ -36,7 +35,6 @@ const user = (over: Partial<StaffUser> = {}): StaffUser => ({
 
 let rows: StaffUser[];
 let calls: { method: string; path: string; body?: unknown }[];
-let lastAdmin: boolean;
 
 let path = "/administradores";
 function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = () => HttpResponse.json(rows)) {
@@ -48,13 +46,8 @@ function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: [CENTRO, NORTE].map((u) => ({ ...u, shortName: u.id })) })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ ...CENTRO, coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/users", read),
-    http.post("/api/v1/users/coordinator-appointment", async ({ request }) => {
-      await note(request, "appointment");
-      lastAdmin = false;
-      return HttpResponse.json(user());
-    }),
     http.post("/api/v1/users", async ({ request }) => {
       const body0 = (await request.clone().json()) as { email: string; name: string };
       await note(request, "invite");
@@ -68,13 +61,8 @@ function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = 
       await note(request, "resend");
       return new HttpResponse(null, { status: 204 });
     }),
-    http.put("/api/v1/users/:id/units", async ({ request }) => {
-      await note(request, "units");
-      return HttpResponse.json(user());
-    }),
     http.delete("/api/v1/users/:id", async ({ request, params }) => {
       await note(request, "deactivate");
-      if (lastAdmin) return HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", fields: [{ field: "unitIds", message: CENTRO.id }] }, { status: 409 });
       rows = rows.filter((r) => r.linkId !== params.id);
       return new HttpResponse(null, { status: 204 });
     }),
@@ -91,7 +79,7 @@ function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = 
 }
 
 const ready = async () => {
-  const heading = await screen.findByRole("heading", { name: "Administradores", level: 1 });
+  const heading = await screen.findByRole("heading", { name: "Auxiliares", level: 1 });
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   return heading;
 };
@@ -99,16 +87,15 @@ const card = (name: string) => screen.getAllByRole("row").find((r) => r.querySel
 
 beforeEach(() => {
   path = "/administradores";
-  lastAdmin = false;
   rows = [user(), user({ linkId: "k2", name: "Carla", email: "carla@alfa.test", status: "PENDING" }), user({ linkId: "k3", name: "Diego", canManage: false, lastAccessAt: "2026-10-16T08:00:00Z" })];
 });
 
 describe("AdministratorsPage", () => {
   it("CA1: a lista não mostra custo: sem coluna, sem total e sem R$ nas linhas", async () => {
-    rows = [user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE] }), user({ linkId: "b", name: "Bia", status: "PENDING" }), user({ linkId: "c", name: "Cris" })];
+    rows = [user({ linkId: "a", name: "Ana" }), user({ linkId: "b", name: "Bia", status: "PENDING" }), user({ linkId: "c", name: "Cris" })];
     setup();
     await ready();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Liberado", "Último Acesso", "Situação", "Ações"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Liberado", "Último Acesso", "Situação", "Ações"]);
     expect(screen.queryByText(/Vagas ativas/)).toBeNull();
     expect(screen.queryByText(/R\$/)).toBeNull();
     expect(screen.queryByText("Tabela de Permissões")).toBeNull();
@@ -132,18 +119,18 @@ describe("AdministratorsPage", () => {
     await ready();
     await u.click(within(card("Bruno")).getByText("bruno@alfa.test"));
     expect(await screen.findByRole("heading", { name: "Bruno", level: 1 })).toBeInTheDocument();
-    await u.click(within(screen.getByRole("navigation", { name: "Você Está em" })).getByRole("link", { name: "Administradores" }));
+    await u.click(within(screen.getByRole("navigation", { name: "Você Está em" })).getByRole("link", { name: "Auxiliares" }));
     await ready();
     expect(screen.getByRole("searchbox", { name: "Buscar" })).toHaveValue("bruno");
   });
 
   it("CA9: os filtros vêm do endereço e mudar um filtro muda o endereço; Limpar filtros limpa", async () => {
     const u = userEvent.setup();
-    path = "/administradores?q=ana&unidade=u2&situacao=ACTIVE";
+    path = "/administradores?q=ana&situacao=ACTIVE";
     rows = [
-      user({ linkId: "a", name: "Ana", email: "ana@alfa.test", units: [CENTRO, NORTE] }),
-      user({ linkId: "b", name: "Ana Pendente", email: "anap@alfa.test", units: [NORTE], status: "PENDING" }),
-      user({ linkId: "c", name: "Bruno", email: "bruno@alfa.test", units: [CENTRO] }),
+      user({ linkId: "a", name: "Ana", email: "ana@alfa.test" }),
+      user({ linkId: "b", name: "Ana Pendente", email: "anap@alfa.test", status: "PENDING" }),
+      user({ linkId: "c", name: "Bruno", email: "bruno@alfa.test" }),
     ];
     setup();
     await ready();
@@ -160,13 +147,13 @@ describe("AdministratorsPage", () => {
     expect(screen.getByRole("searchbox")).toHaveValue("");
   });
 
-  it("CA3 e CA4: lista unidades, último acesso e situação; ações onde cabem; pendente tem Reenviar convite", async () => {
+  it("CA3 e CA4: lista último acesso e situação, sem unidade; ações onde cabem; pendente tem Reenviar convite", async () => {
     const u = userEvent.setup();
     setup();
     await ready();
     const bruno = card("Bruno");
     expect(within(bruno).getByText("bruno@alfa.test")).toBeInTheDocument();
-    expect(within(bruno).getByText("Unidade Centro")).toBeInTheDocument();
+    expect(within(bruno).queryByText("Unidade Centro")).not.toBeInTheDocument();
     expect(within(bruno).getByText("Ativo")).toBeInTheDocument();
     await u.click(within(bruno).getByRole("button", { name: /^Ações de/ }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Editar", "Desativar"]);
@@ -184,7 +171,7 @@ describe("AdministratorsPage", () => {
     const { unmount } = setup("COORDINATOR", () => (++n === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json([])));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
-    expect(await screen.findByRole("heading", { name: "Nenhum administrador" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhum auxiliar" })).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
@@ -200,16 +187,15 @@ describe("AdministratorsPage", () => {
     await u.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     expect(within(dialog).getByText("Informe o nome.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe um e-mail válido.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
     expect(calls).toEqual([]);
     await u.type(within(dialog).getByLabelText(/^Nome/), "Fabio");
     expect(within(dialog).queryByText("Informe o nome.")).toBeNull(); // CA14: o erro some ao corrigir, sem novo envio
     await u.clear(within(dialog).getByLabelText(/^E-mail/));
     await u.type(within(dialog).getByLabelText(/^E-mail/), "fabio@alfa.test");
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
     await u.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls).toEqual([{ method: "POST", path: "invite", body: { email: "fabio@alfa.test", name: "Fabio", unitIds: ["u2"] } }]);
+    expect(calls).toEqual([{ method: "POST", path: "invite", body: { email: "fabio@alfa.test", name: "Fabio" } }]);
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Convite enviado.");
     await screen.findByText("fabio@alfa.test");
     expect(within(card("Fabio")).getByText("Convite Enviado")).toBeInTheDocument();
@@ -223,7 +209,6 @@ describe("AdministratorsPage", () => {
     const dialog = await screen.findByRole("dialog");
     await u.type(within(dialog).getByLabelText(/^Nome/), "Ele");
     await u.type(within(dialog).getByLabelText(/^E-mail/), "existente@x.com");
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
     await u.click(within(dialog).getByRole("button", { name: "Enviar Convite" }));
     expect(await within(dialog).findByText(/já está ligada/)).toBeInTheDocument();
   });
@@ -246,38 +231,6 @@ describe("AdministratorsPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/Muitas tentativas/);
   });
 
-  it("CA21: última administração lista as unidades; o Coordenador nomeia a si mesmo e a desativação é repetida", async () => {
-    const u = userEvent.setup();
-    lastAdmin = true;
-    setup();
-    await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Desativar/);
-    const dialog = await screen.findByRole("dialog");
-    await u.click(within(dialog).getByRole("button", { name: "Desativar" }));
-    expect(await within(dialog).findByText("Estas unidades ficariam sem Administrador ativo:")).toBeInTheDocument();
-    expect(within(dialog).getByText("Unidade Centro")).toBeInTheDocument();
-    await u.click(within(dialog).getByRole("button", { name: "Nomear a Mim Mesmo" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(calls.map((c) => c.path)).toEqual(["deactivate", "appointment", "deactivate"]);
-    expect(calls[1].body).toEqual({ unitIds: ["u1"] });
-    expect(screen.getByTestId("toast-live")).toHaveTextContent("Administrador desativado.");
-    await waitFor(() => expect(screen.queryByText("Bruno")).toBeNull());
-  });
-
-  it("issue 133 CA9: em modo suporte não há Nomear a Mim Mesmo", async () => {
-    const u = userEvent.setup();
-    lastAdmin = true;
-    setup();
-    const support = { organizationId: "o", organizationName: "Alfa", canWrite: true, until: "2099-01-01T00:00:00Z" };
-    server.use(http.get("/api/v1/auth/session", () => HttpResponse.json({ ...session("COORDINATOR"), support })));
-    await ready();
-    await rowAction(u, card("Bruno"), /^Ações de/, /Desativar/);
-    const dialog = await screen.findByRole("dialog");
-    await u.click(within(dialog).getByRole("button", { name: "Desativar" }));
-    expect(await within(dialog).findByText("Estas unidades ficariam sem Administrador ativo:")).toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: "Nomear a Mim Mesmo" })).not.toBeInTheDocument();
-  });
-
   it("CA5: a 360 px a lista vira cartões, sem tabela, com as ações em texto e Convidar no topo", async () => {
     const u = userEvent.setup();
     setDeviceNarrow(true);
@@ -298,13 +251,12 @@ describe("AdministratorsPage", () => {
     setup();
     await ready();
     await u.click(screen.getByRole("button", { name: "Convidar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Convidar Administrador" });
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
-    await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
+    const dialog = await screen.findByRole("dialog", { name: "Convidar Auxiliar" });
+    expect(within(dialog).queryByRole("checkbox")).toBeNull();
     expect(within(dialog).queryByText(/R\$|\bfaturas?\b|cobrad/)).toBeNull();
     expect(within(dialog).queryByRole("radio")).toBeNull();
     expect(within(dialog).getByText(/O convite vale 7 dias/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Auxiliar.")).toBeInTheDocument();
   });
 
   it("CA8: Desativar de vínculo ativo diz que encerra o vínculo, não a conta, sem falar em valor; pendente cancela o convite", async () => {
@@ -313,7 +265,7 @@ describe("AdministratorsPage", () => {
     await ready();
     await rowAction(u, card("Bruno"), /^Ações de/, /Desativar/);
     let dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Encerra o vínculo da pessoa com esta organização; a conta dela/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Encerra o vínculo da pessoa com esta academia; a conta dela/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/devolução|R\$/)).toBeNull();
     await u.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await rowAction(u, card("Carla"), /^Ações de/, /Desativar/);
@@ -326,7 +278,7 @@ describe("AdministratorsPage", () => {
     const u = userEvent.setup();
     rows = [];
     setup();
-    expect(await screen.findByRole("heading", { name: "Nenhum administrador" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhum auxiliar" })).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Convidar" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

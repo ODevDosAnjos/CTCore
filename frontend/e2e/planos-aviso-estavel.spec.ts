@@ -17,9 +17,9 @@ test("@critical planos: abre na moldura, frequência vai até os dias com turma 
   await abre(page, "/planos");
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Planos" })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Unidade" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Academia" })).toHaveCount(0);
 
-  // Judô do Centro tem turma em terça e quinta: 1x, 2x e Livre.
+  // O Judô tem turma em terça e quinta: 1x, 2x e Livre.
   await page.getByRole("button", { name: "Ações do plano Judô Mensal" }).click();
   await page.getByRole("menuitem", { name: "Editar" }).click();
   const dialog = page.getByRole("dialog");

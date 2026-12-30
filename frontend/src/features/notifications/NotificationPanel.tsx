@@ -16,19 +16,15 @@ export function NotificationPanel({
   onClose,
   onBack,
   onUnread,
-  unitId,
-  showUnit,
 }: {
   onClose: () => void;
   onBack: () => void;
   onUnread: (count: number) => void;
-  unitId?: string;
-  showUnit: boolean;
 }) {
   const { t } = useTranslation();
   const phone = useBelowSm();
   const [filter, setFilter] = useState<Filter>("all");
-  const panel = useNotificationPanel(true, unitId, filter);
+  const panel = useNotificationPanel(true, filter);
   const [failed, setFailed] = useState(false);
   const unreadCount = panel.data?.unreadCount;
   useEffect(() => {
@@ -65,7 +61,7 @@ export function NotificationPanel({
             {t("notifications.allRead.title")}
           </p>
         )}
-        <NotificationGroups items={shown} onOpen={open} showUnit={showUnit} />
+        <NotificationGroups items={shown} onOpen={open} />
         {more}
       </div>
     );

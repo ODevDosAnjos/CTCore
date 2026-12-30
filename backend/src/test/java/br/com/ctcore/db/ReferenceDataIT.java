@@ -27,14 +27,14 @@ class ReferenceDataIT extends PostgresIT {
     @Test
     @DisplayName("CA1: organizações, unidades, alunos e meses de cobrança na escala pedida; rodar de novo não duplica")
     void generatesAndRepeats() throws IOException {
-        String script = "set perf.orgs = '3'; set perf.units = '2'; set perf.students = '40'; set perf.months = '6';\n"
+        String script = "set perf.orgs = '3'; set perf.students = '40'; set perf.months = '6';\n"
                 + Files.readString(Path.of("..", "infra", "scripts", "referencia.sql"), StandardCharsets.UTF_8);
         jdbc.execute(script);
         int charges = count("select count(*) from charge");
         jdbc.execute(script);
 
         assertThat(count("select count(*) from organization")).isEqualTo(3);
-        assertThat(count("select count(*) from unit where organization_id = md5('ctcore-perf-org-1')::uuid")).isEqualTo(2);
+        assertThat(count("select count(*) from unit where organization_id = md5('ctcore-perf-org-1')::uuid")).isEqualTo(1);
         assertThat(count("select count(*) from student where organization_id = md5('ctcore-perf-org-1')::uuid")).isEqualTo(40);
         assertThat(count("select count(distinct reference_month) from charge")).isEqualTo(6);
         assertThat(count("select count(*) from charge")).isEqualTo(charges).isEqualTo(50 * 6);

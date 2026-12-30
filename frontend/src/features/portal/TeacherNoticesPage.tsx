@@ -90,7 +90,7 @@ export function TeacherNoticesPage() {
   else
     notifications = (
       <div className={BOX}>
-        <NotificationGroups items={items} showUnit={false} onOpen={(n) => n.readAt === null && void panel.markRead(n.id).then(refreshPortalShell, () => setFailed(true))} />
+        <NotificationGroups items={items} onOpen={(n) => n.readAt === null && void panel.markRead(n.id).then(refreshPortalShell, () => setFailed(true))} />
         <MoreNotifications hasMore={panel.hasMore} loading={panel.loadingMore} onMore={panel.loadMore} />
         <p className="px-4 py-3 text-center text-xs text-muted-foreground">{t("notifications.retention")}</p>
       </div>

@@ -8,7 +8,7 @@ export interface PortalShellData {
   unreadAnnouncements: number;
   /** Unidade do rodapé e do contato (reduzido: a de cadastro); nulo sem aluno matriculado. Opcional só para os testes que montam a moldura sem ela. */
   unit?: { name: string; address: string | null; phone: string | null; email?: string | null } | null;
-  /** Unidades da pessoa para a barra (issue 954): dos alunos ligados ou, no Professor, onde dá aula. Opcional só para os testes que montam a moldura sem elas. */
+  /** A unidade da academia, de onde a barra tira a imagem (RF-ORG-05). Opcional só para os testes que montam a moldura sem ela. */
   units?: { id: string; name: string; coverUrl: string | null }[];
 }
 
@@ -20,9 +20,8 @@ const REFRESH = "portal-shell-refresh";
 /** Quem grava leitura de aviso pede a releitura do sino sem esperar os 60 s. */
 export const refreshPortalShell = () => window.dispatchEvent(new Event(REFRESH));
 
-/** `unitId`: a unidade escolhida na barra; o servidor a usa no rodapé e ignora a que não é da pessoa. */
-export function useLoadPortalShell(unitId?: string) {
-  const q = useApiQuery<PortalShellData>(unitId ? `/portal/shell?unitId=${encodeURIComponent(unitId)}` : "/portal/shell", true);
+export function useLoadPortalShell() {
+  const q = useApiQuery<PortalShellData>("/portal/shell", true);
   const { reload } = q;
   useEffect(() => {
     const timer = setInterval(reload, SHELL_POLL_MS);

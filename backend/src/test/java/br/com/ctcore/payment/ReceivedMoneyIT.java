@@ -76,13 +76,6 @@ class ReceivedMoneyIT extends OrganizationBase {
         return id;
     }
 
-    private UUID addUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", id, t.orgId(), "z" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
-    }
-
     @Test
     @DisplayName("pago em dezembro e devolvido em janeiro (total e parcial): dezembro não muda e janeiro fica com a saída, negativa")
     void refundStaysInItsOwnMonth() {
@@ -141,17 +134,16 @@ class ReceivedMoneyIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("hoje, mês e mês anterior até a mesma data: 31/03 corta em 28/02; a unidade sem movimento não vem")
+    @DisplayName("hoje, mês e mês anterior até a mesma data: 31/03 corta em 28/02; sem movimento no período a unidade não vem")
     void windows() {
         var t = tenant();
-        UUID empty = addUnit(t);
         UUID january = paid(t, t.unitId(), 1, "CASH", "2026-01-31T15:00:00Z", null);
         paid(t, t.unitId(), 20, "CASH", "2026-02-28T15:00:00Z", null);
         paid(t, t.unitId(), 300, "CASH", "2026-03-01T15:00:00Z", null);
         paid(t, t.unitId(), 4000, "CASH", "2026-03-31T11:00:00Z", null);
         BillingFixtures.refund(adminJdbc(), january, 1, "TOTAL", "2026-02-10T15:00:00Z");
         Instant now = Instant.parse("2026-03-31T12:00:00Z");
-        var units = List.of(t.unitId(), empty);
+        var units = List.of(t.unitId());
 
         Map<ReceivedMoney.Window, Map<UUID, ReceivedMoney.Sum>> found = as(t, () -> Map.of(
                 ReceivedMoney.Window.TODAY, money.perUnit(t.orgId(), units, ReceivedMoney.Window.TODAY, now),
@@ -161,6 +153,7 @@ class ReceivedMoneyIT extends OrganizationBase {
         assertThat(found.get(ReceivedMoney.Window.TODAY)).containsExactly(Map.entry(t.unitId(), sum(1, 4000, 0)));
         assertThat(found.get(ReceivedMoney.Window.MONTH)).containsExactly(Map.entry(t.unitId(), sum(2, 4300, 0)));
         assertThat(found.get(ReceivedMoney.Window.PREVIOUS_MONTH_TO_DATE)).containsExactly(Map.entry(t.unitId(), sum(1, 20, 1)));
+        assertThat(as(t, () -> money.perUnit(t.orgId(), units, ReceivedMoney.Window.TODAY, Instant.parse("2026-05-10T12:00:00Z")))).isEmpty();
     }
 
     @Test
@@ -168,15 +161,15 @@ class ReceivedMoneyIT extends OrganizationBase {
     void scope() {
         var a = tenant();
         var b = tenant();
-        UUID other = addUnit(a);
         paid(a, a.unitId(), 100, "CASH", "2026-10-02T15:00:00Z", null);
-        paid(a, other, 2000, "CASH", "2026-10-02T15:00:00Z", null);
         UUID foreign = paid(b, b.unitId(), 40000, "CASH", "2026-10-02T15:00:00Z", null);
         BillingFixtures.refund(adminJdbc(), foreign, 40000, "TOTAL", "2026-10-03T15:00:00Z");
         LocalDate first = LocalDate.parse("2026-10-01"), last = LocalDate.parse("2026-10-31");
 
         assertThat(between(a, "2026-10-01", "2026-10-31")).isEqualTo(sum(1, 100, 0));
-        assertThat(as(a, () -> money.between(a.orgId(), List.of(a.unitId(), other, b.unitId()), first, last))).isEqualTo(sum(2, 2100, 0));
+        assertThat(as(a, () -> money.between(a.orgId(), List.of(a.unitId(), b.unitId()), first, last))).isEqualTo(sum(1, 100, 0));
+        // A unidade fora da lista não soma.
+        assertThat(as(a, () -> money.between(a.orgId(), List.of(b.unitId()), first, last))).isEqualTo(ReceivedMoney.Sum.NONE);
         // Sob a sessão de A, pedir a organização B não traz nada: quem segura é a RLS.
         assertThat(as(a, () -> money.between(b.orgId(), List.of(b.unitId()), first, last))).isEqualTo(ReceivedMoney.Sum.NONE);
         assertThat(as(a, () -> jdbc.sql("select count(*) from payment_refund").query(Integer.class).single())).isZero();
@@ -226,14 +219,14 @@ class ReceivedMoneyIT extends OrganizationBase {
         DailyReceipts.Day toDate, today;
         CoordinatorHome.View coordinatorView;
         try (var ignored = OrganizationContext.open(coordinator)) {
-            month = summaries.summary(coordinator, t.unitId(), "2026-10").current();
-            coordinatorView = aggregates.read(coordinator, t.unitId());
+            month = summaries.summary(coordinator, "2026-10").current();
+            coordinatorView = aggregates.read(coordinator);
         }
         AdministratorHome.View administratorView;
         try (var ignored = OrganizationContext.open(administrator)) {
             toDate = receipts.period(administrator, t.unitId(), "2026-10-01", "2026-10-20");
             today = receipts.period(administrator, t.unitId(), "2026-10-20", null);
-            administratorView = administratorHome.read(administrator, t.unitId());
+            administratorView = administratorHome.read(administrator);
         }
 
         // Entrou em outubro: 100 + 80 + 70; devolvido: 20 (de setembro) + 100 + 10 + 70.

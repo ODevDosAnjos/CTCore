@@ -7,7 +7,7 @@ const STATUS: Record<Exclude<PayableView, "ALL">, string> = { PAYABLE: "PAYABLE"
 
 // Query da tela (RNF-27) -> GET /payables. A aba (`view`) vira `status`; "Pagas" leva o mês corrente da unidade em `paidFrom` e `paidTo`;
 // o período da barra (`from` e `to`) é o do vencimento. `counts` leva as abas e `totalCents` o total do filtro inteiro (R5).
-export async function fetchPayables(q: Query, unitId?: string, now?: () => Date): Promise<Page<Payable>> {
+export async function fetchPayables(q: Query, now?: () => Date): Promise<Page<Payable>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
   const { view = "PAYABLE", from, to, ...rest } = q.filtros;
   for (const [k, v] of Object.entries(rest)) if (v) p.set(k, v);
@@ -19,7 +19,6 @@ export async function fetchPayables(q: Query, unitId?: string, now?: () => Date)
     p.set("paidFrom", first);
     p.set("paidTo", last);
   }
-  if (unitId) p.set("unitId", unitId);
   const data = await api<{ items: Payable[]; total: number; counts: Record<string, number>; totalCents: number }>(`/payables?${p}`);
   return { rows: data.items, total: data.total, counts: { ...data.counts, totalCents: data.totalCents } };
 }

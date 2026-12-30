@@ -64,7 +64,7 @@ class SeedLoginIT extends AuthBase {
     @DisplayName("CA1: unidades do Administrador de uma e de duas unidades, e quem cada conta representa")
     void linksPointToTheRightRecords() {
         assertThat(count("select count(*) from account_link_unit u join account_link l on l.id = u.link_id join account a on a.id = l.account_id where a.email = 'admin@ctcore.test'")).isEqualTo(1);
-        assertThat(count("select count(*) from account_link_unit u join account_link l on l.id = u.link_id join account a on a.id = l.account_id where a.email = 'admin2@ctcore.test'")).isEqualTo(2);
+        assertThat(count("select count(*) from account_link_unit u join account_link l on l.id = u.link_id join account a on a.id = l.account_id where a.email = 'admin2@ctcore.test'")).isEqualTo(1);
         assertThat(count("select count(*) from teacher t join account a on a.id = t.account_id where a.email = 'professor@ctcore.test'")).isEqualTo(1);
         assertThat(count("select count(*) from teacher t join account a on a.id = t.account_id where a.email = 'multiplo@ctcore.test'")).isEqualTo(1);
         assertThat(count("select count(*) from student s join account a on a.id = s.account_id where a.email = 'aluno@ctcore.test' and s.birth_date < current_date - interval '18 years'")).isEqualTo(1);

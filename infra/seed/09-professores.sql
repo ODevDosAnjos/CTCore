@@ -15,7 +15,7 @@ on conflict do nothing;
 
 insert into teacher_unit (organization_id, teacher_id, unit_id)
 select md5('ctcore-seed-org-' || t.o)::uuid, md5('ctcore-seed-teacher-' || t.o || '-' || t.k)::uuid, md5('ctcore-seed-unit-' || t.unit)::uuid
-from (values (1, 1, 1), (1, 2, 1), (1, 3, 3), (1, 4, 4), (1, 5, 1), (2, 1, 2)) as t(o, k, unit)
+from (values (1, 1, 1), (1, 2, 1), (1, 3, 1), (1, 4, 1), (1, 5, 1), (2, 1, 2)) as t(o, k, unit)
 on conflict do nothing;
 
 -- Jiu-Jitsu with the purple belt (when the organization has the level) for the Jiu-Jitsu teachers.

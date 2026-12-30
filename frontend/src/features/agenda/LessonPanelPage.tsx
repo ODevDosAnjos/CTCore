@@ -129,7 +129,7 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
               <StatusBadge status={lesson.status} label={t(`agenda.panel.statuses.${lesson.status}`)} />
             </div>
             <p className="break-words text-sm text-muted-foreground">
-              {t("agenda.panel.whenLine", { day, date: br(lesson.date), from: hourLabel(lesson.startsAt), to: hourLabel(lesson.endsAt), unit: lesson.unit.name })}
+              {t("agenda.panel.whenLine", { day, date: br(lesson.date), from: hourLabel(lesson.startsAt), to: hourLabel(lesson.endsAt) })}
             </p>
           </>
         }

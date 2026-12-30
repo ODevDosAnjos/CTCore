@@ -86,7 +86,7 @@ class FutureLessonsIT extends FutureLessonsBase {
         assertThat(row(past)).startsWith("Ana|");
         assertThat(audit(s.t(), "teacher.deactivated")).contains("\"lessonsWithoutTeacher\": 16", "\"classesWithoutHead\": 1");
 
-        JsonNode agenda = body(get("/api/v1/agenda?from=" + TODAY.minusDays(3) + "&to=" + TODAY.plusDays(3) + "&unitId=" + s.t().unitId(), coord), 200).get("lessons");
+        JsonNode agenda = body(get("/api/v1/agenda?from=" + TODAY.minusDays(3) + "&to=" + TODAY.plusDays(3), coord), 200).get("lessons");
         assertThat(ids(agenda)).contains(today.toString(), friday.toString(), past.toString());
         for (JsonNode l : agenda) {
             boolean done = l.get("id").asText().equals(past.toString());
@@ -186,8 +186,7 @@ class FutureLessonsIT extends FutureLessonsBase {
     @DisplayName("CA16: nada alcança aula de outra organização, e o Administrador fora do alcance recebe 404 sem mudar aula")
     void isolation() throws Exception {
         Setup a = generated(MONDAY, FRIDAY), b = generated(MONDAY, FRIDAY);
-        Tenant far = secondUnit(a.t());
-        var outside = admin(far, far.unitId());
+        var outside = admin(a.t()); // sem unidade no vínculo, fora do alcance
         assertThat(putClass(a.klass(), classBody(a, a.beto(), "18:00", "19:00", MONDAY), outside).getStatus()).isEqualTo(404);
         assertThat(send(MockMvcRequestBuilders.post("/api/v1/classes/" + a.klass() + "/deactivate"), null, outside).getStatus()).isEqualTo(404);
         assertThat(putClass(b.klass(), classBody(b, b.beto(), "18:00", "19:00", MONDAY), who(a.t(), Role.COORDINATOR)).getStatus()).isEqualTo(404);

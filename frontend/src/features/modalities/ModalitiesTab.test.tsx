@@ -37,9 +37,9 @@ const modality = (
   active: boolean,
   canManage = true,
   extra: Partial<Modality> = {},
-): Modality => ({ id, name, active, canManage, graduationEnabled: false, levelCount: 0, offeredUnits: [], activeClasses: 0, activeStudents: 0, ...extra });
+): Modality => ({ id, name, active, canManage, graduationEnabled: false, levelCount: 0, activeClasses: 0, activeStudents: 0, ...extra });
 
-const THREE = ["Boxe Adulto · Noite (Tijuca)", "Boxe Iniciante (Barra)", "Boxe Avançado (Barra)"];
+const THREE = ["Boxe Adulto · Noite", "Boxe Iniciante", "Boxe Avançado"];
 let items: Modality[];
 let posts: unknown[];
 let blockers: string[];
@@ -51,7 +51,7 @@ function setup(
 ) {
   const manage = role === "COORDINATOR";
   items = [
-    modality("m1", "Boxe", true, manage, { graduationEnabled: true, levelCount: 19, offeredUnits: ["Tijuca", "Barra"], activeClasses: 6, activeStudents: 84 }),
+    modality("m1", "Boxe", true, manage, { graduationEnabled: true, levelCount: 19, activeClasses: 6, activeStudents: 84 }),
     modality("m2", "Judô", false, manage),
     modality("m3", "Jiu-Jitsu", false, manage),
   ];
@@ -64,9 +64,7 @@ function setup(
     http.get("/api/v1/permissions", () =>
       HttpResponse.json({ permissions: mockPermissions(role) }),
     ),
-    http.get("/api/v1/units/reachable", () =>
-      HttpResponse.json({ allUnits: false, units: [] }),
-    ),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get(
       "/api/v1/modalities",
       over.list ?? (() => HttpResponse.json(items)),
@@ -115,7 +113,7 @@ function setup(
   );
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/organizacao?aba=modalidades"]}>
+      <MemoryRouter initialEntries={[over.at ?? "/configuracoes/academia?aba=modalidades"]}>
         <LocationProbe />
         <SessionProvider>
           <App />
@@ -126,7 +124,7 @@ function setup(
 }
 
 const ready = async () => {
-  await screen.findByRole("heading", { name: /^Organização$/i, level: 1 });
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
   // O título é o mesmo em todas as abas: espera o conteúdo da aba.
   await waitFor(() => expect(screen.queryByText("Carregando…")).toBeNull());
 };
@@ -142,7 +140,7 @@ describe("ModalitiesTab", () => {
     await ready();
     expect(screen.queryByText(/O Coordenador ativa para a organização/)).toBeNull();
     expect(names("Suas Modalidades")).toEqual(["Boxe"]);
-    expect(within(block("Suas Modalidades")).getByText("2 unidades · 6 turmas · 84 alunos")).toBeInTheDocument();
+    expect(within(block("Suas Modalidades")).getByText("6 turmas · 84 alunos")).toBeInTheDocument();
     expect(within(block("Suas Modalidades")).getByRole("button", { name: /^Ações de Boxe$/i })).toBeInTheDocument();
     expect(names("Disponíveis para Ativar")).toEqual(["Judô", "Jiu-Jitsu"]);
     expect(within(block("Disponíveis para Ativar")).getAllByText("Catálogo ctcore")).toHaveLength(2);
@@ -159,8 +157,8 @@ describe("ModalitiesTab", () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     items = [
-      modality("m1", "Jiu-Jitsu", true, true, { graduationEnabled: true, levelCount: 19, offeredUnits: ["Tijuca", "Barra"], activeClasses: 6, activeStudents: 84 }),
-      modality("m2", "Judô", true, true, { levelCount: 3, offeredUnits: ["Tijuca"] }),
+      modality("m1", "Jiu-Jitsu", true, true, { graduationEnabled: true, levelCount: 19, activeClasses: 6, activeStudents: 84 }),
+      modality("m2", "Judô", true, true, { levelCount: 3 }),
     ];
     server.use(
       http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: true, requireOriginProof: false, canManage: true, levels: [], catalogLevels: [] })),
@@ -170,8 +168,8 @@ describe("ModalitiesTab", () => {
     const card = (name: string) => within(block("Suas Modalidades")).getByText(name, { selector: "p" }).closest("li")!;
     const bjj = card("Jiu-Jitsu");
     const judo = card("Judô");
-    expect(bjj).toHaveTextContent("2 unidades · 6 turmas · 84 alunos");
-    expect(judo).toHaveTextContent("1 unidade · 0 turmas · 0 alunos");
+    expect(bjj).toHaveTextContent("6 turmas · 84 alunos");
+    expect(judo).toHaveTextContent("0 turmas · 0 alunos");
     expect(within(judo).getByText("Sem Turmas")).toBeInTheDocument();
     expect(within(bjj).queryByText("Sem Turmas")).toBeNull();
     expect(within(bjj).getByText("Graduação · 19 níveis")).toBeInTheDocument();
@@ -197,11 +195,10 @@ describe("ModalitiesTab", () => {
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/Catálogo da organização · só consulta/)).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Só o Coordenador ativa modalidades e edita a graduação.");
-    const table = screen.getByRole("table", { name: /^Modalidades da Organização$/i });
+    expect(screen.getByRole("status")).toHaveTextContent("Só o Dono ativa modalidades e edita a graduação.");
+    const table = screen.getByRole("table", { name: /^Modalidades da Academia$/i });
     const boxe = within(table).getByRole("row", { name: /Boxe/ });
     expect(boxe).toHaveTextContent("Ligada · 19 níveis");
-    expect(boxe).toHaveTextContent("Tijuca e Barra");
     expect(boxe).toHaveTextContent("Ativa");
     expect(within(table).getByRole("row", { name: /Judô/ })).toHaveTextContent("Disponível");
     expect(screen.queryByRole("button", { name: /Ativar|Desativar|Não achei/ })).toBeNull();
@@ -219,7 +216,7 @@ describe("ModalitiesTab", () => {
     });
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
     await user.click(retry);
     await ready();
     expect(within(block("Suas Modalidades")).getByText(/Ative uma da lista/)).toBeInTheDocument();
@@ -228,26 +225,26 @@ describe("ModalitiesTab", () => {
   it("CA12: catálogo sem itens mostra o estado vazio", async () => {
     setup("COORDINATOR", { list: () => HttpResponse.json([]) });
     expect(await screen.findByRole("heading", { name: /^Nenhuma Modalidade no Catálogo$/i })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
   });
 
   it("CA12: o 403 do servidor mostra o estado sem permissão", async () => {
     setup("COORDINATOR", { list: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
-    expect(screen.getByRole("tablist", { name: /^Seções da Organização$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tablist", { name: /^Seções da Academia$/i })).toBeInTheDocument();
   });
 
-  it("#747 CA5, CA6: o endereço antigo leva à aba Modalidades, com Organização marcada no menu; Professor não entra", async () => {
+  it("#747 CA5, CA6: o endereço antigo leva à aba Modalidades, com Academia marcada no menu; Professor não entra", async () => {
     for (const role of ["COORDINATOR", "ADMINISTRATOR"]) {
       const view = setup(role, { at: "/configuracoes/modalidades" });
       await ready();
-      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/organizacao?aba=modalidades");
+      expect(currentLocation().pathname + currentLocation().search).toBe("/configuracoes/academia?aba=modalidades");
       expect(screen.getByRole("tab", { name: /^Modalidades$/i })).toHaveAttribute("aria-selected", "true");
-      expect(screen.getAllByRole("link", { name: /^Organização$/i })[0]).toHaveAttribute("aria-current", "page");
+      expect(screen.getAllByRole("link", { name: /^Academia$/i })[0]).toHaveAttribute("aria-current", "page");
       expect(screen.queryByRole("link", { name: /^Modalidades$/i })).toBeNull();
       view.unmount();
     }
-    for (const at of ["/configuracoes/modalidades", "/configuracoes/organizacao?aba=modalidades"]) {
+    for (const at of ["/configuracoes/modalidades", "/configuracoes/academia?aba=modalidades"]) {
       const view = setup("TEACHER", { at });
       await expectTeacherAtHome();
       expect(screen.queryByRole("tablist")).toBeNull();
@@ -262,7 +259,7 @@ describe("ModalitiesTab", () => {
     await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog", { name: /^Desativar Modalidade$/i });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Não dá para desativar o Boxe agora");
-    expect(dialog).toHaveTextContent("3 turmas ativas: Boxe Adulto · Noite (Tijuca), Boxe Iniciante e Boxe Avançado (Barra)");
+    expect(dialog).toHaveTextContent("3 turmas ativas: Boxe Adulto · Noite, Boxe Iniciante e Boxe Avançado");
     expect(dialog).toHaveTextContent("63 alunos com Boxe ativo");
     expect(dialog).toHaveTextContent("Desative as turmas e encerre ou transfira as matrículas de Boxe antes.");
     expect(dialog.textContent).not.toMatch(/\(s\)/);
@@ -274,12 +271,12 @@ describe("ModalitiesTab", () => {
   it("CA5: com uma turma e um aluno o texto fica no singular", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
-    blockers = ["Boxe Adulto (Tijuca)"];
+    blockers = ["Boxe Adulto"];
     blockedStudents = 1;
     await ready();
     await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("1 turma ativa: Boxe Adulto (Tijuca)");
+    expect(dialog).toHaveTextContent("1 turma ativa: Boxe Adulto");
     expect(dialog).toHaveTextContent("1 aluno com Boxe ativo");
   });
 

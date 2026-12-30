@@ -52,11 +52,10 @@ public abstract class PayableBase extends OrganizationBase {
                 .withKeys(AdminKeys.ALL);
     }
 
-    protected Tenant secondUnit(Tenant t) {
-        UUID second = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", second, t.orgId(), "z" + second.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), second);
-        return new Tenant(t.orgId(), second);
+    /** Administrador sem a academia no vínculo: não alcança nada (o {@link #staff} sem unidades leva a da academia). */
+    protected AccountPrincipal withoutUnit(Tenant t) {
+        AccountPrincipal p = staff(t, Role.ADMINISTRATOR);
+        return new AccountPrincipal(p.accountId(), p.sessionId(), p.activeLinkId(), t.orgId(), p.role(), Set.of()).withKeys(AdminKeys.ALL);
     }
 
     protected UUID teacher(Tenant t, String status) {

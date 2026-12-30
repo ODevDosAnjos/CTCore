@@ -53,30 +53,32 @@ class NoClassDayReadIT extends NoClassDayBase {
     }
 
     @Test
-    @DisplayName("CA13: Professor, Aluno e Responsável 403; sem sessão 401; unidade fora do alcance ou de outra organização 404")
+    @DisplayName("CA13: Professor, Aluno e Responsável 403; sem sessão 401; dia fora do alcance ou de outra organização 404; prévia sempre da unidade da academia (issue 1268)")
     void access() throws Exception {
         var t = tenant();
         var other = tenant();
-        var second = secondUnit(t);
-        UUID mine = UUID.randomUUID(), inSecond = UUID.randomUUID(), foreign = UUID.randomUUID();
+        UUID mine = UUID.randomUUID(), foreign = UUID.randomUUID();
         day(t, mine, TODAY.plusDays(4), TODAY.plusDays(4), "Minha");
-        day(second, inSecond, TODAY.plusDays(4), TODAY.plusDays(4), "Outra unidade");
         day(other, foreign, TODAY.plusDays(4), TODAY.plusDays(4), "De outra organização");
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get(PATH + "/" + mine, who(t, r)).getStatus()).as(r.name()).isEqualTo(403);
-            assertThat(get(PATH + "/preview?unitIds=" + t.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, who(t, r)).getStatus()).isEqualTo(403);
+            assertThat(get(PATH + "/preview?startsOn=" + TODAY + "&endsOn=" + TODAY, who(t, r)).getStatus()).isEqualTo(403);
         }
         assertThat(get(PATH + "/" + mine, null).getStatus()).isEqualTo(401);
         var admin = admin(t, t.unitId());
         assertThat(get(PATH + "/" + mine, admin).getStatus()).isEqualTo(200);
-        assertThat(get(PATH + "/" + inSecond, admin).getStatus()).isEqualTo(404);
+        assertThat(get(PATH + "/" + mine, admin(t)).getStatus()).isEqualTo(404); // sem unidade no vínculo, fora do alcance
+        assertThat(get(PATH + "/" + foreign, admin).getStatus()).isEqualTo(404);
         assertThat(get(PATH + "/" + foreign, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(404);
-        assertThat(get(PATH + "/preview?unitIds=" + second.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, admin).getStatus()).isEqualTo(404);
-        assertThat(get(PATH + "/" + inSecond, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
+        assertThat(get(PATH + "/preview?startsOn=" + TODAY + "&endsOn=" + TODAY, admin(t)).getStatus()).isEqualTo(403);
+        JsonNode preview = body(get(PATH + "/preview?unitIds=" + other.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY, admin), 200);
+        assertThat(preview.get("units")).hasSize(1);
+        assertThat(preview.get("units").get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
+        assertThat(get(PATH + "/" + mine, who(t, Role.COORDINATOR)).getStatus()).isEqualTo(200);
     }
 
     @Test
-    @DisplayName("CA10: prévia por unidade, só aulas que seriam canceladas, sem gravar")
+    @DisplayName("CA10: prévia, só aulas que seriam canceladas, sem gravar")
     void preview() throws Exception {
         var t = tenant();
         var coord = who(t, Role.COORDINATOR);
@@ -87,7 +89,7 @@ class NoClassDayReadIT extends NoClassDayBase {
         UUID la = future(t, a, ana, 5);
         future(t, b, ana, 5);
         lesson(t, a, ana, TODAY.plusDays(5), "21:00", "22:00", true, false); // cancelada à mão
-        String q = "/preview?unitIds=" + t.unitId() + "&startsOn=" + TODAY.plusDays(5) + "&endsOn=" + TODAY.plusDays(5);
+        String q = "/preview?startsOn=" + TODAY.plusDays(5) + "&endsOn=" + TODAY.plusDays(5);
         JsonNode all = body(get(PATH + q, coord), 200);
         assertThat(all.get("units").get(0).get("lessons")).hasSize(2);
         assertThat(all.get("units").get(0).get("unit").get("id").asText()).isEqualTo(t.unitId().toString());
@@ -96,7 +98,7 @@ class NoClassDayReadIT extends NoClassDayBase {
         assertThat(one.get("units").get(0).get("lessons").get(0).get("class").get("name").asText()).isEqualTo("Turma A");
         assertThat(cancelled(t)).isEqualTo(1);
         assertThat(days(t)).isZero();
-        assertThat(get(PATH + "/preview?unitIds=" + t.unitId() + "&startsOn=" + TODAY + "&endsOn=" + TODAY.plusDays(90), coord).getStatus()).isEqualTo(400);
+        assertThat(get(PATH + "/preview?startsOn=" + TODAY + "&endsOn=" + TODAY.plusDays(90), coord).getStatus()).isEqualTo(400);
     }
 
     @Test
@@ -130,7 +132,7 @@ class NoClassDayReadIT extends NoClassDayBase {
         assertThat(adminJdbc().queryForObject(sql, String.class, a, everyone)).isEqualTo("true|HOLIDAY|Todas|" + all);
         assertThat(adminJdbc().queryForObject(sql, String.class, b, everyone)).isEqualTo("true|HOLIDAY|Todas|" + all);
 
-        String range = "?from=" + target + "&to=" + everyone + "&unitId=" + t.unitId();
+        String range = "?from=" + target + "&to=" + everyone;
         JsonNode agenda = body(get("/api/v1/agenda" + range, coord), 200);
         assertThat(agenda.get("noClassDays")).hasSize(1);
         assertThat(agenda.get("noClassDays").get(0).get("reason").asText()).isEqualTo("Todas");

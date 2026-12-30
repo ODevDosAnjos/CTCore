@@ -8,7 +8,7 @@ import { formatCurrency, formatDateTime } from "@/lib/format";
 import { NOTIFICATION_LOOK, notificationTarget, relativeTime } from "./notificationActions";
 import type { AppNotification } from "./useNotifications";
 
-function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotification) => void; showUnit: boolean }) {
+function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) => void }) {
   const { t } = useTranslation();
   const unread = n.readAt === null;
   const rel = relativeTime(n.createdAt);
@@ -40,12 +40,6 @@ function Row({ n, onOpen, showUnit }: { n: AppNotification; onOpen: (n: AppNotif
           <time className="text-xs text-muted-foreground" dateTime={n.createdAt} title={formatDateTime(n.createdAt)}>
             {t(`notifications.time.${rel.key}`, { count: rel.count })}
           </time>
-          {showUnit && n.unitName && (
-            <span className="text-xs text-muted-foreground">
-              <span className="sr-only">{t("notifications.unitLabel")}: </span>
-              {n.unitName}
-            </span>
-          )}
         </span>
         {unread && (
           <>
@@ -72,7 +66,7 @@ export function MoreNotifications({ hasMore, loading, onMore }: { hasMore: boole
 }
 
 /** Notificações agrupadas por Hoje, Esta semana e Mais antigas (RN-NOT-06); a mesma lista do sino da gestão e dos Avisos do Professor (issue 789). */
-export function NotificationGroups({ items, onOpen, showUnit }: { items: AppNotification[]; onOpen: (n: AppNotification) => void; showUnit: boolean }) {
+export function NotificationGroups({ items, onOpen }: { items: AppNotification[]; onOpen: (n: AppNotification) => void }) {
   const { t } = useTranslation();
   return (
     <>
@@ -86,7 +80,7 @@ export function NotificationGroups({ items, onOpen, showUnit }: { items: AppNoti
             </h3>
             <ul>
               {rows.map((n) => (
-                <Row key={n.id} n={n} onOpen={onOpen} showUnit={showUnit} />
+                <Row key={n.id} n={n} onOpen={onOpen} />
               ))}
             </ul>
           </section>

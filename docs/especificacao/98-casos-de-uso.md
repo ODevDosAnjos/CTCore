@@ -30,8 +30,8 @@ Os fluxos que atravessam vários módulos. Cada um é também um teste de ponta 
 1. "Nova matrícula". Busca pelo CPF; não existe na organização.
 2. Preenche os dados obrigatórios (RN-ALU-01).
 3. Escolhe modalidade, turma principal, outros horários, plano, benefício e graduação de origem.
-4. Confere a taxa de matrícula (se a unidade cobra) e a data da segunda cobrança. O dia de vencimento é o da matrícula (RN-MAT-03); se a pessoa já treina na academia, informa o próximo vencimento e nada é cobrado agora (RN-MAT-26).
-5. Confere o resumo e conclui. O aluno fica Ativo, nasce a primeira cobrança (mês cheio, mais a taxa se a unidade cobra) e o convite do portal sai (RN-MAT-04, RN-MAT-05, RN-MAT-08).
+4. Confere a taxa de matrícula (se a academia cobra) e a data da segunda cobrança. O dia de vencimento é o da matrícula (RN-MAT-03); se a pessoa já treina na academia, informa o próximo vencimento e nada é cobrado agora (RN-MAT-26).
+5. Confere o resumo e conclui. O aluno fica Ativo, nasce a primeira cobrança (mês cheio, mais a taxa se a academia cobra) e o convite do portal sai (RN-MAT-04, RN-MAT-05, RN-MAT-08).
 6. Registra o pagamento no balcão ou deixa o aluno pagar pelo portal.
 
 **Variações:** CPF já existe na organização: confirma nome e foto e só acrescenta a modalidade (RN-ALU-06). Idade fora da faixa: aviso e confirmação (RN-MAT-23).
@@ -42,24 +42,23 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 ## UC-05 · Aluno paga a mensalidade por Pix
 
-**Quem:** aluno ou responsável. **Antes:** unidade com Mercado Pago conectado.
+**Quem:** aluno ou responsável. **Antes:** academia com Mercado Pago conectado.
 
 1. No Início do portal, toca em "Pagar" no cartão da cobrança.
 2. Vê o total a pagar (RN-PAG-05) e toca em "Pagar", que abre a página do Mercado Pago.
 3. Escolhe Pix lá e paga no banco.
 4. De volta ao ctcore, a tela confirma sozinha. O recibo chega por e-mail e fica para baixar. Os lembretes param.
 
-**Variações:** Link vencido (15 minutos): um novo "Pagar" gera outro. Webhook perdido: a conciliação da hora seguinte dá a baixa (RN-PAG-12). Unidade desconectada: o portal mostra a chave Pix com "Envie o comprovante" (RN-PAG-17).
+**Variações:** Link vencido (15 minutos): um novo "Pagar" gera outro. Webhook perdido: a conciliação da hora seguinte dá a baixa (RN-PAG-12). Conta desconectada: o portal mostra a chave Pix com "Envie o comprovante" (RN-PAG-17).
 
 ## UC-06 · Responsável paga dois filhos de uma vez
 
 1. No Financeiro, abre "Toda a família".
-2. Seleciona as cobranças em aberto da mesma unidade e paga num só pagamento (RN-COB-14).
-3. Cobranças de outra unidade aparecem separadas, com pagamento próprio.
+2. Seleciona as cobranças em aberto e paga num só pagamento (RN-COB-14).
 
-## UC-07 · Pix na chave da unidade
+## UC-07 · Pix na chave da academia
 
-1. O aluno paga na chave da unidade e envia o comprovante no portal. A cobrança fica "Em conferência" e o prazo de inativação para (RN-COB-13).
+1. O aluno paga na chave da academia e envia o comprovante no portal. A cobrança fica "Em conferência" e o prazo de inativação para (RN-COB-13).
 2. O item aparece no "Precisa de atenção". O Administrador confirma: vira pagamento com recibo.
 
 **Variação:** recusa com motivo: o aluno é avisado e o prazo volta a contar de onde parou.
@@ -105,9 +104,9 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 ## UC-13 · Mercado Pago desconecta
 
-1. O token expira. A conta da organização fica "Desconectada", e com ela as unidades que a usam (RN-PAG-01).
+1. O token expira. A conta da academia fica "Desconectada" (RN-PAG-01).
 2. Coordenador e Administrador recebem e-mail urgente; a gestão mostra a faixa vermelha com "Reconectar".
-3. O portal mostra só a chave Pix; ninguém é bloqueado por atraso nessa unidade (RN-PAG-17, RN-PAG-18).
+3. O portal mostra só a chave Pix; ninguém é bloqueado por atraso (RN-PAG-17, RN-PAG-18).
 4. O Coordenador reconecta (RN-PAG-02) e tudo volta ao normal.
 
 ## UC-14 · Assinatura atrasa

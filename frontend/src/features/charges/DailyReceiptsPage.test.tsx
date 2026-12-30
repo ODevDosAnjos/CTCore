@@ -65,7 +65,7 @@ const refunded = () =>
 
 let calls: URLSearchParams[];
 
-function setup(opts: { receipts?: () => Response | Promise<Response>; units?: () => Response | Promise<Response> | undefined; allUnits?: boolean; query?: string; permissions?: Record<string, string> } = {}) {
+function setup(opts: { receipts?: () => Response | Promise<Response>; unit?: () => Response | Promise<Response> | undefined; query?: string; permissions?: Record<string, string> } = {}) {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-20T15:00:00Z"));
   queryClient.clear(); // cada abertura nova começa sem dado guardado
@@ -74,8 +74,8 @@ function setup(opts: { receipts?: () => Response | Promise<Response>; units?: ()
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions("COORDINATOR"), COLLECTIONS: "FULL", ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () =>
-      opts.units?.() ?? HttpResponse.json({ allUnits: opts.allUnits ?? false, units: [{ id: "u1", name: "Centro", shortName: "c" }, ...(opts.allUnits ? [{ id: "u2", name: "Norte", shortName: "n" }] : [])] }),
+    http.get("/api/v1/units/current", () =>
+      opts.unit?.() ?? HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null }),
     ),
     http.get("/api/v1/billing/daily-receipts", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
@@ -249,15 +249,19 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
-  it("CA7: com todas as unidades pede a unidade; dia vazio, erro com nova tentativa e 403", async () => {
-    const user = userEvent.setup();
-    setup({ allUnits: true });
-    await ready();
-    await waitFor(() => expect(screen.getByText("Escolha uma Unidade", { selector: "p, h2, h3" })).toBeInTheDocument());
+  // A faixa da moldura também tem "Tentar de Novo": as buscas ficam na área central.
+  const noUnitContent = () => {
+    const main = within(screen.getByRole("main"));
+    expect(main.queryByRole("combobox", { name: "Academia" })).toBeNull();
+    expect(main.queryByRole("button", { name: "Hoje" })).toBeNull();
     expect(calls).toHaveLength(0);
-    await user.selectOptions(await screen.findByRole("combobox", { name: "Unidade" }), "u2");
-    await screen.findAllByText("Total");
-    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+  };
+
+  it("RN-ORG-20: sem unidade ao alcance, sem permissão e sem pedido de recebimentos", async () => {
+    setup({ unit: () => new HttpResponse(null, { status: 404 }) });
+    await ready();
+    expect(await within(screen.getByRole("main")).findByText("Você Não Tem Acesso")).toBeInTheDocument();
+    noUnitContent();
   });
 
   it("CA7: carregando, erro com tentar de novo e dia sem pagamento", async () => {
@@ -278,26 +282,17 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
   });
 
-  // O seletor de unidade da barra também tem "Tentar de Novo": as buscas ficam na área central.
-  const noUnitContent = () => {
-    const main = within(screen.getByRole("main"));
-    expect(main.queryByText("Escolha uma Unidade")).toBeNull();
-    expect(main.queryByRole("combobox", { name: "Unidade" })).toBeNull();
-    expect(main.queryByRole("button", { name: "Hoje" })).toBeNull();
-    expect(calls).toHaveLength(0);
-  };
-
-  it("#1096 CA1: com as unidades ainda carregando, a área central mostra carregando", async () => {
-    setup({ units: () => new Promise<Response>(() => {}) });
+  it("#1096 CA1: com a unidade ainda carregando, a área central mostra carregando", async () => {
+    setup({ unit: () => new Promise<Response>(() => {}) });
     await ready();
     expect(within(screen.getByRole("main")).getByRole("status")).toBeInTheDocument();
     noUnitContent();
   });
 
-  it("#1096 CA2: falha nas unidades mostra o erro, e tentar de novo traz os recebimentos", async () => {
+  it("#1096 CA2: falha na unidade mostra o erro, e tentar de novo traz os recebimentos", async () => {
     const user = userEvent.setup();
     let fail = true;
-    setup({ units: () => (fail ? HttpResponse.json({}, { status: 500 }) : undefined) });
+    setup({ unit: () => (fail ? HttpResponse.json({}, { status: 500 }) : undefined) });
     await ready();
     const retry = await within(screen.getByRole("main")).findByRole("button", { name: "Tentar de Novo" });
     noUnitContent();
@@ -307,8 +302,8 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
-  it("#1096 CA3: 403 nas unidades vira sem permissão", async () => {
-    setup({ units: () => HttpResponse.json({}, { status: 403 }) });
+  it("#1096 CA3: 403 na unidade vira sem permissão", async () => {
+    setup({ unit: () => HttpResponse.json({}, { status: 403 }) });
     await ready();
     const main = within(screen.getByRole("main"));
     expect(await main.findByText("Você Não Tem Acesso")).toBeInTheDocument();

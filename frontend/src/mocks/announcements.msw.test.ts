@@ -38,14 +38,14 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
   });
 
   it("o contrato declara as duas rotas, os esquemas e o código de erro", () => {
-    expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
     expect(Object.keys(openapi.paths["/announcements/{id}"].delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404", "409"]));
     expect(openapi.components.schemas.AnnouncementType.enum).toHaveLength(7);
     expect(openapi.components.schemas.AnnouncementItem.required).toEqual(expect.arrayContaining(["target", "status", "recipients", "reads"]));
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("ANNOUNCEMENT_ALREADY_SENT");
   });
 
-  it("sem sessão 401; Aluno 403 nas duas rotas; filtros inválidos 400; unidade desconhecida 404", async () => {
+  it("sem sessão 401; Aluno 403 nas duas rotas; filtros inválidos 400", async () => {
     expect((await send("GET", "/announcements")).status).toBe(401);
     expect((await send("DELETE", `/announcements/${SCHEDULED_UNIT}`)).status).toBe(401);
     await login("varios@exemplo.com", STUDENT_LINK);
@@ -55,7 +55,6 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     for (const bad of ["?type=NOPE", "?from=2026-10-11&to=2026-10-10", "?from=ontem", "?sort=body,asc", "?size=10", "?classId=x"]) {
       expect((await send("GET", `/announcements${bad}`)).status, bad).toBe(400);
     }
-    expect((await send("GET", `/announcements?unitId=${MISSING}`)).status).toBe(404);
   });
 
   it("o Coordenador vê tudo, do mais recente ao mais antigo, com recipients nulo e reads 0 no agendado", async () => {
@@ -63,7 +62,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     const body = await (await send("GET", "/announcements")).json();
     expect(body.total).toBe(4);
     expect(body.items.map((i: { id: string }) => i.id)).toEqual([SCHEDULED_TEACHER, SCHEDULED_UNIT, SENT_ALL, SENT_CLASS]);
-    expect(body.items[1]).toMatchObject({ status: "SCHEDULED", recipients: null, reads: 0, target: { kind: "UNIT", name: "Unidade Centro" } });
+    expect(body.items[1]).toMatchObject({ status: "SCHEDULED", recipients: null, reads: 0, target: { kind: "UNIT", name: "Academia Alfa" } });
     expect(body.items[2]).toMatchObject({ status: "SENT", recipients: 40, reads: 18, target: { kind: "ORGANIZATION", id: null, name: null } });
     expect(body.items[3]).toMatchObject({ author: "Ana", type: "CANCELED_CLASS", target: { kind: "CLASS", name: "Jiu-Jitsu Adulto" } });
     expect(await titles("?sort=title,asc")).toEqual(["Aula de sexta cancelada", "Novo horário a partir de novembro", "Professor substituto", "Recesso de fim de ano"]);
@@ -78,9 +77,9 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect(await titles("?from=2099-01-01")).toEqual(["Professor substituto", "Novo horário a partir de novembro"]);
   });
 
-  it("o Administrador não vê o de todas as unidades; o Professor vê o que enviou e o da turma dele", async () => {
+  it("o Administrador vê os da unidade da academia e o da academia inteira; o Professor vê o que enviou e o da turma dele", async () => {
     await login("varios@exemplo.com", ADMIN_LINK);
-    expect(await titles()).toEqual(["Professor substituto", "Novo horário a partir de novembro", "Aula de sexta cancelada"]);
+    expect(await titles()).toEqual(["Professor substituto", "Novo horário a partir de novembro", "Recesso de fim de ano", "Aula de sexta cancelada"]);
     const management = (await (await send("GET", "/announcements")).json()).items;
     expect(management.every((i: { body: null }) => i.body === null)).toBe(true);
     await login("varios@exemplo.com", TEACHER_LINK);
@@ -114,7 +113,7 @@ describe("comunicados x OpenAPI (#491): pinnedUntil, estimatedRecipients, adults
     expect(openapi.components.schemas.AnnouncementItem.properties).toHaveProperty("pinnedUntil");
     expect(openapi.components.schemas.AnnouncementItem.properties).toHaveProperty("estimatedRecipients");
     expect(openapi.components.schemas.AnnouncementPreview.required).toEqual(expect.arrayContaining(["students", "adults", "guardians"]));
-    expect(Object.keys(openapi.paths["/announcements/daily-limit"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/announcements/daily-limit"].get.responses)).toEqual(["200", "401", "403"]);
   });
 
   it("a lista traz pinnedUntil (nulo) e estimatedRecipients só no agendado", async () => {
@@ -132,17 +131,25 @@ describe("comunicados x OpenAPI (#491): pinnedUntil, estimatedRecipients, adults
     expect(p.guardians).toBeGreaterThan(0);
   });
 
-  it("daily-limit: Coordenador traz unit e organization; Administrador só unit; 401, 404 e 403", async () => {
-    expect((await send("GET", `/announcements/daily-limit?unitId=${UNIT}`)).status).toBe(401);
+  it("1268: daily-limit é o da academia, para Coordenador e Administrador; 401 sem sessão e 403 no portal e ao Professor", async () => {
+    expect((await send("GET", "/announcements/daily-limit")).status).toBe(401);
     await login("ana@exemplo.com");
-    const body = await get(`/announcements/daily-limit?unitId=${UNIT}`);
-    expect(body.unit).toMatchObject({ id: UNIT, used: 0, limit: 20 });
-    expect(body.organization).toEqual({ used: 0, limit: 20 });
-    expect((await send("GET", `/announcements/daily-limit?unitId=${MISSING}`)).status).toBe(404);
+    expect(await get("/announcements/daily-limit")).toEqual({ used: 0, limit: 20 });
     await login("varios@exemplo.com", ADMIN_LINK);
-    expect((await get(`/announcements/daily-limit?unitId=${UNIT}`)).organization).toBeNull();
+    expect(await get("/announcements/daily-limit")).toEqual({ used: 0, limit: 20 });
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await send("GET", "/announcements/daily-limit")).status).toBe(403);
     await login("varios@exemplo.com", STUDENT_LINK);
     expect((await send("GET", "/announcements/daily-limit")).status).toBe(403);
+  });
+
+  it("1268: o Administrador envia para a academia inteira; o Professor, não", async () => {
+    const preview = () => fetch("/api/v1/announcements/preview", { method: "POST", headers: json, body: JSON.stringify({ targetKind: "ORGANIZATION", channels: [] }) });
+    await login("varios@exemplo.com", ADMIN_LINK);
+    expect((await preview()).status).toBe(200);
+    expect((await get("/announcements/targets")).organization).toBe(true);
+    await login("varios@exemplo.com", TEACHER_LINK);
+    expect((await preview()).status).toBe(403);
   });
 });
 

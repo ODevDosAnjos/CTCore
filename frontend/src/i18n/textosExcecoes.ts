@@ -19,8 +19,6 @@ export const textosExcecoes: Record<string, string> = {
   "teachers.panel.management.disable.title": FRASE,
   "agenda.new.emptyTitle": VAZIO,
   "plans.deactivateDialog.items.reactivate": FRASE,
-  "units.deactivate.only.title": FRASE,
-  "unitModalities.inUseTitle": FRASE,
   "dataSecurity.twoFactor.confirm.title": PERGUNTA,
   "enrollmentWizard.done.title": FRASE,
   "charges.errorTitle": ERRO,
@@ -46,7 +44,6 @@ export const textosPendentes: Record<string, string> = {};
 const SO_PLURAL = "usada só com mais de um; o singular é outra chave";
 export const pluraisExcecoes: Record<string, string> = {
   "ageRanges.usedIn.many": SO_PLURAL,
-  "unitModalities.studentMany": SO_PLURAL,
   "portalTerm.introMany": SO_PLURAL,
   "agenda.edit.saveFollowing": SO_PLURAL,
 };

@@ -55,15 +55,14 @@ const draftOf = (page: Page, cpf: string) =>
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
 const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), headTeacherId: ANA, assistantIds: [] });
 
-// RN-MAT-01, 15, 20 (#63): matrícula feita pela API, troca de turma e transferência pela ficha do aluno.
-test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", async ({ page }) => {
+// RN-MAT-01, 15 (#63): matrícula feita pela API e troca de turma pela ficha do aluno.
+test("@critical Coordenador troca a turma pela ficha", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
-  const { unit } = (await call(page, "POST", "/units", { name: "Unidade Leste" })) as { unit: { id: string } };
   await call(page, "PUT", `/teachers/${ANA}`, {
     name: "Ana Souza",
     email: null,
@@ -71,12 +70,9 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
     bio: null,
     directoryConsent: false,
     consentDeclaredByManagement: false,
-    unitIds: [CENTRO, unit.id],
     modalities: [{ modalityId: JIU_JITSU, levelId: null, degree: 0 }],
   });
   await call(page, "POST", "/classes", classBody(CENTRO, 2));
-  await call(page, "POST", "/classes", classBody(unit.id, 4));
-  await call(page, "POST", "/plans", { unitId: unit.id, modalityId: JIU_JITSU, valueCents: 10000, weeklyFrequency: null, validOtherUnits: false });
   await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE }],
   });
@@ -86,10 +82,10 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   const panel = page.getByRole("main");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(panel.getByText("Ativo", { exact: true })).toBeVisible();
-  await expect(panel.getByText("Jiu-Jitsu Adulto · Unidade Centro")).toBeVisible();
+  await expect(panel.getByRole("cell", { name: "Jiu-Jitsu Adulto", exact: true })).toBeVisible();
 
   await panel.getByRole("tab", { name: "Matrícula" }).click();
-  await panel.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
+  await panel.getByRole("button", { name: "Ações de Jiu-Jitsu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Trocar Turma" }).click();
   const classDialog = page.getByRole("dialog", { name: "Trocar Turma" });
   await expect(classDialog.getByText(/A troca vale agora/)).toBeVisible();
@@ -97,20 +93,6 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await classDialog.getByRole("button", { name: "Trocar Turma" }).click();
   await expect(classDialog).toHaveCount(0);
   await expect(panel.getByText("Jiu-Jitsu · Ter 19h")).toBeVisible();
-
-  await panel.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
-  await page.getByRole("menuitem", { name: "Transferir" }).click();
-  const transfer = page.getByRole("dialog", { name: "Transferir Modalidade" });
-  await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
-  await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu · Qui 19h");
-  await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu · Livre");
-  // RN-COB-01 (issue 651): sem escolha de dia; a janela mostra o dia da unidade nova.
-  await expect(transfer.getByText("O vencimento passa a ser o dia 10, o dia de vencimento da Unidade Leste.")).toBeVisible();
-  await transfer.getByLabel(/^Motivo/).selectOption("MOVED");
-  await transfer.getByRole("button", { name: "Transferir" }).click();
-  await expect(transfer).toHaveCount(0);
-  await expect(panel.getByText("Unidade Leste")).toBeVisible();
-  await expect(panel.getByText("Dia 10")).toBeVisible();
 });
 
 // RF-MAT-01 (#67, item 659): nova matrícula em quatro etapas, do aluno já cadastrado ao aluno ativo.
@@ -394,8 +376,8 @@ test("@critical Começar de Novo apaga o rascunho uma vez só", async ({ page })
   expect(await draftOf(page, cpf)).toBeNull();
 });
 
-// #1179 (RN-ALU-06): o Administrador do Centro matricula quem é de outra unidade; a ficha dele só abre depois de concluir.
-for (const scheme of ["light", "dark"] as const) test(`@critical Administrador matricula aluno de outra unidade (${scheme})`, async ({ page }) => {
+// #1179 (RN-ALU-06): o Administrador matricula um aluno cadastrado e sem modalidade e abre a ficha.
+for (const scheme of ["light", "dark"] as const) test(`@critical Administrador matricula aluno sem modalidade (${scheme})`, async ({ page }) => {
   await page.emulateMedia({ colorScheme: scheme });
   await page.clock.install({ time: AGORA });
   await page.setViewportSize({ width: 360, height: 740 });
@@ -403,14 +385,13 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Administrador m
   await page.getByLabel("E-mail").fill("varios@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
-  // Outra unidade e o aluno dela são do Coordenador; a conta volta a ser a do login da tela.
+  // O cadastro do aluno e a modalidade são do Coordenador; a conta volta a ser a do login da tela.
   await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const { unit } = (await call(page, "POST", "/units", { name: "Unidade Oeste Fictícia" })) as { unit: { id: string } };
-  const { id } = (await call(page, "POST", "/students", { registeredUnitId: unit.id, name: "Aluno do Oeste Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: CPF_NOVO, email: "oeste@ficticia.example", phone: "11987654321" })) as { id: string };
+  const { id } = (await call(page, "POST", "/students", { registeredUnitId: CENTRO, name: "Aluno Novo Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: CPF_NOVO, email: "novo@ficticia.example", phone: "11987654321" })) as { id: string };
   await call(page, "POST", "/auth/login", { email: "varios@exemplo.com", password: "segredo123" });
   await call(page, "PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000011" });
   const record = () => page.evaluate(async (s) => (await fetch(`/api/v1/students/${s}/record`)).status, id);
@@ -420,7 +401,7 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Administrador m
     await page.addScriptTag({ path: axePath });
     expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations)).toEqual([]);
   };
-  expect(await record()).toBe(404);
+  expect(await record()).toBe(200);
 
   await open(page, "/alunos/nova-matricula");
   await expect(page.getByRole("banner")).toBeVisible();
@@ -437,9 +418,8 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Administrador m
   await expect(page.getByRole("heading", { name: "Segunda Cobrança" })).toBeVisible();
   await expect(page.getByText("Rascunho não salvo")).toHaveCount(0);
   await check();
-  expect(await record()).toBe(404);
   await page.getByRole("button", { name: "Concluir Matrícula" }).click();
-  await expect(page.getByRole("heading", { name: /Aluno do Oeste Fictício está matriculado/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Aluno Novo Fictício está matriculado/i })).toBeVisible();
   await page.getByRole("button", { name: "Abrir Ficha" }).click();
   await expect(page).toHaveURL(new RegExp(`/alunos/${id}`));
   await expect(page.getByRole("tab", { name: "Resumo" })).toBeVisible();

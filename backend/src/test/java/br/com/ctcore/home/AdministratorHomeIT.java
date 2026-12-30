@@ -55,29 +55,21 @@ class AdministratorHomeIT extends OrganizationBase {
         truncateCascade(adminJdbc(), "organization", "account");
     }
 
-    private AdministratorHome.View read(AccountPrincipal who, UUID unitId) {
+    private AdministratorHome.View read(AccountPrincipal who) {
         var aggregates = new CoordinatorHome(jdbc, transactions, scope, students, classes, money, CLOCK);
         var home = new AdministratorHome(jdbc, transactions, scope, classes, aggregates, money, CLOCK);
         try (var ignored = OrganizationContext.open(who)) {
-            return home.read(who, unitId);
+            return home.read(who);
         }
     }
 
-    private static MockHttpServletRequestBuilder route(UUID unitId) {
-        var r = MockMvcRequestBuilders.get("/api/v1/home/administrator");
-        return unitId == null ? r : r.param("unitId", unitId.toString());
+    private static MockHttpServletRequestBuilder route() {
+        return MockMvcRequestBuilders.get("/api/v1/home/administrator");
     }
 
     /** Administrador com vínculo só nas unidades dadas. */
     private AccountPrincipal admin(Tenant t, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, Set.of(units));
-    }
-
-    private UUID addUnit(Tenant t, String name) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, ?, ?)", id, t.orgId(), name, "u" + id.toString().substring(0, 12));
-        adminJdbc().update("insert into unit_settings (organization_id, unit_id) values (?, ?)", t.orgId(), id);
-        return id;
     }
 
     private UUID student(Tenant t, UUID unit, String name) {
@@ -153,59 +145,61 @@ class AdministratorHomeIT extends OrganizationBase {
     @DisplayName("RF-INI-02 (924): CA1: recebido hoje no fuso da unidade; o devolvido hoje desconta; ontem e unidade fora do vínculo ficam fora")
     void receivedToday() {
         var t = tenant();
-        UUID out = addUnit(t, "Fora");
-        UUID s = student(t, t.unitId(), "Ana"), other = student(t, out, "Edu");
+        var out = tenant();
+        UUID s = student(t, t.unitId(), "Ana"), other = student(out, out.unitId(), "Edu");
         charge(t, t.unitId(), s, "2026-10-05", 100, "PAID", "2026-10-15T15:00:00Z");
         charge(t, t.unitId(), s, "2026-10-05", 200, "PAID", "2026-10-16T01:00:00Z");
         charge(t, t.unitId(), s, "2026-10-05", 400, "PAID", "2026-10-15T02:00:00Z");
         charge(t, t.unitId(), s, "2026-10-05", 800, "REFUNDED", "2026-10-15T15:00:00Z");
         BillingFixtures.refund(adminJdbc(), payment(t, 800), 800, "TOTAL", "2026-10-15T16:00:00Z");
-        charge(t, out, other, "2026-10-05", 1600, "PAID", "2026-10-15T15:00:00Z");
+        charge(out, out.unitId(), other, "2026-10-05", 1600, "PAID", "2026-10-15T15:00:00Z");
 
-        var v = read(admin(t, t.unitId()), null);
+        var v = read(admin(t, t.unitId()));
         assertThat(v.receivedTodayCents()).isEqualTo(300);
         assertThat(v.refundedTodayCents()).isEqualTo(800);
         assertThat(v.receivedTodayCount()).isEqualTo(3);
+        assertThat(read(admin(t)).receivedTodayCents()).isZero();
+        assertThat(read(admin(t, out.unitId())).receivedTodayCents()).isZero();
     }
 
     @Test
     @DisplayName("RF-INI-02 (924): CA2: vencem hoje são as mensalidades em aberto de 15/10, como na lista filtrada")
     void dueToday() throws Exception {
         var t = tenant();
-        UUID out = addUnit(t, "Fora");
-        UUID s = student(t, t.unitId(), "Ana"), other = student(t, out, "Edu");
+        var out = tenant();
+        UUID s = student(t, t.unitId(), "Ana"), other = student(out, out.unitId(), "Edu");
         chargeOfType(t, t.unitId(), s, "MONTHLY", "2026-10-15", 100, "OPEN");
         chargeOfType(t, t.unitId(), s, "ONE_OFF", "2026-10-15", 200, "OPEN");
         chargeOfType(t, t.unitId(), s, "MONTHLY", "2026-10-15", 400, "PAID");
         chargeOfType(t, t.unitId(), s, "MONTHLY", "2026-10-15", 800, "CANCELED");
         chargeOfType(t, t.unitId(), s, "MONTHLY", "2026-10-16", 1600, "OPEN");
-        chargeOfType(t, out, other, "MONTHLY", "2026-10-15", 3200, "OPEN");
+        chargeOfType(out, out.unitId(), other, "MONTHLY", "2026-10-15", 3200, "OPEN");
 
         var admin = admin(t, t.unitId());
-        var v = read(admin, null);
+        var v = read(admin);
         assertThat(v.dueTodayCents()).isEqualTo(100);
         assertThat(v.dueTodayCount()).isEqualTo(1);
+        assertThat(read(admin(t)).dueTodayCount()).isZero();
+        assertThat(read(admin(t, out.unitId())).dueTodayCount()).isZero();
     }
 
     @Test
-    @DisplayName("RF-INI-02 (924): CA3: o que pede ação por unidade do vínculo; o aluno de duas unidades conta uma vez no selo")
+    @DisplayName("RF-INI-02 (924): CA3: o que pede ação na unidade do vínculo; o aluno com duas modalidades conta uma vez no selo")
     void pendings() {
         var t = tenant();
-        UUID b = addUnit(t, "Zeta"), out = addUnit(t, "Fora");
+        var out = tenant();
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
-        UUID s = student(t, t.unitId(), "Ana"), other = student(t, out, "Edu");
+        UUID s = student(t, t.unitId(), "Ana"), other = student(out, out.unitId(), "Edu");
         enroll(t, s, t.unitId(), "ENDED", 0);
-        enroll(t, s, b, "ACTIVE", 1);
-        enroll(t, other, out, "ACTIVE", 0);
+        enroll(t, s, t.unitId(), "ACTIVE", 1);
+        enroll(out, other, out.unitId(), "ACTIVE", 0);
         chargeOfType(t, t.unitId(), s, "MONTHLY", "2026-09-15", 100, "OPEN");
-        chargeOfType(t, out, other, "MONTHLY", "2026-09-15", 100, "OPEN");
+        chargeOfType(out, out.unitId(), other, "MONTHLY", "2026-09-15", 100, "OPEN");
 
-        var v = read(admin(t, t.unitId(), b), null);
-        assertThat(v.units()).extracting(AdministratorHome.UnitPendings::name).containsExactly("Unit", "Zeta");
+        var v = read(admin(t, t.unitId()));
+        assertThat(v.units()).extracting(AdministratorHome.UnitPendings::name).containsExactly("Unit");
         assertThat(unit(v, t.unitId()).overdueCount()).isEqualTo(1);
-        assertThat(unit(v, b).overdueCount()).isZero();
         assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
-        assertThat(unit(v, b).incompleteCount()).isEqualTo(1);
         assertThat(v.incompleteCount()).isEqualTo(1);
         assertThat(unit(v, t.unitId()).pendingProofs()).isZero();
         assertThat(unit(v, t.unitId()).openRequests()).isZero();
@@ -222,7 +216,7 @@ class AdministratorHomeIT extends OrganizationBase {
         enroll(t, ana, t.unitId(), "ACTIVE", 0);
         enroll(t, bia, t.unitId(), "ACTIVE", 1);
 
-        var v = read(admin(t, t.unitId()), null);
+        var v = read(admin(t, t.unitId()));
         assertThat(v.incompleteCount()).isEqualTo(1);
         assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
     }
@@ -239,7 +233,7 @@ class AdministratorHomeIT extends OrganizationBase {
         adhoc(t, t.unitId(), mod, prof, "2026-10-15", "08:00", "Sem aula");
         adminJdbc().update("update lesson set cancelled = true, cancel_reason = 'Motivo' where title = 'Sem aula'");
 
-        assertThat(read(admin(t, t.unitId()), null).lessonsToday()).extracting(AdministratorHome.Lesson::status)
+        assertThat(read(admin(t, t.unitId())).lessonsToday()).extracting(AdministratorHome.Lesson::status)
                 .containsExactly(Agenda.Status.CANCELLED, Agenda.Status.COMPLETED, Agenda.Status.IN_PROGRESS, Agenda.Status.SCHEDULED);
     }
 
@@ -260,7 +254,7 @@ class AdministratorHomeIT extends OrganizationBase {
         lesson(t, t.unitId(), withGroup, prof, "2026-10-14", "19:00", false);
         lesson(t, t.unitId(), withGroup, prof, "2026-10-16", "19:00", false);
 
-        var v = read(admin(t, t.unitId()), null);
+        var v = read(admin(t, t.unitId()));
         assertThat(v.lessonsToday()).hasSize(3).extracting(AdministratorHome.Lesson::startsAt).containsExactly("08:00", "12:00", "19:00");
         var first = v.lessonsToday().get(0);
         assertThat(first.cancelled()).isTrue();
@@ -278,27 +272,31 @@ class AdministratorHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-02: CA8, CA10: com unitId só a unidade; fora do alcance, de outra organização ou inexistente 404")
-    void unitFilter() throws Exception {
+    @DisplayName("RF-INI-02: CA8, CA10: unidade fora do vínculo não entra nas pendências nem no corpo; vínculo sem unidade não vê nenhuma")
+    void reach() throws Exception {
         var t = tenant();
-        var other = tenant();
-        UUID b = addUnit(t, "Zeta"), c = addUnit(t, "Fora");
-        UUID s1 = student(t, t.unitId(), "Ana"), s2 = student(t, b, "Bia");
+        var c = tenant();
+        UUID s1 = student(t, t.unitId(), "Ana"), s2 = student(t, t.unitId(), "Bia"), s3 = student(c, c.unitId(), "Caio");
         enroll(t, s1, t.unitId(), "ACTIVE", 0);
-        enroll(t, s2, b, "ACTIVE", 1);
+        enroll(t, s2, t.unitId(), "ACTIVE", 1);
+        enroll(c, s3, c.unitId(), "ACTIVE", 0);
         charge(t, t.unitId(), s1, "2026-10-01", 5000, "OPEN", null);
-        charge(t, b, s2, "2026-10-02", 7000, "OPEN", null);
-        var admin = admin(t, t.unitId(), b);
+        charge(t, t.unitId(), s2, "2026-10-02", 7000, "OPEN", null);
+        charge(c, c.unitId(), s3, "2026-10-02", 9000, "OPEN", null);
+        var admin = admin(t, t.unitId());
 
-        var v = read(admin, b);
-        assertThat(v.units()).extracting(AdministratorHome.UnitPendings::id).containsExactly(b);
-        assertThat(unit(v, b).overdueCount()).isEqualTo(1);
-
-        var response = call(route(b), admin).getResponse();
+        var v = read(admin);
+        assertThat(v.units()).extracting(AdministratorHome.UnitPendings::id).containsExactly(t.unitId());
+        assertThat(unit(v, t.unitId()).overdueCount()).isEqualTo(2);
+        assertThat(read(admin(t, c.unitId())).units()).isEmpty();
+        var response = call(route(), admin).getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
-        assertThat(call(route(c), admin).getResponse().getStatus()).isEqualTo(404);
-        assertThat(call(route(other.unitId()), admin).getResponse().getStatus()).isEqualTo(404);
-        assertThat(call(route(UUID.randomUUID()), admin).getResponse().getStatus()).isEqualTo(404);
+        assertThat(response.getContentAsString()).doesNotContain(c.unitId().toString());
+
+        var nobody = read(admin(t));
+        assertThat(nobody.units()).isEmpty();
+        assertThat(nobody.lessonsToday()).isEmpty();
+        assertThat(nobody.incompleteCount()).isZero();
     }
 
     @Test
@@ -317,14 +315,14 @@ class AdministratorHomeIT extends OrganizationBase {
         UUID profB = teacher(b, b.unitId(), "Prof Bia");
         adhoc(b, b.unitId(), modB, profB, "2026-10-15", "10:00", "Alheia");
 
-        var v = read(admin(a, a.unitId()), null);
+        var v = read(admin(a, a.unitId()));
         assertThat(v.units()).extracting(AdministratorHome.UnitPendings::id).containsExactly(a.unitId());
         assertThat(unit(v, a.unitId()).overdueCount()).isEqualTo(1);
         assertThat(v.receivedTodayCents()).isZero();
         assertThat(v.refundedTodayCents()).isZero();
         assertThat(v.lessonsToday()).isEmpty();
 
-        var response = call(route(null), admin(a, a.unitId())).getResponse();
+        var response = call(route(), admin(a, a.unitId())).getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = json.readTree(response.getContentAsString());
         assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("receivedTodayCents", "refundedTodayCents", "receivedTodayCount", "dueTodayCents", "dueTodayCount",
@@ -349,11 +347,10 @@ class AdministratorHomeIT extends OrganizationBase {
     void profiles() throws Exception {
         var t = tenant();
         for (Role role : new Role[] {Role.COORDINATOR, Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
-            assertThat(call(route(null), who(t, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
-            assertThat(call(route(t.unitId()), who(t, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(call(route(), who(t, role)).getResponse().getStatus()).as(role.name()).isEqualTo(403);
         }
-        assertThat(raw(route(null), null).getResponse().getStatus()).isEqualTo(401);
-        assertThat(call(route(null), who(t, Role.ADMINISTRATOR)).getResponse().getStatus()).isEqualTo(200);
+        assertThat(raw(route(), null).getResponse().getStatus()).isEqualTo(401);
+        assertThat(call(route(), who(t, Role.ADMINISTRATOR)).getResponse().getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ?", Integer.class, t.orgId())).isZero();
     }
 }

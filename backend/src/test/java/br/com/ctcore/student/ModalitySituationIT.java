@@ -47,9 +47,8 @@ class ModalitySituationIT extends SituationBase {
         status(setup(t, inactive, 1).row(), "ENDED");
         UUID former = student(t, "Aluno Antigo", "1990-01-01", null);
         status(setup(t, former, 0).row(), "ENDED");
-        UUID elsewhere = student(t, "Aluno De Outra Unidade", "1990-01-01", null);
-        UUID unit = secondUnit(t);
-        status(setup(t, elsewhere, unit, 0).row(), blocked);
+        UUID third = student(t, "Aluno Bloqueado", "1990-01-01", null);
+        status(setup(t, third, 0).row(), blocked);
         var coord = coordinator(t);
 
         JsonNode all = fetch(coord, "/students");
@@ -61,19 +60,22 @@ class ModalitySituationIT extends SituationBase {
         assertThat(all.get("counts").get("blocked").asInt()).isEqualTo(3);
         assertThat(all.get("counts").get("active").asInt()).isEqualTo(1);
         assertThat(fetch(coord, "/students?status=BLOCKED").get("items")).extracting(r -> r.get("id").asText())
-                .containsExactlyInAnyOrder(mixed.toString(), inactive.toString(), elsewhere.toString());
+                .containsExactlyInAnyOrder(mixed.toString(), inactive.toString(), third.toString());
         assertThat(fetch(coord, "/students?modalityId=" + only.modality()).get("total").asInt()).isEqualTo(3);
         assertThat(fetch(coord, "/students?classId=" + only.klass()).get("total").asInt()).isZero();
 
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(fetch(admin, "/students?status=BLOCKED").get("counts").get("blocked").asInt()).isEqualTo(2);
+        assertThat(fetch(admin, "/students?status=BLOCKED").get("counts").get("blocked").asInt()).isEqualTo(3);
+        var noUnit = fetch(manager(t, Role.ADMINISTRATOR), "/students?status=BLOCKED");
+        assertThat(noUnit.get("counts").get("blocked").asInt()).isZero();
+        assertThat(noUnit.get("total").asInt()).isZero();
         assertThat(fetch(coordinator(other), "/students?status=BLOCKED").get("total").asInt()).isZero();
         assertThat(fetch(coord, "/students/" + inactive + "/enrollment").get("status").asText()).isEqualTo("INACTIVE");
         assertThat(fetch(coord, "/students/" + former + "/enrollment").get("status").asText()).isEqualTo("FORMER");
     }
 
     @Test
-    @DisplayName("CA5: a bloqueada continua em aberto: recusa repetir, trocar, transferir, anonimizar e desativar; não conta como ativa; aparece na lista simples; encerra")
+    @DisplayName("CA5: a bloqueada continua em aberto: recusa repetir, trocar, anonimizar e desativar; não conta como ativa; aparece na lista simples; encerra")
     void openEnrollment() throws Exception {
         Tenant t = tenant();
         UUID s = student(t, "Aluno Um", "1990-01-01", null);
@@ -86,14 +88,10 @@ class ModalitySituationIT extends SituationBase {
         assertThat(send(coord, "POST", base, "{\"modalities\":[" + one + "]}")).isEqualTo(409);
         assertThat(send(coord, "PUT", base + "/" + a.row() + "/class", "{\"primaryClassId\":\"" + a.otherClass() + "\"}")).isEqualTo(404);
         assertThat(send(coord, "PUT", base + "/" + a.row() + "/plan", "{\"planId\":\"" + a.otherPlan() + "\"}")).isEqualTo(404);
-        UUID unit = secondUnit(t);
-        assertThat(send(coord, "POST", base + "/" + a.row() + "/transfer", "{\"unitId\":\"" + unit + "\",\"primaryClassId\":\"" + a.klass() + "\",\"planId\":\"" + a.plan() + "\"}"))
-                .isEqualTo(404);
 
         JsonNode check = fetch(coord, "/students/" + s + "/anonymization-check");
         assertThat(check.get("activeModalities").asInt()).isEqualTo(1);
         assertThat(check.get("canAnonymize").asBoolean()).isFalse();
-        assertThat(fetch(coord, "/units/" + t.unitId() + "/deactivation-check").get("activeStudents").asInt()).isEqualTo(1);
         assertThat(send(coord, "POST", "/classes/" + a.klass() + "/deactivate", "{}")).isEqualTo(409);
         var offer = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/units/" + t.unitId() + "/modalities/" + a.modality())
                 .contentType("application/json").content("{\"offered\":false}"), coord).getResponse();

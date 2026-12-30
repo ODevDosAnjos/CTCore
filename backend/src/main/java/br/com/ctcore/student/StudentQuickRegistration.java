@@ -9,7 +9,7 @@ import br.com.ctcore.identity.InviteRules;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
-import br.com.ctcore.organization.NewUnit;
+import br.com.ctcore.organization.ContactData;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -142,7 +142,7 @@ public class StudentQuickRegistration {
                 || (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(unitId)))) {
             throw new AccessDeniedException("Permission denied");
         }
-        if (!(Boolean) found[1]) throw new ApiValidationException("unitId", "unidade inválida");
+        if (!(Boolean) found[1]) throw new ApiValidationException("unitId", "academia inválida");
         return (ZoneId) found[0];
     }
 
@@ -203,10 +203,10 @@ public class StudentQuickRegistration {
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         if (r.birthDate() == null) errors.add(new ApiError.Field("birthDate", "obrigatório"));
         else if (!r.birthDate().isBefore(today)) errors.add(new ApiError.Field("birthDate", "informe uma data no passado"));
-        valid(errors, "phone", () -> NewUnit.phone("phone", r.phone()));
-        valid(errors, "email", () -> NewUnit.email("email", PersonalData.blank(r.email())));
+        valid(errors, "phone", () -> ContactData.phone("phone", r.phone()));
+        valid(errors, "email", () -> ContactData.email("email", PersonalData.blank(r.email())));
         String guardianName = PersonalData.blank(r.guardianName());
-        valid(errors, "guardianPhone", () -> NewUnit.phone("guardianPhone", r.guardianPhone()));
+        valid(errors, "guardianPhone", () -> ContactData.phone("guardianPhone", r.guardianPhone()));
         if (guardianName != null && guardianName.length() > 80) errors.add(new ApiError.Field("guardianName", "de 2 a 80 caracteres"));
         if (r.birthDate() != null && r.birthDate().isBefore(today)) {
             if (InviteRules.adult(r.birthDate(), today)) {
@@ -242,12 +242,12 @@ public class StudentQuickRegistration {
         String email = PersonalData.blank(r.email());
         // confirm = true: a duplicidade já foi decidida na conferência (marca "É outra pessoa").
         var clean = new StudentRegistration.Clean(unitId, name, r.birthDate(), adult, null, null, null, null, null, null, null, null, email,
-                NewUnit.phone("phone", r.phone()), null, null, null, null, null, true, List.of());
+                ContactData.phone("phone", r.phone()), null, null, null, null, null, true, List.of());
         Students.Detail student = registration.insert(who, clean, ip, new ArrayList<>());
         UUID id = student.id();
         if (!adult) { // D3: responsável provisório, sem conta nem convite
             jdbc.sql("update student set pending_guardian_name = :n, pending_guardian_phone = :p where organization_id = :org and id = :id")
-                    .param("n", PersonalData.blank(r.guardianName())).param("p", NewUnit.phone("guardianPhone", r.guardianPhone())).param("org", who.organizationId())
+                    .param("n", PersonalData.blank(r.guardianName())).param("p", ContactData.phone("guardianPhone", r.guardianPhone())).param("org", who.organizationId())
                     .param("id", id).update();
         }
         if (r.modalityId() != null) { // mesmo caminho da "Nova matrícula": primeira cobrança e taxa da unidade; o convite fica pendente, sem e-mail (D7)

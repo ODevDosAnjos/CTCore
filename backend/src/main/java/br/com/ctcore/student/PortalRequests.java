@@ -227,7 +227,7 @@ public class PortalRequests {
                             + "join organization_modality om on om.organization_id = u.organization_id and om.modality_id = um.modality_id and om.active "
                             + "where u.organization_id = :org and u.id = :u and u.active and um.modality_id = :m").param("org", org).param("u", in.targetUnitId())
                             .param("m", in.targetModalityId()).query(Long.class).single() > 0;
-                    if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
+                    if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela academia");
                     requireEnabled(in.kind(), in.targetUnitId());
                     boolean has = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status <> 'ENDED' and modality_id = :m")
                             .param("org", org).param("s", studentId).param("m", in.targetModalityId()).query(Long.class).single() > 0;
@@ -249,7 +249,7 @@ public class PortalRequests {
                         case "CLASS_CHANGE" -> {
                             if (in.targetClassId() == null) throw new ApiValidationException("targetClassId", "obrigatório");
                             if (in.targetClassId().equals(row[2])) throw new ApiValidationException("targetClassId", "já é a turma atual");
-                            requireSame(org, "training_class", in.targetClassId(), row[0], row[1], "targetClassId", "turma inativa ou de outra unidade ou modalidade");
+                            requireSame(org, "training_class", in.targetClassId(), row[0], row[1], "targetClassId", "turma inativa ou de outra modalidade");
                             if (outOfAge(org, "training_class", row[0], row[1], birth).contains(in.targetClassId())) throw new ApiValidationException("targetClassId", "idade do aluno fora da faixa etária da turma");
                             classId = in.targetClassId();
                             requireNoClosure(rowId);
@@ -257,7 +257,7 @@ public class PortalRequests {
                         case "PLAN_CHANGE" -> {
                             if (in.targetPlanId() == null) throw new ApiValidationException("targetPlanId", "obrigatório");
                             if (in.targetPlanId().equals(row[3])) throw new ApiValidationException("targetPlanId", "já é o plano atual");
-                            requireSame(org, "plan", in.targetPlanId(), row[0], row[1], "targetPlanId", "plano inativo ou de outra unidade ou modalidade");
+                            requireSame(org, "plan", in.targetPlanId(), row[0], row[1], "targetPlanId", "plano inativo ou de outra modalidade");
                             if (outOfAge(org, "plan", row[0], row[1], birth).contains(in.targetPlanId())) throw new ApiValidationException("targetPlanId", "idade do aluno fora da faixa etária do plano");
                             planId = in.targetPlanId();
                             requireNoClosure(rowId);
@@ -303,17 +303,14 @@ public class PortalRequests {
     // ---- gestão ----
 
     /** Lista da gestão: por padrão os abertos; do mais antigo ao mais novo; Administrador só vê as unidades do seu alcance (RN-ALU-07). */
-    public RequestList list(AccountPrincipal who, String status, List<String> kinds, List<UUID> unitIds, String from, String to, PageRequest page) {
+    public RequestList list(AccountPrincipal who, String status, List<String> kinds, String from, String to, PageRequest page) {
         students.requireAccess(who);
         List<String> kind = MultiFilter.of("kind", kinds);
-        List<UUID> wantedUnits = MultiFilter.of("unitId", unitIds);
         LocalDate[] period = MultiFilter.period(from, to);
         if (status != null && !status.equals("ALL") && !STATUSES.contains(status)) throw new ApiValidationException("status", "inválido");
         if (kind != null && !KINDS.containsAll(kind)) throw new ApiValidationException("kind", "inválido");
         Set<UUID> reach = reach(who);
-        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-        List<UUID> unitId = reach == null ? wantedUnits : MultiFilter.within(wantedUnits, reach);
-        if (reach != null && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
+        if (reach != null && reach.isEmpty()) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
         return transactions.execute(() -> {
             StringBuilder where = new StringBuilder("where r.organization_id = :org");
             Map<String, Object> params = new HashMap<>();
@@ -325,10 +322,6 @@ public class PortalRequests {
             if (kind != null) {
                 where.append(" and r.kind in (:kind)");
                 params.put("kind", kind);
-            }
-            if (unitId != null) {
-                where.append(" and r.unit_id in (:unit)");
-                params.put("unit", unitId);
             }
             if (reach != null) {
                 where.append(" and r.unit_id in (:reach)");
@@ -346,19 +339,15 @@ public class PortalRequests {
             long total = jdbc.sql("select count(*) from portal_request r " + where).params(params).query(Long.class).single();
             List<Request> items = jdbc.sql(SELECT + where + " order by r.created_at" + (status == null || "OPEN".equals(status) ? "" : " desc") + ", r.id limit :limit offset :offset").params(params)
                     .param("limit", page.size()).param("offset", page.offset()).query((rs, n) -> map(rs)).list();
-            return new RequestList(items, page.page(), page.size(), total, counts(who, unitId, reach));
+            return new RequestList(items, page.page(), page.size(), total, counts(who, reach));
         });
     }
 
-    /** Dentro da transação: só abertos, com o alcance e a unidade da lista, sem {@code kind} nem {@code status}. */
-    private Counts counts(AccountPrincipal who, List<UUID> unitId, Set<UUID> reach) {
+    /** Dentro da transação: só abertos, com o alcance da lista, sem {@code kind} nem {@code status}. */
+    private Counts counts(AccountPrincipal who, Set<UUID> reach) {
         StringBuilder where = new StringBuilder("where organization_id = :org and status = 'OPEN'");
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
-        if (unitId != null) {
-            where.append(" and unit_id in (:unit)");
-            params.put("unit", unitId);
-        }
         if (reach != null) {
             where.append(" and unit_id in (:reach)");
             params.put("reach", reach);

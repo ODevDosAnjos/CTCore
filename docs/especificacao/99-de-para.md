@@ -2,6 +2,8 @@
 
 > **Histórico, só para achar a origem de um código.** Não vale como regra: a que vale é a do arquivo do módulo. Há linhas que citam o que já saiu (WhatsApp, cor da academia, horário por dia, dias de vencimento 1, 5, 10 e 15).
 
+> **Desde a issue #1268 a academia tem uma unidade só:** as linhas que falam de várias unidades são histórico; vale o arquivo do módulo.
+
 Liga cada fase e código dos documentos antigos ao arquivo novo. Os códigos foram renumerados: um código antigo não tem o mesmo significado que o novo de mesmo prefixo. Ao citar um código antigo (em issues, por exemplo), use o prefixo do documento: `G:` Gestão, `P:` Portal, `S:` Site e acesso, `E:` Evolução para SaaS. Exemplo: `G:RN-ALU-04` é a regra antiga dos dias de vencimento 1, 5, 10 e 15, hoje coberta por `RN-MAT-03` e pela configuração da unidade.
 
 ## Guia da Gestão (G)

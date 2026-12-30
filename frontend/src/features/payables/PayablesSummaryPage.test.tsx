@@ -24,7 +24,7 @@ const totals = (month: string, over: Partial<MonthTotals> = {}): MonthTotals => 
   resultCents: 280000, toPayCents: 60000, toPayCount: 3, toConfirmCount: 1, ...over,
 });
 const summary = (over: Partial<PayableSummary> = {}): PayableSummary => ({
-  month: "2026-12", currentMonth: "2026-12", since: "2026-09", unitId: null, current: totals("2026-12"), previous: totals("2026-11", { receivedCents: 450000, paidCents: 100000, resultCents: 350000, toPayCents: 40000 }), ...over,
+  month: "2026-12", currentMonth: "2026-12", since: "2026-09", current: totals("2026-12"), previous: totals("2026-11", { receivedCents: 450000, paidCents: 100000, resultCents: 350000, toPayCents: 40000 }), ...over,
 });
 const quiet = (month: string): MonthTotals => totals(month, { receivedCents: 0, receivedCount: 0, paidCents: 0, paidCount: 0, paidByCategory: [], resultCents: 0, toPayCents: 0, toPayCount: 0, toConfirmCount: 0 });
 
@@ -34,16 +34,15 @@ function setup(opts: { role?: string; at?: string; summary?: (q: URLSearchParams
   queryClient.clear();
   calls = [];
   const role = opts.role ?? "COORDINATOR";
-  const units = [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/payables", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { payable: 0, overdue: 0, paidThisMonth: 0, all: 0 }, totalCents: 0 })),
     http.get("/api/v1/payables/summary", ({ request }) => {
       const q = new URL(request.url).searchParams;
       calls.push(q);
-      return opts.summary ? opts.summary(q) : HttpResponse.json(summary({ month: q.get("month") ?? "2026-12", unitId: q.get("unitId") }));
+      return opts.summary ? opts.summary(q) : HttpResponse.json(summary({ month: q.get("month") ?? "2026-12" }));
     }),
   );
   return render(
@@ -67,11 +66,12 @@ describe("PayablesSummaryPage (RF-CPG-03)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("CA16 e CA18: mostra o mês corrente com os quatro números, o mês anterior e o Pago por categoria; Todas as unidades consulta sem unitId", async () => {
+  it("CA16 e CA18: mostra o mês corrente com os quatro números, o mês anterior e o Pago por categoria; a consulta não leva unidade", async () => {
     setup();
     expect(await screen.findByRole("heading", { level: 1, name: "Resumo do Mês" })).toBeInTheDocument();
     await screen.findByText("R$ 4.800,00");
-    expect(calls[0].has("unitId")).toBe(false);
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(calls[0].has("month")).toBe(false);
     expect(screen.getByRole("combobox", { name: "Mês" })).toHaveValue("2026-12");
     expect(screen.getByText("R$ 2.800,00")).toBeInTheDocument();
@@ -118,15 +118,6 @@ describe("PayablesSummaryPage (RF-CPG-03)", () => {
     const value = await screen.findByText("-R$ 50,00");
     expect(value.parentElement!.querySelector("[data-tone]")).toHaveTextContent(note);
     expect(screen.getAllByText(/Devolvido/)).toHaveLength(1);
-  });
-
-  it("CA18: com uma unidade escolhida no topo a consulta leva o unitId", async () => {
-    const user = userEvent.setup();
-    setup();
-    await screen.findByText("R$ 4.800,00");
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
-    await user.click(screen.getByRole("button", { name: "Tijuca" }));
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
 
   it("CA19: mês sem movimento mostra o texto próprio, mantendo a escolha do mês", async () => {

@@ -29,12 +29,12 @@ const TARGETS: Record<string, { route: string; record?: boolean; tab?: string }>
   training_class: { route: "classPanel", record: true },
   lesson: { route: "lesson", record: true },
   agenda_event: { route: "agendaEvent", record: true },
-  unit: { route: "unitSettings", record: true },
+  unit: { route: "academySettings" },
   no_class_day: { route: "recess", record: true },
-  organization: { route: "organizationSettings" },
-  modality: { route: "organizationSettings", tab: "modalidades" },
-  age_range: { route: "organizationSettings", tab: "faixas-etarias" },
-  terms_version: { route: "organizationSettings", tab: "termos" },
+  organization: { route: "academySettings" },
+  modality: { route: "academySettings", tab: "modalidades" },
+  age_range: { route: "academySettings", tab: "faixas-etarias" },
+  terms_version: { route: "academySettings", tab: "termos" },
   plan: { route: "plans" },
   benefit: { route: "benefits" },
   payable: { route: "payables" },
@@ -65,7 +65,7 @@ export function AuditRecordPage() {
       onOpenChange={(o) => !o && void navigate(list)}
       title={record ? auditWhat(t, i18n.exists, record) : t("audit.record.title")}
       eyebrow={record && t(`audit.areas.${record.area}`)}
-      subtitle={record && <p className="break-words text-sm text-muted-foreground">{[formatDateTime(record.at), auditWho(t, i18n.exists, record), record.unit?.name ?? t("audit.allUnits")].join(" · ")}</p>}
+      subtitle={record && <p className="break-words text-sm text-muted-foreground">{[formatDateTime(record.at), auditWho(t, i18n.exists, record)].join(" · ")}</p>}
       action={open && { label: t("audit.record.open"), onClick: open }}
     >
       {q.status === "forbidden" ? (

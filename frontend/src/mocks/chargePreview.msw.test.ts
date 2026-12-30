@@ -11,7 +11,7 @@ const CENTRO = "00000000-0000-0000-0000-000000000021";
 const bjj = (extra: Record<string, unknown> = {}) => ({
   unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", ...extra,
 });
-const preview = async () => (await send("GET", `/billing/generation-preview?unitId=${CENTRO}`)).json();
+const preview = async () => (await send("GET", "/billing/generation-preview")).json();
 const enroll = async (modality = bjj()) => {
   await login("ana@exemplo.com");
   const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
@@ -30,18 +30,16 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
   it("o contrato declara o cancelamento e não tem mais trocar vencimento nem gerar adiantado nem o parâmetro days", () => {
     expect(openapi.paths["/students/{id}/modalities/{modalityRowId}/next-charge"]).toBeUndefined();
     expect(openapi.paths["/students/{id}/modalities/{modalityRowId}/charges/advance"]).toBeUndefined();
-    expect(openapi.paths["/billing/generation-preview"].get.parameters.map((p: { name: string }) => p.name)).toEqual(["unitId"]);
-    expect(openapi.paths["/billing/generation-preview"].get.parameters[0].required).toBe(false);
+    expect(openapi.paths["/billing/generation-preview"].get.parameters).toBeUndefined();
     expect(Object.keys(openapi.paths["/students/{id}/modalities/{modalityRowId}/next-charge/cancel"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409", "422"]));
   });
 
-  it("prévia vazia sem matrículas, com o mês seguinte; sem unitId vale o alcance; sem sessão 401", async () => {
-    expect((await send("GET", `/billing/generation-preview?unitId=${CENTRO}`)).status).toBe(401);
+  it("prévia vazia sem matrículas, com o mês seguinte; sem sessão 401", async () => {
+    expect((await send("GET", "/billing/generation-preview")).status).toBe(401);
     await login("ana@exemplo.com");
     const empty = await preview();
     expect(Object.keys(empty).sort()).toEqual([...openapi.components.schemas.GenerationPreview.required].sort());
     expect(empty).toMatchObject({ referenceMonth: "2026-07-01", days: [], count: 0, totalCents: 0, skipped: [] });
-    expect(await (await send("GET", "/billing/generation-preview")).json()).toEqual(empty);
   });
 
   it("com dados: a linha vem com os campos do contrato, ajustável, e o total bate", async () => {
@@ -84,24 +82,22 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     const rowId = await enroll();
     const all = await (await send("GET", "/billing/generation-preview")).json();
     expect(all).toEqual(await preview());
-    expect(all.days[0].lines[0].unit).toBe("Unidade Centro");
+    expect(all.days[0].lines[0].unit).toBe("Academia Alfa");
     vi.setSystemTime(new Date("2026-07-10T15:00:00Z"));
     expect((await send("POST", `${next}/${rowId}/end`, { reason: "OTHER", reasonText: "Mudança" })).status).toBeLessThan(300);
     const after = await preview();
     expect(after.count).toBe(0);
-    expect(after.skipped).toEqual([expect.objectContaining({ reason: "MODALITY_ENDED", unit: "Unidade Centro" })]);
+    expect(after.skipped).toEqual([expect.objectContaining({ reason: "MODALITY_ENDED", unit: "Academia Alfa" })]);
     expect(Object.keys(after.skipped[0]).sort()).toEqual([...openapi.components.schemas.GenerationPreview.properties.skipped.items.required].sort());
     vi.setSystemTime(new Date("2026-08-10T15:00:00Z"));
     expect((await preview()).skipped).toEqual([]);
   });
 
-  it("Administrador vê a própria unidade e recebe prévia vazia de outra", async () => {
+  it("Administrador vê a prévia da própria unidade", async () => {
     await enroll();
     await login("varios@exemplo.com");
     await send("PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000011" });
     expect((await preview()).count).toBeGreaterThanOrEqual(1);
-    const other = await (await send("GET", "/billing/generation-preview?unitId=00000000-0000-0000-0000-000000000022")).json();
-    expect(other.count).toBe(0);
   });
 });
 

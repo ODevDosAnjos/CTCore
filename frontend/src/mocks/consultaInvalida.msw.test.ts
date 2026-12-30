@@ -13,13 +13,14 @@ const ler = async (caminho: string) => {
 // #1194 (CTR-07): as consultas que o servidor de verdade recusou e o mock aceitava.
 const RECUSADAS: [string, number][] = [
   ...["from=ontem", "area=XYZ", "page=0", "size=1"].map((q): [string, number] => [`/audit?${q}`, 422]),
-  ["/audit?unitId=abc", 400],
+  ["/audit?actorId=abc", 400],
   ...["from=ontem", "status=XYZ", "kind=XYZ", "page=0", "size=1"].map((q): [string, number] => [`/emails?${q}`, 422]),
-  ...["/benefits", "/classes", "/graduations", "/plans", "/teachers"].flatMap((r): [string, number][] => [[`${r}?modalityId=abc`, 400], [`${r}?unitId=abc`, 400]]),
+  ...["/benefits", "/classes", "/graduations", "/plans", "/teachers"].map((r): [string, number] => [`${r}?modalityId=abc`, 400]),
   ["/classes?sort=zzz,asc", 400],
   ["/teachers?sort=zzz,asc", 400],
-  ...["/imports/batches", "/payment-proofs", "/portal-requests"].flatMap((r) => ["unitId=abc", "page=0", "size=1"].map((q): [string, number] => [`${r}?${q}`, 400])),
-  ["/payables?unitId=abc", 400],
+  ...["/imports/batches", "/payment-proofs", "/portal-requests"].flatMap((r) => ["page=0", "size=1"].map((q): [string, number] => [`${r}?${q}`, 400])),
+  ["/imports/batches?unitId=abc", 400],
+  ["/payables?category=XYZ", 400],
 ];
 
 describe("consulta inválida no mock", () => {
@@ -29,9 +30,9 @@ describe("consulta inválida no mock", () => {
   });
 
   it("CA8: sem sessão 401 e sem permissão 403, mesmo com a consulta inválida", async () => {
-    expect((await ler("/classes?unitId=abc")).status).toBe(401);
+    expect((await ler("/classes?modalityId=abc")).status).toBe(401);
     await entrar("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
-    expect((await ler("/classes?unitId=abc")).status).toBe(403);
+    expect((await ler("/classes?modalityId=abc")).status).toBe(403);
   });
 });
 
@@ -40,9 +41,9 @@ describe("consultaInvalida", () => {
   const ID = "00000000-0000-0000-0000-000000000021";
 
   it("aceita ausente, vazio, parâmetro fora do contrato, rota sem regra e consulta válida", () => {
-    for (const q of ["", "unitId=&page=", "days=60", `unitId=${ID},${ID}&sort=name,desc&page=2&size=50&weekday=7`]) expect(conferir("/classes", q)).toBeNull();
+    for (const q of ["", "modalityId=&page=", "days=60", "unitId=abc", `modalityId=${ID},${ID}&sort=name,desc&page=2&size=50&weekday=7`]) expect(conferir("/classes", q)).toBeNull();
     expect(conferir("/plans", "validOtherUnits=true")).toBeNull();
-    expect(conferir("/units", "page=abc")).toBeNull();
+    expect(conferir("/units/current", "page=abc")).toBeNull();
   });
 
   it("recusa número malformado, data que não existe, faixa, lista longa e item inválido da lista", () => {
@@ -50,9 +51,9 @@ describe("consultaInvalida", () => {
     for (const data of ["2026-02-30", "1899-12-31", "2200-01-01"]) expect(conferir("/charges", `from=${data}`), data).toMatchObject({ status: 400, field: "from" });
     for (const data of ["1900-01-01", "2199-12-31"]) expect(conferir("/charges", `from=${data}`), data).toBeNull();
     expect(conferir("/classes", "weekday=1,9")).toMatchObject({ status: 400, field: "weekday" });
-    expect(conferir("/classes", `unitId=${ID},abc`)).toMatchObject({ status: 400, field: "unitId" });
-    expect(conferir("/classes", `unitId=${Array(51).fill(ID).join()}`)).toMatchObject({ status: 400, message: "no máximo 50 valores" });
-    expect(conferir("/no-class-days/preview", `unitIds=${ID}&unitIds=abc`)).toMatchObject({ status: 400, field: "unitIds" });
+    expect(conferir("/classes", `modalityId=${ID},abc`)).toMatchObject({ status: 400, field: "modalityId" });
+    expect(conferir("/classes", `modalityId=${Array(51).fill(ID).join()}`)).toMatchObject({ status: 400, message: "no máximo 50 valores" });
+    expect(conferir("/no-class-days/preview", `classIds=${ID}&classIds=abc`)).toMatchObject({ status: 400, field: "classIds" });
   });
 
   it("a única exceção é o id de aula do mock", () => {

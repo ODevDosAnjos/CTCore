@@ -36,9 +36,9 @@ describe("EditLessonDialog", () => {
     const user = userEvent.setup();
     const { dialog, onSaved } = open();
     await ready();
-    expect(within(dialog).getByText("Jiu-Jitsu · Jiu-Jitsu Kids · Terça · 19:00–20:00 · Centro")).toBeInTheDocument();
+    expect(within(dialog).getByText("Jiu-Jitsu · Jiu-Jitsu Kids · Terça · 19:00–20:00")).toBeInTheDocument();
     for (const l of ["Data", "Início", "Término"]) expect(within(dialog).getByLabelText(l)).toBeInTheDocument();
-    expect(within(dialog).getByText("Pode ser de outra unidade, se ensina Jiu-Jitsu.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Só professores que ensinam Jiu-Jitsu.")).toBeInTheDocument();
     expect(within(dialog).getByText("A aula fica marcada como alterada à mão e vira substituição")).toBeInTheDocument();
     expect(within(dialog).getByText("Muda as próximas aulas desta turma, sem mexer no titular")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Observação para a equipe (opcional)" })).toBeNull(); // RNF-57

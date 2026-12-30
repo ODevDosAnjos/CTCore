@@ -22,9 +22,9 @@ export interface Choice {
   hint?: string;
 }
 
-// Turmas e planos ativos da unidade e da modalidade; unidade nula (ainda não escolhida) não pede nada.
-export const useClassChoices = (unitId: string | null, modalityId: string) => useResource<{ items: ClassChoice[] }>(unitId ? `/classes?unitId=${unitId}&modalityId=${modalityId}&status=ACTIVE&size=100` : null);
-export const usePlanChoices = (unitId: string | null, modalityId: string) => useResource<{ items: PlanChoice[] }>(unitId ? `/plans?unitId=${unitId}&modalityId=${modalityId}&status=ACTIVE&size=100` : null);
+// Turmas e planos ativos da modalidade; sem modalidade escolhida não pede nada.
+export const useClassChoices = (modalityId: string) => useResource<{ items: ClassChoice[] }>(modalityId ? `/classes?modalityId=${modalityId}&status=ACTIVE&size=100` : null);
+export const usePlanChoices = (modalityId: string) => useResource<{ items: PlanChoice[] }>(modalityId ? `/plans?modalityId=${modalityId}&status=ACTIVE&size=100` : null);
 
 export function PickSelect({ label, value, onChange, options, error, blank, required, disabled }: { label: string; value: string; onChange: (v: string) => void; options: Choice[]; error?: string; blank?: string; required?: boolean; disabled?: boolean }) {
   const { t } = useTranslation();

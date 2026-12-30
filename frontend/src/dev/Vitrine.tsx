@@ -17,7 +17,6 @@ import { Breadcrumb } from "@/components/layout/Breadcrumb";
 import { Popover } from "@/components/ui/popover";
 import { Stepper } from "@/components/Stepper";
 import { BrandMark } from "@/components/layout/BrandMark";
-import { UnitMenu } from "@/components/layout/UnitMenu";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
@@ -138,15 +137,15 @@ const REPORT_MONTHS = [
 
 function ReportPieces({ theme }: { theme: string }) {
   const [period, setPeriod] = useState<[string, string]>(["", ""]);
-  const centro = { name: "Centro", values: [18, 24, 12] };
+  const adulto = { name: "Adulto", values: [18, 24, 12] };
   return (
     <Section heading="h2" title={`Relatórios (${theme})`}>
       <div className="flex min-w-0 flex-col gap-4">
         <PeriodFilter variant="report" now={REPORT_DAY} from={period[0]} to={period[1]} onChange={(a, b) => setPeriod([a, b])} />
-        <ReportChart title={`Matrículas, uma unidade (${theme})`} categories={REPORT_MONTHS} series={[centro]} format={String} />
-        <ReportChart title={`Matrículas, duas unidades (${theme})`} categories={REPORT_MONTHS} series={[centro, { name: "Zona Sul", values: [9, 15, 7] }]} format={String} total />
+        <ReportChart title={`Matrículas, uma série (${theme})`} categories={REPORT_MONTHS} series={[adulto]} format={String} />
+        <ReportChart title={`Matrículas, duas séries (${theme})`} categories={REPORT_MONTHS} series={[adulto, { name: "Infantil", values: [9, 15, 7] }]} format={String} total />
         <div>
-          <ReportExport summary="Os meses e as unidades da tela." onExport={async () => ({ fileName: "exemplo.csv", header: ["Mês"], rows: [] })} />
+          <ReportExport summary="Os meses e as séries da tela." onExport={async () => ({ fileName: "exemplo.csv", header: ["Mês"], rows: [] })} />
         </div>
       </div>
     </Section>
@@ -394,22 +393,19 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
       </Section>
       <Section heading="h2" title={`Moldura da gestão (${theme})`}>
         <div className="flex flex-wrap items-center gap-4">
+          {/* RF-ORG-05: a marca da gestão é a academia, com a imagem dela ou a inicial; recolhida, só a imagem. */}
           <BrandMark org="Academia Leão" />
-          {/* Seletor de unidade no alto do menu lateral (issue 891): várias unidades, uma só e recolhido (só a foto). */}
-          {[
-            { v: "side" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }, { id: "b", name: "Barra" }], all: true },
-            { v: "side" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }], all: false },
-            { v: "rail" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }, { id: "b", name: "Barra" }], all: false },
-          ].map((s, i) => (
-            <div key={i} className={`${s.v === "rail" ? "w-18" : "w-62"} rounded-card bg-sidebar p-2 text-sidebar-foreground`}>
-              <UnitMenu status="ready" variant={s.v} units={s.units} allUnits={s.all} selected="a" onSelect={noop} onRetry={noop} />
-            </div>
-          ))}
+          <div className="w-62 rounded-card bg-sidebar p-2 text-sidebar-foreground">
+            <BrandMark org="Academia Leão" image={MOCK_COVER} />
+          </div>
+          <div className="w-18 rounded-card bg-sidebar p-2 text-sidebar-foreground">
+            <BrandMark org="Academia Leão" image={MOCK_COVER} compact />
+          </div>
         </div>
         {/* Menu do avatar (RF-ACE-10): o mesmo na gestão e no portal; clique no avatar abre Minha conta, Trocar academia ou área, Tema e Sair. */}
         <ThemeProvider>
           <div className="mt-4 flex flex-wrap items-start gap-4">
-            <UserMenu name="Ana Souza" roleLabel="Coordenador" onLogout={noop} switchLink />
+            <UserMenu name="Ana Souza" roleLabel="Dono" onLogout={noop} switchLink />
             <div className="rounded-card bg-sidebar p-2 text-sidebar-foreground">
               <UserMenu bar name="Ana Souza" roleLabel="Aluno" onLogout={noop} switchLink />
             </div>
@@ -582,7 +578,7 @@ function FichaDemo({ theme }: { theme: string }) {
     <RecordPage
       avatar={<PersonAvatar name="Ana Souza" photoUrl={null} size="lg" />}
       title="Ana Souza"
-      subtitle="Professora · Unidade Centro · Com acesso"
+      subtitle="Professora · Com acesso"
       badges={<StatusBadge status="ACTIVE" label="Ativo" />}
       primaryAction={<RecordEditButton onClick={noop} />}
       actions={[{ key: "resend", label: "Reenviar convite", onSelect: noop }]}
