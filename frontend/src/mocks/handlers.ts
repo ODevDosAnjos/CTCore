@@ -1217,8 +1217,6 @@ const staffRow = (s: MockStaff) => ({
   lastAccessAt: s.lastAccessAt,
   status: s.status,
   canManage: true,
-  // RN-ASS-21: só vínculo ativo ocupa vaga, uma por unidade; o Coordenador nomeado não ocupa.
-  seats: s.status === "ACTIVE" && !s.self ? s.unitIds.length : 0,
 });
 // RN-ORG-07: unidades ativas, entre as que o Administrador perde, sem outro Administrador ativo.
 const orphans = (row: MockStaff, losing: string[]) =>
@@ -3371,8 +3369,8 @@ const visibleNotifications = (unitId: string | null = null) =>
 const unreadNotifications = (unitId: string | null = null) => visibleNotifications(unitId).filter((n) => n.readAt === null).length;
 // Assinatura da plataforma (issue 127): em memória, valores fictícios em centavos. O Coordenador vê tudo; o Administrador só a situação e o aviso (RN-ASS-09).
 const initialSubscriptionInvoices = () => [
-  { id: "00000000-0000-0000-0000-000000000a02", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-20", baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, status: "OPEN", paidAt: null as string | null, paymentMethod: null as string | null },
-  { id: "00000000-0000-0000-0000-000000000a01", cycleStart: "2026-11-01", cycleEnd: "2026-12-01", dueDate: "2026-11-11", baseCents: 15000, seats: 2, seatUnitCents: 5000, seatsCents: 10000, discountCents: 0, totalCents: 25000, status: "PAID", paidAt: "2026-11-05T12:00:00Z" as string | null, paymentMethod: "PIX" as string | null },
+  { id: "00000000-0000-0000-0000-000000000a02", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-20", baseCents: 15000, discountCents: 0, totalCents: 15000, status: "OPEN", paidAt: null as string | null, paymentMethod: null as string | null },
+  { id: "00000000-0000-0000-0000-000000000a01", cycleStart: "2026-11-01", cycleEnd: "2026-12-01", dueDate: "2026-11-11", baseCents: 25000, discountCents: 0, totalCents: 25000, status: "PAID", paidAt: "2026-11-05T12:00:00Z" as string | null, paymentMethod: "PIX" as string | null },
 ];
 let subscriptionInvoices = initialSubscriptionInvoices();
 let subscriptionStatus = "ACTIVE";
@@ -3383,10 +3381,6 @@ const initialSubscriptionBilling = { holderName: null as string | null, holderDo
 let subscriptionBilling = { ...initialSubscriptionBilling };
 // Tentativas de fatura pela página do provedor, pelo id; a fatura fica paga pelo simulador.
 const invoiceAttempts = new Map<string, { id: string; invoiceId: string; status: "CREATED" | "APPROVED"; result: "PAID" | "WAITING" | "NOT_COMPLETED"; amountCents: number; checkoutUrl: string; expiresAt: string; boleto: { dueOn: string; url: string } | null; method: string | null; paidAt: string | null }>();
-const subscriptionSeats = [
-  { unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", adminName: "Bruno" },
-  { unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", adminName: "Carla" },
-];
 const subscriptionAccess = (full: boolean) => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
@@ -4181,12 +4175,6 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-ASS-21 (D3): valor da vaga de Administrador; só o Coordenador.
-    method: "get",
-    path: "/organization/admin-seat-price",
-    resolver: () => organizationAccess(true) ?? HttpResponse.json({ adminSeatCents: 5000 }),
-  },
-  {
     method: "get",
     path: "/organization/admin-two-factor",
     resolver: () => organizationAccess(true) ?? HttpResponse.json(adminTwoFactor),
@@ -4603,8 +4591,8 @@ export const routes: Route[] = [
       if (denied) return denied;
       if (activeRole() !== "COORDINATOR") return HttpResponse.json({ status: subscriptionStatus, notice: subscriptionNotice() });
       return HttpResponse.json({
-        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, seatList: subscriptionSeats, exportDays: 30, billing: subscriptionBilling,
-        nextInvoice: { baseCents: 15000, seats: 3, seatUnitCents: 5000, seatsCents: 15000, discountCents: 0, totalCents: 30000, dueDate: "2027-01-11" },
+        status: subscriptionStatus, notice: subscriptionNotice(), cycleStart: "2026-12-01", cycleEnd: "2027-01-01", discount: null, exportDays: 30, billing: subscriptionBilling,
+        nextInvoice: { baseCents: 15000, discountCents: 0, totalCents: 15000, dueDate: "2027-01-11" },
         courtesyUntil: null, exportUntil: subscriptionStatus === "CANCEL_SCHEDULED" || subscriptionStatus === "CANCELED" ? "2027-01-31" : null,
       });
     },
@@ -6177,7 +6165,7 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ACE-06 (#611): só o Coordenador, que vê os Administradores (Administrador, 403). Sem filtro, PENDING e ACTIVE; seats = vagas (RN-ASS-21).
+    // RF-ACE-06 (#611): só o Coordenador, que vê os Administradores (Administrador, 403). Sem filtro, PENDING e ACTIVE.
     method: "get",
     path: "/users",
     resolver: ({ request }) => {
