@@ -185,9 +185,10 @@ public class StaffUsers {
             jdbc.sql("update account_link set can_refund = :r, can_cancel_charge = :c, can_see_revenue = :v where id = :l and organization_id = :o")
                     .param("r", desired.refund()).param("c", desired.cancelCharge()).param("v", desired.revenue())
                     .param("l", linkId).param("o", who.organizationId()).update();
-            // The account says whose keys these are: the log has no name for an account_link record. It goes only in "after", as the log drops what did not change.
-            audit.record(new AuditEntry(actor(who), "link.permissions_changed", "account_link", linkId.toString(), null,
-                    released(current), released(f.accountId(), desired), null, ip));
+            // The account says whose keys these are (the log has no name for an account_link record). Only on the "after": the log drops what did not change.
+            Map<String, Object> after = new HashMap<>(released(desired));
+            after.put("accountId", f.accountId().toString());
+            audit.record(new AuditEntry(actor(who), "link.permissions_changed", "account_link", linkId.toString(), null, released(current), after, null, ip));
             return find(who, linkId, OPEN).row();
         });
     }
@@ -199,10 +200,6 @@ public class StaffUsers {
 
     private static Map<String, Object> released(AdminKeys keys) {
         return Map.of("canRefund", keys.refund(), "canCancelCharge", keys.cancelCharge(), "canSeeRevenue", keys.revenue());
-    }
-
-    private static Map<String, Object> released(UUID account, AdminKeys keys) {
-        return Map.of("accountId", account.toString(), "canRefund", keys.refund(), "canCancelCharge", keys.cancelCharge(), "canSeeRevenue", keys.revenue());
     }
 
     // ---- deactivating

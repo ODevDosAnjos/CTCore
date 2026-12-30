@@ -78,7 +78,6 @@ public class Payments {
 
     public Payments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, Clock clock, ReceiptMailer mailer,
             Notifications notifications, Reactivation reactivation, PortalNotices portalNotices, BatchRequests batches) {
-        this.portalNotices = portalNotices;
         this.batches = batches;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -88,6 +87,7 @@ public class Payments {
         this.mailer = mailer;
         this.notifications = notifications;
         this.reactivation = reactivation;
+        this.portalNotices = portalNotices;
     }
 
     public Registered register(AccountPrincipal who, UUID chargeId, Input in, String ip) {

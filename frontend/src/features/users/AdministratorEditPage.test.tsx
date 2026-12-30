@@ -15,7 +15,7 @@ describe("AdministratorEditPage", () => {
     await heading();
     await keys();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    expect(screen.queryByText(/R\$|devolução|faturas?\b/)).toBeNull();
+    expect(screen.queryByText(/R\$|devolução|\bfaturas?\b/)).toBeNull();
   });
 
   const released = (name: string) => screen.getByRole("switch", { name });

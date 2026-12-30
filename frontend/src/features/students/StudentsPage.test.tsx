@@ -606,34 +606,6 @@ describe("StudentsPage", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /limpar seleção/i })).not.toBeInTheDocument());
   });
 
-  it("#1281: no lote, quem fica fora da faixa etária aparece no aviso e uma marca vale para todos", async () => {
-    const user = userEvent.setup();
-    const sent: unknown[] = [];
-    setup("COORDINATOR", markedList);
-    server.use(
-      http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Turma Noite" }, { id: "k2", name: "Turma Manhã", ageRange: { name: "Adulto", minAge: 18, maxAge: null } }], page: 0, size: 100, total: 2 })),
-      http.post("/api/v1/students/class-change", async ({ request }) => {
-        sent.push(await request.json());
-        return HttpResponse.json({ changed: 2, unchanged: 0 });
-      }),
-    );
-    await ready();
-    const boxes = await screen.findAllByRole("checkbox", { name: "Selecionar Linha" });
-    await user.click(boxes[0]);
-    await user.click(boxes[1]);
-    await user.click(screen.getByRole("button", { name: "Trocar de Turma" }));
-    const dialog = await screen.findByRole("dialog", { name: "Trocar de Turma" });
-    await user.selectOptions(await within(dialog).findByRole("combobox", { name: /Turma/ }), "k2");
-    expect(within(dialog).getByText("Fora da faixa etária da turma, faixa 18 ou mais:")).toBeInTheDocument();
-    expect(within(dialog).getByText("Ana Souza: 12 anos")).toBeInTheDocument();
-    expect(within(dialog).getByText("João Pereira: 12 anos")).toBeInTheDocument();
-    const submit = within(dialog).getByRole("button", { name: "Trocar de Turma" });
-    expect(submit).toBeDisabled();
-    await user.click(within(dialog).getByRole("checkbox", { name: "Confirmo a entrada destes alunos fora da faixa etária" }));
-    await user.click(submit);
-    await waitFor(() => expect(sent).toEqual([{ studentIds: ["s1", "s2"], classId: "k2", ageConfirmations: ["s1", "s2"].map((studentId) => ({ studentId, studentAge: 12, minAge: 18, maxAge: null })) }]));
-  });
-
   it("issue 1279: Nova Cobrança cria uma por marcado e limpa a seleção; com marcado sem modalidade fica desabilitada com o motivo", async () => {
     const user = userEvent.setup();
     const sent: Record<string, unknown>[] = [];
@@ -662,5 +634,33 @@ describe("StudentsPage", () => {
     expect(sent[0]).toMatchObject({ unitId: "u1", studentIds: ["s1", "s2"], amountCents: 12000 });
     expect(sent[0]).not.toHaveProperty("classId");
     await waitFor(() => expect(screen.queryByRole("button", { name: /limpar seleção/i })).not.toBeInTheDocument());
+  });
+
+  it("#1281: no lote, quem fica fora da faixa etária aparece no aviso e uma marca vale para todos", async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    setup("COORDINATOR", markedList);
+    server.use(
+      http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Turma Noite" }, { id: "k2", name: "Turma Manhã", ageRange: { name: "Adulto", minAge: 18, maxAge: null } }], page: 0, size: 100, total: 2 })),
+      http.post("/api/v1/students/class-change", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ changed: 2, unchanged: 0 });
+      }),
+    );
+    await ready();
+    const boxes = await screen.findAllByRole("checkbox", { name: "Selecionar Linha" });
+    await user.click(boxes[0]);
+    await user.click(boxes[1]);
+    await user.click(screen.getByRole("button", { name: "Trocar de Turma" }));
+    const dialog = await screen.findByRole("dialog", { name: "Trocar de Turma" });
+    await user.selectOptions(await within(dialog).findByRole("combobox", { name: /Turma/ }), "k2");
+    expect(within(dialog).getByText("Fora da faixa etária da turma, faixa 18 ou mais:")).toBeInTheDocument();
+    expect(within(dialog).getByText("Ana Souza: 12 anos")).toBeInTheDocument();
+    expect(within(dialog).getByText("João Pereira: 12 anos")).toBeInTheDocument();
+    const submit = within(dialog).getByRole("button", { name: "Trocar de Turma" });
+    expect(submit).toBeDisabled();
+    await user.click(within(dialog).getByRole("checkbox", { name: "Confirmo a entrada destes alunos fora da faixa etária" }));
+    await user.click(submit);
+    await waitFor(() => expect(sent).toEqual([{ studentIds: ["s1", "s2"], classId: "k2", ageConfirmations: ["s1", "s2"].map((studentId) => ({ studentId, studentAge: 12, minAge: 18, maxAge: null })) }]));
   });
 });
