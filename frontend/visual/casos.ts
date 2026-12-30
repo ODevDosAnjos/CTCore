@@ -39,6 +39,7 @@ export type Caso = {
   modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   precoDoSite?: "vigente" | "falha"; // issue 1146: o site não usa MSW; a rota do preço é simulada no navegador (preço de lançamento, ou 503)
+  bloqueio?: "desligado" | "parado"; // #1275: antes de abrir a tela, a Coordenação desliga o bloqueio por atraso, ou Funções o mostra parado pela conta desconectada (o MSW começa com ele ligado)
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -56,6 +57,21 @@ const recebimentosComDevolucao = {
   byMethod: [{ method: "CASH", count: 2, totalCents: 40000, refundedCents: 5000 }, { method: "PIX_KEY", count: 1, totalCents: 20000, refundedCents: 0 }, { method: "TRANSFER", count: 0, totalCents: 0, refundedCents: 10000 }],
   byRegistrar: [{ registeredBy: { id: "00000000-0000-0000-0000-000000001265", name: "Ana" }, count: 3, totalCents: 60000, byMethod: [{ method: "CASH", count: 2, totalCents: 40000 }, { method: "PIX_KEY", count: 1, totalCents: 20000 }] }],
 };
+// #1275: a mesma modalidade com 2 mensalidades em atraso; o cenário do MSW não tem, para as imagens de Atrasos não mudarem.
+const mensalidadeEmAtraso = (n: number, referenceMonth: string, dueOn: string, daysLate: number) => ({
+  id: `00000000-0000-0000-0000-0000000012${n}5`, student: { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null }, unit: { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca" },
+  modality: { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" }, modalityRowId: "00000000-0000-0000-0000-000000001275", type: "MONTHLY", referenceMonth, description: "", amountCents: 18000,
+  dueOn, daysLate, daysToBlock: null, blocked: false, lastReminder: null, payer: { name: "Aluno Adulto Fictício", phone: "21900000001" },
+});
+const atrasadosComDuasMensalidades = {
+  items: [mensalidadeEmAtraso(1, "2026-09-01", "2026-09-10", 49), mensalidadeEmAtraso(2, "2026-10-01", "2026-10-10", 19)],
+  page: 1, size: 25, total: 2, totalCents: 36000,
+  totals: { count: 2, amountCents: 36000, students: 1, upTo30: { count: 1, amountCents: 18000 }, over30: { count: 1, amountCents: 18000 } },
+};
+const alunoBloqueadoNaAula = [
+  { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null, belt: "Azul", beltColor: "#1D4ED8", beltSecondaryColor: null, degree: 2, blocked: false },
+  { id: "00000000-0000-0000-0000-000000000702", name: "Paulo Exemplo", photoUrl: null, belt: "Branca", beltColor: "#FFFFFF", beltSecondaryColor: null, degree: 0, blocked: true },
+];
 const totaisDoMes = (month: string, receivedCents: number, refundedCents: number, receivedCount: number) => ({
   month, receivedCents, refundedCents, receivedCount, paidCents: 120000, paidCount: 1, paidByCategory: [{ category: "MATERIAL_EQUIPMENT", totalCents: 120000, count: 1 }],
   resultCents: receivedCents - 120000, toPayCents: 18000, toPayCount: 1, toConfirmCount: 0,
@@ -314,6 +330,14 @@ export const casos: Caso[] = [
   // #1274 (RF-ORG-11): a aba Funções, a janela de desligar e o que muda com Contas a Pagar desligada.
   { nome: "configuracoes-funcoes", rota: "/configuracoes/academia?aba=funcoes", perfil: ana },
   { nome: "configuracoes-funcoes-auxiliar", rota: "/configuracoes/academia?aba=funcoes", perfil: admin },
+  // #1275: bloqueio por atraso opcional: as janelas de ligar e desligar, o cartão parado, o alerta de 2 mensalidades sem pagar e o aviso neutro ao Professor.
+  { nome: "funcoes-bloqueio-ligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, bloqueio: "desligado", passos: [{ clicar: "Bloqueio por Atraso", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "funcoes-bloqueio-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Bloqueio por Atraso", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "funcoes-bloqueio-parado", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, bloqueio: "parado" },
+  { nome: "inicio-duas-mensalidades", rota: "/", perfil: ana, bloqueio: "desligado" },
+  { nome: "cobrancas-atrasados-sem-bloqueio", rota: "/cobrancas/atrasados", perfil: ana, bloqueio: "desligado" },
+  { nome: "cobrancas-atrasados-duas-mensalidades", rota: "/cobrancas/atrasados?faixa=TWO_UNPAID", perfil: ana, bloqueio: "desligado", falha: { path: "/charges/overdue", status: 200, body: atrasadosComDuasMensalidades } },
+  { nome: "agenda-painel-professor-bloqueado", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: prof, matricula: true, falha: { path: "/students/simple", status: 200, body: alunoBloqueadoNaAula } },
   { nome: "configuracoes-funcoes-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Contas a Pagar", papel: "switch" }], aguardar: "[role=dialog] li" },
   { nome: "configuracoes-funcoes-desligar-sem-pendencia", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ responder: { method: "get", path: "/organization/functions/payables/pending", status: 200, body: { groups: [] } } }, { clicar: "Contas a Pagar", papel: "switch" }], aguardar: "text=Nada fica pendente." },
   { nome: "contas-a-pagar-desligada", rota: "/contas-a-pagar", perfil: ana, falha: contasDesligada },

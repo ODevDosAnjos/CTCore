@@ -118,6 +118,15 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(at).not.toContain(-1);
   });
 
+  it("RN-INA-12 (#1275): sem bloqueio por atraso, o grupo de 2 mensalidades sem pagar leva aos atrasos filtrados", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: [{ ...allView.units[0], blockingSoonCount: 0, unpaidStudentsCount: 3 }] }));
+    await ready();
+    expect(screen.getByText("Alunos com 2 mensalidades sem pagar")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Alunos com 2 mensalidades sem pagar/ }));
+    expect(await screen.findByTestId("where")).toHaveTextContent("/cobrancas/atrasados?faixa=TWO_UNPAID");
+  });
+
   it.each([
     [{ receivedPreviousCents: 0 }, "Recebido no Mês", "Nada recebido em outubro até o dia 11"],
     [{ receivedPreviousCents: 3000000 }, "Recebido no Mês", "8% a menos que outubro até o dia 11"],
