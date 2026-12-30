@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { setScenarios } from "@/mocks/handlers";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -603,5 +604,32 @@ describe("ChargePanel (RF-COB-02)", () => {
     const panel = await openPanel();
     expect(await within(panel).findByText(/comprovante de Pix aguardando conferência/)).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
+  });
+});
+
+// #1254: sem as rotas trocadas do `setup()`, o painel lê o servidor simulado com cenários, como no `npm run dev`. O `setup.ts` os desliga depois de cada teste.
+describe("ChargePanel com o cenário do mock (#1254)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
+    setScenarios(true);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("a cobrança cancelada, sem código de motivo, mostra o texto", async () => {
+    await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
+    const list = (await (await fetch("/api/v1/charges?size=100")).json()) as { items: { id: string; status: string }[] };
+    const canceled = list.items.find((c) => c.status === "CANCELED")!;
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={[`/cobrancas/${canceled.id}`]}>
+          <SessionProvider>
+            <App />
+          </SessionProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    const panel = await screen.findByRole("dialog");
+    expect(await within(panel).findByText(/motivo: Cobrança lançada em duplicidade/)).toBeInTheDocument();
   });
 });
