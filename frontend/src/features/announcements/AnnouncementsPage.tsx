@@ -86,10 +86,10 @@ function Content({ tabs }: { tabs: ReactNode }) {
   const cells = useCells();
   const [cancelling, setCancelling] = useState<AnnouncementItem | null>(null);
   const [version, setVersion] = useState(0);
-  // A contagem do dia é da unidade escolhida na barra; em "todas as unidades" não há contagem.
+  // A contagem do dia é da unidade da academia; sem unidade ao alcance não há contagem.
   const scope = useUnitScope();
   const { unitId } = useSelectedUnit();
-  const sections = useAnnouncementSections(!unitId);
+  const sections = useAnnouncementSections();
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
   const daily = useDailyLimit(unitId);
   const limit = daily?.unit.limit ?? DEFAULT_LIMIT;
@@ -156,7 +156,7 @@ function Content({ tabs }: { tabs: ReactNode }) {
         fetchPage={fetchAnnouncements}
         rowKey={(a) => a.id}
         pagerOnlyIfNeeded
-        filterKeys={["from", "to", "authorId", "unitId", "modalityId", "classId", "type"]}
+        filterKeys={["from", "to", "authorId", "modalityId", "classId", "type"]}
         search={false}
         sections={sections}
         period

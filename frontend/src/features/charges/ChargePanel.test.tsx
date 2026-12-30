@@ -52,7 +52,7 @@ function setup(opts: { entry?: string; role?: string; detail?: () => Response | 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),

@@ -59,7 +59,7 @@ function setup(role = "COORDINATOR", list?: (p: URLSearchParams) => Response | P
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Jiu-Jitsu", active: true }])),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Turma Noite" }], page: 1, size: 100, total: 1 })),
@@ -268,7 +268,7 @@ describe("ChargesPage (RF-COB-01)", () => {
       await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("ana"));
       const p = calls.at(-1)!;
       expect(Object.fromEntries(["from", "to", "status", "type", "unitId", "modalityId", "classId", "period"].map((k) => [k, p.get(k)]))).toEqual({
-        from: "2026-10-09", to: "2026-10-15", status: "PAID,OVERDUE", type: "MONTHLY", unitId: null, modalityId: "m1", classId: "k1", period: null,
+        from: "2026-10-09", to: "2026-10-15", status: "PAID,OVERDUE", type: "MONTHLY", unitId: "u1", modalityId: "m1", classId: "k1", period: null,
       });
     } finally {
       vi.useRealTimers();

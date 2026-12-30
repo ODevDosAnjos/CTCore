@@ -4,7 +4,7 @@ import { api, ApiError } from "@/lib/api";
 import { useActiveLinkId } from "@/features/auth/SessionProvider";
 import { queryClient } from "@/lib/queryClient";
 
-/** Unidade escolhida no topo; o `UnitScopeProvider` a informa. Vazio fora dele (ex.: páginas públicas); `null` enquanto as unidades carregam (as consultas esperam). */
+/** Unidade da academia; o `UnitScopeProvider` a informa. Vazio fora dele (ex.: páginas públicas); `null` enquanto as unidades carregam (as consultas esperam). */
 export const QueryUnitContext = createContext<string | null>("");
 
 /** Prefixo de toda chave de consulta: `[vínculo ativo, unidade escolhida]` (R5). */

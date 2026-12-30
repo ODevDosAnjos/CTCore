@@ -1,14 +1,13 @@
 import type { Page } from "@playwright/test";
 import { expect, test, type MswOverride } from "./support/msw";
 
-// RF-INI-01: Início do Coordenador dentro da moldura, com atalhos que escolhem a unidade no topo e abrem a tela que resolve.
+// RF-INI-01: Início do Coordenador dentro da moldura, com atalhos que abrem a tela que resolve.
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
 const reachable: MswOverride = {
   method: "get",
   path: "/units/reachable",
   status: 200,
-  body: { allUnits: true, units: [{ id: CENTRO, name: "Unidade Centro", shortName: "alfa-centro" }, { id: NORTE, name: "Unidade Norte", shortName: "alfa-norte" }] },
+  body: { units: [{ id: CENTRO, name: "Unidade Centro", coverUrl: null }] },
 };
 const zero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const home: MswOverride = {
@@ -18,8 +17,7 @@ const home: MswOverride = {
   body: {
     activeStudents: 190, receivedCents: 2757000, receivedPreviousCents: 2500000, refundedCents: 0, monthDueCents: 3000000, studentsIn: 9, studentsOut: 3, overdueCents: 385500, overdueCount: 23, termPendingCount: 4, incompleteCount: 0, emailProblemCount: 0,
     units: [
-      { ...zero, id: CENTRO, name: "Unidade Centro", activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1600000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2 },
-      { ...zero, id: NORTE, name: "Unidade Norte", activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 900000, overdueCents: 98000, overdueCount: 6, pendingProofs: 1, openRequests: 2, termPendingCount: 4 },
+      { ...zero, id: CENTRO, name: "Unidade Centro", activeStudents: 190, receivedCents: 2757000, receivedPreviousCents: 2500000, overdueCents: 385500, overdueCount: 23, pendingProofs: 4, blockingSoonCount: 2, openRequests: 2, termPendingCount: 4 },
     ],
     deletionRequests: [{ id: "00000000-0000-0000-0000-0000000000d1", requestedAt: "2026-10-01T12:00:00Z", dueAt: "2026-10-16T12:00:00Z", students: [{ id: "00000000-0000-0000-0000-000000000702", name: "Aluno Teste" }] }],
   },
@@ -33,7 +31,7 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: "Olá, Ana", level: 1 })).toBeVisible();
 }
 
-test("@critical Início do Coordenador: cada número abre a lista filtrada na unidade certa, e o Previsto abre as próximas mensalidades", async ({ page, msw }) => {
+test("@critical Início do Coordenador: cada número abre a lista filtrada, sem seletor de unidade", async ({ page, msw }) => {
   await msw.override(reachable);
   await msw.override(home);
   await login(page);
@@ -42,29 +40,24 @@ test("@critical Início do Coordenador: cada número abre a lista filtrada na un
   await expect(nav).toBeVisible();
   const attention = page.getByRole("region", { name: "Precisa de Atenção" });
   const back = () => page.evaluate(`history.pushState({}, "", "/"); dispatchEvent(new PopStateEvent("popstate"))`);
-  const unit = (name: string) => page.getByRole("button", { name: `Unidade ativa: ${name}` }).first();
 
+  await expect(page.getByRole("button", { name: /^Unidade ativa/ })).toHaveCount(0);
   await attention.getByRole("button", { name: "Cobranças em atraso: 23" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
-  await expect(unit("Todas as Unidades")).toBeVisible();
 
   await back();
-  await attention.getByRole("button", { name: "Comprovantes em conferência, Unidade Norte: 1" }).click();
+  await attention.getByRole("button", { name: "Comprovantes em conferência: 4" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/conferencia$/);
-  await expect(unit("Unidade Norte")).toBeVisible();
   await expect(nav).toBeVisible();
-
 });
 
-test("Início do Coordenador: bloqueios de uma unidade abrem os Atrasos filtrados e a etiqueta remove o filtro", async ({ page, msw }) => {
+test("Início do Coordenador: os bloqueios abrem os Atrasos filtrados e a etiqueta remove o filtro", async ({ page, msw }) => {
   await msw.override(reachable);
   await msw.override(home);
   await login(page);
   const attention = page.getByRole("region", { name: "Precisa de Atenção" });
-  const unit = (name: string) => page.getByRole("button", { name: `Unidade ativa: ${name}` }).first();
-  await attention.getByRole("button", { name: "Bloqueios nos próximos 5 dias, Unidade Centro: 2" }).click();
+  await attention.getByRole("button", { name: "Bloqueios nos próximos 5 dias: 2" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados\?faixa=BLOCKING_SOON$/);
-  await expect(unit("Unidade Centro")).toBeVisible();
   await page.getByRole("button", { name: "Remover filtro Bloqueiam nos próximos 5 dias" }).click();
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
 });

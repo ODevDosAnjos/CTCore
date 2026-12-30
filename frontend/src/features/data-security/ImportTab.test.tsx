@@ -105,10 +105,10 @@ describe("Dados e segurança › Importar e exportar (#152)", () => {
     expect(await screen.findByText("Nenhuma Importação Feita")).toBeInTheDocument();
   });
 
-  it("CA11: com Todas as Unidades, pede para escolher uma", async () => {
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "a", name: "A" }, { id: "b", name: "B" }] })));
+  it("CA11: sem unidade ao alcance, sem permissão e sem modelo para baixar", async () => {
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })));
     open();
-    expect(await screen.findByText("Escolha uma Unidade")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("Você Não Tem Acesso"));
     expect(screen.queryByRole("button", { name: /^Baixar modelo/ })).not.toBeInTheDocument();
   });
 

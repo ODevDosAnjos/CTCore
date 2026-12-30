@@ -47,7 +47,7 @@ const data = (over: Partial<GenerationPreview> = {}): GenerationPreview => ({
 let calls: URLSearchParams[];
 let writes: { method: string; url: string; body: unknown }[];
 
-function setup(opts: { role?: string; preview?: () => Response | Promise<Response>; level?: "FULL" | "READ"; permissions?: Record<string, string>; units?: { id: string; name: string; shortName: string }[]; allUnits?: boolean; path?: string } = {}) {
+function setup(opts: { role?: string; preview?: () => Response | Promise<Response>; level?: "FULL" | "READ"; permissions?: Record<string, string>; path?: string } = {}) {
   calls = [];
   writes = [];
   const role = opts.role ?? "COORDINATOR";
@@ -56,7 +56,7 @@ function setup(opts: { role?: string; preview?: () => Response | Promise<Respons
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: perms })),
     http.get("/api/v1/units/reachable", () =>
-      HttpResponse.json({ allUnits: opts.allUnits ?? false, units: opts.units ?? [{ id: "u1", name: "Centro", shortName: "c" }] }),
+      HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] }),
     ),
     http.get("/api/v1/billing/generation-preview", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
@@ -94,12 +94,12 @@ const act = async (user: ReturnType<typeof userEvent.setup>, student: string, it
 describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA2: o endereço antigo leva ao novo, dentro da moldura, e a rota é pedida sem unidade com 'todas'", async () => {
-    setup({ path: "/cobrancas/previa", allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] });
+  it("CA2: o endereço antigo leva ao novo, dentro da moldura, e a rota é pedida com a unidade da academia", async () => {
+    setup({ path: "/cobrancas/previa" });
     await ready();
     await loaded();
     expect(screen.getByRole("link", { name: "Próximas Mensalidades", current: "page" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
-    expect([...calls.at(-1)!.keys()]).toEqual([]);
+    expect([...calls.at(-1)!.keys()]).toEqual(["unitId"]);
     expect(screen.queryByRole("combobox", { name: /^Unidade$/i })).toBeNull();
   });
 
@@ -158,10 +158,10 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     expect(await screen.findByRole("link", { name: "Dia 10" })).toBeInTheDocument();
   });
 
-  it("CA8: com 'todas as unidades' a lista mostra a coluna Unidade", async () => {
-    setup({ path: "/cobrancas/proximas-mensalidades?lista=nao-cobrados", allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] });
+  it("CA8: a lista de não cobrados não tem coluna Unidade", async () => {
+    setup({ path: "/cobrancas/proximas-mensalidades?lista=nao-cobrados" });
     await screen.findByRole("link", { name: "Bia Bolsista" });
-    expect(headers()).toEqual(["Aluno", "Unidade", "Modalidade", "Motivo"]);
+    expect(headers()).toEqual(["Aluno", "Modalidade", "Motivo"]);
   });
 
   it("CA10: carregando, erro com tentar de novo, vazio e zero mensalidades com alguém não cobrado", async () => {

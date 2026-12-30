@@ -2,7 +2,7 @@ import { api, ApiError } from "@/lib/api";
 import { useScopedQuery, type ApiQueryStatus } from "@/lib/useApiQuery";
 import type { PayableSummary } from "./types";
 
-// GET /payables/summary (RF-CPG-03). Sem `unitId` é "Todas as unidades". Mês fora do que o servidor aceita (422) vale o corrente (R10).
+// GET /payables/summary (RF-CPG-03). Sem `unitId` vale o alcance do vínculo. Mês fora do que o servidor aceita (422) vale o corrente (R10).
 export function useSummary(unitId: string | undefined, month: string) {
   const path = (m: string) => `/payables/summary?${new URLSearchParams({ ...(unitId ? { unitId } : {}), ...(m ? { month: m } : {}) })}`;
   const q = useScopedQuery<PayableSummary>(

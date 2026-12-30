@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { benefitQuick, useBenefitSections } from "./BenefitFilters";
 import { untilMonth, valueText } from "./benefitFormat";
@@ -33,9 +33,7 @@ function Content() {
   const { t } = useTranslation();
   const { permissions } = usePermissions();
   const canGrant = !!permissions && permissions.BENEFITS !== "NONE";
-  const scope = useUnitScope();
-  const all = !scope.selected || scope.selected === ALL;
-  const unitId = all ? undefined : (scope.selected ?? undefined);
+  const { unitId } = useSelectedUnit();
   const [granting, setGranting] = useState(false);
   const [editing, setEditing] = useState<BenefitRow>();
   const [version, setVersion] = useState(0);
@@ -59,8 +57,6 @@ function Content() {
 
   const columns: Column<BenefitRow>[] = [
     { key: "student", label: t("benefits.columns.student"), render: (r) => <PersonRow name={r.student.name} size="sm" /> },
-    // D6: a unidade só aparece em "Todas as unidades".
-    ...(all ? [{ key: "unit", label: t("benefits.columns.unit"), render: (r: BenefitRow) => r.unit.name }] : []),
     { key: "modality", label: t("benefits.columns.modality"), render: (r) => r.modality.name },
     { key: "plan", label: t("benefits.columns.plan"), render: (r) => r.plan.name },
     { key: "type", label: t("benefits.columns.type"), render: (r) => t(`benefits.types.${r.type}`) },
@@ -78,7 +74,7 @@ function Content() {
       title={r.student.name}
       meta={
         <>
-          <span>{[r.modality.name, all ? r.unit.name : ""].filter(Boolean).join(" · ")}</span>
+          <span>{r.modality.name}</span>
           <span>{r.plan.name}</span>
           <span>
             {t(`benefits.types.${r.type}`)} {valueText(r)}

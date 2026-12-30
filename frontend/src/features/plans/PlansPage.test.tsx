@@ -75,7 +75,7 @@ function setup(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Tijuca", coverUrl: null }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ ...jiu, active: true }, { ...muay, active: true }])),
     http.get("/api/v1/plans/options", () => HttpResponse.json(options(opts.cross))),
     http.get("/api/v1/plans", ({ request }) => {
@@ -125,16 +125,14 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     expect(await screen.findByRole("dialog", { name: "Novo Plano" })).toBeInTheDocument();
   });
 
-  it("CA6: com várias unidades, Unidade é coluna própria (o nome não leva mais a unidade) e Alunos fica centralizado", async () => {
+  it("CA6: não há coluna Unidade (o nome não leva a unidade) e Alunos fica centralizado", async () => {
     setup();
     const table = within(await screen.findByRole("table"));
     const headers = table.getAllByRole("columnheader");
-    expect(headers.map((h) => h.textContent)).toContain("Unidade");
-    const column = headers.findIndex((h) => h.textContent === "Unidade");
+    expect(headers.map((h) => h.textContent)).not.toContain("Unidade");
     const row = table.getByText("Jiu-Jitsu · Livre").closest("tr")!;
     const cells = within(row).getAllByRole("cell");
-    expect(cells[column]).toHaveTextContent("Tijuca");
-    expect(within(table.getByText("Jiu-Jitsu · Livre").parentElement!).queryByText("Tijuca")).toBeNull();
+    expect(within(row).queryByText("Tijuca")).toBeNull();
     const students = headers.findIndex((h) => h.textContent === "Alunos");
     expect(cells[students].className).toMatch(/text-center/);
   });

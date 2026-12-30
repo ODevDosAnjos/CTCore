@@ -26,15 +26,14 @@ let asked: string[];
 
 type Handler = () => Response | Promise<Response>;
 
-function setup(opts: { post?: Handler; classes?: Handler; roster?: Handler; marked?: MarkedStudents; topUnit?: string } = {}) {
+function setup(opts: { post?: Handler; classes?: Handler; roster?: Handler; marked?: MarkedStudents } = {}) {
   sent = [];
   asked = [];
   onDone.mockClear();
   onClose.mockClear();
-  if (opts.topUnit) localStorage.setItem("ctcore.unitScope.l1", opts.topUnit);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", coverUrl: null }, { id: "u2", name: "Norte", coverUrl: null }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
     http.get("/api/v1/classes", ({ request }) => {
       asked.push(new URL(request.url).search);
       return opts.classes ? opts.classes() : HttpResponse.json({ items: [klass("k1", "Turma Noite"), klass("k2", "Turma Manhã")], page: 1, size: 100, total: 2 });
@@ -69,7 +68,7 @@ const toClass = (user: User) => user.click(screen.getByRole("radio", { name: "Um
 const pickClass = async (user: User, id = "k1") => user.selectOptions(await screen.findByRole("combobox", { name: /Turma/ }), id);
 
 describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
-  it("turma: pede a unidade em Todas, mostra a lista marcada com contagem e total, e envia só quem ficou marcado", async () => {
+  it("turma: não pede unidade, mostra a lista marcada com contagem e total, e envia só quem ficou marcado", async () => {
     const user = userEvent.setup();
     setup();
     await toClass(user);
@@ -77,8 +76,6 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     expect(screen.getByText("Alunos bloqueados não entram. Para cobrá-los, marque em Alunos.")).toBeInTheDocument();
     expect(create()).toBeDisabled();
     expect(asked).toEqual([]);
-    await screen.findByRole("option", { name: "Centro" });
-    await user.selectOptions(screen.getByRole("combobox", { name: /Unidade/ }), "u1");
     await pickClass(user);
     expect(asked).toEqual(["?unitId=u1&status=ACTIVE&size=100"]);
     expect(await screen.findByRole("checkbox", { name: "Maria Lima" })).toBeChecked();
@@ -95,9 +92,9 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     expect(sent[0].requestId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("com a unidade do topo não pede outra; desmarcar tudo não envia; trocar de turma marca todos de novo", async () => {
+  it("desmarcar tudo não envia; trocar de turma marca todos de novo", async () => {
     const user = userEvent.setup();
-    setup({ topUnit: "u1" });
+    setup();
     await toClass(user);
     await pickClass(user);
     expect(screen.queryByRole("combobox", { name: /Unidade/ })).not.toBeInTheDocument();
@@ -115,7 +112,6 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     const user = userEvent.setup();
     let refused = false;
     setup({
-      topUnit: "u1",
       roster: () => HttpResponse.json(detail(refused ? [people[0]] : people)),
       post: () => {
         if (refused) return HttpResponse.json({ created: 1, totalCents: 12000 }, { status: 201 });
@@ -141,7 +137,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     const user = userEvent.setup();
     const hold = gate();
     let reads = 0;
-    setup({ topUnit: "u1", roster: () => (reads++, HttpResponse.json(detail())), post: async () => (await hold.opened, fail(404, "NOT_FOUND")()) });
+    setup({ roster: () => (reads++, HttpResponse.json(detail())), post: async () => (await hold.opened, fail(404, "NOT_FOUND")()) });
     await toClass(user);
     await pickClass(user);
     await screen.findByRole("checkbox", { name: "Maria Lima" });
@@ -157,7 +153,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
   it("mais de 200 na turma: avisa e só cria depois de desmarcar até caber", async () => {
     const user = userEvent.setup();
     const many = Array.from({ length: 201 }, (_, i) => ({ id: `s${i}`, name: `Aluno ${i}` }));
-    setup({ topUnit: "u1", roster: json(detail(many)) });
+    setup({ roster: json(detail(many)) });
     await toClass(user);
     await pickClass(user);
     expect(await screen.findByText("201 alunos marcados. Desmarque até ficar com 200 ou menos.")).toBeInTheDocument();
@@ -170,7 +166,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
 
   it("turma sem aluno mostra o vazio, sem criar; voltar para Um aluno traz a busca", async () => {
     const user = userEvent.setup();
-    setup({ topUnit: "u1", roster: json(detail([])) });
+    setup({ roster: json(detail([])) });
     await toClass(user);
     await pickClass(user);
     expect(await screen.findByText("Esta turma não tem alunos ativos.")).toBeInTheDocument();
@@ -182,7 +178,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
 
   it("unidade sem turma ativa diz o vazio", async () => {
     const user = userEvent.setup();
-    setup({ topUnit: "u1", classes: json({ items: [], page: 1, size: 100, total: 0 }) });
+    setup({ classes: json({ items: [], page: 1, size: 100, total: 0 }) });
     await toClass(user);
     expect(await screen.findByText("Nenhuma turma ativa nesta unidade.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: /Turma/ })).not.toBeInTheDocument();
@@ -191,7 +187,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
   it("lista de turmas: carregando, erro com nova tentativa e sem permissão", async () => {
     const user = userEvent.setup();
     const hold = gate();
-    setup({ topUnit: "u1", classes: async () => (await hold.opened, fail(500, "INTERNAL_ERROR")()) });
+    setup({ classes: async () => (await hold.opened, fail(500, "INTERNAL_ERROR")()) });
     await toClass(user);
     expect(await screen.findByText("Carregando…")).toBeInTheDocument();
     hold.release();
@@ -204,7 +200,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
   it("alunos da turma: erro com nova tentativa", async () => {
     const user = userEvent.setup();
     let broken = true;
-    setup({ topUnit: "u1", roster: () => (broken ? fail(404, "NOT_FOUND")() : HttpResponse.json(detail())) });
+    setup({ roster: () => (broken ? fail(404, "NOT_FOUND")() : HttpResponse.json(detail())) });
     await toClass(user);
     await pickClass(user);
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
@@ -213,16 +209,15 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     expect(await screen.findByRole("checkbox", { name: "Maria Lima" })).toBeChecked();
   });
 
-  it("marcados de duas unidades em comum: pede a unidade e envia sem turma", async () => {
+  it("marcados: usa a unidade da academia e envia sem turma", async () => {
     const user = userEvent.setup();
-    setup({ marked: { people, units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] } });
+    setup({ marked: { people, units: [{ id: "u1", name: "Centro" }] } });
     expect(screen.queryByRole("radiogroup", { name: "Para quem" })).not.toBeInTheDocument();
     await fill(user);
-    expect(create()).toBeDisabled();
-    await user.selectOptions(screen.getByLabelText("Unidade"), "u2");
+    expect(screen.queryByRole("combobox", { name: /Unidade/ })).not.toBeInTheDocument();
     await user.click(create());
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    expect(sent[0]).toMatchObject({ unitId: "u2", studentIds: ["s1", "s2"] });
+    expect(sent[0]).toMatchObject({ unitId: "u1", studentIds: ["s1", "s2"] });
     expect(sent[0]).not.toHaveProperty("classId");
   });
 
@@ -233,7 +228,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     const user = userEvent.setup();
     setDevicePrefersDark(dark);
     window.innerWidth = 360;
-    setup({ topUnit: "u1" });
+    setup();
     await toClass(user);
     await pickClass(user);
     await within(await screen.findByRole("group", { name: "Alunos" })).findByRole("checkbox", { name: "Maria Lima" });

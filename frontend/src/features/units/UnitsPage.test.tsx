@@ -33,7 +33,7 @@ const barra = unit({ id: "u2", name: "Barra", activeStudents: 83, administrators
 const meier = unit({ id: "u3", name: "Méier", activeStudents: 0, administrators: [], active: false, deactivatedAt: "2026-06-30T15:00:00Z" });
 const three = [unit(), barra, meier];
 
-function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three), reach: { allUnits: boolean; units: { id: string; name: string }[] } = { allUnits: false, units: [] }) {
+function setup(role: string, read: () => Response | Promise<Response> = () => HttpResponse.json(three), reach: { units: { id: string; name: string }[] } = { units: [] }) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
@@ -59,20 +59,8 @@ const ready = async () => {
 };
 
 describe("UnitsPage", () => {
-  it("RNF-58 CA6: com unidade escolhida no topo abre a configuração dela; em Todas, a lista", async () => {
-    const reach = { allUnits: true, units: [{ id: "u1", name: "Tijuca" }, { id: "u2", name: "Barra" }] };
-    localStorage.setItem("ctcore.unitScope.l1", "u2");
-    const { unmount } = setup("COORDINATOR", undefined, reach);
-    await screen.findByRole("heading", { level: 1, name: /Configurações da unidade|Barra/i });
-    expect(screen.queryByRole("heading", { name: /^Unidades$/i, level: 1 })).toBeNull();
-    unmount();
-    localStorage.setItem("ctcore.unitScope.l1", "all");
-    setup("COORDINATOR", undefined, reach);
-    await ready();
-  });
-
-  it("RNF-58: com uma só unidade ao alcance (sem Todas) o Coordenador ainda vê a lista e Nova unidade", async () => {
-    setup("COORDINATOR", undefined, { allUnits: false, units: [{ id: "u1", name: "Tijuca" }] });
+  it("o Coordenador vê a lista e Nova unidade", async () => {
+    setup("COORDINATOR", undefined, { units: [{ id: "u1", name: "Tijuca" }] });
     await ready();
     expect(screen.getByRole("link", { name: /Nova unidade/ })).toBeInTheDocument();
   });

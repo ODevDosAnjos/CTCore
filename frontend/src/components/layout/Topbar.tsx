@@ -27,7 +27,7 @@ export interface TopbarProps {
 
 // Barra de cima. Desktop (md+), numa só linha: trilha, sino e conta (tema, troca de vínculo e sair ficam no menu da conta).
 // Celular: seta de voltar (fora do Início; com trilha, ao trecho anterior, D5 da issue 788), marca e título à esquerda; sino à direita; a conta fica no menu em tela cheia.
-// A unidade é do alto do menu lateral (issue 891). A busca é a da issue 125 (campo largo no meio no desktop, ícone no celular); a ajuda entra com a issue 126 (RNF-57: nada desabilitado).
+// A busca é a da issue 125 (campo largo no meio no desktop, ícone no celular); a ajuda entra com a issue 126 (RNF-57: nada desabilitado).
 export function Topbar({ groups, activeId, mobileActiveId = activeId, org, orgImage, search, bell, userMenu, trail, list }: TopbarProps) {
   const { t } = useTranslation();
   const title = groups.flatMap((g) => g.items).find((i) => i.id === mobileActiveId)?.label;

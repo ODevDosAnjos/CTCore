@@ -34,12 +34,11 @@ export async function fetchTeachers(q: Query, unitId?: string): Promise<Page<Tea
   return { rows: data.items, total: data.total, counts: data.counts };
 }
 
-// Opções dos filtros: modalidades ativas da organização e unidades ao alcance. Falha deixa a lista vazia; a lista de professores segue.
+// Opções dos filtros: modalidades ativas da organização. Falha deixa a lista vazia; a lista de professores segue.
 const NO_CHOICES: Choice[] = [];
 export function useTeacherFilterOptions() {
   const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
-  const u = useApiQuery<{ units: Choice[] }>("/units/reachable").data;
-  return useMemo(() => ({ modalities: m?.filter((x) => x.active) ?? NO_CHOICES, units: u?.units ?? NO_CHOICES }), [m, u]);
+  return useMemo(() => ({ modalities: m?.filter((x) => x.active) ?? NO_CHOICES }), [m]);
 }
 
 export interface TeacherPersonal {

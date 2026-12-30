@@ -32,7 +32,7 @@ const unitPreview = (id: string, name: string, legalName: string | null) => ({
   header: `Unidade: ${name}\nRazão social: ${legalName ?? "não informado"}\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 1`,
   missing: legalName ? [] : ["razao_social"],
 });
-const UNITS = [unitPreview("u1", "Centro", "Centro Ltda"), unitPreview("u2", "Norte", null)];
+const UNITS = [unitPreview("u1", "Centro", "Centro Ltda")];
 
 const view = (role: string, kind = "ENROLLMENT"): TermsView => ({
   canManage: role === "COORDINATOR",
@@ -146,15 +146,18 @@ describe("TermsTab", () => {
     expect(versions).toEqual([]);
   });
 
-  it("920 CA7: o cabeçalho da unidade vem acima do editor, com seletor quando há mais de uma e o aviso dos dados em branco", async () => {
-    const user = userEvent.setup();
+  it("920 CA7: o cabeçalho vem acima do editor, sem seletor de unidade", async () => {
     setup("COORDINATOR", { initial: [v1] });
     const box = await editor();
     expect(header()).toHaveTextContent("Razão social: Centro Ltda");
     expect(header().compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/sai como “não informado”/)).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Unidade"), "Norte");
-    expect(header()).toHaveTextContent("Razão social: não informado");
+    expect(screen.queryByLabelText("Unidade")).toBeNull();
+  });
+
+  it("920 CA7: dado em branco no cabeçalho traz o aviso", async () => {
+    setup("COORDINATOR", { get: () => HttpResponse.json({ ...view("COORDINATOR"), units: [unitPreview("u1", "Centro", null)] }) });
+    expect(await screen.findByTestId("terms-header")).toHaveTextContent("Razão social: não informado");
     expect(screen.getByText("Nesta unidade sai como “não informado”: Razão Social.")).toBeInTheDocument();
   });
 
@@ -169,7 +172,7 @@ describe("TermsTab", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Não use chaves");
   });
 
-  it("920 CA10: o Administrador vê cabeçalho e texto em leitura, sem editor, botão nem escolha; uma unidade não tem seletor", async () => {
+  it("920 CA10: o Administrador vê cabeçalho e texto em leitura, sem editor, botão nem escolha", async () => {
     const first = setup("ADMINISTRATOR", { initial: [v1] });
     expect(await screen.findByText(v1.body)).toBeInTheDocument();
     expect(header()).toHaveTextContent("Unidade: Centro");
@@ -177,10 +180,6 @@ describe("TermsTab", () => {
     expect(screen.queryByRole("button", { name: /Publicar/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
     first.unmount();
-    const one = setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [UNITS[0]] }) });
-    expect(await screen.findByTestId("terms-header")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Unidade")).toBeNull();
-    one.unmount();
     setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [] }) });
     expect(await screen.findByText("Nenhuma unidade ativa ao seu alcance para o cabeçalho.")).toBeInTheDocument();
   });

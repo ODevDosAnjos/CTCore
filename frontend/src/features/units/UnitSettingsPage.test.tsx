@@ -22,7 +22,6 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 const A = "00000000-0000-0000-0000-00000000000a";
-const B = "00000000-0000-0000-0000-00000000000b";
 const detail = (id: string, name: string): UnitDetail => ({
   id,
   name,
@@ -73,7 +72,7 @@ const detail = (id: string, name: string): UnitDetail => ({
     portalRequests: { classChange: true, newModality: true, planChange: true },
   },
 });
-const reach = (d: UnitDetail) => ({ id: d.id, name: d.name });
+const reach = (d: UnitDetail) => ({ id: d.id, name: d.name, coverUrl: null });
 
 type Sent = { name: string; settings: Record<string, unknown> } & Record<string, unknown>;
 let stored: Record<string, UnitDetail>;
@@ -99,7 +98,7 @@ function setup(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ allUnits: role === "COORDINATOR", units: units.map(reach) }))),
+    http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ units: units.map(reach) }))),
     http.get("/api/v1/units/:id/modalities", () => HttpResponse.json({ canManage: true, items: [{ id: "m1", name: "Judô", offered: true, classCount: 1, planCount: 3, graduationEnabled: true }] })),
     http.get("/api/v1/payment-accounts", () => HttpResponse.json([])),
     http.get("/api/v1/units/mine", () => HttpResponse.json([])), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
@@ -500,19 +499,12 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await expectTeacherAtHome();
   });
 
-  const AB = [detail(A, "Unidade A"), detail(B, "Unidade B")];
-  const choose = async (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) => {
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
-    await user.click(screen.getByRole("button", { name }));
-  };
-
-  it("#746 CA3: a unidade é a do endereço, mesmo não sendo a primeira; vira a do topo e o PUT é dela, com If-Match", async () => {
+  it("#746 CA3: a unidade é a do endereço, sem seletor, e o PUT é dela, com If-Match", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", { units: AB, path: `/configuracoes/unidades/${B}` });
-    await ready("Unidade B");
-    expect(screen.getByLabelText("Nome")).toHaveValue("Unidade B");
-    expect((await screen.findAllByRole("button", { name: /^Unidade ativa: Unidade B$/i })).length).toBeGreaterThan(0);
-    expect(address).toBe(`/configuracoes/unidades/${B}`);
+    setup("COORDINATOR", { path: `/configuracoes/unidades/${A}` });
+    await ready();
+    expect(screen.queryByRole("button", { name: /^Unidade ativa/i })).toBeNull();
+    expect(address).toBe(`/configuracoes/unidades/${A}`);
     let version: string | null = null;
     server.events.on("request:start", ({ request }) => {
       if (request.method === "PUT") version = request.headers.get("If-Match");
@@ -521,44 +513,17 @@ describe("UnitSettingsPage (RF-ORG-04)", () => {
     await user.click(save());
     await screen.findByText("Salvo");
     server.events.removeAllListeners();
-    expect(puts.map((p) => p.id)).toEqual([B]);
+    expect(puts.map((p) => p.id)).toEqual([A]);
     expect(version).toBe("0");
   });
 
-  it("#746 CA4: outra unidade no topo muda endereço e tela, na mesma aba; \"Todas as unidades\" volta à lista", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", { units: AB, path: `/configuracoes/unidades/${A}?aba=payments` });
-    server.use(http.get("/api/v1/units", () => HttpResponse.json([])));
-    await screen.findByRole("heading", { name: /^Unidade A$/i, level: 1 });
-    await choose(user, "Unidade B");
-    await screen.findByRole("heading", { name: /^Unidade B$/i, level: 1 });
-    expect(address).toBe(`/configuracoes/unidades/${B}?aba=payments`);
-    expect(await screen.findByRole("tab", { name: /Recebimento/ })).toHaveAttribute("aria-selected", "true");
-    await choose(user, /^Todas as unidades/i);
-    await screen.findByRole("heading", { name: /^Unidades$/i, level: 1 });
-    expect(address).toBe("/configuracoes/unidades");
-  });
-
-  it("#746 CA4: Administrador com duas unidades troca no topo e o formulário recarrega com a outra", async () => {
-    const user = userEvent.setup();
-    setup("ADMINISTRATOR", { units: AB });
-    await ready();
-    expect(screen.queryByRole("option", { name: /^Todas as unidades$/i })).not.toBeInTheDocument();
-    await choose(user, "Unidade B");
-    await waitFor(() => expect(screen.getByLabelText("Nome")).toHaveValue("Unidade B"));
-    expect(address).toBe(`/configuracoes/unidades/${B}`);
-  });
-
   it.each([
-    ["COORDINATOR", `/configuracoes/unidade?aba=payments&unidade=${B}`, `/configuracoes/unidades/${B}?aba=payments`],
+    ["COORDINATOR", `/configuracoes/unidade?aba=payments&unidade=${A}`, `/configuracoes/unidades/${A}?aba=payments`],
     ["ADMINISTRATOR", "/configuracoes/unidade?aba=payments", `/configuracoes/unidades/${A}?aba=payments`],
-    ["COORDINATOR", "/configuracoes/unidade?aba=payments", "/configuracoes/unidades"],
+    ["COORDINATOR", "/configuracoes/unidade?aba=payments", `/configuracoes/unidades/${A}?aba=payments`],
     ["ADMINISTRATOR", "/configuracoes/unidade?aba=links", `/configuracoes/unidades/${A}?aba=links`],
   ])("#746 CA7: %s em %s vai para %s", async (role, path, target) => {
-    // O Coordenador com duas unidades começa em "Todas as Unidades"; o Administrador, na primeira dele.
-    localStorage.clear();
-    setup(role, { units: AB, path });
-    server.use(http.get("/api/v1/units", () => HttpResponse.json([])));
+    setup(role, { path });
     await waitFor(() => expect(address).toBe(target));
   });
 

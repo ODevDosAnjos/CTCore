@@ -153,7 +153,6 @@ export const routes: AppRoute[] = [
   { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },
 
   m("reports", "/relatorios", "REPORTS", "reports", "ChartColumn", "off"),
-  m("allUnits", "/todas-as-unidades", "ALL_UNITS_CONSOLIDATED", "reports", "Building2", "off"),
 
   // `/configuracoes` não é item do menu: nenhum item fica marcado nela.
   { id: "settings", path: "/configuracoes", area: "management", permission: "UNIT_SETTINGS" },

@@ -48,7 +48,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role, accountId))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [{ id: "r1", name: "Infantil", minAge: 4, maxAge: 12 }, { id: "r2", name: "Adulto", minAge: 18, maxAge: null }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Jiu-Jitsu", active: true }, { id: "m2", name: "Boxe", active: false }, { id: "m3", name: "Judô", active: true }])),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Turma Noite" }, { id: "k2", name: "Turma Manhã" }], page: 1, size: 100, total: 2 })),
@@ -86,25 +86,16 @@ const options = (dialog: HTMLElement, group: string) => within(within(dialog).ge
 describe("StudentsPage", () => {
   beforeEach(() => localStorage.clear());
 
-  it("RNF-58 CA2, CA3: com unidade escolhida no topo a consulta leva a dela, ignora ?unitId= do endereço e não há filtro Unidade; em Todas há filtro e coluna", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", "u2");
-    setup("COORDINATOR", undefined, "a", "/alunos?unitId=u1&modalityId=m1");
+  it("RNF-58 CA2, CA3: a consulta leva a unidade da academia, ignora ?unitId= do endereço e não há filtro nem coluna Unidade", async () => {
+    setup("COORDINATOR", undefined, "a", "/alunos?unitId=u2&modalityId=m1");
     await screen.findByText("Ana Souza");
-    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
     expect(calls.at(-1)!.get("modalityId")).toBe("m1");
     expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: /^Colunas$/i }));
     expect(screen.queryByRole("checkbox", { name: /^Unidade$/i })).toBeNull();
     expect(screen.getByRole("checkbox", { name: /^Turma$/i })).toBeInTheDocument();
-  });
-
-  it("RNF-58 CA8: em Todas as unidades a consulta não leva unitId e a coluna Unidade aparece", async () => {
-    setup();
-    await screen.findByText("Ana Souza");
-    expect(calls.at(-1)!.has("unitId")).toBe(false);
-    expect(await screen.findByRole("columnheader", { name: /^Unidade$/i })).toBeInTheDocument();
-    expect(within(await openFilters(userEvent.setup())).getByRole("group", { name: /^Unidade$/i })).toBeInTheDocument();
   });
 
   it("CA1 (issue 788): a ficha abre como tela levando filtro e página; Alunos na trilha volta à lista na mesma página e filtro (D2: a lista busca de novo)", async () => {
@@ -125,14 +116,14 @@ describe("StudentsPage", () => {
     expect(calls.at(-1)!.get("status")).toBe("ACTIVE");
   });
 
-  it("CA9: lista nome, unidade, idade, faixa e data; iniciais sem foto; traço sem faixa; pede a página 25 por nome; sem a linha de idade e unidade abaixo do nome (issue 899)", async () => {
-    withColumns("modalities", "class", "status", "financial", "age", "unit", "ageRange", "createdAt");
+  it("CA9: lista nome, idade, faixa e data, sem unidade; iniciais sem foto; traço sem faixa; pede a página 25 por nome; sem a linha de idade e unidade abaixo do nome (issue 899)", async () => {
+    withColumns("modalities", "class", "status", "financial", "age", "ageRange", "createdAt");
     setup();
     await ready();
     const row = (await screen.findByText("Ana Souza")).closest("tr")!;
     expect(within(row).getByText("AS")).toBeInTheDocument();
     expect(within(row).queryByText("12 anos · Centro")).toBeNull();
-    expect(within(row).getByText("Centro")).toBeInTheDocument();
+    expect(within(row).queryByText("Centro")).toBeNull();
     expect(within(row).getByText("12 anos")).toBeInTheDocument();
     expect(within(row).getByText("Infantil")).toBeInTheDocument();
     expect(within(row).getByText("10/01/2026")).toBeInTheDocument();
@@ -152,14 +143,11 @@ describe("StudentsPage", () => {
     expect(screen.queryByText("AS")).toBeNull();
   });
 
-  it("CA9: filtros de unidade e faixa (vários valores) e a busca refazem a consulta e combinam", async () => {
+  it("CA9: filtro de faixa (vários valores) e a busca refazem a consulta e combinam", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Ana Souza");
     const dialog = await openFilters(user);
-    await waitFor(() => expect(options(dialog, "Unidade")).toEqual(["Centro", "Norte"]));
-    await check(user, dialog, "Unidade", "Norte");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
     await waitFor(() => expect(options(dialog, "Faixa Etária")).toEqual(["Infantil", "Adulto"]));
     await check(user, dialog, "Faixa Etária", "Adulto");
     await check(user, dialog, "Faixa Etária", "Infantil");
@@ -167,7 +155,7 @@ describe("StudentsPage", () => {
     await user.keyboard("{Escape}");
     await user.type(screen.getByRole("searchbox", { name: /^Buscar$/i }), "joao");
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("joao"));
-    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+    expect(calls.at(-1)!.get("unitId")).toBe("u1");
   });
 
   it("CA9: selos aparecem como texto junto ao nome e o filtro Selo refaz a consulta e some em Limpar filtros", async () => {
@@ -368,7 +356,7 @@ describe("StudentsPage", () => {
     setup();
     await screen.findByText("Ana Souza");
     expect(screen.queryByRole("columnheader", { name: /^Idade$/i })).toBeNull();
-    expect(screen.getByRole("columnheader", { name: /^Unidade$/i })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /^Aluno$/i })).toBeInTheDocument();
   });
 
 
@@ -377,8 +365,8 @@ describe("StudentsPage", () => {
     localStorage.setItem("ctcore.studentColumns.a", JSON.stringify(["unit"]));
     setup("COORDINATOR", undefined, "b");
     await screen.findByText("Ana Souza");
-    for (const name of ["Aluno", "Modalidades e Faixa", "Situação", "Financeiro", "Idade", "Unidade"]) expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
-    for (const name of ["Turma", "Faixa Etária", "Cadastrado em", "Graduação", "Modalidades e Turmas"]) expect(screen.queryByRole("columnheader", { name })).toBeNull();
+    for (const name of ["Aluno", "Modalidades e Faixa", "Situação", "Financeiro", "Idade"]) expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
+    for (const name of ["Unidade", "Turma", "Faixa Etária", "Cadastrado em", "Graduação", "Modalidades e Turmas"]) expect(screen.queryByRole("columnheader", { name })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Colunas$/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Turma$/i }));
     expect(screen.getByRole("columnheader", { name: /^Turma$/i })).toBeInTheDocument();
@@ -503,8 +491,7 @@ describe("StudentsPage", () => {
     expect(screen.queryByRole("button", { name: /^Bloqueados/ })).toBeNull();
   });
 
-  it("CA3 (issue 899): no celular, com uma unidade escolhida, o cartão mostra a idade e não repete a unidade", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", "u1");
+  it("CA3 (issue 899): no celular o cartão mostra a idade e não traz a unidade", async () => {
     setDeviceNarrow(true);
     try {
       setup();
@@ -524,8 +511,9 @@ describe("StudentsPage", () => {
       expect(screen.queryByRole("table")).toBeNull();
       expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(2);
       expect(screen.getByRole("link", { name: /^Abrir a ficha de Ana Souza$/i })).toHaveAttribute("href", "/alunos/s1");
-      // D5: o cartão mostra a idade e, em Todas as unidades, a unidade.
-      expect(screen.getByText("12 anos · Centro")).toBeInTheDocument();
+      // D5: o cartão mostra a idade, sem a unidade.
+      expect(screen.getByText("12 anos")).toBeInTheDocument();
+      expect(screen.queryByText(/12 anos ·/)).toBeNull();
       expect(screen.getAllByRole("link", { name: /^Nova Matrícula$/i })).toHaveLength(1);
       expect(screen.getByRole("button", { name: /^Filtros$/i })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /^Colunas$/i })).toBeNull();

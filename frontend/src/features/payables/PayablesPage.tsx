@@ -34,15 +34,15 @@ import { ActionError } from "@/components/errors/ActionError";
 type Dialog = { kind: "pay" | "undo" | "confirm" | "edit" | "cancel" | "stop"; payable: Payable };
 
 // RF-CPG-02: Financeiro › Contas a pagar. Abas com contagem do servidor, filtros por categoria e vencimento, total do filtro e ações da linha por estado (D6).
-// Com "Todas as unidades" a lista só consulta (RNF-58): o menu da linha traz só "Ver Histórico", que abre a gaveta (rota-filha). A barreira de dados é o servidor.
+// Sem unidade ao alcance a lista só consulta: o menu da linha traz só "Ver Histórico", que abre a gaveta (rota-filha). A barreira de dados é o servidor.
 function Content() {
   const { t } = useTranslation();
   const toast = useToast();
   const { permissions } = usePermissions();
-  const { unitId, all } = useSelectedUnit();
+  const { unitId } = useSelectedUnit();
   const { search } = useLocation();
   const navigate = useNavigate();
-  const canWrite = !all && !!permissions && permissions.COLLECTIONS === "FULL";
+  const canWrite = !!unitId && !!permissions && permissions.COLLECTIONS === "FULL";
   // RN-ACE-32: o Resumo do mês é faturamento; sem a liberação o botão não aparece (RNF-57).
   const canSeeRevenue = permissions?.REVENUE !== "NONE";
   const [dialog, setDialog] = useState<Dialog>();
@@ -88,7 +88,6 @@ function Content() {
   const columns: Column<Payable>[] = [
     { key: "description", label: t("payables.columns.description"), render: (p) => <span className="break-words font-medium">{p.description}</span> },
     { key: "category", label: t("payables.columns.category"), render: (p) => categoryName(t, p) },
-    ...(all ? [{ key: "unit", label: t("payables.columns.unit"), render: (p: Payable) => p.unitName }] : []),
     { key: "dueOn", label: t("payables.columns.dueOn"), render: (p) => formatDate(p.dueOn) },
     { key: "amount", label: t("payables.columns.amount"), numeric: true, render: amount },
     { key: "kind", label: t("payables.columns.kind"), render: (p) => t(`payables.kinds.${p.kind}`) },
@@ -102,7 +101,7 @@ function Content() {
       title={p.description}
       meta={
         <>
-          <span>{[categoryName(t, p), all ? p.unitName : ""].filter(Boolean).join(" · ")}</span>
+          <span>{categoryName(t, p)}</span>
           <span>{t("payables.cardDue", { date: formatDate(p.dueOn), kind: t(`payables.kinds.${p.kind}`) })}</span>
           <span>
             {amountText(t, p)}

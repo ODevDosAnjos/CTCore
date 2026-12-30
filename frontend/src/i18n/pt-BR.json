@@ -136,7 +136,6 @@
       "receivedMore": "{{percent}}% a mais que {{month}} até o dia {{day}}",
       "receivedLess": "{{percent}}% a menos que {{month}} até o dia {{day}}",
       "refundedHint": "Devolvido: {{value}}",
-      "previous": "Mês Anterior",
       "overdue": "Em Atraso",
       "overdueCount_one": "{{count}} cobrança",
       "overdueCount_other": "{{count}} cobranças",
@@ -149,10 +148,6 @@
       "forecast": "Previsto para 1º de {{month}}",
       "forecastCount_one": "{{count}} mensalidade",
       "forecastCount_other": "{{count}} mensalidades",
-      "byUnit": "Por Unidade",
-      "unit": "Unidade",
-      "pendings": "Pendências",
-      "openPendings": "Pendências da {{unit}}: {{value}}",
       "empty": "Nenhuma unidade ativa",
       "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui.",
       "deletion": {
@@ -167,7 +162,6 @@
     },
     "attention": {
       "total": "{{group}}: {{value}}",
-      "unit": "{{group}}, {{unit}}: {{value}}",
       "overdue": "Cobranças em atraso",
       "dueToday": "Vencimentos de hoje",
       "proofs": "Comprovantes em conferência",
@@ -176,8 +170,7 @@
       "termPending": "Termos pendentes",
       "incomplete": "Cadastros incompletos",
       "emailProblem": "E-mails com problema",
-      "withoutTeacher": "Turmas sem professor ativo",
-      "perUnit": "{{name}}: {{value}}"
+      "withoutTeacher": "Turmas sem professor ativo"
     }
   },
   "signup": {
@@ -1186,7 +1179,6 @@
       "title": "Cadastro Rápido",
       "open": "Cadastro rápido",
       "hint": "Digite ou cole de uma planilha, nesta ordem: nome, nascimento, telefone, e-mail, responsável, telefone do responsável, modalidade, turma e plano. Aluno e matrícula (juntos) são opcionais.",
-      "noUnit": "Escolha uma unidade no topo para usar o cadastro rápido",
       "grid": "Alunos a cadastrar",
       "row": "Linha {{row}}",
       "columns": {
@@ -1233,7 +1225,6 @@
     "columnsButton": "Colunas",
     "columns": {
       "name": "Aluno",
-      "unit": "Unidade",
       "age": "Idade",
       "ageRange": "Faixa Etária",
       "createdAt": "Cadastrado em",
@@ -1262,8 +1253,6 @@
     "age_one": "{{count}} ano",
     "age_other": "{{count}} anos",
     "filters": {
-      "unit": "Unidade",
-      "allUnits": "Todas as Unidades",
       "ageRange": "Faixa Etária",
       "allAgeRanges": "Todas as Faixas",
       "seal": "Selos",
@@ -1974,13 +1963,11 @@
     },
     "filters": {
       "modality": "Modalidade",
-      "unit": "Unidade",
       "status": "Situação",
       "statusActive": "Ativos",
       "statusInactive": "Inativos",
       "statusAll": "Todos",
       "allModalities": "Todas as Modalidades",
-      "allUnits": "Todas as Unidades",
       "allStatuses": "Todas"
     },
     "panel": {
@@ -2328,7 +2315,6 @@
       }
     },
     "filters": {
-      "unit": "Unidade",
       "teacher": "Professor",
       "modality": "Modalidade",
       "allTeachers": "Todos os Professores",
@@ -2505,7 +2491,6 @@
         "name": "Plano",
         "ageRange": "Faixa Etária",
         "value": "Valor",
-        "unit": "Unidade",
         "frequency": "Frequência",
         "students": "Alunos",
         "otherUnits": "Outras Unidades",
@@ -2531,8 +2516,6 @@
       "newTitle": "Novo Plano",
       "editTitle": "Editar Plano",
       "choose": "Escolha",
-      "unit": "Unidade",
-      "unitRequired": "Escolha a unidade.",
       "modality": "Modalidade",
       "modalityRequired": "Escolha a modalidade.",
       "noModalities": "Esta unidade não oferece modalidades ativas.",
@@ -2657,10 +2640,8 @@
       "titleFor": "Conceder benefício em {{modality}}",
       "fixed": "{{student}} · {{modality}}",
       "student": "Aluno",
-      "unit": "Unidade",
-      "unitChoose": "Escolha o Aluno Primeiro",
       "modality": "Modalidade",
-      "modalityChoose": "Escolha a Unidade Primeiro",
+      "modalityChoose": "Escolha o Aluno Primeiro",
       "plan": "Plano",
       "planValue": "{{plan}} · {{value}}",
       "noModalityTitle": "Sem Modalidade Ativa",
@@ -2733,7 +2714,6 @@
     },
     "columns": {
       "student": "Aluno",
-      "unit": "Unidade",
       "modality": "Modalidade",
       "plan": "Plano",
       "type": "Tipo",
@@ -2901,7 +2881,6 @@
       "created": "Turma criada.",
       "saved": "Turma salva.",
       "name": "Nome da Turma",
-      "unit": "Unidade",
       "modality": "Modalidade",
       "ageRange": "Faixa Etária",
       "noAgeRange": "Sem Faixa Etária",
@@ -2927,7 +2906,6 @@
       "headGone": "{{name}} está inativo. Escolha outro titular.",
       "headCannotTeach": "{{name}} não ensina {{modality}} na {{unit}}. Escolha outro professor que a ensine.",
       "teachersHelp": "Só aparecem professores ativos da unidade que ensinam a modalidade escolhida.",
-      "unitRequired": "Escolha a unidade.",
       "modalityRequired": "Escolha a modalidade.",
       "headRequired": "Escolha o professor titular.",
       "scheduleRequired": "Marque ao menos um dia com horário.",
@@ -2975,7 +2953,6 @@
     },
     "header": {
       "title": "Cabeçalho do Termo",
-      "unit": "Unidade",
       "empty": "Nenhuma unidade ativa ao seu alcance para o cabeçalho.",
       "missing": "Nesta unidade sai como “não informado”: {{fields}}."
     }
@@ -3521,15 +3498,8 @@
       "dataSecurity": "Dados e Segurança"
     }
   },
-  "unitScope": {
-    "label": "Unidade Ativa",
-    "all": "Todas as Unidades",
-    "sheetTitle": "Unidade",
-    "readOnly": "Só Consulta",
-    "readOnlyCoordinator": "Só Consulta · Coordenador",
-    "close": "Fechar",
-    "loading": "Carregando unidades…",
-    "error": "Não foi possível carregar as unidades."
+  "academy": {
+    "loadError": "Não foi possível carregar os dados da academia."
   },
   "graduationBatch": {
     "open": "Graduar Vários Alunos",
@@ -3584,7 +3554,6 @@
     },
     "columns": {
       "student": "Aluno",
-      "unit": "Unidade",
       "modality": "Modalidade",
       "class": "Turma",
       "previous": "Graduação Anterior",
@@ -3681,7 +3650,6 @@
       "plans": "Planos",
       "benefits": "Benefícios",
       "reports": "Relatórios",
-      "allUnits": "Todas as Unidades",
       "organizationSettings": "Organização",
       "units": "Unidades",
       "subscription": "Assinatura",
@@ -3751,10 +3719,6 @@
       "confirm": "Sim, Desfazer",
       "done": "Importação desfeita.",
       "conflict": "Este lote já foi desfeito ou teve movimentação. Nada foi apagado."
-    },
-    "pickUnit": {
-      "title": "Escolha uma Unidade",
-      "text": "A importação é de uma unidade por vez. Escolha a unidade no topo."
     }
   },
   "dataSecurity": {
@@ -4854,7 +4818,6 @@
       "emptyText": "Você não alcança nenhuma unidade ativa. Peça acesso a uma unidade para matricular.",
       "item": "Modalidade {{n}}",
       "remove": "Remover",
-      "unit": "Unidade",
       "modality": "Modalidade",
       "class": "Turma Principal",
       "plan": "Plano",
@@ -5055,7 +5018,6 @@
     "columns": {
       "description": "Descrição",
       "category": "Categoria",
-      "unit": "Unidade",
       "dueOn": "Vencimento",
       "amount": "Valor",
       "kind": "Tipo",
@@ -5247,8 +5209,6 @@
       "note": "Avulsa não conta para o bloqueio por atraso.",
       "student": "Aluno",
       "noStudent": "Nenhum aluno encontrado.",
-      "unit": "Unidade",
-      "unitFixed": "Unidade: {{unit}}",
       "noUnit": "Este aluno não tem matrícula em nenhuma unidade.",
       "description": "Descrição",
       "amount": "Valor",
@@ -5540,10 +5500,6 @@
       "subtitle": "{{date}}",
       "subtitleRange": "De {{from}} a {{to}}",
       "outOfRange": "Escolha um período entre {{since}} e hoje, de até 366 dias.",
-      "unit": "Unidade",
-      "chooseUnit": "Escolha uma Unidade",
-      "pickUnit": "Escolha uma Unidade",
-      "pickUnitText": "Os recebimentos são do dia de uma unidade. Escolha uma na lista acima.",
       "empty": "Nenhum Recebimento Neste Dia",
       "emptyText": "Quando houver pagamentos confirmados no dia, eles aparecem aqui por meio e por quem criou.",
       "byMethod": "Por Meio",
@@ -5585,7 +5541,6 @@
         "diff": "Diferença",
         "actions": "Ações",
         "student": "Aluno",
-        "unit": "Unidade",
         "modality": "Modalidade",
         "plan": "Plano",
         "discount": "Desconto",
@@ -5868,7 +5823,6 @@
       "from": "De",
       "to": "Até",
       "author": "Autor",
-      "unit": "Unidade",
       "modality": "Modalidade",
       "class": "Turma",
       "allClasses": "Todas",
@@ -6182,8 +6136,7 @@
     },
     "filters": {
       "kind": "Tipo",
-      "all": "Todos",
-      "unit": "Unidade"
+      "all": "Todos"
     },
     "columns": {
       "student": "Aluno",
@@ -6764,7 +6717,6 @@
     "more": "Ver mais",
     "back": "Voltar",
     "retention": "As notificações somem depois de 30 dias",
-    "unitLabel": "Unidade",
     "filters": {
       "label": "Filtrar Notificações",
       "all": "Todas",

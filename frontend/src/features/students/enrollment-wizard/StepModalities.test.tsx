@@ -155,7 +155,7 @@ describe("etapa 2: cartões (RF-MAT-01)", () => {
     expect(screen.getByRole("button", { name: "Adicionar" })).toBeDisabled();
   });
 
-  it("CA12: com uma unidade só o campo não aparece e ela já vale", async () => {
+  it("CA12: não há campo de unidade e a da academia já vale", async () => {
     server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: CENTRO, name: "Centro" }] })));
     await mount();
     expect(await screen.findByLabelText("Modalidade")).toBeInTheDocument();

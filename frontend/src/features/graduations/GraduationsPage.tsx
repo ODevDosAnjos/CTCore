@@ -13,7 +13,7 @@ import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { useApiQuery } from "@/lib/useApiQuery";
 import { hrefOf } from "@/routes";
@@ -24,9 +24,7 @@ import { fetchGraduations, type Belt, type GraduationOptions, type GraduationRow
 export function GraduationsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const scope = useUnitScope();
-  const all = !scope.selected || scope.selected === ALL;
-  const unitId = all ? undefined : (scope.selected ?? undefined);
+  const { unitId } = useSelectedUnit();
   const options = useApiQuery<GraduationOptions>(`/graduations/options${unitId ? `?unitId=${unitId}` : ""}`).data;
   const fetchPage = useCallback((q: Query) => fetchGraduations(q, unitId), [unitId]);
   const record = (r: GraduationRow) => hrefOf("studentRecord", { id: r.student.id });
@@ -72,7 +70,6 @@ export function GraduationsPage() {
         <PersonRow name={r.student.name} size="sm" />
       </Link>
     ) },
-    ...(all ? [{ key: "unit", label: t("graduationList.columns.unit"), render: (r: GraduationRow) => r.unit?.name ?? "—" }] : []),
     { key: "modality", label: t("graduationList.columns.modality"), render: (r) => r.modality.name },
     { key: "class", label: t("graduationList.columns.class"), render: (r) => r.trainingClass?.name ?? "—" },
     { key: "previous", label: t("graduationList.columns.previous"), render: (r) => belt(r.previous) },
@@ -91,7 +88,7 @@ export function GraduationsPage() {
       }
       meta={
         <>
-          <span>{[r.modality.name, r.trainingClass?.name, all ? r.unit?.name : ""].filter(Boolean).join(" · ")}</span>
+          <span>{[r.modality.name, r.trainingClass?.name].filter(Boolean).join(" · ")}</span>
           <span className="flex flex-wrap items-center gap-2">
             {belt(r.previous)}
             <span aria-hidden="true">→</span>

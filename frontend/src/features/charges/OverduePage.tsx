@@ -13,7 +13,7 @@ import { TotalsCards } from "@/components/query/TotalsCards";
 import { type Page, type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { SupportLink } from "@/features/auth/SupportContact";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference } from "./OverdueRows";
@@ -25,12 +25,10 @@ function Content() {
   const { t } = useTranslation();
   const reference = useOverdueReference();
   const { get, set } = useQueryParams();
-  // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
-  const scope = useUnitScope();
+  // A identidade de fetchPage muda só quando a unidade da academia muda.
   const { unitId } = useSelectedUnit();
-  // "Configurar" abre a aba Lembretes da unidade escolhida (ou da única ao alcance); sem uma, a lista de Unidades.
-  const configId = unitId ?? (scope.units.length === 1 ? scope.units[0]?.id : undefined);
-  const configHref = configId ? `${hrefOf("unitSettings", { id: configId })}?aba=rules` : hrefOf("units");
+  // "Configurar" abre a aba Lembretes da unidade; sem unidade ao alcance, a lista de Unidades.
+  const configHref = unitId ? `${hrefOf("unitSettings", { id: unitId })}?aba=rules` : hrefOf("units");
   // A seleção fica na tela e vale entre páginas; trocar de unidade e enviar a zeram.
   const selection = useRowSelection<OverdueCharge>(unitId);
   const [version, setVersion] = useState(0);

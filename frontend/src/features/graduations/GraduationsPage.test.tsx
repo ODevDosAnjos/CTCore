@@ -55,7 +55,7 @@ function setup({ path = "/graduacao", items = [row()] as unknown[], status = 200
       }),
     ),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Unidade Centro", shortName: "Centro" }, { id: "u2", name: "Unidade Norte", shortName: "Norte" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Unidade Centro", coverUrl: null }] })),
     http.get("/api/v1/graduations/options", () => HttpResponse.json(options)),
     http.get("/api/v1/graduations", async ({ request }) => {
       if (status === 0) await delay("infinite");
@@ -109,16 +109,14 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Azul" })).toBeInTheDocument();
   });
 
-  it("CA12: segue a unidade escolhida e não mostra a coluna Unidade; a linha abre a ficha", async () => {
+  it("CA12: a consulta leva a unidade da academia e não há coluna Unidade; a linha abre a ficha", async () => {
     const user = userEvent.setup();
-    localStorage.setItem("ctcore.unitScope.l1", "u1");
     setup();
     const table = await screen.findByRole("table");
     await waitFor(() => expect(requests.at(-1)!.get("unitId")).toBe("u1"));
     expect(within(table).queryByRole("columnheader", { name: "Unidade" })).not.toBeInTheDocument();
     await user.click(within(await screen.findByRole("table")).getByText("Adulto Noite"));
     expect(address()).toBe("/alunos/s1");
-    localStorage.clear();
   });
 
   it("CA12: carregando", async () => {

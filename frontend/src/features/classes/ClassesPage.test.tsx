@@ -59,12 +59,12 @@ const all = [
 
 let calls: URLSearchParams[];
 
-function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, units = [{ id: "u1", name: "Tijuca", shortName: "t" }], entry = "/turmas") {
+function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, units = [{ id: "u1", name: "Tijuca", coverUrl: null }], entry = "/turmas") {
   calls = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: units.length > 1, units })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units })),
     http.get("/api/v1/modalities", () =>
       HttpResponse.json([
         { id: "m1", name: "Jiu-Jitsu", active: true, canManage: false, graduationEnabled: true },
@@ -157,16 +157,6 @@ describe("ClassesPage", () => {
     expect(screen.queryByText(/Turmas das suas unidades/)).toBeNull();
     expect(within(screen.getByRole("search")).queryByRole("button", { name: /^Unidade/ })).toBeNull();
     await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
-  });
-
-  it('CA1: com o escopo "todas" não há subtítulo e a lista não filtra por unidade', async () => {
-    setup("COORDINATOR", undefined, [
-      { id: "u1", name: "Tijuca", shortName: "t" },
-      { id: "u2", name: "Barra", shortName: "b" },
-    ]);
-    await screen.findByRole("link", { name: /^Nova turma$/i });
-    expect(screen.queryByText(/Todas as unidades · /)).toBeNull();
-    await waitFor(() => expect(calls.at(-1)!.has("unitId")).toBe(false));
   });
 
   it("CA3: nome em negrito sem sublinhado nem Unidade:, ponto da modalidade, dias, professor com auxiliar, 31 / 30 e selo âmbar na mesma linha; a linha abre o painel", async () => {

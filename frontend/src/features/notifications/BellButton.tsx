@@ -1,7 +1,6 @@
 import { Bell } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { Popover } from "@/components/ui/popover";
 import { NotificationPanel } from "./NotificationPanel";
 import { useUnreadCount } from "./useNotifications";
@@ -9,10 +8,7 @@ import { useUnreadCount } from "./useNotifications";
 // RF-NOT-01: sino da barra superior com o contador (99+ acima de 99; sem número em zero). Perfil sem sino (403): não aparece.
 export function BellButton() {
   const { t } = useTranslation();
-  const { selected } = useUnitScope();
-  // RN-NOT-08: com uma unidade escolhida, lista e contador seguem ela; em "Todas as unidades", sem filtro e com o nome da unidade nos itens.
-  const unitId = selected && selected !== ALL ? selected : undefined;
-  const { count, forbidden, refresh, setCount } = useUnreadCount(unitId);
+  const { count, forbidden, refresh, setCount } = useUnreadCount();
   if (forbidden) return null;
   const shown = count > 99 ? "99+" : String(count);
   return (
@@ -38,7 +34,7 @@ export function BellButton() {
         </Button>
       )}
     >
-      {(close, dismiss) => <NotificationPanel onClose={close} onBack={dismiss} onUnread={setCount} unitId={unitId} showUnit={selected === ALL} />}
+      {(close, dismiss) => <NotificationPanel onClose={close} onBack={dismiss} onUnread={setCount} />}
     </Popover>
   );
 }

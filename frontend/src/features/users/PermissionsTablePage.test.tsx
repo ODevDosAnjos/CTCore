@@ -33,7 +33,7 @@ function setup(role = "COORDINATOR", path = "/configuracoes/unidades/u1/permisso
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: reach })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: reach })),
     http.get("/api/v1/users", () => HttpResponse.json([])),
     unitHandler,
   );
@@ -110,9 +110,9 @@ describe("PermissionsTablePage", () => {
     expect(screen.getByText("Unidade aberta: Unidade Centro")).toBeInTheDocument();
   });
 
-  // Com duas unidades o Coordenador começa em "Todas as Unidades": a tabela usa a primeira ao alcance (#746, D7).
+  // Sem a unidade no endereço, a tabela usa a da academia (#746, D7).
   it.each(["/configuracoes/usuarios/permissoes", "/configuracoes/unidade/permissoes"])("o endereço antigo %s leva à tabela", async (path) => {
-    setup("COORDINATOR", path, [{ id: "u1" }, { id: "u2" }]);
+    setup("COORDINATOR", path, [{ id: "u1" }]);
     await ready();
     expect(screen.getByRole("link", { name: /^Voltar à Unidade$/i })).toHaveAttribute("href", "/configuracoes/unidades/u1?aba=rules");
   });

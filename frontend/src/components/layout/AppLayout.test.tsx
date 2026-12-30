@@ -18,7 +18,6 @@ function setup(activeId = "cob", extra: Partial<React.ComponentProps<typeof AppL
           activeId={activeId}
           org="Alfa"
           roleLabel="Administrador"
-          unit={(v) => <span data-testid={`unit-${v}`}>Tijuca</span>}
           bell={<button type="button">Sino</button>}
           userMenu={<button type="button">Conta</button>}
           {...extra}
@@ -88,17 +87,15 @@ describe("AppLayout", () => {
       expect(header).toContainElement(el);
     });
     expect(header).toHaveClass("flex-nowrap");
-    expect(within(header).queryByTestId(/^unit-/)).toBeNull();
-    // 891: a unidade é do alto do menu lateral
-    expect(within(screen.getByRole("complementary")).getByTestId("unit-side")).toBeInTheDocument();
+    // RF-ORG-05: a academia é a marca do alto do menu lateral
+    expect(within(screen.getByRole("complementary")).getByText("Alfa")).toBeInTheDocument();
     expect(within(header).queryByRole("button", { name: /Buscar|Ajuda|tema/i })).toBeNull();
     expect(within(header).queryByRole("button", { name: /Trocar/ })).toBeNull();
   });
 
-  it("CA10: no celular a barra tem marca, título e sino, sem unidade nem lupa; voltar só fora do Início", () => {
+  it("CA10: no celular a barra tem marca, título e sino, sem lupa; voltar só fora do Início", () => {
     const fora = setup("lista");
     const header = screen.getByRole("banner");
-    expect(within(header).queryByTestId(/^unit-/)).toBeNull();
     expect(within(header).getByText("Lista", { selector: "span.truncate" })).toBeInTheDocument();
     expect(within(header).getByRole("link", { name: "Voltar ao Início" })).toBeInTheDocument();
     fora.unmount();

@@ -53,7 +53,7 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as never) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json(daily === undefined ? { allUnits: true, units: [] } : { allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "Tij" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: daily === undefined ? [] : [{ id: "u1", name: "Tijuca", coverUrl: null }] })),
     http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used: daily ?? 0, limit: 20 }, organization: orgUsed === undefined ? null : { used: orgUsed, limit: 20 } })),
     http.get("/api/v1/announcements/targets", () => targetsResponse?.() ?? HttpResponse.json(targets)),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates })),
@@ -571,11 +571,11 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     });
   });
 
-  it("issue 799 CA4: com alunos marcados mostra a contagem e a unidade e envia só a eles", async () => {
+  it("issue 799 CA4: com alunos marcados mostra a contagem, sem a unidade, e envia só a eles", async () => {
     const user = userEvent.setup();
     setup({ path: { pathname: "/operacao/comunicados/novo", state: { students: [{ id: "s1" }, { id: "s2" }], units: [{ id: "u1", name: "Unidade Centro" }] } } });
     expect(await screen.findByText("2 alunos selecionados")).toBeInTheDocument();
-    expect(screen.getByText("Unidade Centro")).toBeInTheDocument();
+    expect(screen.queryByText("Unidade Centro")).toBeNull();
     expect(await screen.findByText(/25 pessoas recebem/)).toBeInTheDocument();
     await user.type(screen.getByRole("textbox", { name: /Título/ }), " do dia");
     await user.type(screen.getByRole("textbox", { name: /Texto|Mensagem/ }), "Treino aberto");

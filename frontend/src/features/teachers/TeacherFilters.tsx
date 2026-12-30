@@ -3,15 +3,12 @@ import type { TFunction } from "i18next";
 import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
 import { ALL_STATUS, useTeacherFilterOptions } from "./useTeachers";
 
-// Filtros de Pessoas › Professores (RF-PRO-01, RNF-51): modalidade e unidade aceitam vários valores; a situação são as abas (a tela abre em Ativos);
-// o nome é a busca da própria tela. A unidade só aparece em "Todas as unidades" (RNF-58).
-export function useTeacherSections(showUnit: boolean): FilterSection[] {
+// Filtros de Pessoas › Professores (RF-PRO-01, RNF-51): modalidade aceita vários valores; a situação são as abas (a tela abre em Ativos);
+// o nome é a busca da própria tela.
+export function useTeacherSections(): FilterSection[] {
   const { t } = useTranslation();
-  const { modalities, units } = useTeacherFilterOptions();
-  return [
-    { key: "modalityId", label: t("teachers.filters.modality"), options: modalities },
-    ...(showUnit ? [{ key: "unitId", label: t("teachers.filters.unit"), options: units }] : []),
-  ];
+  const { modalities } = useTeacherFilterOptions();
+  return [{ key: "modalityId", label: t("teachers.filters.modality"), options: modalities }];
 }
 
 export function teacherQuick(t: TFunction, { get, set, counts }: { get: (k: string) => string; set: (k: string, v: string) => void; counts?: Record<string, number> }): QuickFilter {

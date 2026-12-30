@@ -15,7 +15,6 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { DeactivateUnitDialog } from "./DeactivateUnitDialog";
-import { useSelectedUnit, useUnitScope } from "./UnitScopeProvider";
 import { MAX_UNITS, useUnits, type UnitSummary } from "./useUnits";
 
 function Content() {
@@ -27,8 +26,6 @@ function Content() {
   // RF-ORG-02: criar e desativar são só do Coordenador (a barreira é o servidor).
   const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
   const [deactivating, setDeactivating] = useState<UnitSummary | null>(null);
-  const { unitId: topUnit } = useSelectedUnit();
-  const { allUnits } = useUnitScope();
   const units = api.units;
   // A lista é pequena (até 10 unidades) e vem inteira; a página é fatiada aqui.
   const fetchPage = useCallback(async (q: Query) => ({ rows: (units ?? []).slice((q.pagina - 1) * q.tamanho, q.pagina * q.tamanho), total: (units ?? []).length }), [units]);
@@ -38,9 +35,6 @@ function Content() {
 
   // Item 746 (D6): o Administrador de uma unidade só, e ativa, vai direto a ela, sem a lista no histórico.
   if (!coordinator && units.length === 1 && units[0].active) return <Navigate to={hrefOf("unitSettings", { id: units[0].id })} replace />;
-  // RF-ORG-02: com uma unidade escolhida no topo, abre direto a configuração dela; a lista é de "Todas as unidades".
-  // Sem "Todas" no seletor (uma só unidade ao alcance, RN-ORG-04) a lista é o único caminho para "Nova unidade": não redireciona.
-  if (allUnits && topUnit && units.some((u) => u.id === topUnit && u.active)) return <Navigate to={hrefOf("unitSettings", { id: topUnit })} replace />;
   const active = units.filter((u) => u.active);
   const full = coordinator && units.length >= MAX_UNITS;
   const statusBadge = (u: UnitSummary) => (

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 
 // Marca da gestão: logo (quadrado arredondado com a inicial do nome, cor de marca) e o nome em fonte de título.
-// Sem Coordenador, o nome é o da unidade e a foto dela (issue 954); sem foto, a inicial.
+// O nome é o da academia, com a imagem dela (RF-ORG-05); sem imagem, a inicial.
 export function BrandMark({ org, image, compact = false, className }: { org?: string; image?: string | null; compact?: boolean; className?: string }) {
   const { t } = useTranslation();
   const name = org ?? t("app.name");

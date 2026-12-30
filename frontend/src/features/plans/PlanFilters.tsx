@@ -3,7 +3,7 @@ import type { FilterSection } from "@/components/query/FilterMenu";
 import { usePlanModalities } from "./usePlans";
 
 // Filtros de Financeiro › Planos (RF-PLA-02, RNF-51): modalidade, com vários valores, e "Outras unidades" (Sim ou Não) só quando a
-// organização usa "Depende do plano" (D5 do item 653); a unidade vem da barra.
+// organização usa "Depende do plano" (D5 do item 653).
 export function usePlanSections(crossUnit: boolean): FilterSection[] {
   const { t } = useTranslation();
   const modalities = usePlanModalities();

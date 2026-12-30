@@ -5,7 +5,7 @@ import type { TFunction } from "i18next";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import { ListTabs } from "@/components/query/ListTabs";
-import type { FilterSection, QuickFilter } from "@/components/query/FilterMenu";
+import type { QuickFilter } from "@/components/query/FilterMenu";
 import { type Query } from "@/components/query/QueryPage";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
@@ -22,7 +22,7 @@ import { BatchRefuseDialog } from "./BatchRefuseDialog";
 import { RefuseRequestDialog } from "./RefuseRequestDialog";
 import { requestDeadline, requestDetail } from "./RequestSummary";
 import { REQUEST_KINDS, type PortalRequest } from "./types";
-import { fetchPortalRequests, useReachableUnits } from "./usePortalRequests";
+import { fetchPortalRequests } from "./usePortalRequests";
 
 type Actions = { onApprove: (r: PortalRequest) => void; onRefuse: (r: PortalRequest) => void; onOpenRecord: (r: PortalRequest) => void };
 
@@ -102,20 +102,13 @@ const kindQuick = (t: TFunction, { get, set, counts }: { get: (k: string) => str
   onClear: () => set("kind", ""),
 });
 
-function useSections(showUnit: boolean): FilterSection[] {
-  const { t } = useTranslation();
-  const units = useReachableUnits();
-  return showUnit ? [{ key: "unitId", label: t("portalRequests.filters.unit"), options: units }] : [];
-}
-
 function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [refusing, setRefusing] = useState<PortalRequest>();
   const [approved, setApproved] = useState<PortalRequest>();
   const [version, setVersion] = useState(0);
-  const { unitId, all: allUnits } = useSelectedUnit();
-  const sections = useSections(allUnits);
+  const { unitId } = useSelectedUnit();
   // Nova identidade refaz a consulta depois de uma decisão, sem piscar a lista (o resultado anterior segue à vista).
   const fetchPage = useCallback(
     (q: Query) => {
@@ -159,8 +152,7 @@ function Content() {
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate(`/alunos/${r.studentId}`)}
-        filterKeys={["kind", "unitId"]}
-        sections={sections}
+        filterKeys={["kind"]}
         period
         quick={(p) => kindQuick(t, p)}
         texts={{ emptyTitle: t("portalRequests.emptyTitle"), emptyText: t("portalRequests.emptyText") }}

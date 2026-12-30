@@ -38,7 +38,6 @@ export type Caso = {
   naoLidas?: number; // #891: antes de abrir a tela, o sino da barra responde com este número de não lidas
   assinatura?: "OVERDUE" | "READ_ONLY" | "SUSPENDED"; // issue 131: antes de abrir a tela, a assinatura nesta situação (a faixa do topo)
   modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
-  unidadeUnica?: boolean; // issue 793: antes de abrir a tela, a Coordenação enxerga só a Unidade Centro (em Todas as unidades a tela só consulta)
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   precoDoSite?: "vigente" | "falha"; // issue 1146: o site não usa MSW; a rota do preço é simulada no navegador (preço de lançamento, ou 503)
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
@@ -68,7 +67,6 @@ const resumoComDevolucao = {
 };
 
 // issue 796: escolhe a Unidade Centro no seletor da moldura (no celular, dentro do menu).
-const escolherCentro: Passo[] = [{ clicar: "Menu", seExistir: true }, { clicar: "Unidade ativa" }, { clicar: "Unidade Centro", seExistir: true }, { clicar: "Unidade Centro", papel: "radio", seExistir: true }, { clicar: "Fechar Menu", seExistir: true }];
 
 const ana = "ana@exemplo.com"; // Coordenador, todas as áreas
 const admin = "admin@exemplo.com"; // Administrador
@@ -154,9 +152,7 @@ export const casos: Caso[] = [
   { nome: "falar-com-suporte", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu$", seExistir: true }, { clicar: "Menu da conta", seExistir: true }, { clicar: "Falar com o Suporte", papel: "menuitem", seExistir: true }, { clicar: "Falar com o Suporte", seExistir: true }] },
   { nome: "moldura-celular-menu", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }] },
   // #891: no celular a unidade fica no alto do menu em tela cheia; abre a folha dentro dele
-  { nome: "moldura-celular-unidade", rota: "/alunos", perfil: ana, passos: [{ clicar: "Menu" }, { clicar: "Unidade ativa" }] },
   // #891: a lista de unidades aberta no alto do menu lateral (a 1440 px; no celular, a folha) e o sino com número de dois dígitos e "99+"
-  { nome: "moldura-unidade-lista", rota: "/alunos", perfil: ana, passos: [{ clicar: "Unidade ativa", seExistir: true }] },
   { nome: "moldura-sino-dois-digitos", rota: "/alunos", perfil: ana, naoLidas: 12 },
   // issue 131 (RF-ASS-04): a faixa de situação da assinatura, no Início, por situação; o Administrador vê só o aviso
   { nome: "assinatura-faixa-atraso", rota: "/", perfil: ana, assinatura: "OVERDUE" },
@@ -212,12 +208,11 @@ export const casos: Caso[] = [
   { nome: "alunos-selecao", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799: a barra de seleção
   { nome: "alunos-selecao-inativar", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "^Inativar$" }] }, // issue 110
   { nome: "alunos-filtros", rota: "/alunos", perfil: ana, passos: [{ clicar: "Filtros", seExistir: true }] }, // #457: folha de filtros do celular (no 1440 os filtros ficam na linha)
-  // issue 796: cadastro rápido em grade; sem unidade escolhida (Todas), depois com a Unidade Centro; o erro aparece ao sair do campo (nome curto, nascimento no futuro, telefone sem DDD).
-  { nome: "alunos-cadastro-rapido-sem-unidade", rota: "/alunos/cadastro-rapido", perfil: ana },
-  { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro] },
-  { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
+  // issue 796: cadastro rápido em grade; o erro aparece ao sair do campo (nome curto, nascimento no futuro, telefone sem DDD).
+  { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana },
+  { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [{ preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
   // #1281: criança em turma de adultos; o aviso e a confirmação ficam na célula da turma.
-  { nome: "alunos-cadastro-rapido-fora-da-faixa", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [...escolherCentro, { preencher: ["Nome da linha 1", "Criança Fictícia"] }, { preencher: ["Nascimento da linha 1", "12/04/2016"] }, { preencher: ["Responsável da linha 1", "Responsável Fictício"] }, { preencher: ["Telefone do Responsável da linha 1", "21990000000"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { rolarAte: "Turma da linha 1" }], aguardar: "td label:has-text('Confirmo a entrada')" },
+  { nome: "alunos-cadastro-rapido-fora-da-faixa", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [{ preencher: ["Nome da linha 1", "Criança Fictícia"] }, { preencher: ["Nascimento da linha 1", "12/04/2016"] }, { preencher: ["Responsável da linha 1", "Responsável Fictício"] }, { preencher: ["Telefone do Responsável da linha 1", "21990000000"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { rolarAte: "Turma da linha 1" }], aguardar: "td label:has-text('Confirmo a entrada')" },
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
@@ -225,18 +220,18 @@ export const casos: Caso[] = [
   { nome: "planos", rota: "/planos", perfil: ana, planosCanvas: true },
   { nome: "beneficios", rota: "/beneficios", perfil: ana, beneficios: "lista" },
   // RF-CPG-02 (issue 793): contas a pagar do cenário do MSW (uma em cada situação); o vazio é a categoria sem conta; as janelas abrem pelo "⋯" da linha
-  { nome: "contas-a-pagar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true },
-  { nome: "contas-a-pagar-vazio", rota: "/contas-a-pagar?category=PROPERTY_TAX", perfil: ana, unidadeUnica: true },
-  { nome: "contas-a-pagar-nova", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Nova conta" }] },
-  { nome: "contas-a-pagar-pagar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Aluguel do tatame" }, { clicar: "Pagar", papel: "menuitem" }] },
-  { nome: "contas-a-pagar-confirmar", rota: "/contas-a-pagar", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Conta de energia" }, { clicar: "Confirmar Valor", papel: "menuitem" }] },
+  { nome: "contas-a-pagar", rota: "/contas-a-pagar", perfil: ana },
+  { nome: "contas-a-pagar-vazio", rota: "/contas-a-pagar?category=PROPERTY_TAX", perfil: ana },
+  { nome: "contas-a-pagar-nova", rota: "/contas-a-pagar", perfil: ana, passos: [{ clicar: "Nova conta" }] },
+  { nome: "contas-a-pagar-pagar", rota: "/contas-a-pagar", perfil: ana, passos: [{ clicar: "Ações de Aluguel do tatame" }, { clicar: "Pagar", papel: "menuitem" }] },
+  { nome: "contas-a-pagar-confirmar", rota: "/contas-a-pagar", perfil: ana, passos: [{ clicar: "Ações de Conta de energia" }, { clicar: "Confirmar Valor", papel: "menuitem" }] },
   // RN-CPG-07 (issue 1278): a janela Desfazer Pagamento e a gaveta do histórico, com o pagamento que vale e um desfeito
-  { nome: "contas-a-pagar-desfazer", rota: "/contas-a-pagar?view=PAID", perfil: ana, unidadeUnica: true, passos: [{ clicar: "Ações de Tatames novos" }, { clicar: "Desfazer Pagamento", papel: "menuitem" }] },
-  { nome: "contas-a-pagar-historico", rota: "/contas-a-pagar/00000000-0000-0000-0000-0000000c0004", perfil: ana, unidadeUnica: true },
+  { nome: "contas-a-pagar-desfazer", rota: "/contas-a-pagar?view=PAID", perfil: ana, passos: [{ clicar: "Ações de Tatames novos" }, { clicar: "Desfazer Pagamento", papel: "menuitem" }] },
+  { nome: "contas-a-pagar-historico", rota: "/contas-a-pagar/00000000-0000-0000-0000-0000000c0004", perfil: ana },
   // RF-CPG-03 (issue 794): o resumo do mês corrente (hoje no teste é 29/10/2026); o vazio é abril/2026, o primeiro mês da unidade no mock, sem movimento
-  { nome: "contas-a-pagar-resumo", rota: "/contas-a-pagar/resumo", perfil: ana, unidadeUnica: true },
-  { nome: "contas-a-pagar-resumo-devolvido", rota: "/contas-a-pagar/resumo", perfil: ana, unidadeUnica: true, falha: { path: "/payables/summary", status: 200, body: resumoComDevolucao } },
-  { nome: "contas-a-pagar-resumo-vazio", rota: "/contas-a-pagar/resumo?mes=2026-04", perfil: ana, unidadeUnica: true },
+  { nome: "contas-a-pagar-resumo", rota: "/contas-a-pagar/resumo", perfil: ana },
+  { nome: "contas-a-pagar-resumo-devolvido", rota: "/contas-a-pagar/resumo", perfil: ana, falha: { path: "/payables/summary", status: 200, body: resumoComDevolucao } },
+  { nome: "contas-a-pagar-resumo-vazio", rota: "/contas-a-pagar/resumo?mes=2026-04", perfil: ana },
   { nome: "graduacoes", rota: "/graduacao", perfil: ana }, // issue 105 (RF-GRA-01)
   { nome: "graduacoes-registrar", rota: "/graduacao", perfil: ana, passos: [{ clicar: "Registrar Graduação" }, { preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Aluno Adulto"] }, { clicar: "Aluno Adulto" }, { escolher: ["Modalidade *", "Jiu-Jitsu"] }, { escolher: ["Nível *", "Roxa"] }] }, // issue 106: janela com o aviso de pulo
   { nome: "graduacoes-lote", rota: "/graduacao/lote?turma=00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ escolher: ["Graduação de Aluno Adulto Fictício", "Mais um Grau"] }, { escolher: ["Graduação de Paulo Exemplo", "Próximo Nível"] }] }, // issue 107: lote com marcações

@@ -51,7 +51,7 @@ Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33
 
 - [x] Etapa 0: contagens, último commit com a função e este arquivo.
 - [x] Etapa 1: especificação, decisão e histórico.
-- [ ] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
+- [x] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
 - [ ] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
 - [ ] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
 - [ ] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
@@ -84,6 +84,15 @@ Na etapa 1:
 - A tabela de permissões de `02` é conferida por teste com o código: as linhas "Todas as unidades" e "Unidades" só saem na etapa 8, junto com ele.
 - Com uma unidade, o comunicado "para a academia inteira" passa a poder ser enviado pelo Administrador (antes só pela unidade dele, que agora é a academia). O limite de 20 por dia é um só.
 - Os de-para (`99`) são histórico: ganharam um aviso em vez de ter cada linha reescrita.
+
+Na etapa 2:
+
+- No menu e no topo do portal o nome é o da academia (o da organização, D3) para todos os perfis; a imagem é a capa da unidade, sem imagem a inicial.
+- O "Tentar de Novo" que ficava no seletor virou uma faixa na moldura quando a leitura da unidade falha; sem permissão não há faixa.
+- Sem unidade ao alcance, Recebimentos, Importar e Cadastro rápido mostram "sem permissão"; nenhuma tela passa a valer como "todas".
+- Filtros e colunas de unidade que só apareciam em "Todas as Unidades" saíram já nesta etapa, com os textos; os que aparecem sempre ficam para a etapa 8.
+- Saíram já os campos de unidade de turma, plano, matrícula, benefício, cobrança avulsa, termo e comunicado para alunos marcados: a tela usa a da academia.
+- Os kits de teste de professores, Auxiliares e matrícula seguem com duas unidades até as etapas 4 e 5, porque testam telas que ainda escolhem unidade.
 
 ## 7. Telas que este item pode mudar
 

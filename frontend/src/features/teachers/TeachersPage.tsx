@@ -115,10 +115,10 @@ function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
-  // A unidade vem do seletor do topo (RNF-58); a identidade de fetchPage muda só quando ela muda.
-  const { unitId, all: allUnits } = useSelectedUnit();
+  // A unidade é a da academia (RNF-58); a identidade de fetchPage muda só quando ela muda.
+  const { unitId } = useSelectedUnit();
   const fetchPage = useCallback((q: Query) => fetchTeachers(q, unitId), [unitId]);
-  const sections = useTeacherSections(allUnits);
+  const sections = useTeacherSections();
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
   const header = () => <PageHeader title={t("teachers.title")} />;
@@ -142,7 +142,7 @@ function Content() {
         cards={card(t, search)}
         fetchPage={fetchPage}
         rowKey={(r) => r.id}
-        filterKeys={["modalityId", "unitId", "status"]}
+        filterKeys={["modalityId", "status"]}
         sections={sections}
         quick={(p) => teacherQuick(t, p)}
         primaryAction={canWrite ? newTeacher : undefined}

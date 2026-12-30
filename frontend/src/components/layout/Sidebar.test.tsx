@@ -157,17 +157,16 @@ describe("useSidebarCollapsed", () => {
     expect(screen.getByRole("button", { name: "fechado" })).toBeInTheDocument();
   });
 
-  it("CA12: o rodapé do desktop não tem Sair; a variante menu tem seletor, grupos abertos, tema, Minha conta e Sair", async () => {
+  it("CA12: o rodapé do desktop não tem Sair; a variante menu tem grupos abertos, tema, Minha conta e Sair", async () => {
     const user = userEvent.setup();
     const onLogout = vi.fn();
     const { rerender } = render(<Sidebar groups={groups} activeId="home" onLogout={onLogout} />);
     expect(screen.queryByRole("button", { name: "Sair da Conta" })).toBeNull();
     rerender(
       <ThemeProvider>
-        <Sidebar groups={groups} activeId="home" onLogout={onLogout} variant="menu" unitSlot={<span>Tijuca</span>} collapsed />
+        <Sidebar groups={groups} activeId="home" onLogout={onLogout} variant="menu" collapsed />
       </ThemeProvider>,
     );
-    expect(screen.getByText("Tijuca")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Financeiro" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "Planos" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");

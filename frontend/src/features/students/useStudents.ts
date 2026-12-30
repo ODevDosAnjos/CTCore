@@ -21,11 +21,10 @@ export async function fetchStudents(q: Query, unitId?: string): Promise<Page<Stu
   return { rows: data.items, total: data.total, counts: data.counts };
 }
 
-// Opções dos filtros: unidades ao alcance, faixas etárias, modalidades e turmas ativas. Cada uma falha sozinha (fica vazia); a lista de alunos segue.
+// Opções dos filtros: faixas etárias, modalidades e turmas ativas. Cada uma falha sozinha (fica vazia); a lista de alunos segue.
 export function useStudentFilterOptions() {
-  const u = useApiQuery<{ units: Choice[] }>("/units/reachable").data;
   const r = useApiQuery<{ items: Choice[] }>("/age-ranges").data;
   const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
   const c = useApiQuery<{ items: Choice[] }>("/classes?size=100&status=ACTIVE").data;
-  return useMemo(() => ({ units: u?.units ?? [], ageRanges: r?.items ?? [], modalities: (m ?? []).filter((x) => x.active), classes: c?.items ?? [] }), [u, r, m, c]);
+  return useMemo(() => ({ ageRanges: r?.items ?? [], modalities: (m ?? []).filter((x) => x.active), classes: c?.items ?? [] }), [r, m, c]);
 }

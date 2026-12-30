@@ -299,13 +299,12 @@ describe("PaymentProofsPage em Somente leitura (RN-ASS-28)", () => {
   });
 });
 
-describe("PaymentProofsPage: escopo de unidade da barra", () => {
-  it("manda unitId da unidade escolhida e não manda com Todas as unidades", async () => {
+describe("PaymentProofsPage: unidade da academia", () => {
+  it("manda o unitId da unidade da academia", async () => {
     const seen: (string | null)[] = [];
-    localStorage.setItem("ctcore.unitScope.l1", "u1");
     setup();
     server.use(
-      http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Barra" }] })),
+      http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
       http.get("/api/v1/payment-proofs", ({ request }) => {
         seen.push(new URL(request.url).searchParams.get("unitId"));
         return HttpResponse.json({ items: two, page: 1, size: 100, total: 2 });
@@ -314,6 +313,5 @@ describe("PaymentProofsPage: escopo de unidade da barra", () => {
     await ready();
     await waitFor(() => expect(seen).toContain("u1"));
     expect(seen).not.toContain(null);
-    localStorage.removeItem("ctcore.unitScope.l1");
   });
 });

@@ -64,7 +64,6 @@ function Content() {
     [unitId, view, dia, version, set],
   );
 
-  const unit: Column<Row>[] = unitId ? [] : [{ key: "unit", label: t("charges.preview.columns.unit"), render: (r) => (r as PreviewLine).unit }];
   const student: Column<Row> = {
     key: "student",
     label: t("charges.preview.columns.student"),
@@ -86,7 +85,6 @@ function Content() {
     ],
     lines: [
       student,
-      ...unit,
       modality,
       { key: "plan", label: t("charges.preview.columns.plan"), render: (r) => (r as PreviewLine).plan },
       { key: "discount", label: t("charges.preview.columns.discount"), align: "end", render: (r) => <span className="whitespace-nowrap tabular-nums">{discount((r as PreviewLine).discountCents)}</span> },
@@ -102,7 +100,7 @@ function Content() {
         ),
       },
     ],
-    skipped: [student, ...unit, modality, { key: "reason", label: t("charges.preview.columns.reason"), render: (r) => reason((r as PreviewSkipped).reason) }],
+    skipped: [student, modality, { key: "reason", label: t("charges.preview.columns.reason"), render: (r) => reason((r as PreviewSkipped).reason) }],
   };
 
   const card = (r: Row) => {
@@ -121,7 +119,7 @@ function Content() {
       );
     }
     const l = r as PreviewLine;
-    const where = unitId ? l.modality : `${l.modality} · ${l.unit}`;
+    const where = l.modality;
     return (
       <RowCard
         title={<StudentLink id={l.studentId} name={l.student} />}

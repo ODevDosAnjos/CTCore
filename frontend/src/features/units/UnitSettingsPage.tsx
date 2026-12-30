@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { CircleAlert } from "lucide-react";
 import { EditConflictDialog, type Difference } from "@/components/EditConflictDialog";
 import { LastChange } from "@/components/LastChange";
@@ -14,9 +14,7 @@ import { useTabParam } from "@/components/ui/useTabParam";
 import { ApiError } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { useEditConflict } from "@/lib/useEditConflict";
-import { hrefOf } from "@/routes";
 import { useSession } from "@/features/auth/SessionProvider";
-import { ALL, useUnitScope } from "./UnitScopeProvider";
 import { UnitDataTab } from "./UnitDataTab";
 import { UnitModalitiesSection } from "./UnitModalitiesSection";
 import { UnitPaymentsTab } from "./UnitPaymentsTab";
@@ -301,36 +299,8 @@ function Detail({ id }: { id: string }) {
   );
 }
 
-// D3 (item 746): o endereço define a unidade. Abrir uma unidade ativa a escolhe no topo; trocar o seletor depois leva à outra
-// unidade (na mesma aba) e "Todas as unidades" volta à lista. Unidade desativada não está no seletor e não sincroniza.
-function useScopeSync(id: string) {
-  const scope = useUnitScope();
-  const navigate = useNavigate();
-  const { search } = useLocation();
-  // Só uma *mudança* do seletor navega; repetir o efeito (StrictMode) sem mudança não faz nada.
-  const seen = useRef<{ id: string; selected: string | null }>(undefined);
-  const inReach = scope.units.some((u) => u.id === id);
-  useEffect(() => {
-    if (scope.status !== "ready") return;
-    if (seen.current?.id !== id) {
-      seen.current = inReach ? { id, selected: scope.selected } : undefined;
-      if (inReach) scope.select(id);
-    } else if (scope.selected !== seen.current.selected) {
-      seen.current.selected = scope.selected;
-      if (scope.selected === ALL) void navigate(hrefOf("units"));
-      else if (scope.selected && scope.selected !== id) void navigate({ pathname: hrefOf("unitSettings", { id: scope.selected }), search }, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `select` e `navigate` mudam a cada render
-  }, [id, inReach, scope.status, scope.selected]);
-  return scope;
-}
-
 function Content() {
   const { id = "" } = useParams();
-  const scope = useScopeSync(id);
-  if (scope.status === "loading") return <LoadingState />;
-  if (scope.status === "forbidden") return <ForbiddenState />;
-  if (scope.status === "error") return <ErrorState onRetry={scope.retry} />;
   return (
     <div className="flex flex-col gap-4">
       <Detail id={id} />

@@ -53,7 +53,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json(withUnit ? { allUnits: false, units: [TIJUCA] } : { allUnits: true, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: withUnit ? [TIJUCA] : [] })),
     http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used, limit: 20 }, organization: null })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Jiu-Jitsu", active: true }])),
@@ -249,14 +249,15 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(currentLocation().search).toContain("classId=k1");
   });
 
-  it("Issue 658 CA4: Filtros com Período (atalhos), Autor, Unidade, Modalidade, Turma e Tipo; dois autores e uma modalidade vão ao endereço e à consulta", async () => {
+  it("Issue 658 CA4: Filtros com Período (atalhos), Autor, Modalidade, Turma e Tipo, sem Unidade; dois autores e uma modalidade vão ao endereço e à consulta", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
     await screen.findAllByText("Aula de sexta cancelada");
     const dialog = await openFilters(user);
     for (const label of ["Hoje", "Ontem", "7 Dias", "15 Dias", "30 Dias", "Escolher Datas"]) expect(within(dialog).getByRole("button", { name: label })).toBeInTheDocument();
-    for (const group of ["Autor", "Unidade", "Modalidade", "Turma", "Tipo"]) expect(within(dialog).getByRole("group", { name: group })).toBeInTheDocument();
+    for (const group of ["Autor", "Modalidade", "Turma", "Tipo"]) expect(within(dialog).getByRole("group", { name: group })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
     expect(options(dialog, "Tipo")).toEqual(["Aula Cancelada", "Evento", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
     await waitFor(() => expect(options(dialog, "Autor")).toEqual(["Ana", "Vera"]));
     await check(user, dialog, "Autor", "Ana");

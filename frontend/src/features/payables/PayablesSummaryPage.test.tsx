@@ -34,11 +34,11 @@ function setup(opts: { role?: string; at?: string; summary?: (q: URLSearchParams
   queryClient.clear();
   calls = [];
   const role = opts.role ?? "COORDINATOR";
-  const units = [{ id: "u1", name: "Tijuca", shortName: "t" }, { id: "u2", name: "Centro", shortName: "c" }];
+  const units = [{ id: "u1", name: "Tijuca", coverUrl: null }];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units })),
     http.get("/api/v1/payables", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { payable: 0, overdue: 0, paidThisMonth: 0, all: 0 }, totalCents: 0 })),
     http.get("/api/v1/payables/summary", ({ request }) => {
       const q = new URL(request.url).searchParams;
@@ -67,11 +67,11 @@ describe("PayablesSummaryPage (RF-CPG-03)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("CA16 e CA18: mostra o mês corrente com os quatro números, o mês anterior e o Pago por categoria; Todas as unidades consulta sem unitId", async () => {
+  it("CA16 e CA18: mostra o mês corrente com os quatro números, o mês anterior e o Pago por categoria; a consulta leva a unidade da academia", async () => {
     setup();
     expect(await screen.findByRole("heading", { level: 1, name: "Resumo do Mês" })).toBeInTheDocument();
     await screen.findByText("R$ 4.800,00");
-    expect(calls[0].has("unitId")).toBe(false);
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
     expect(calls[0].has("month")).toBe(false);
     expect(screen.getByRole("combobox", { name: "Mês" })).toHaveValue("2026-12");
     expect(screen.getByText("R$ 2.800,00")).toBeInTheDocument();
@@ -118,15 +118,6 @@ describe("PayablesSummaryPage (RF-CPG-03)", () => {
     const value = await screen.findByText("-R$ 50,00");
     expect(value.parentElement!.querySelector("[data-tone]")).toHaveTextContent(note);
     expect(screen.getAllByText(/Devolvido/)).toHaveLength(1);
-  });
-
-  it("CA18: com uma unidade escolhida no topo a consulta leva o unitId", async () => {
-    const user = userEvent.setup();
-    setup();
-    await screen.findByText("R$ 4.800,00");
-    await user.click((await screen.findAllByRole("button", { name: /^Unidade ativa/i }))[0]);
-    await user.click(screen.getByRole("button", { name: "Tijuca" }));
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
   });
 
   it("CA19: mês sem movimento mostra o texto próprio, mantendo a escolha do mês", async () => {

@@ -73,7 +73,7 @@ function setup(
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: A, name: "Barra", shortName: "barra" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: A, name: "Barra", coverUrl: null }] })),
     http.get("/api/v1/students/birthdays", birthdays),
     http.get("/api/v1/home/teacher", () => {
       calls.push("teacher");

@@ -56,19 +56,16 @@ export interface NotificationPreferences {
 /** D6: o contador é consultado a cada 60 s. */
 export const POLL_MS = 60_000;
 
-// RN-NOT-08: a unidade escolhida no topo vai na consulta; sem ela ("Todas as unidades"), todas as do vínculo.
-const withUnit = (path: string, unitId?: string) => (unitId ? `${path}?${new URLSearchParams({ unitId })}` : path);
-
 // Contador do sino. 403 (perfil sem sino) esconde o sino; qualquer outra falha só deixa o contador como estava.
-export function useUnreadCount(unitId?: string) {
+export function useUnreadCount() {
   const [count, setCount] = useState(0);
   const [forbidden, setForbidden] = useState(false);
   const refresh = useCallback(() => {
-    api<{ count: number }>(withUnit("/notifications/unread-count", unitId)).then(
+    api<{ count: number }>("/notifications/unread-count").then(
       (v) => setCount(v.count),
       (e) => e instanceof ApiError && e.status === 403 && setForbidden(true),
     );
-  }, [unitId]);
+  }, []);
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, POLL_MS);
@@ -78,15 +75,14 @@ export function useUnreadCount(unitId?: string) {
 }
 
 // Lista do painel (RF-COM-04). Só consulta com o painel aberto; o servidor decide o alcance (403). Vem de 25 em 25, com "Ver mais" (issue 112).
-export function useNotificationPanel(open: boolean, unitId?: string, filter: "all" | "unread" = "all") {
+export function useNotificationPanel(open: boolean, filter: "all" | "unread" = "all") {
   const scope = useQueryScope();
-  const key = [...scope, "notifications", unitId ?? "", filter];
+  const key = [...scope, "notifications", filter];
   const q = useInfiniteQuery(
     {
       queryKey: key,
       queryFn: ({ pageParam }) => {
         const p = new URLSearchParams({ page: String(pageParam), size: "25" });
-        if (unitId) p.set("unitId", unitId);
         if (filter === "unread") p.set("filter", filter);
         return api<NotificationList>(`/notifications?${p}`);
       },
@@ -105,7 +101,7 @@ export function useNotificationPanel(open: boolean, unitId?: string, filter: "al
 
   // Ajusta as páginas já acumuladas, sem esperar a busca nova.
   const change = (fn: (n: AppNotification) => AppNotification, unread: (count: number) => number) =>
-    queryClient.setQueriesData<InfiniteData<NotificationList>>({ queryKey: [...scope, "notifications", unitId ?? ""] }, (d) =>
+    queryClient.setQueriesData<InfiniteData<NotificationList>>({ queryKey: [...scope, "notifications"] }, (d) =>
       d ? { ...d, pages: d.pages.map((p) => ({ ...p, items: p.items.map(fn), unreadCount: unread(p.unreadCount) })) } : d,
     );
 

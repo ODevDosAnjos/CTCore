@@ -74,7 +74,7 @@ function setup(opts: { role?: string; width?: number; body?: () => Response | Pr
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
     http.get("/api/v1/agenda", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
       return opts.body ? opts.body() : HttpResponse.json(opts.view ?? data());
@@ -127,12 +127,12 @@ describe("AgendaPage", () => {
     expect((await screen.findAllByText("Professor a Definir")).length).toBeGreaterThan(0);
   });
 
-  it("CA5, CA6: com mais de uma unidade em Todas o cartão mostra a unidade; o link leva à gaveta mantendo ?semana=", async () => {
+  it("CA5, CA6: o cartão não mostra a unidade; o link leva à gaveta mantendo ?semana=", async () => {
     const user = userEvent.setup();
-    setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }], lessons: [lesson({}), lesson({ id: "l1b", date: addDays(sunday(), 7) })] }) });
+    setup({ view: data({ lessons: [lesson({}), lesson({ id: "l1b", date: addDays(sunday(), 7) })] }) });
     await ready();
     const cell = (await screen.findAllByText("Jiu-Jitsu Adulto"))[0].closest("li")!;
-    expect(within(cell).getByText("Centro")).toBeInTheDocument();
+    expect(within(cell).queryByText("Centro")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Próxima Semana" }));
     await waitFor(() => expect(calls.at(-1)!.get("from")).toBe(addDays(sunday(), 7)));
     const link = (await screen.findAllByRole("link", { name: /Jiu-Jitsu Adulto/ }))[0];
@@ -229,35 +229,10 @@ describe("AgendaPage", () => {
     expect(screen.getByRole("button", { name: "Filtros 2" })).toBeInTheDocument();
   });
 
-  it("CA13: com mais de uma unidade aparece o seletor e escolher refaz a consulta sem os filtros antigos", async () => {
-    const user = userEvent.setup();
-    setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] }) });
-    await user.selectOptions(await screen.findByLabelText("Unidade"), "u2");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
-    expect(calls.at(-1)!.get("teacherId")).toBeNull();
-  });
-
-  it("issue 655 CA7: trocar a unidade no topo limpa os filtros de professor e modalidade", async () => {
-    const user = userEvent.setup();
+  it("RNF-58: a consulta leva a unidade da academia e não há seletor de unidade", async () => {
     setup();
-    await screen.findByText("Substituição");
-    const dialog = await openFilters(user);
-    await check(user, dialog, "Professor", "Ana Souza");
-    await check(user, dialog, "Modalidade", "Jiu-Jitsu");
-    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
-    await user.keyboard("{Escape}");
-    await user.click(screen.getAllByRole("button", { name: /Unidade ativa/i })[0]);
-    await user.click(screen.getByRole("button", { name: "Norte" }));
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
-    expect(calls.at(-1)!.get("modalityId")).toBeNull();
-    expect(calls.at(-1)!.get("teacherId")).toBeNull();
-  });
-
-  it("RNF-58 CA5: com unidade escolhida no topo a consulta leva a dela e o seletor de unidade some", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", "u2");
-    setup({ view: data({ units: [{ id: "u1", name: "Centro" }, { id: "u2", name: "Norte" }] }) });
     await ready();
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
     expect(screen.queryByLabelText("Unidade")).toBeNull();
   });
 

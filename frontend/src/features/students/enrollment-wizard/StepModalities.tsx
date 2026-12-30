@@ -194,8 +194,8 @@ function ModalityCard({
   const blocked = pendingAge(warnings, draft.ageConfirmations);
   useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = ready && Boolean(draft.primaryClassId);
-  // RF-MAT-01: com uma unidade só o campo não aparece e ela já vale.
-  const only = units.length === 1 ? units[0].id : "";
+  // RF-MAT-01: a modalidade é sempre da unidade da academia.
+  const only = units[0]?.id ?? "";
   useEffect(() => {
     if (only && !draft.unitId) set({ unitId: only });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,7 +209,6 @@ function ModalityCard({
         </Button>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {!only && <PickSelect label={t(`${k}unit`)} value={draft.unitId} onChange={(v) => set({ unitId: v, modalityId: "", primaryClassId: "", otherClassIds: [], ageConfirmations: [], planId: "", benefit: emptyBenefit(), origin: emptyOrigin() })} options={units} />}
         {draft.unitId && options.length > 0 && (
           <PickSelect
             label={t(`${k}modality`)}
@@ -266,7 +265,6 @@ function ModalityCard({
 // Modalidade já adicionada: o que foi escolhido e a mensalidade. Turma fora da faixa etária (rascunho reaberto) pede a confirmação aqui mesmo.
 function AddedCard({
   draft,
-  unitName,
   age,
   onChange,
   onEdit,
@@ -274,7 +272,6 @@ function AddedCard({
   onAgeBlock,
 }: {
   draft: ModalityDraft;
-  unitName?: string;
   age?: number;
   onChange: (m: ModalityDraft) => void;
   onEdit: () => void;
@@ -299,7 +296,7 @@ function AddedCard({
   return (
     <li className="flex flex-col gap-2 rounded-lg border bg-card p-4">
       <h2 className="font-medium">{name ? <ModalityDot name={name} /> : t(`${k}modality`)}</h2>
-      <p className="break-words text-sm text-muted-foreground">{[unitName, ...chosen.map((c) => c.name), plan?.name].filter(Boolean).join(" · ")}</p>
+      <p className="break-words text-sm text-muted-foreground">{[...chosen.map((c) => c.name), plan?.name].filter(Boolean).join(" · ")}</p>
       {plan?.valueCents !== undefined && <p className="text-sm font-medium">{monthlyText(t, plan.valueCents, draft.benefit)}</p>}
       <AgeRangeConfirm
         warnings={warnings}
@@ -414,7 +411,6 @@ export function StepModalities({
             <AddedCard
               key={m.key}
               draft={m}
-              unitName={units.data!.units.length > 1 ? units.data!.units.find((u) => u.id === m.unitId)?.name : undefined}
               age={age}
               onChange={(next) => onChange(modalities.map((x) => (x.key === m.key ? next : x)))}
               onEdit={() => edit(m.key, true)}

@@ -7,7 +7,7 @@ import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { useToast } from "@/components/ui/toast";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { useStudentModalities } from "@/features/benefits/GrantBenefitDialog";
-import { ModalityDialog, PickSelect } from "@/features/students/ModalityPickers";
+import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { useResource } from "@/features/students/useStudentRecord";
 import { formatCurrency, todayIso } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
@@ -35,7 +35,6 @@ export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClo
   const [mode, setMode] = useState<"one" | "class">("one");
   const [query, setQuery] = useState("");
   const [studentId, setStudentId] = useState(student?.id ?? "");
-  const [chosenUnit, setChosenUnit] = useState("");
   const [classId, setClassId] = useState("");
   const [excluded, setExcluded] = useState(new Set<string>());
   const [description, setDescription] = useState("");
@@ -51,8 +50,7 @@ export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClo
   const max = marked ? MAX_MARKED : MAX_CLASS;
 
   const units = marked?.units ?? [...new Map((enrollment.data?.modalities ?? []).map((m) => [m.unit.id, m.unit])).values()];
-  const pickedUnit = units.length === 1 ? units[0].id : chosenUnit;
-  const unitId = byClass ? (roster.data?.unit.id ?? "") : pickedUnit;
+  const unitId = byClass ? (roster.data?.unit.id ?? "") : (units[0]?.id ?? "");
   const target = group ? selected.length >= 1 && selected.length <= max : !!studentId;
   const canSubmit = target && !!unitId && description.trim().length >= 1 && amount !== null && amount >= 1 && amount <= LIMITS.chargeCents && dueOn >= todayIso();
 
@@ -97,7 +95,6 @@ export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClo
                 setMode(v as "one" | "class");
                 setStudentId("");
                 setQuery("");
-                setChosenUnit("");
                 setClassId("");
                 setExcluded(new Set());
               }}
@@ -117,13 +114,11 @@ export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClo
                 onQuery={(q) => {
                   setQuery(q);
                   setStudentId("");
-                  setChosenUnit("");
                 }}
                 students={students}
                 studentId={studentId}
                 onPick={(v) => {
                   setStudentId(v);
-                  setChosenUnit("");
                 }}
                 error={errors.studentId}
               />
@@ -144,10 +139,6 @@ export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClo
               empty={roster.status === "ready" && people.length === 0}
             />
           )}
-          {(marked || (studentId && enrollment.status === "ready")) && units.length > 1 && (
-            <PickSelect label={t(`${k}unit`)} value={chosenUnit} onChange={setChosenUnit} options={units} error={errors.unitId} />
-          )}
-          {(marked || (studentId && enrollment.status === "ready")) && units.length === 1 && <p className="text-sm">{t(`${k}unitFixed`, { unit: units[0].name })}</p>}
           {group && people.length > 0 && <PeopleList people={people} excluded={excluded} onChange={setExcluded} />}
           {group && selected.length > max && <Banner tone="warn">{t(`${g}tooMany`, { count: selected.length, max })}</Banner>}
           <OneOffFields description={description} onDescription={setDescription} onAmount={setAmount} dueOn={dueOn} onDueOn={setDueOn} errors={errors} />

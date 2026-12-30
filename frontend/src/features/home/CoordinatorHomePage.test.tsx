@@ -12,13 +12,9 @@ import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { CoordinatorHomeData } from "./CoordinatorHomePage";
 
-// RF-INI-01: Início do Coordenador com o MSW de duas unidades.
+// RF-INI-01: Início do Coordenador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const B = "00000000-0000-0000-0000-0000000012a2";
-const reachable = [
-  { id: A, name: "Barra", shortName: "barra" },
-  { id: B, name: "Tijuca", shortName: "tijuca" },
-];
+const reachable = [{ id: A, name: "Barra", coverUrl: null }];
 const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
@@ -33,15 +29,11 @@ const allView: CoordinatorHomeData = {
   termPendingCount: 0,
   incompleteCount: 0,
   emailProblemCount: 0,
-  units: [
-    { ...unitZero, id: A, name: "Barra", activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1600000, overdueCents: 287500, overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2 },
-    { ...unitZero, id: B, name: "Tijuca", activeStudents: 64, receivedCents: 912000, receivedPreviousCents: 900000, overdueCents: 98000, overdueCount: 6, pendingProofs: 1, openRequests: 2 },
-  ],
+  units: [{ ...unitZero, id: A, name: "Barra", activeStudents: 190, receivedCents: 2757000, receivedPreviousCents: 2500000, overdueCents: 385500, overdueCount: 23, pendingProofs: 4, blockingSoonCount: 2, openRequests: 2 }],
   deletionRequests: [],
 };
 const previewView = { referenceMonth: "2026-12-01", days: [], count: 180, totalCents: 3150000, previousMonthTotalCents: 0, skipped: [] };
 const pedido = { id: "r1", requestedAt: "2026-11-01T15:00:00Z", dueAt: "2026-11-21T15:00:00Z", students: [{ id: "s1", name: "Bia Souza" }, { id: "s2", name: "Caio Souza" }] };
-const oneView: CoordinatorHomeData = { ...allView, activeStudents: 64, units: [allView.units[1]] };
 
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.example", name: "Marcos Leão" },
@@ -58,7 +50,7 @@ function Where() {
 const calls: string[] = [];
 const previewCalls: string[] = [];
 let preview: () => Response = () => HttpResponse.json(previewView);
-function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Response> = (url) => HttpResponse.json(url.searchParams.get("unitId") ? oneView : allView)) {
+function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Response> = () => HttpResponse.json(allView)) {
   calls.length = 0;
   previewCalls.length = 0;
   server.use(
@@ -66,7 +58,7 @@ function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Resp
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: reachable })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: reachable })),
     http.get("/api/v1/billing/generation-preview", ({ request }) => {
       previewCalls.push(new URL(request.url).search);
       return preview();
@@ -97,7 +89,6 @@ const stat = (label: string) => screen.getByText(label, { selector: "p" }).paren
 
 // Quarta-feira, 11/11/2026, meio-dia em São Paulo.
 beforeEach(() => {
-  localStorage.clear();
   preview = () => HttpResponse.json(previewView);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
@@ -105,24 +96,20 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("CoordinatorHomePage (RF-INI-01)", () => {
-  it("CA2, CA8, CA9: saudação, quatro cartões, previsto da prévia e a tabela por unidade", async () => {
+  it("CA2, CA8, CA9: saudação, quatro cartões, previsto da prévia sem quadro por unidade", async () => {
     setup();
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
-    expect(calls).toEqual([""]);
-    expect(previewCalls).toEqual([""]);
+    expect(calls).toEqual([`?unitId=${A}`]);
+    expect(previewCalls).toEqual([`?unitId=${A}`]);
     expect(within(stat("Recebido no Mês")).getByText("10% a mais que outubro até o dia 11")).toBeInTheDocument();
     expect(stat("Em Atraso")).toHaveTextContent("23 cobranças · 13% do previsto no mês");
     expect(within(stat("Alunos Ativos")).getByText("9 entradas · 1 saída no mês")).toBeInTheDocument();
     const forecast = stat("Previsto para 1º de dezembro");
     expect(forecast).toHaveTextContent(/R\$\s31\.500,00/);
     expect(within(forecast).getByRole("link", { name: "180 mensalidades" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
-    const table = within(screen.getByRole("region", { name: /^Por unidade$/i }));
-    expect(table.getAllByRole("row")).toHaveLength(3);
-    expect(table.getByRole("columnheader", { name: "Mês Anterior" })).toBeInTheDocument();
-    expect(table.getByRole("cell", { name: /^R\$\s16\.000,00$/ })).toBeInTheDocument();
-    expect(table.getByRole("button", { name: "Pendências da Barra: 22" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
     expect(screen.queryByText("A Receber")).not.toBeInTheDocument();
     // RF-CAD-05: os primeiros passos ficam entre a atenção e os números.
     expect(await screen.findByRole("link", { name: "Enviar logo" })).toHaveAttribute("href", "/configuracoes/organizacao?aba=geral");
@@ -147,25 +134,21 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(stat(label).querySelector("p[data-tone]")!.textContent).toBe(note);
   });
 
-  it("1265: recebido negativo aparece com o sinal no cartão e na tabela, sem nota quando não há o que comparar nem devolvido", async () => {
-    const units = [{ ...allView.units[0], receivedCents: -5000, receivedPreviousCents: -100 }, allView.units[1]];
-    setup("COORDINATOR", () => HttpResponse.json({ ...allView, receivedCents: -5000, receivedPreviousCents: -100, units }));
+  it("1265: recebido negativo aparece com o sinal no cartão, sem nota quando não há o que comparar nem devolvido", async () => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, receivedCents: -5000, receivedPreviousCents: -100 }));
     await ready();
     expect(stat("Recebido no Mês")).toHaveTextContent(/-R\$\s50,00/);
     expect(stat("Recebido no Mês").querySelector("p[data-tone]")).toBeNull();
-    const table = within(screen.getByRole("region", { name: /^Por unidade$/i }));
-    expect(table.getByRole("cell", { name: /^-R\$\s50,00$/ })).toBeInTheDocument();
-    expect(table.getByRole("cell", { name: /^-R\$\s1,00$/ })).toBeInTheDocument();
   });
 
-  it("CA7: só os grupos com contagem, cada um com o total e o número das unidades; sem nenhum, não há cartão", async () => {
+  it("CA7: só os grupos com contagem, cada um com o total; sem nenhum, não há cartão", async () => {
     setup();
     await ready();
     expect(attention().getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Cobranças em atraso23Barra: 17Tijuca: 6",
-      "Comprovantes em conferência4Barra: 3Tijuca: 1",
-      "Bloqueios nos próximos 5 dias2Barra: 2",
-      "Pedidos do portal2Tijuca: 2",
+      "Cobranças em atraso23",
+      "Comprovantes em conferência4",
+      "Bloqueios nos próximos 5 dias2",
+      "Pedidos do portal2",
     ]);
   });
 
@@ -176,18 +159,16 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
   });
 
   it.each([
-    ["Cobranças em atraso, Tijuca: 6", "/cobrancas/atrasados", B],
-    ["Comprovantes em conferência, Barra: 3", "/cobrancas/conferencia", A],
-    ["Bloqueios nos próximos 5 dias, Barra: 2", "/cobrancas/atrasados?faixa=BLOCKING_SOON", A],
-    ["Pedidos do portal, Tijuca: 2", "/operacao/pedidos", B],
-    ["Cobranças em atraso: 23", "/cobrancas/atrasados", null],
-  ])("CA6: %s abre %s com a unidade certa", async (name, path, unit) => {
+    ["Cobranças em atraso: 23", "/cobrancas/atrasados"],
+    ["Comprovantes em conferência: 4", "/cobrancas/conferencia"],
+    ["Bloqueios nos próximos 5 dias: 2", "/cobrancas/atrasados?faixa=BLOCKING_SOON"],
+    ["Pedidos do portal: 2", "/operacao/pedidos"],
+  ])("CA6: %s abre %s", async (name, path) => {
     const user = userEvent.setup();
     setup();
     await ready();
     await user.click(attention().getByRole("button", { name }));
     expect(where()).toHaveTextContent(path);
-    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(unit);
   });
 
   it.each([
@@ -204,48 +185,17 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(where()).toHaveTextContent(path);
   });
 
-  it("#1185 CA1: turmas sem professor ativo somam as unidades, e o atalho da unidade a escolhe", async () => {
-    const user = userEvent.setup();
-    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: allView.units.map((u, i) => ({ ...u, ...unitZero, classesWithoutHeadCount: i + 1 })) }));
-    await ready();
-    expect(attention().getByRole("button", { name: "Turmas sem professor ativo: 3" })).toBeInTheDocument();
-    await user.click(attention().getByRole("button", { name: "Turmas sem professor ativo, Tijuca: 2" }));
-    expect(where()).toHaveTextContent("/turmas?withoutActiveHead=true");
-    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
-  });
-
-  it("CA4: nos selos o total é o do servidor, não a soma das unidades (o aluno em duas conta uma vez)", async () => {
-    setup("COORDINATOR", () => HttpResponse.json({ ...allView, incompleteCount: 1, units: allView.units.map((u) => ({ ...u, ...unitZero, incompleteCount: 1 })) }));
+  it("CA4: nos selos o total é o do servidor, não o da linha da unidade", async () => {
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, incompleteCount: 1, units: allView.units.map((u) => ({ ...u, ...unitZero, incompleteCount: 2 })) }));
     await ready();
     expect(attention().getByRole("button", { name: "Cadastros incompletos: 1" })).toBeInTheDocument();
   });
 
-  it("CA9: Pendências da linha escolhe a unidade", async () => {
-    const user = userEvent.setup();
-    setup();
-    await ready();
-    await user.click(screen.getByRole("button", { name: "Pendências da Tijuca: 9" }));
-    expect(localStorage.getItem("ctcore.unitScope.l1")).toBe(B);
-    expect(await screen.findByText("Alunos Ativos", { selector: "p" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
-  });
-
-  it("CA8, CA9: com uma unidade escolhida, as chamadas levam unitId e não há tabela nem número por unidade", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", B);
-    setup();
-    await ready();
-    expect(calls).toEqual([`?unitId=${B}`]);
-    expect(previewCalls).toEqual([`?unitId=${B}`]);
-    expect(within(stat("Alunos Ativos")).getByText("64")).toBeInTheDocument();
-    expect(screen.queryByText(/^Tijuca: /)).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
-  });
-
-  it("CA11: a ordem é atenção, pedidos de exclusão, números e por unidade", async () => {
+  it("CA11: a ordem é atenção, pedidos de exclusão e números", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ ...allView, deletionRequests: [pedido] }));
     await ready();
     const text = screen.getByRole("main").textContent!.toLowerCase();
-    const at = ["precisa de atenção", "pedidos de exclusão", "recebido no mês", "por unidade"].map((s) => text.indexOf(s));
+    const at = ["precisa de atenção", "pedidos de exclusão", "recebido no mês"].map((s) => text.indexOf(s));
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at[0]).toBeGreaterThanOrEqual(0);
   });
@@ -325,12 +275,6 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     setup();
     await ready();
     expect(screen.queryByRole("heading", { name: /Pedidos de exclusão/i })).not.toBeInTheDocument();
-  });
-
-  it("RF-LGP-03 CA7: com a unidade escolhida no topo a seção continua", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", B);
-    setup("COORDINATOR", () => HttpResponse.json({ ...oneView, deletionRequests: [pedido] }));
-    expect(await screen.findByRole("heading", { name: /^Pedidos de exclusão de dados$/i, level: 2 })).toBeInTheDocument();
   });
 
   it.each([

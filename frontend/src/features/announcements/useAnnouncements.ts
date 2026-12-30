@@ -12,7 +12,7 @@ const last30 = () => new Date(Date.now() - 30 * 86_400_000).toISOString().slice(
 // Query da tela (RNF-27) -> GET /announcements; erro sobe com o status (403 vira "sem permissão").
 export async function fetchAnnouncements(q: Query): Promise<Page<AnnouncementItem>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho), sort: sortOf(q.ordem) });
-  for (const k of ["from", "to", "authorId", "unitId", "modalityId", "classId", "type"]) if (q.filtros[k]) p.set(k, q.filtros[k]);
+  for (const k of ["from", "to", "authorId", "modalityId", "classId", "type"]) if (q.filtros[k]) p.set(k, q.filtros[k]);
   if (!q.filtros.from && !q.filtros.to) p.set("from", last30());
   const data = await api<AnnouncementList>(`/announcements?${p}`);
   return { rows: data.items, total: data.total };

@@ -22,7 +22,7 @@ export function useOnboarding() {
     send: async (step: number, action: OnboardingAction) => {
       const view = await api<OnboardingView>(ONBOARDING_PATH, { method: "PUT", body: { step, action } });
       q.setData(() => view);
-      // O Início guarda a consulta sob a unidade do topo: a cópia antiga o mandaria de volta para cá.
+      // O Início guarda a consulta sob a unidade da academia: a cópia antiga o mandaria de volta para cá.
       queryClient.removeQueries({ type: "inactive", predicate: (query) => query.queryKey.at(-1) === ONBOARDING_PATH });
     },
   };

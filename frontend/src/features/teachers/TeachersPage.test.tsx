@@ -43,7 +43,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
     http.get("/api/v1/modalities", () =>
       HttpResponse.json([
         { id: "m1", name: "Jiu-Jitsu", active: true, canManage: false, graduationEnabled: true },
@@ -75,12 +75,11 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 const ready = () => screen.findByRole("heading", { name: "Professores", level: 1 });
 
 describe("TeachersPage", () => {
-  it("RNF-58 CA2, CA3: com unidade escolhida no topo a consulta leva a dela, ignora ?unitId= do endereço e não há filtro Unidade", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", "u2");
-    setup("COORDINATOR", undefined, "/professores?unitId=u1");
+  it("RNF-58 CA2, CA3: a consulta leva a unidade da academia, ignora ?unitId= do endereço e não há filtro Unidade", async () => {
+    setup("COORDINATOR", undefined, "/professores?unitId=u2");
     await screen.findByText("Ana Souza");
-    expect(calls.at(-1)!.get("unitId")).toBe("u2");
-    expect(screen.queryByRole("button", { name: /^Unidade(?! ativa)/i })).toBeNull();
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    expect(screen.queryByRole("button", { name: /^Unidade/i })).toBeNull();
   });
 
   it("#801 CA1: a ficha abre como tela (sem gaveta), mantém o filtro no endereço; \"Professores\" na trilha e voltar levam à lista com o filtro", async () => {
@@ -179,7 +178,7 @@ describe("TeachersPage", () => {
     expect(screen.queryByText("AS")).toBeNull();
   });
 
-  it("CA8: filtros de modalidade e unidade só com opções ativas; trocar filtro e buscar refaz a consulta", async () => {
+  it("CA8: filtro de modalidade só com opções ativas, sem filtro de unidade; trocar filtro e buscar refaz a consulta", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Ana Souza");
@@ -187,8 +186,7 @@ describe("TeachersPage", () => {
     await waitFor(() => expect(options(dialog, "Modalidade")).toEqual(["Jiu-Jitsu", "Judô"]));
     await check(user, dialog, "Modalidade", "Jiu-Jitsu");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
-    await check(user, dialog, "Unidade", "Norte");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u2"));
+    expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
     await user.click(within(dialog).getByRole("radio", { name: /^Inativos/ }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("INACTIVE"));
     await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "joao");

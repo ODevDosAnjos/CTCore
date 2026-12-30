@@ -53,22 +53,20 @@ test.describe("barra superior a 360 px", () => {
       method: "get",
       path: "/units/reachable",
       status: 200,
-      body: { allUnits: true, units: [{ id: "00000000-0000-0000-0000-000000000021", name: nome("A"), shortName: null }, { id: "00000000-0000-0000-0000-000000000022", name: nome("B"), shortName: null }] },
+      body: { units: [{ id: "00000000-0000-0000-0000-000000000021", name: nome("A"), coverUrl: null }] },
     });
     await page.goto("/entrar");
     await login(page);
-    await expect(page.getByRole("banner").getByRole("button", { name: /^Unidade ativa/i })).toHaveCount(0); // 891: a unidade é do menu em tela cheia
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await expect(page.getByRole("dialog").getByRole("button", { name: /^Unidade ativa/i })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("button", { name: /^Unidade ativa/i })).toHaveCount(0); // 1268: a marca é a da academia
     await noOverflow(page);
   });
 
-  test("erro ao carregar as unidades", async ({ page, msw }) => {
+  test("erro ao carregar os dados da academia", async ({ page, msw }) => {
     await msw.override({ method: "get", path: "/units/reachable", status: 500, body: { code: "INTERNAL", message: "Erro." } });
     await page.goto("/entrar");
     await login(page);
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "Não foi possível carregar as unidades." })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Não foi possível carregar os dados da academia." })).toBeVisible();
     await noOverflow(page);
   });
 });

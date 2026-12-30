@@ -15,7 +15,7 @@ import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PageHeader } from "@/components/ui/page-header";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
 import { usePlanSections } from "./PlanFilters";
 import { PlanFormDialog } from "./PlanFormDialog";
@@ -29,11 +29,9 @@ function Content() {
   const toast = useToast();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const scope = useUnitScope();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.PLANS !== "NONE";
-  const all = !scope.selected || scope.selected === ALL;
-  const unitId = all ? null : scope.selected;
+  const { unitId } = useSelectedUnit();
   const options = usePlanOptions(true);
   const crossUnit = options.options?.crossUnitTraining === "plan";
   const sections = usePlanSections(crossUnit);
@@ -41,7 +39,7 @@ function Content() {
   const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((n) => n + 1);
-  const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId ?? undefined), [unitId]);
+  const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId), [unitId]);
   const open = (p: PlanRow) => (p.status === "INACTIVE" ? void navigate({ pathname: `/planos/${p.id}`, search: listSearch(search) }) : setEditing(p));
   const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
   const newButton = () =>
@@ -61,7 +59,6 @@ function Content() {
         <span className="min-w-0 break-words font-medium">{r.name}</span>
       ),
     },
-    ...(all ? [{ key: "unit", label: t("plans.table.columns.unit"), render: (r: PlanRow) => r.unit.name }] : []),
     { key: "ageRange", label: t("plans.table.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("plans.table.noAgeRange") },
     { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
     { key: "frequency", label: t("plans.table.columns.frequency"), align: "center", render: frequency },

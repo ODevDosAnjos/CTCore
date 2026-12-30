@@ -1,7 +1,6 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Section } from "@/components/Card";
-import { DataTable, type Column } from "@/components/query/DataTable";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat } from "@/components/ui/stat";
@@ -9,7 +8,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import type { GenerationPreview } from "@/features/charges/types";
 import { useResource } from "@/features/students/useStudentRecord";
 import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
-import { AttentionList, attentionGroups, GROUPS } from "@/features/home/AttentionList";
+import { AttentionList, attentionGroups } from "@/features/home/AttentionList";
 import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
 import { DEFAULT_TZ, formatCurrency, formatDate, relativeDay, signedMoney } from "@/lib/format";
@@ -58,7 +57,6 @@ export interface CoordinatorHomeDeletionRequest {
   students: { id: string; name: string }[];
 }
 
-const LINK = "inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const NOTE_LINK = "inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const monthName = (year: number, month: number) => new Date(Date.UTC(year, month - 1, 15)).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
@@ -77,12 +75,12 @@ export function deadlineLabel(t: (key: string, options: { count: number }) => st
   return late > 0 ? t("home.coordinator.deletion.late", { count: late }) : t("home.coordinator.deletion.left", { count: -late });
 }
 
-// RF-INI-01: Início do Coordenador. Resumo da organização (ou da unidade escolhida no topo, RNF-58), cada número com atalho para quem resolve.
+// RF-INI-01: Início do Coordenador. Resumo da academia, cada número com atalho para quem resolve.
 export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Date }) {
   const { t } = useTranslation();
   const { state } = useSession();
   const firstName = (state.status === "ready" ? (state.session.account.name ?? "") : "").trim().split(" ")[0];
-  const { unitId, all } = useSelectedUnit();
+  const { unitId } = useSelectedUnit();
   const scope = useUnitScope();
   const query = unitId ? `?unitId=${unitId}` : "";
   const home = useResource<CoordinatorHomeData>(scope.status === "ready" ? `/home/coordinator${query}` : null);
@@ -103,7 +101,6 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   else if (!data || !preview.data || statuses.some((s) => s !== "ready")) body = <ErrorState variant="card" onRetry={reload} />;
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.coordinator.empty")} text={t("home.coordinator.emptyText")} />;
   else {
-    const byUnit = all && data.units.length > 1;
     const groups = attentionGroups(data.units, {
       termPendingCount: data.termPendingCount,
       incompleteCount: data.incompleteCount,
@@ -131,38 +128,10 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
     // referenceMonth "aaaa-mm-dd": o mês que nasce no próximo dia 1º.
     const [year, month] = preview.data.referenceMonth.split("-").map(Number);
 
-    const columns: Column<CoordinatorHomeUnit>[] = [
-      { key: "unit", label: t("home.coordinator.unit"), render: (u) => u.name },
-      { key: "students", label: t("home.coordinator.activeStudents"), align: "center", render: (u) => u.activeStudents },
-      {
-        key: "received",
-        label: t("home.coordinator.received"),
-        numeric: true,
-        render: (u) => <span className="whitespace-nowrap">{signedMoney(u.receivedCents)}</span>,
-      },
-      { key: "previous", label: t("home.coordinator.previous"), numeric: true, render: (u) => <span className="whitespace-nowrap">{signedMoney(u.receivedPreviousCents)}</span> },
-      { key: "overdue", label: t("home.coordinator.overdue"), numeric: true, render: (u) => <span className="whitespace-nowrap">{formatCurrency(u.overdueCents)}</span> },
-      {
-        key: "pendings",
-        label: t("home.coordinator.pendings"),
-        align: "center",
-        render: (u) => {
-          const value = GROUPS.reduce((n, g) => n + u[g.count], 0);
-          return value === 0 ? (
-            value
-          ) : (
-            <button type="button" className={`${LINK} justify-center`} aria-label={t("home.coordinator.openPendings", { unit: u.name, value })} onClick={() => scope.select(u.id)}>
-              {value}
-            </button>
-          );
-        },
-      },
-    ];
-
     body = (
       <>
-        <PaymentCases showUnit onResolved={home.reload}>
-          {groups.length > 0 ? <AttentionList groups={groups} units={data.units} byUnit={byUnit} /> : undefined}
+        <PaymentCases onResolved={home.reload}>
+          {groups.length > 0 ? <AttentionList groups={groups} /> : undefined}
         </PaymentCases>
         <GettingStartedCard />
         {data.deletionRequests.length > 0 && (
@@ -217,11 +186,6 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
             }
           />
         </div>
-        {byUnit && (
-          <Section title={t("home.coordinator.byUnit")} heading="h2">
-            <DataTable columns={columns} rows={data.units} rowKey={(u) => u.id} order="" onOrder={() => {}} />
-          </Section>
-        )}
       </>
     );
   }

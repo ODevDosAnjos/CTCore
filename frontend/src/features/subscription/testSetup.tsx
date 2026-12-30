@@ -44,7 +44,7 @@ export function setup(role = "COORDINATOR", at = "/configuracoes/assinatura", op
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role, opts.twoFactor))),
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })),
     http.get("/api/v1/subscription", read),
     http.get("/api/v1/subscription/invoices", () => HttpResponse.json(opts.invoices ?? invoices)),
   );

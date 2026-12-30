@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { DateField } from "@/components/ui/date-field";
 import { RadioCard } from "@/components/ui/radio-card";
-import { Input, Select } from "@/components/ui/field";
+import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { br, todayIso } from "@/features/agenda/agendaDates";
 import { hrefOf } from "@/routes";
-import { ALL, useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { AnnouncementPreviewPanel, type PreviewState } from "./AnnouncementPreviewPanel";
 import { AnnouncementTargetPicker, choiceTarget, draftTarget, initialChoice, ORGANIZATION, savedChoice, targetName, type TargetChoice } from "./AnnouncementTargetPicker";
@@ -79,12 +79,12 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
   const marked = useLocation().state as { students: { id: string }[]; units: { id: string; name: string }[] } | null;
   const students = marked?.students?.length ? marked.students : null;
   const units = students ? marked!.units.filter((u) => targets.units.some((x) => x.id === u.id)) : [];
-  // Na edição, os alunos selecionados e a unidade deles não mudam (D1).
+  // Na edição, os alunos selecionados não mudam (D1).
   const studentIds = students?.map((s) => s.id) ?? current?.studentIds ?? undefined;
   const title_ = t(current ? "announcements.edit.title" : "announcements.new.title");
   // RF-COM-02: Unidade › Modalidade › Turma; o destino enviado sai da escolha (RN-COM-01).
   const [choice, setChoice] = useState<TargetChoice>(() => {
-    if (students) return { unit: units.length === 1 ? units[0].id : "", modality: "", klass: "" };
+    if (students) return { unit: units[0]?.id ?? "", modality: "", klass: "" };
     if (!current) return initialChoice(targets, params);
     if (current.targetKind === "STUDENTS") return { unit: current.unitId!, modality: "", klass: "" };
     return savedChoice(targets, current) ?? { unit: "", modality: "", klass: "" };
@@ -129,9 +129,9 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
   const topRef = useRef<HTMLParagraphElement>(null);
   const [previewed, setPreviewed] = useState<{ key: string; value: PreviewState }>();
 
-  // A contagem do dia é da unidade escolhida na barra (RN-COM-07); sem unidade (todas), a tela segue sem ela.
+  // A contagem do dia é da unidade da academia (RN-COM-07); sem unidade ao alcance, a tela segue sem ela.
   const scope = useUnitScope();
-  const unitId = scope.selected && scope.selected !== ALL ? scope.selected : undefined;
+  const unitId = scope.selected ?? undefined;
   const unitName = scope.units.find((u) => u.id === unitId)?.name;
   const daily = useDailyLimit(current ? undefined : unitId);
 
@@ -260,20 +260,6 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
   const targetBlock = studentIds ? (
     <div className="flex flex-col gap-2">
       <p className="font-medium">{t("announcements.new.selectedStudents", { count: studentIds.length })}</p>
-      {units.length > 1 ? (
-        <Field id="ann-unit" label={t("announcements.new.unit")}>
-          <Select id="ann-unit" value={choice.unit} onChange={(e) => setChoice({ unit: e.target.value, modality: "", klass: "" })}>
-            <option value="">{t("announcements.new.unitPlaceholder")}</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : (
-        <p className="text-sm text-muted-foreground">{current ? targets.units.find((u) => u.id === current.unitId)?.name : units[0]?.name}</p>
-      )}
       {preview && (
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {preview.status === "loading" && t("announcements.new.whoGoesLoading")}

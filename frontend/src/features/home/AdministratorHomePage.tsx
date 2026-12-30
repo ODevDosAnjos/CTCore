@@ -62,7 +62,7 @@ export interface AdministratorHomeData {
 
 const NOTE_LINK = "inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-// RF-INI-02: Início do Administrador. Primeiro o que pede ação nas unidades do vínculo (ou na escolhida no topo, RNF-58), depois o dia.
+// RF-INI-02: Início do Administrador. Primeiro o que pede ação na academia, depois o dia.
 export function AdministratorHomePage({ now = () => new Date() }: { now?: () => Date }) {
   const { t } = useTranslation();
   const { state } = useSession();
@@ -79,7 +79,6 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
   else if (status !== "ready" || !data) body = <ErrorState variant="card" onRetry={reload} />;
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.administrator.empty")} text={t("home.administrator.emptyText")} />;
   else {
-    const showUnit = data.units.length > 1;
     // "Vencem hoje" não se repete na atenção: já é um dos cartões.
     const groups = attentionGroups(
       data.units,
@@ -90,8 +89,8 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
     const next = lessons.find((l) => l.status === "SCHEDULED");
     body = (
       <>
-        <PaymentCases showUnit={showUnit} onResolved={reload}>
-          {groups.length > 0 ? <AttentionList groups={groups} units={data.units} byUnit={showUnit} /> : undefined}
+        <PaymentCases onResolved={reload}>
+          {groups.length > 0 ? <AttentionList groups={groups} /> : undefined}
         </PaymentCases>
         <GettingStartedCard />
         <div className="grid gap-3 sm:grid-cols-3">
@@ -152,7 +151,6 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
                     <ModalityDot name={l.modality.name} />
                     <span>{l.teacher?.name ?? t("agenda.teacherPending")}</span>
                     <span>{t("home.administrator.students", { count: l.activeStudents })}</span>
-                    {showUnit && <span>{l.unit.name}</span>}
                   </div>
                 </li>
               ))}

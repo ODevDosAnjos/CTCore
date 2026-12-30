@@ -16,10 +16,10 @@ import { ApiError } from "@/lib/api";
 import { createPlan, updatePlan, usePlanDetail, usePlanImpact, usePlanOptions, type PlanDetail, type PlanFrequency, type PlanInput, type PlanOptions, type PlanRow } from "./usePlans";
 import { ActionError } from "@/components/errors/ActionError";
 
-type FieldName = "unit" | "modality" | "ageRange" | "value" | "frequency" | "form";
+type FieldName = "modality" | "ageRange" | "value" | "frequency" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 // Campo do servidor -> campo da tela.
-const FIELD: Record<string, FieldName> = { unitId: "unit", modalityId: "modality", ageRangeId: "ageRange", valueCents: "value", weeklyFrequency: "frequency" };
+const FIELD: Record<string, FieldName> = { unitId: "form", modalityId: "modality", ageRangeId: "ageRange", valueCents: "value", weeklyFrequency: "frequency" };
 const FORM_ID = "plan-form";
 
 // RF-PLA-03: criação (sem `plan`) e edição do plano. O nome é gerado da modalidade, frequência e faixa etária (RN-PLA-07); o servidor
@@ -68,7 +68,8 @@ function Form({
   onDeactivate?: (plan: PlanRow) => void;
 }) {
   const { t } = useTranslation();
-  const [unitId, setUnitId] = useState(plan?.unit.id ?? (options.units.length === 1 ? options.units[0].id : ""));
+  // O plano novo é da unidade da academia; na edição vale a dele.
+  const unitId = plan?.unit.id ?? options.units[0]?.id ?? "";
   const unit = options.units.find((u) => u.id === unitId);
   const [modalityId, setModalityId] = useState(plan?.modality.id ?? "");
   const [ageRangeId, setAgeRangeId] = useState(plan?.ageRange?.id ?? "");
@@ -83,7 +84,7 @@ function Form({
   // RN-PLA-02: de 1x até os dias com turma da modalidade na unidade, mais a frequência atual do plano (que vale até ser editada) e Livre.
   const classDays = (plan ? options.units.find((u) => u.id === plan.unit.id)?.modalities.find((m) => m.id === plan.modality.id)?.classDays : unit?.modalities.find((m) => m.id === modalityId)?.classDays) ?? 0;
   const frequencies = [1, 2, 3, 4, 5, 6].filter((n) => n <= classDays || n === plan?.weeklyFrequency);
-  // Ao trocar unidade ou modalidade, a escolha que sumiu da lista volta para Livre.
+  // Ao trocar a modalidade, a escolha que sumiu da lista volta para Livre.
   const frequency = chosenFrequency && frequencies.includes(Number(chosenFrequency)) ? chosenFrequency : "";
 
   const validCents = cents !== null && cents >= 1 && cents <= 99_999_999;
@@ -97,7 +98,6 @@ function Form({
 
   function validate(): Errors {
     const found: Errors = {};
-    if (!plan && !unitId) found.unit = t("plans.form.unitRequired");
     if (!plan && !modalityId) found.modality = t("plans.form.modalityRequired");
     if (!validCents) found.value = t("plans.form.valueInvalid");
     return found;
@@ -214,9 +214,6 @@ function Form({
       >
         {plan ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              {t(`${k}unit`)}: {plan.unit.name}
-            </p>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label={t(`${k}modality`)}>{(c) => <Input {...c} disabled readOnly value={plan.modality.name} />}</Field>
               {frequencySelect}
@@ -233,39 +230,18 @@ function Form({
           </>
         ) : (
           <>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t(`${k}unit`)} required error={errors.unit}>
-                {(c) => (
-                  <Select
-                    {...c}
-                    value={unitId}
-                    onChange={(e) => {
-                      setUnitId(e.target.value);
-                      setModalityId("");
-                    }}
-                  >
-                    <option value="">{t(`${k}choose`)}</option>
-                    {options.units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-              <Field label={t(`${k}modality`)} required error={errors.modality} hint={unit && unit.modalities.length === 0 ? t(`${k}noModalities`) : undefined}>
-                {(c) => (
-                  <Select {...c} disabled={!unitId} value={modalityId} onChange={(e) => setModalityId(e.target.value)}>
-                    <option value="">{t(`${k}choose`)}</option>
-                    {(unit?.modalities ?? []).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </Field>
-            </div>
+            <Field label={t(`${k}modality`)} required error={errors.modality} hint={unit && unit.modalities.length === 0 ? t(`${k}noModalities`) : undefined}>
+              {(c) => (
+                <Select {...c} disabled={!unitId} value={modalityId} onChange={(e) => setModalityId(e.target.value)}>
+                  <option value="">{t(`${k}choose`)}</option>
+                  {(unit?.modalities ?? []).map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
             <div className="grid gap-4 sm:grid-cols-2">
               {frequencySelect}
               {ageRangeSelect}

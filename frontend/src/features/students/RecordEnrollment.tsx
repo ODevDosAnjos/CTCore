@@ -154,7 +154,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
       {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} />}
       {action?.kind === "benefit" && (
         <GrantBenefitDialog
-          fixed={{ studentId, studentName, modalityRowId: action.row.id, modalityName: action.row.modality.name, unitName: action.row.unit.name }}
+          fixed={{ studentId, studentName, modalityRowId: action.row.id, modalityName: action.row.modality.name }}
           onClose={props.onClose}
           onDone={done}
         />

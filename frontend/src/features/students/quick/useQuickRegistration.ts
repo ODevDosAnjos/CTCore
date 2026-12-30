@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { api } from "@/lib/api";
 import type { QuickRegistrationCheck, QuickRegistrationCreated, QuickRegistrationRow } from "../types";
 
-// RF-MAT-06: conferência (sem gravar) e gravação do lote da grade, na unidade escolhida no topo.
+// RF-MAT-06: conferência (sem gravar) e gravação do lote da grade, na unidade da academia.
 export function useQuickRegistration(unitId: string) {
   return useMemo(() => {
     const post = <T>(rows: QuickRegistrationRow[], dryRun: boolean) =>

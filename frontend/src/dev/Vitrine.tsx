@@ -17,7 +17,6 @@ import { Breadcrumb } from "@/components/layout/Breadcrumb";
 import { Popover } from "@/components/ui/popover";
 import { Stepper } from "@/components/Stepper";
 import { BrandMark } from "@/components/layout/BrandMark";
-import { UnitMenu } from "@/components/layout/UnitMenu";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
@@ -394,17 +393,14 @@ function Pieces({ theme, first }: { theme: string; first: boolean }) {
       </Section>
       <Section heading="h2" title={`Moldura da gestão (${theme})`}>
         <div className="flex flex-wrap items-center gap-4">
+          {/* RF-ORG-05: a marca da gestão é a academia, com a imagem dela ou a inicial; recolhida, só a imagem. */}
           <BrandMark org="Academia Leão" />
-          {/* Seletor de unidade no alto do menu lateral (issue 891): várias unidades, uma só e recolhido (só a foto). */}
-          {[
-            { v: "side" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }, { id: "b", name: "Barra" }], all: true },
-            { v: "side" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }], all: false },
-            { v: "rail" as const, units: [{ id: "a", name: "Tijuca", coverUrl: MOCK_COVER }, { id: "b", name: "Barra" }], all: false },
-          ].map((s, i) => (
-            <div key={i} className={`${s.v === "rail" ? "w-18" : "w-62"} rounded-card bg-sidebar p-2 text-sidebar-foreground`}>
-              <UnitMenu status="ready" variant={s.v} units={s.units} allUnits={s.all} selected="a" onSelect={noop} onRetry={noop} />
-            </div>
-          ))}
+          <div className="w-62 rounded-card bg-sidebar p-2 text-sidebar-foreground">
+            <BrandMark org="Academia Leão" image={MOCK_COVER} />
+          </div>
+          <div className="w-18 rounded-card bg-sidebar p-2 text-sidebar-foreground">
+            <BrandMark org="Academia Leão" image={MOCK_COVER} compact />
+          </div>
         </div>
         {/* Menu do avatar (RF-ACE-10): o mesmo na gestão e no portal; clique no avatar abre Minha conta, Trocar academia ou área, Tema e Sair. */}
         <ThemeProvider>

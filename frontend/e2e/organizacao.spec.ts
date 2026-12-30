@@ -126,19 +126,16 @@ test("@critical organização, aba Regras: abrir pelo endereço, editar, salvar,
   await expect(page.getByRole("button", { name: "Salvar" })).toHaveCount(0);
 });
 
-// RN-MAT-21: dentro da moldura, o cabeçalho acompanha a unidade escolhida e o corpo é publicado, sem rolagem a 360 px.
-test("@critical termos: trocar a unidade do cabeçalho e publicar o corpo", async ({ page }) => {
+// RN-MAT-21: dentro da moldura, o cabeçalho é o da academia e o corpo é publicado, sem rolagem a 360 px.
+test("@critical termos: cabeçalho sem seletor de unidade e publicar o corpo", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  // Segunda unidade ativa, para o seletor aparecer.
-  await page.evaluate('fetch("/api/v1/units", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Unidade Sul" }) })');
   await open(page, "/configuracoes/organizacao?aba=termos");
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
 
   const header = page.getByTestId("terms-header");
   await expect(header).toContainText("Unidade: Unidade Centro");
-  await page.getByLabel("Unidade", { exact: true }).selectOption({ label: "Unidade Sul" });
-  await expect(header).toContainText("Unidade: Unidade Sul");
+  await expect(page.getByLabel("Unidade", { exact: true })).toHaveCount(0);
 
   await page.getByLabel("Texto do Termo").fill("Contratante deste termo de matrícula.");
   await page.getByLabel(/Só para Novos Alunos/).check();

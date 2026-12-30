@@ -33,7 +33,7 @@ type Resolution = "REFUNDED" | "CREDITED" | "SETTLED";
 
 // "Precisa de Atenção" dos Inícios: dinheiro recebido que não virou baixa e, em `children`, os demais itens do Início, no mesmo cartão.
 // Sem caso (ou sem permissão) e sem `children`, o cartão não aparece.
-export function PaymentCases({ showUnit = false, onResolved, children }: { showUnit?: boolean; onResolved?: () => void; children?: ReactNode }) {
+export function PaymentCases({ onResolved, children }: { onResolved?: () => void; children?: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { unitId } = useSelectedUnit();
@@ -86,7 +86,7 @@ export function PaymentCases({ showUnit = false, onResolved, children }: { showU
               <strong>{t(`paymentCases.kind.${c.kind}`)}</strong>
               <span>{summary(c)}</span>
               <span className="text-sm text-muted-foreground">
-                {[showUnit ? c.unit.name : null, t("paymentCases.detected", { date: formatDate(c.detectedAt) }), t("paymentCases.providerId", { id: c.providerId })].filter(Boolean).join(" · ")}
+                {[t("paymentCases.detected", { date: formatDate(c.detectedAt) }), t("paymentCases.providerId", { id: c.providerId })].join(" · ")}
               </span>
               <span className="text-sm">{t(`paymentCases.guidance.${c.kind}`)}</span>
             </div>

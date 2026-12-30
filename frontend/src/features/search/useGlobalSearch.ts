@@ -6,7 +6,7 @@ import type { SearchResult } from "./types";
 export const MIN_TERM = 2;
 const DELAY_MS = 250;
 
-/** RF-BUS-01: busca no servidor depois de 250 ms sem digitar, com a unidade escolhida no topo (os dela vêm primeiro). Menos de 2 letras não busca. */
+/** RF-BUS-01: busca no servidor depois de 250 ms sem digitar, com a unidade da academia. Menos de 2 letras não busca. */
 export function useGlobalSearch(term: string) {
   const [settled, setSettled] = useState(term);
   useEffect(() => {

@@ -20,8 +20,7 @@ const session = (role: string): SessionView => ({
 const options = (cross: PlanOptions["crossUnitTraining"] = "plan"): PlanOptions => ({
   crossUnitTraining: cross,
   units: [
-    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu", classDays: 3 }, { id: "m2", name: "Judô", classDays: 3 }] },
-    { id: "u2", name: "Norte", modalities: [{ id: "m2", name: "Judô", classDays: 0 }] },
+    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu", classDays: 3 }, { id: "m2", name: "Judô", classDays: 3 }, { id: "m3", name: "Muay Thai", classDays: 0 }] },
   ],
   ageRanges: [
     { id: "a1", name: "Infantil" },
@@ -58,7 +57,7 @@ function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
 
     http.get("/api/v1/plans", () => {
@@ -115,8 +114,8 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(screen.getByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    expect(d.getByRole("status", { name: /^Nome do plano$/i })).toHaveTextContent("Escolha a modalidade para ver o nome");
+    expect(await d.findByRole("status", { name: /^Nome do plano$/i })).toHaveTextContent("Escolha a modalidade para ver o nome");
+    expect(d.queryByLabelText(/^Unidade/)).toBeNull();
     await user.selectOptions(d.getByLabelText(/^Modalidade/), "m2");
     await user.selectOptions(d.getByLabelText("Frequência"), "");
     await user.selectOptions(d.getByLabelText("Faixa Etária"), "a1");
@@ -128,7 +127,7 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     expect(other.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["Sim", "Não"]);
   });
 
-  it("CA6, CA9: abre com Unidade e Modalidade escolhíveis, sem Valor atual nem Última alteração; erros no campo sem chamar a API; salvar envia centavos, fecha e recarrega", async () => {
+  it("CA6, CA9: abre com a Modalidade escolhível, sem campo de unidade, sem Valor atual nem Última alteração; erros no campo sem chamar a API; salvar envia centavos, fecha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Jiu-Jitsu · 2x por semana");
@@ -137,11 +136,9 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     const modality = await d.findByLabelText(/^Modalidade/);
     expect(d.queryByLabelText("Valor Atual")).toBeNull();
     expect(d.queryByText(/Última alteração|Ainda sem alterações/)).toBeNull();
-    expect(modality).toBeDisabled(); // CA10: a modalidade só abre depois da unidade
-    await user.selectOptions(d.getByLabelText(/^Unidade/), "u2");
     expect(modality).toBeEnabled();
-    expect(within(modality).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Judô"]);
-    await user.selectOptions(d.getByLabelText(/^Unidade/), "u1");
+    expect(d.queryByLabelText(/^Unidade/)).toBeNull();
+    expect(within(modality).getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha", "Jiu-Jitsu", "Judô", "Muay Thai"]);
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
     expect(await d.findByText("Escolha a modalidade.")).toBeInTheDocument();
     expect(d.getByText("Informe um valor de R$ 0,01 a R$ 999.999,99.")).toBeInTheDocument();
@@ -176,8 +173,7 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
     const field = await d.findByText("Escolha uma faixa etária da organização.");
@@ -191,8 +187,7 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
     expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com esta modalidade, frequência e faixa etária nesta unidade. Nada foi salvo.");
@@ -213,7 +208,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.queryByLabelText(/^Unidade/)).toBeNull();
     expect(d.getByLabelText("Modalidade")).toHaveValue("Jiu-Jitsu");
     expect(d.getByLabelText("Modalidade")).toBeDisabled();
-    expect(d.getByText("Unidade: Centro")).toBeInTheDocument();
+    expect(d.queryByText("Unidade: Centro")).toBeNull();
     expect(await d.findByText(/Última alteração em 12\/09\/2026 .* por Marcos Leão/)).toBeInTheDocument();
     expect(d.getByRole("radio", { name: /^Não$/i })).toBeChecked();
     // R12: o aviso de alunos afetados existe desde a abertura; as escolhas de cobrança só aparecem com valor novo.
@@ -287,12 +282,10 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
     const freq = () => within(d.getByLabelText("Frequência")).getAllByRole("option").map((o) => o.textContent);
-    await user.selectOptions(await d.findByLabelText(/^Unidade/), "u1");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m1");
+    await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     expect(freq()).toEqual(["1x por Semana", "2x por Semana", "3x por Semana", "Livre"]);
     await user.selectOptions(d.getByLabelText("Frequência"), "3");
-    await user.selectOptions(d.getByLabelText(/^Unidade/), "u2");
-    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m2");
+    await user.selectOptions(d.getByLabelText(/^Modalidade/), "m3");
     expect(freq()).toEqual(["Livre"]);
     expect(d.getByLabelText("Frequência")).toHaveValue("");
   });

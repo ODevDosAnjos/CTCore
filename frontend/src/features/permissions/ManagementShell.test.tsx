@@ -119,13 +119,14 @@ describe("ManagementShell", () => {
     await waitFor(() => expect(n).toBe(1));
   });
 
-  it("CA12: o menu do celular tem o seletor de unidade, o tema, Minha conta e Sair", async () => {
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [{ id: "u1", name: "Tijuca", shortName: "t" }] })));
+  it("CA12: o menu do celular tem a marca da academia, o tema, Minha conta e Sair", async () => {
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Tijuca", coverUrl: null }] })));
     const user = userEvent.setup();
     setup("COORDINATOR");
     await user.click(await screen.findByRole("button", { name: "Menu" }));
     const menu = screen.getByRole("dialog", { name: "Menu" });
-    expect(await within(menu).findByText("Tijuca")).toBeInTheDocument();
+    expect(await within(menu).findByText("Alfa")).toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: /^Unidade ativa/i })).not.toBeInTheDocument();
     expect(within(menu).getByRole("link", { name: "Minha Conta" })).toBeInTheDocument();
     expect(within(menu).getByRole("button", { name: "Sair da Conta" })).toBeInTheDocument();
   });
@@ -238,41 +239,27 @@ describe("ManagementShell: aviso de conexão (issue 954 CA10)", () => {
   });
 });
 
-describe("ManagementShell: marca por perfil (issue 954 CA16)", () => {
-  const units = (list: { id: string; name: string }[]) =>
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: list.map((u) => ({ ...u, shortName: u.name, coverUrl: null })) })));
-
-  it("Administrador com uma unidade vê o nome da unidade na marca e não o da organização", async () => {
+describe("ManagementShell: marca da academia (RF-ORG-05)", () => {
+  it.each(["COORDINATOR", "ADMINISTRATOR"])("%s vê o nome da academia no menu, sem seletor", async (role) => {
     window.innerWidth = 1440;
-    units([{ id: "u1", name: "Unidade Tijuca" }]);
-    setup("ADMINISTRATOR", undefined, "/alunos");
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Unidade Tijuca", coverUrl: null }] })));
+    setup(role, undefined, "/alunos");
     await screen.findByRole("heading", { name: "Alunos" });
-    await waitFor(() => expect(screen.getAllByText("Unidade Tijuca").length).toBeGreaterThan(0));
-    expect(screen.queryByText("Alfa")).not.toBeInTheDocument();
-  });
-
-  it("Administrador com duas unidades vê um bloco só: o nome da atual é o seletor", async () => {
-    window.innerWidth = 1440;
-    units([{ id: "u1", name: "Unidade Tijuca" }, { id: "u2", name: "Unidade Centro" }]);
-    setup("ADMINISTRATOR", undefined, "/alunos");
     const menu = within(await screen.findByRole("complementary"));
-    expect(await menu.findByRole("button", { name: /^Unidade ativa: Unidade Tijuca$/i })).toBeInTheDocument();
-    expect(menu.getAllByText("Unidade Tijuca")).toHaveLength(1);
+    expect(await menu.findByText("Alfa")).toBeInTheDocument();
+    expect(menu.queryByText("Unidade Tijuca")).not.toBeInTheDocument();
+    expect(menu.queryByRole("button", { name: /^Unidade ativa/i })).not.toBeInTheDocument();
   });
 
-  it("Administrador com erro na lista de unidades tem o aviso e o Tentar de novo", async () => {
+  it("erro ao carregar os dados da academia mostra o aviso com Tentar de Novo", async () => {
+    const user = userEvent.setup();
     window.innerWidth = 1440;
     server.use(http.get("/api/v1/units/reachable", () => new HttpResponse(null, { status: 500 })));
     setup("ADMINISTRATOR", undefined, "/alunos");
-    const menu = within(await screen.findByRole("complementary"));
-    expect(await menu.findByRole("button", { name: /^Tentar de novo$/i }, { timeout: 5000 })).toBeInTheDocument();
-  });
-
-  it("Coordenador segue vendo o nome da organização", async () => {
-    window.innerWidth = 1440;
-    units([{ id: "u1", name: "Unidade Tijuca" }]);
-    setup("COORDINATOR", undefined, "/alunos");
-    await screen.findByRole("heading", { name: "Alunos" });
-    expect((await screen.findAllByText("Alfa")).length).toBeGreaterThan(0);
+    const notice = "Não foi possível carregar os dados da academia.";
+    expect(await screen.findByText(notice, undefined, { timeout: 5000 })).toBeInTheDocument();
+    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Unidade Tijuca", coverUrl: null }] })));
+    await user.click(screen.getAllByRole("button", { name: /^Tentar de novo$/i })[0]);
+    await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument(), { timeout: 5000 });
   });
 });

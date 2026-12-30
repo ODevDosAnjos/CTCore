@@ -11,7 +11,7 @@ import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
-import { check, openFilters, options, rowAction } from "@/test/filters";
+import { openFilters, rowAction } from "@/test/filters";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import { choiceRoutes, enrollmentOf, modalityRow } from "@/features/students/enrollmentFixtures";
 import { requestDeadline, requestDetail, requestSummary } from "./RequestSummary";
@@ -78,7 +78,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
     http.get("/api/v1/portal-requests", ({ request: req }) => {
       calls.push(new URL(req.url).searchParams);
       return list ? list() : HttpResponse.json({ items: all, page: 1, size: 25, total: all.length, counts });
@@ -99,11 +99,10 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
 const ready = () => screen.findByRole("heading", { name: /^Pedidos$/i, level: 1 });
 
 describe("PortalRequestsPage (RF-MAT-04)", () => {
-  it("RNF-58 CA2: com unidade escolhida no topo a consulta leva a dela e não há filtro Unidade", async () => {
-    localStorage.setItem("ctcore.unitScope.l1", "u2");
+  it("RNF-58 CA2: a consulta leva a unidade da academia e não há filtro Unidade", async () => {
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
-    expect(calls.at(-1)!.get("unitId")).toBe("u2");
+    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
     expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
   });
 
@@ -150,7 +149,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(requestDeadline(t, request({ expiresAt: DAYS(29) }))).toBe('portalRequests.deadline.expires{"count":29}');
   });
 
-  it("CA2: pílulas com contagem filtram por tipo sem mudar as contagens; unidade refaz; sem filtro de situação", async () => {
+  it("CA2: pílulas com contagem filtram por tipo sem mudar as contagens; sem filtro de unidade nem de situação", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
@@ -160,9 +159,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await user.click(within(dialog).getByRole("radio", { name: /^Encerramento\s*1$/ }));
     await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
     expect(within(dialog).getByRole("radio", { name: /^Todos\s*4$/ })).toBeInTheDocument();
-    await waitFor(() => expect(options(dialog, "Unidade")).toContain("Centro"));
-    await check(user, dialog, "Unidade", "Centro");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
   });
 
   it("issue 799 CA9: marca dois, recusa com um motivo para os dois e a seleção zera", async () => {
