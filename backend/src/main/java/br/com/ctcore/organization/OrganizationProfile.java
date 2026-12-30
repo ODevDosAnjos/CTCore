@@ -117,9 +117,9 @@ public class OrganizationProfile {
                 Map<String, Object> oldAudit = auditValues(before);
                 Map<String, Object> newAudit = auditValues(next);
                 if (rulesChanged) {
-                    jdbc.sql("update organization_settings set deactivation_days = :d, former_student_retention_months = :f, "
+                    jdbc.sql("update organization_settings set former_student_retention_months = :f, "
                             + "trial_retention_months = :t, notify_graduation = :n where organization_id = :id")
-                            .param("d", nextRules.deactivationDays()).param("f", nextRules.formerStudentRetentionMonths())
+                            .param("f", nextRules.formerStudentRetentionMonths())
                             .param("t", nextRules.trialRetentionMonths())
                             .param("n", nextRules.notifyGraduation()).param("id", who.organizationId()).update();
                     oldAudit.put("rules", oldRules.auditValues());
@@ -203,9 +203,9 @@ public class OrganizationProfile {
     }
 
     private OrganizationRules rules(UUID organizationId) {
-        return jdbc.sql("select deactivation_days, former_student_retention_months, trial_retention_months, notify_graduation "
+        return jdbc.sql("select former_student_retention_months, trial_retention_months, notify_graduation "
                 + "from organization_settings where organization_id = :id").param("id", organizationId)
-                .query((rs, i) -> new OrganizationRules(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getBoolean(4))).single();
+                .query((rs, i) -> new OrganizationRules(rs.getInt(1), rs.getInt(2), rs.getBoolean(3))).single();
     }
 
     private CoordinatorRow coordinator(UUID organizationId) {

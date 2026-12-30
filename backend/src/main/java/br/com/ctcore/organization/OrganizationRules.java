@@ -5,19 +5,19 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** RF-ORG-01: as quatro regras da organização (colunas de {@code organization_settings}) e as faixas aceitas. */
-public record OrganizationRules(int deactivationDays, int formerStudentRetentionMonths, int trialRetentionMonths,
-        boolean notifyGraduation) {
+/**
+ * RF-ORG-01: as regras da organização (colunas de {@code organization_settings}) e as faixas aceitas. O prazo do bloqueio por atraso fica em Funções,
+ * junto da chave dele (#1275).
+ */
+public record OrganizationRules(int formerStudentRetentionMonths, int trialRetentionMonths, boolean notifyGraduation) {
     /** RN-ORG-16: os prazos oferecidos para o acesso de ex-aluno; o valor já salvo fora deles se mantém até ser alterado. */
     static final Set<Integer> RETENTION_OPTIONS = Set.of(3, 6, 12);
 
     /** Corpo do PATCH: campo ausente vira nulo e é recusado com o campo apontado ({@code rules.<campo>}). */
-    public record Request(Integer deactivationDays, Integer formerStudentRetentionMonths, Integer trialRetentionMonths,
-            Boolean notifyGraduation) {}
+    public record Request(Integer formerStudentRetentionMonths, Integer trialRetentionMonths, Boolean notifyGraduation) {}
 
     public static OrganizationRules validate(Request r, Integer currentRetention) {
         return new OrganizationRules(
-                range("deactivationDays", r.deactivationDays(), 15, 90),
                 retention(r.formerStudentRetentionMonths(), currentRetention),
                 range("trialRetentionMonths", r.trialRetentionMonths(), 1, 60),
                 required("notifyGraduation", r.notifyGraduation()));
@@ -44,7 +44,6 @@ public record OrganizationRules(int deactivationDays, int formerStudentRetention
 
     Map<String, Object> auditValues() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("deactivationDays", deactivationDays);
         m.put("formerStudentRetentionMonths", formerStudentRetentionMonths);
         m.put("trialRetentionMonths", trialRetentionMonths);
         m.put("notifyGraduation", notifyGraduation);

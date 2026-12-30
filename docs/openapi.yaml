@@ -1575,6 +1575,48 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /organization/functions/overdue-block/preview:
+    get:
+      summary: Quem o bloqueio por atraso alcança ao ligar ou ao mudar o prazo (RN-INA-01, #1275). Só o Dono.
+      description: |
+        Lido antes de confirmar. `warnOn` é o dia em que o aviso sai (amanhã, na hora dos lembretes) e `blockOn`, o primeiro dia em que alguém pode ser bloqueado
+        (hoje mais 6). Entram os alunos com cobrança em atraso que conta para o bloqueio (mensalidade ou parcela, de modalidade ativa) cujo vencimento mais
+        `days` não passa de `blockOn`: todos recebem o aviso antes. `count` é o total, `withoutContact` os que não têm e-mail nem acesso ao portal e `items`, até
+        5, os de atraso mais antigo (`date` é o vencimento mais antigo; `amountCents`, a soma). Não depende da conta de recebimento. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: days, in: query, required: true, description: Prazo escolhido, em dias., schema: { type: integer, minimum: 15, maximum: 90 } }
+      responses:
+        '200':
+          description: A prévia.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OverdueBlockPreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions/overdue-block/days:
+    put:
+      summary: Grava o prazo do bloqueio por atraso (RF-ORG-01, RN-INA-01, #1275). Só o Dono.
+      description: |
+        Idempotente, sem `If-Match`; vale com a função ligada ou desligada. Com ela ligada, um prazo novo dá a mesma proteção de ligar: ninguém é bloqueado sem
+        aviso, nem antes de 6 dias. Mudança de valor grava `organization.overdue_block_days.update` na auditoria; gravar o valor atual não grava nada. Fora de 15 a
+        90, ou sem um inteiro em `days`: 400 no campo `days`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                days: { type: integer, minimum: 15, maximum: 90 }
+      responses:
+        '200':
+          description: Funções depois da mudança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/coordination-transfer:
     post:
       summary: Transfere a coordenação a um Administrador ativo (RF-ORG-06). Só o Coordenador.
@@ -7435,7 +7477,31 @@ components:
             properties:
               key: { $ref: '#/components/schemas/AcademyFunctionKey' }
               enabled: { type: boolean }
+              days: { type: integer, minimum: 15, maximum: 90, description: "Só em `overdue-block`: o prazo do bloqueio, em dias." }
+              stopped:
+                type: string
+                enum: [ACCOUNT_DISCONNECTED]
+                description: "Só em `overdue-block`, e ausente quando nada o para: a conta de recebimento está sem conexão (ou nunca foi conectada), então ninguém é bloqueado (RN-INA-02)."
         lastChange: { $ref: '#/components/schemas/LastChange' }
+    OverdueBlockPreview:
+      type: object
+      required: [warnOn, blockOn, count, withoutContact, items]
+      properties:
+        warnOn: { type: string, format: date }
+        blockOn: { type: string, format: date }
+        count: { type: integer, minimum: 0 }
+        withoutContact: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [id, label, date, amountCents]
+            properties:
+              id: { type: string, format: uuid, description: Aluno. }
+              label: { type: string, description: Nome do aluno. }
+              date: { type: string, format: date }
+              amountCents: { type: integer, format: int64 }
     AcademyFunctionPending:
       type: object
       required: [groups]
@@ -7448,8 +7514,8 @@ components:
             properties:
               kind:
                 type: string
-                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração."
-                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY]
+                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração. Do bloqueio por atraso (só alunos, sem itens): BLOCKED_STUDENTS, bloqueados por atraso, que continuam assim; WARNED_STUDENTS, avisados que não serão mais bloqueados; UNPAID_STUDENTS, com 2 mensalidades sem pagar, que passam para o Precisa de atenção."
+                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY, BLOCKED_STUDENTS, WARNED_STUDENTS, UNPAID_STUDENTS]
               count: { type: integer }
               amountCents: { type: integer, format: int64, nullable: true }
               items:
@@ -8028,10 +8094,9 @@ components:
         coordinator: { $ref: '#/components/schemas/Coordinator' }
     OrganizationRules:
       type: object
-      description: 'Regras da organização (RF-ORG-01).'
-      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
+      description: 'Regras da organização (RF-ORG-01). O prazo do bloqueio por atraso fica em Funções (`PUT /organization/functions/overdue-block/days`).'
+      required: [formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
       properties:
-        deactivationDays: { type: integer, minimum: 15, maximum: 90 }
         formerStudentRetentionMonths: { type: integer, minimum: 1, maximum: 60, description: 'Meses. O PATCH aceita 3, 6, 12 ou o valor já salvo (RN-ORG-16).' }
         trialRetentionMonths: { type: integer, minimum: 1, maximum: 60 }
         notifyGraduation: { type: boolean, description: 'Padrão da marcação "Avisar o aluno" ao registrar graduação (RN-GRA-10).' }
