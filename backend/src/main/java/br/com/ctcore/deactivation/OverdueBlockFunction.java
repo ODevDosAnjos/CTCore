@@ -80,6 +80,14 @@ public class OverdueBlockFunction implements FunctionHooks {
                 .param("day", today(organizationId).plusDays(FIRST_BLOCK_AFTER_DAYS)).param("org", organizationId).update();
     }
 
+    /** RN-INA-12: quem já está com 2 mensalidades sem pagar quando o bloqueio é desligado entra no alerta sem aviso no sino: a janela já contou. */
+    @Override
+    public void switchedOff(UUID organizationId) {
+        jdbc.sql("update enrollment_modality m set unpaid_alert_at = case when " + Charges.IN_UNPAID_ALERT + " then cast(:now as timestamptz) end "
+                + "where m.organization_id = :org and (m.unpaid_alert_at is not null or " + Charges.IN_UNPAID_ALERT + ")")
+                .param("org", organizationId).param("now", OffsetDateTime.now(clock)).update();
+    }
+
     @Override
     public List<Group> pending(UUID organizationId) {
         List<Group> groups = new ArrayList<>();

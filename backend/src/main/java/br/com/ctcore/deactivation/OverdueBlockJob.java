@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * RF-INA-03, RN-INA-01, 02: bloqueia a modalidade cuja cobrança chegou à data de bloqueio. Roda de hora em hora e, em cada unidade, só a partir das 6h
- * do fuso dela (issue 111, D2).
+ * do fuso dela (issue 111, D2). Na mesma passada, atualiza o alerta de quem não bloqueia ({@link UnpaidAlerts}, #1275).
  */
 @Component
 public class OverdueBlockJob {
@@ -49,14 +49,17 @@ public class OverdueBlockJob {
     private final OrganizationsInService organizations;
     private final AuditService audit;
     private final SituationNotice notice;
+    private final UnpaidAlerts alerts;
     private final Clock clock;
 
-    public OverdueBlockJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, AuditService audit, SituationNotice notice, Clock clock) {
+    public OverdueBlockJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, AuditService audit, SituationNotice notice,
+            UnpaidAlerts alerts, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
         this.audit = audit;
         this.notice = notice;
+        this.alerts = alerts;
         this.clock = clock;
     }
 
@@ -79,6 +82,7 @@ public class OverdueBlockJob {
                     total += blocked.size();
                     blocked.forEach(b -> notice.send(org, student, b.row(), SituationNotice.Change.BLOCKED));
                 }
+                alerts.refresh(org, now);
             } catch (RuntimeException e) {
                 LOG.error("overdue block job failed org={}", org, e);
             }

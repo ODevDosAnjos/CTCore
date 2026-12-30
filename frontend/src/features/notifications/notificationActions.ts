@@ -45,6 +45,8 @@ export function notificationTarget(n: Pick<AppNotification, "type" | "refType" |
     TRIAL_REQUEST: hrefOf("home"),
     // RN-PRO-05: sem refId, para a mesma turma poder avisar de novo; o id dela vem nos parâmetros.
     CLASS_WITHOUT_TEACHER: typeof n.params?.classId === "string" ? hrefOf("classPanel", { id: n.params.classId }) : `${hrefOf("classes")}?withoutActiveHead=true`,
+    // RN-INA-12: sem refId, para a mesma modalidade poder avisar de novo; o id do aluno vem nos parâmetros.
+    TWO_UNPAID_MONTHS: typeof n.params?.studentId === "string" ? hrefOf("studentRecord", { id: n.params.studentId }) : `${hrefOf("overdue")}?faixa=TWO_UNPAID`,
   };
   return routes[n.type];
 }
@@ -83,4 +85,5 @@ export const NOTIFICATION_LOOK: Record<NotificationType, { icon: LucideIcon; ton
   MODALITY_REACTIVATED: { icon: Users, tone: "ok" },
   TRIAL_REQUEST: { icon: UserPlus, tone: "warn" },
   CLASS_WITHOUT_TEACHER: { icon: Users, tone: "warn" },
+  TWO_UNPAID_MONTHS: { icon: AlertTriangle, tone: "warn" },
 };

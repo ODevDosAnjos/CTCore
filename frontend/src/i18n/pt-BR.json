@@ -6587,6 +6587,10 @@
         "title": "Turma sem Professor Ativo",
         "text": "{{className}} ficou sem titular: {{teacherName}} foi inativado."
       },
+      "TWO_UNPAID_MONTHS": {
+        "title": "2 Mensalidades sem Pagar",
+        "text": "{{studentName}} chegou a 2 mensalidades de {{modalityName}} sem pagar."
+      },
       "MODALITY_REACTIVATED": {
         "title": "Modalidade Reativada",
         "text": "O pagamento reativou a modalidade de {{studentName}}."
@@ -8234,6 +8238,7 @@
       "notification_read_all": "Notificações Marcadas como Lidas",
       "organization_admin_two_factor_update": "Exigência de Duas Etapas Alterada",
       "organization_function_update": "Função Ligada ou Desligada",
+      "organization_overdue_block_days_update": "Prazo do Bloqueio Alterado",
       "organization_coordination_transferred": "Academia Transferida para Outro Dono",
       "onboarding_step_saved": "Etapa do Assistente Salva",
       "onboarding_step_skipped": "Etapa do Assistente Pulada",
@@ -8544,7 +8549,7 @@
       "pixKeyFallbackEnabled": "Chave Pix Alternativa",
       "requireOriginProof": "Exigir Comprovante de Origem",
       "rules": "Regras",
-      "deactivationDays": "Dias até Inativar",
+      "deactivationDays": "Prazo do Bloqueio",
       "formerStudentRetentionMonths": "Meses de Guarda de Ex-aluno",
       "trialRetentionMonths": "Meses de Guarda de Experimental",
       "crossUnitTraining": "Treino entre Unidades",
@@ -8599,7 +8604,8 @@
       "canCancelCharge": "Pode Cancelar Cobrança",
       "canSeeRevenue": "Vê o Faturamento",
       "onlinePayment": "Pagamento Online",
-      "payables": "Contas a Pagar"
+      "payables": "Contas a Pagar",
+      "overdue-block": "Bloqueio por Atraso"
     },
     "values": {
       "WELCOME": "Boas-vindas",
@@ -8826,6 +8832,7 @@
       "LINK": "Página da Academia",
       "TRIAL_REQUEST": "Pedido de Aula Experimental",
       "CLASS_WITHOUT_TEACHER": "Turma sem Professor",
+      "TWO_UNPAID_MONTHS": "2 Mensalidades sem Pagar",
       "RG": "RG",
       "CNH": "CNH",
       "PASSPORT": "Passaporte",
