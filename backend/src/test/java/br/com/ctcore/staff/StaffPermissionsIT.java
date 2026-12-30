@@ -31,7 +31,7 @@ class StaffPermissionsIT extends StaffBase {
         JsonNode before = json.readTree(audit.get(0).get("b").toString()), after = json.readTree(audit.get(0).get("a").toString());
         assertThat(before.get("canRefund").asBoolean()).isFalse();
         assertThat(after.get("canRefund").asBoolean()).isTrue();
-        assertThat(after.get("canCancelCharge").asBoolean()).isFalse();
+        assertThat(after.has("canCancelCharge")).isFalse(); // não mudou: a auditoria guarda só o que mudou
         assertThat(after.get("canSeeRevenue").asBoolean()).isTrue();
         assertThat(after.get("accountId").asText()).isEqualTo(admin.account().toString());
 

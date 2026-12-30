@@ -69,8 +69,8 @@ class BlockWarningIT extends ReminderBase {
         assertThat(job().runOnce()).isZero();
 
         for (UUID c : new UUID[] {withPhone, noPhone, opened}) {
-            assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL && m.content().contains("cobranca=" + c)).singleElement()
-                    .satisfies(m -> assertThat(m.content()).contains("Pagar agora", "https://app.test/portal/financeiro?cobranca=" + c, "5 dias"));
+            assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL && m.content().contains(PayLinkFixtures.link(c))).singleElement()
+                    .satisfies(m -> assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link(c), "5 dias"));
         }
         assertThat(outbox.list()).hasSize(3).allMatch(m -> m.type() == Outbox.Type.EMAIL);
         for (UUID c : new UUID[] {withPhone, noPhone}) {
