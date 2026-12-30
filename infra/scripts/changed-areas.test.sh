@@ -10,7 +10,7 @@ mkdir -p infra/seed; for f in backend/a frontend/a infra/seed/x.sql docs/openapi
   backend/src/main/A.java backend/src/test/A.java backend/src/test/resources/permission-table.csv \
   docs/especificacao/02-contas-e-acesso.md docs/design/README.md docs/especificacao/03-auditoria-e-lgpd.md \
   docs/operacao/incidente-de-seguranca.md infra/storage/s3.json .dockerignore \
-  infra/docker-compose.yml infra/scripts/prepare-runtime-db.sh infra/scripts/prepare-runtime-db.sql infra/scripts/declarar-homologacao.sql infra/scripts/partes-it.sh; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
+  infra/docker-compose.yml infra/scripts/prepare-runtime-db.sh infra/scripts/prepare-runtime-db.sql infra/scripts/declarar-homologacao.sql infra/scripts/partes-it.sh backend/src/test/resources/class-names.json; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
 git add . && git commit -qm base
 
 check() { # nome, arquivo alterado, alvo, esperado
@@ -33,6 +33,7 @@ check "main sem diferença" docs/x.md        main "backend=true frontend=true fr
 check "código do back-end" backend/src/main/A.java dev "backend=true frontend=false frontend_tests=true"
 check "outro teste do back-end" backend/src/test/A.java dev "backend=true frontend=false frontend_tests=false"
 check "tabela de permissões" backend/src/test/resources/permission-table.csv dev "backend=true frontend=false frontend_tests=true"
+check "casos de nome de turma" backend/src/test/resources/class-names.json dev "backend=true frontend=false frontend_tests=true"
 check "especificação 02"  docs/especificacao/02-contas-e-acesso.md dev "backend=false frontend=false frontend_tests=true"
 check "README do design"  docs/design/README.md dev "backend=false frontend=false frontend_tests=true"
 
