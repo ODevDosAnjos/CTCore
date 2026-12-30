@@ -98,6 +98,10 @@ class PayableFunctionIT extends PayableBase {
         assertThat(paid.getStatus()).isEqualTo(403);
         assertThat(paid.getContentAsString()).contains("FUNCTION_DISABLED");
         assertThat(rows(t)).isEqualTo(before);
+        // The other academy, and its profiles, go on as before.
+        var other = tenant();
+        ok(send(HttpMethod.GET, "", null, staff(other, Role.ADMINISTRATOR)), 200);
+        assertThat(send(HttpMethod.GET, "/" + id, null, staff(other, Role.COORDINATOR)).getStatus()).isEqualTo(404);
 
         turn(true, owner);
         assertThat(rows(t)).isEqualTo(before);

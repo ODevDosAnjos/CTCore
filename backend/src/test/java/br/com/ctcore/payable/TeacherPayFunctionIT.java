@@ -64,6 +64,12 @@ class TeacherPayFunctionIT extends PayableBase {
         assertThat(refused.getContentAsString()).contains("FUNCTION_DISABLED");
         ok(put(t, teacher, null, owner), 200);
         assertThat(amountOf(teacher)).isEqualTo(180000);
+        // The other academy still sees and writes the pay; the assistant never does.
+        var other = tenant();
+        var otherOwner = staff(other, Role.COORDINATOR);
+        UUID theirs = teacher(other, "ACTIVE");
+        assertThat(ok(put(other, theirs, fixed(other, 500), otherOwner), 200).at("/remuneration/amountCents").asLong()).isEqualTo(500);
+        assertThat(ok(teachers(HttpMethod.GET, "/" + theirs, null, staff(other, Role.ADMINISTRATOR)), 200).get("remuneration").isNull()).isTrue();
 
         turn(true, owner);
         assertThat(ok(teachers(HttpMethod.GET, "/" + teacher, null, owner), 200).at("/remuneration/amountCents").asLong()).isEqualTo(180000);
