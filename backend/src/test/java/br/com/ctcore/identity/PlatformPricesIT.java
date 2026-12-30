@@ -22,6 +22,8 @@ import org.springframework.test.web.servlet.MvcResult;
 /** RF-PNL-06 (issue 140): o Dono consulta, programa e cancela o preço da assinatura. Hoje nos testes: 2026-10-17 (Brasília). */
 @Import({AuthBase.Config.class})
 class PlatformPricesIT extends PlatformNoticesBase {
+    @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.integration.Outbox outbox;
+
     private static final String PRICES = "/api/v1/platform/prices";
     private static final String START = "2026-11-16"; // exatos 30 dias
 
@@ -145,6 +147,7 @@ class PlatformPricesIT extends PlatformNoticesBase {
     @Test
     @DisplayName("CA5, CA6, CA9: programar e cancelar avisam só quem tem assinatura e gravam as duas auditorias; começado 409, inexistente 404")
     void noticeCancelAudit() throws Exception {
+        outbox.clear();
         Cookie owner = staff("OWNER");
         UUID org = subscribed("Alfa");
         unit(org); // active_organization_ids só traz organização com unidade ativa
@@ -159,8 +162,9 @@ class PlatformPricesIT extends PlatformNoticesBase {
         assertThat(emails("Reajuste de preço da assinatura a partir de 16/11/2026")).isEqualTo(1);
         String params = admin.queryForObject("select params::text from notification where organization_id = ?", String.class, org);
         assertThat(params).contains("R$ 200,00", "16/11/2026").doesNotContain("seatCents");
-        assertThat(admin.queryForObject("select body from email_message where subject like 'Reajuste de preço da assinatura a partir%'", String.class))
-                .contains("passa a custar R$ 200,00").doesNotContain("vaga");
+        // O corpo sai de email_message depois do envio (RNF-11): o texto enviado fica só na caixa de saída simulada.
+        assertThat(outbox.list()).filteredOn(m -> m.recipient().equals("coord@x.test") && m.subject().startsWith("Reajuste de preço da assinatura a partir"))
+                .singleElement().satisfies(m -> assertThat(m.content()).contains("passa a custar R$ 200,00").doesNotContain("vaga"));
         assertThat(admin.queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'subscription.price_scheduled'", String.class, org))
                 .contains("baseCents", "effectiveFrom").doesNotContain("seatCents");
         assertThat(audits("subscription.price_scheduled", id.toString())).isEqualTo(1);
