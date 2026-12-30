@@ -2606,6 +2606,35 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /charges/payments:
+    post:
+      summary: Registra o pagamento no balcão de várias cobranças em aberto, com o mesmo meio e a mesma data (RF-COB-04, RNF-63). Coordenador e Administrador da unidade.
+      description: |
+        De 1 a 100 cobranças sem repetir (400 em `items`), cada uma com o `amountCents` que a pessoa confirmou. Meio, data e observação seguem as regras de
+        `/charges/{id}/payments`. Tudo ou nada (RNF-13): um pagamento e um recibo por cobrança, com o número seguido de cada unidade, e a mesma auditoria do
+        pagamento de uma só; a reativação (RN-INA-05) roda a cada baixa. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404 do lote
+        inteiro, sem dizer qual. Os demais problemas vêm todos de uma vez em `items[n]` (posição na lista enviada): cobrança que não está em aberto é
+        409 `CHARGE_NOT_PAYABLE` e valor diferente do confirmado é 409 `CONFLICT` (se houver os dois, `CHARGE_NOT_PAYABLE`). Idempotente (RNF-12): `requestId`
+        obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem pagar, avisar nem auditar de novo; o mesmo `requestId` com outro corpo, ou de outra
+        pessoa, é 409 `CONFLICT` sem campos. Com `sendReceipt`, o e-mail de cada recibo (e o de reativação) entra na fila e sai pela tarefa de envio, fora do
+        pedido; `receipts` conta os que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em Somente
+        leitura (RN-ASS-28).
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchInput' } } }
+      responses:
+        '200':
+          description: Repetição do mesmo `requestId`; o resultado já gravado.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchResult' } } }
+        '201':
+          description: Os pagamentos registrados.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PaymentBatchResult' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /charges/{id}/payments:
     post:
       summary: Registra o pagamento no balcão do valor total de uma cobrança em aberto (RN-COB-12, RN-MAT-06). Coordenador e Administrador da unidade.
@@ -8665,6 +8694,37 @@ components:
         observation: { type: string, maxLength: 200 }
         amountCents: { type: integer, format: int64, description: 'Se vier, tem de ser igual ao valor da cobrança (senão 422).' }
         sendReceipt: { type: boolean, default: false, description: 'Envia o recibo por e-mail ao pagador.' }
+    PaymentBatchInput:
+      type: object
+      required: [requestId, method, items]
+      properties:
+        requestId: { type: string, format: uuid, description: Chave de repetição; gerada ao abrir a janela e reaproveitada nas tentativas. }
+        method: { type: string, enum: [CASH, PIX_KEY, CARD_MACHINE, TRANSFER] }
+        paidAt: { type: string, format: date-time, description: 'Padrão agora; não pode ser futuro.' }
+        observation: { type: string, maxLength: 200 }
+        sendReceipt: { type: boolean, default: false, description: 'Envia o recibo de cada cobrança por e-mail ao pagador dela.' }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [chargeId, amountCents]
+            properties:
+              chargeId: { type: string, format: uuid }
+              amountCents: { type: integer, format: int64, description: 'O valor que a pessoa confirmou; diferente do da cobrança é 409.' }
+    PaymentBatchResult:
+      type: object
+      required: [paid, totalCents, receipts]
+      properties:
+        paid: { type: integer }
+        totalCents: { type: integer, format: int64 }
+        receipts:
+          type: object
+          required: [queued, withoutAddress]
+          properties:
+            queued: { type: integer, description: Recibos que entraram na fila de e-mail. }
+            withoutAddress: { type: integer, description: 'Recibos de pagador sem e-mail ou com o endereço "Com problema".' }
     ReceiptRef:
       type: object
       required: [number, code]
