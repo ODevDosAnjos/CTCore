@@ -43,7 +43,8 @@ Coordenador (tudo), Administrador (vê as configurações da organização e alt
 | Lembretes de cobrança | 3 dias antes, no dia, 3 e 10 dias depois, cada um com a sua chave, todos ligados |
 | Permissões do Professor | As três primeiras ligadas (editar e cancelar aulas, ver contatos, aulas experimentais); "ver ficha do aluno" desligada. Não há permissão de enviar comunicado (RF-ACE-09; Decisão do dono de 09/12/2026) |
 | Aparecer no diretório | Desligado |
-| Link de aula experimental e de autocadastro | Ligados |
+| Link de aula experimental | Desligado (função "Aula experimental pelo site", RN-ORG-18) |
+| Link de autocadastro | Ligado |
 | Pedidos pelo portal: troca de turma, nova modalidade, troca de plano (RN-MAT-16a) | Ligados |
 | Limite de aulas experimentais por pessoa (RN-AEX-02) | 2 (de 1 a 3) |
 
