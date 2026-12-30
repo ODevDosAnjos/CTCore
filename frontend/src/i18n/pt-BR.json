@@ -1704,6 +1704,7 @@
           "student_modality_reactivated": "Modalidade Reativada",
           "student_modality_transferred": "Modalidade Transferida",
           "student_class_changed": "Turma Trocada",
+          "student_due_day_changed": "Dia de Vencimento Alterado",
           "student_plan_changed": "Plano Trocado",
           "student_email_problem_marked": "Problema no E-mail Marcado",
           "student_email_problem_cleared": "Problema no E-mail Resolvido",
