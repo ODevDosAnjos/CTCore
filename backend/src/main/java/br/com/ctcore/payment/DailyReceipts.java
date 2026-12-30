@@ -68,6 +68,10 @@ public class DailyReceipts {
             LocalDate since = ((java.sql.Date) unit.get("since")).toLocalDate();
             LocalDate today = LocalDate.now(clock.withZone(ZoneId.of(zone)));
             LocalDate from = wantedFrom == null ? (wantedTo == null ? today : wantedTo) : wantedFrom, to = wantedTo == null ? from : wantedTo;
+            // RN-ACE-32 (D1 da issue 1287): sem a chave de faturamento, só o que foi recebido hoje no fuso da unidade.
+            if (permissions.grant(who, Permission.REVENUE, unitId) == Access.NONE && !(from.equals(today) && to.equals(today))) {
+                throw new AccessDeniedException("Permission denied");
+            }
             if (to.isBefore(from)) throw new ApiValidationException("to", "anterior ao início");
             if (from.isAfter(today)) throw new ApiValidationException("from", "não pode ser futura");
             if (to.isAfter(today)) throw new ApiValidationException("to", "não pode ser futura");

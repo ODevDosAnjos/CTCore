@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.Clock;
@@ -61,12 +62,12 @@ public class PayableSummaries {
             if (unitId != null) {
                 // Unidade de outra organização não existe para a sessão (404); do Administrador, fora do alcance: 403.
                 if (all.stream().noneMatch(u -> u.id().equals(unitId))) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-                permissions.require(who, Permission.COLLECTIONS, unitId);
+                permissions.require(who, Permission.REVENUE, unitId); // RN-ACE-32
                 scope = all.stream().filter(u -> u.id().equals(unitId)).toList();
             } else {
                 Set<UUID> reach = who.units() == null ? Set.of() : who.units();
                 scope = who.role() == Role.ADMINISTRATOR ? all.stream().filter(u -> reach.contains(u.id())).toList() : all;
-                if (scope.isEmpty()) throw new AccessDeniedException("Permission denied");
+                if (scope.isEmpty() || permissions.effective(who).get(Permission.REVENUE) == Access.NONE) throw new AccessDeniedException("Permission denied");
             }
             YearMonth current = scope.stream().map(u -> YearMonth.from(clock.instant().atZone(ZoneId.of(u.timezone())))).max(Comparator.naturalOrder()).orElseThrow();
             YearMonth since = scope.stream().map(u -> YearMonth.from(u.createdAt().atZoneSameInstant(ZoneId.of(u.timezone())))).min(Comparator.naturalOrder()).orElseThrow();

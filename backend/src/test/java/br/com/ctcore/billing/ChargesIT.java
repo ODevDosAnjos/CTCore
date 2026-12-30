@@ -179,7 +179,7 @@ class ChargesIT extends OrganizationBase {
         var l = list(who(t, Role.COORDINATOR), none());
 
         assertThat(l.items().get(0).amountCents()).isEqualTo(12000);
-        assertThat(l.totals()).isEqualTo(new Charges.Totals(1, 12000, 0, 12000, 12000));
+        assertThat(l.totals()).isEqualTo(new Charges.Totals(1, 12000L, 0L, 12000, 12000));
         assertThat(json.writeValueAsString(l.items().get(0))).doesNotContain("interest", "fine", "juros", "multa");
     }
 
@@ -289,7 +289,7 @@ class ChargesIT extends OrganizationBase {
         charge(t, b, s, "6", "ONE_OFF", "2026-10-01", 0, 900, "OPEN", null, null);
 
         var page2 = list(c, new Charges.Filter(null, t.unitId(), null, null, null, "OVERDUE", "ONE_OFF", null, null), PageRequest.of(2, 25, null, Charges.SORT_FIELDS));
-        assertThat(page2.totals()).isEqualTo(new Charges.Totals(3, 30000, 0, 30000, 30000));
+        assertThat(page2.totals()).isEqualTo(new Charges.Totals(3, 30000L, 0L, 30000, 30000));
         assertThat(page2.items()).isEmpty();
         assertThat(page2.total()).isEqualTo(3);
         assertThat(page2.counts()).isEqualTo(new Charges.Counts(3, 1, 1, 0, 5));

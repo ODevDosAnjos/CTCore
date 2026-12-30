@@ -2387,7 +2387,7 @@ paths:
       description: |
         Os campos da linha de `GET /charges` (`charge`, com a situação calculada) mais tolerância, composição (plano, benefício e valor final, em centavos),
         pagador (aluno ou responsável financeiro), cobrança de origem, as parcelas que a substituíram, motivo, quem cancelou e quando, pagamentos (com recibo),
-        `reminders` (avisos enviados: cobrança nova, lembretes e aviso de bloqueio, o mais recente primeiro) e `actions` (`cancel`, `renegotiate` e `registerPayment` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
+        `reminders` (avisos enviados: cobrança nova, lembretes e aviso de bloqueio, o mais recente primeiro) e `actions` (`cancel`, `renegotiate` e `registerPayment` são verdadeiros só na cobrança em aberto; `refund` só na cobrança paga, RF-PAG-08; para o Administrador, `cancel` e `refund` pedem também a chave liberada no vínculo, RN-ACE-32). Cada pagamento traz o recibo vigente (o de maior sufixo; `canceled` quando um estorno total ou a contestação o cancelou) e `refundedCents`; `refunds` lista os estornos, do mais antigo ao mais novo.
         Professor, Aluno e Responsável: 403. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -2482,7 +2482,7 @@ paths:
     post:
       summary: Cancela várias cobranças em aberto com o mesmo motivo (RN-COB-10). Coordenador e Administrador da unidade.
       description: |
-        De 1 a 100 ids sem repetir (400 em `chargeIds`); tudo ou nada. Já cancelada não muda e entra em `alreadyCanceled`. Alguma fora de aberta: 409 em `chargeIds[n]`. Outra organização ou unidade fora do alcance: 404.
+        De 1 a 100 ids sem repetir (400 em `chargeIds`); tudo ou nada. Já cancelada não muda e entra em `alreadyCanceled`. Alguma fora de aberta: 409 em `chargeIds[n]`. Outra organização ou unidade fora do alcance: 404. Administrador sem a chave de cancelar cobrança (RN-ACE-32): 403 e nada muda.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -2502,7 +2502,7 @@ paths:
       description: |
         `reason` é um código da lista de cancelar cobrança (ENTERED_BY_MISTAKE, NOT_OWED, AGREEMENT, DUPLICATE ou OTHER; 400 no campo `reason`); `reasonText` (3 a 200, sem espaços nas pontas) só vale e é obrigatório com `OTHER` (400 em `reasonText`), nos demais é ignorado e não é gravado. A cobrança passa a `CANCELED` com motivo, quem
         cancelou e quando. Paga, estornada, renegociada ou em conferência: 409 e nada muda. Já cancelada: 200 sem efeito e sem nova auditoria. Duas chamadas
-        simultâneas travam a linha: uma efetiva, a outra repete sem efeito. Grava `charge.canceled` na auditoria.
+        simultâneas travam a linha: uma efetiva, a outra repete sem efeito. Grava `charge.canceled` na auditoria. Fora do alcance: 404. Administrador sem a chave de cancelar cobrança (RN-ACE-32): 403 e nada muda.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2529,7 +2529,7 @@ paths:
         provedor é refletido, RN-PAG-14); Pix na chave, dinheiro, maquininha e transferência são devolvidos por fora e só registrados
         (RN-PAG-15). Total: pagamento e cobrança `REFUNDED` e o recibo vigente cancelado. Parcial: cobrança e pagamento continuam pagos, o recibo vigente é
         cancelado e nasce outro com o mesmo número, o próximo sufixo (A, B, ...), o valor líquido e a observação do estorno. Cobrança fora de `PAID`: 409.
-        Professor, Aluno e Responsável: 403. Outra organização ou unidade fora do alcance: 404. Grava `payment.refunded` na auditoria.
+        Professor, Aluno e Responsável: 403. Outra organização ou unidade fora do alcance: 404. Administrador sem a chave de estorno (RN-ACE-32): 403 e nada muda. Grava `payment.refunded` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2604,7 +2604,7 @@ paths:
         `quick` é o atalho (`PAID_MONTH`: pagamentos confirmados no mês corrente do fuso da unidade). Os filtros combinam (E); cobrança sem modalidade
         (taxa, avulsa) não passa pelo filtro de modalidade nem de turma. `modalityId`, `classId` ou `unitId` inexistente na organização: 404; valor inválido,
         `from` depois de `to` ou `sort` fora de `dueOn`, `amount`, `student`: 400. `counts` vale para o alcance e a unidade escolhida, sem os demais filtros;
-        `totals` soma tudo o que está filtrado, não só a página. Padrão `sort=createdAt,desc` (criação, mais recente primeiro; RNF-51); `from` e `to` (intervalo de até 366 dias) filtram o vencimento. Só lê; não audita.
+        `totals` soma tudo o que está filtrado, não só a página. Para o Administrador sem a chave de faturamento (RN-ACE-32) e sem `studentId`, `totals.amountCents` e `totals.paidCents` vêm nulos. Padrão `sort=createdAt,desc` (criação, mais recente primeiro; RNF-51); `from` e `to` (intervalo de até 366 dias) filtram o vencimento. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, required: false, description: Nome do aluno (sem acento nem caixa)., schema: { type: string } }
@@ -2656,6 +2656,7 @@ paths:
         meio. Só os totais: a lista de pagamentos não vem (issue 112). Estornados ficam fora. `unitId` ausente ou malformado; `from` ou `to` malformada; `from` ou `to` futura; `from` anterior à criação da unidade (no fuso dela); `to` anterior a `from`; intervalo de mais de 366 dias: 400 com o campo.
         `today` e `since` (hoje e a data de criação da unidade, no fuso dela) limitam o calendário da tela. Unidade fora do alcance: resposta vazia,
         com `since` igual a `today` (não revela a data de criação).
+        O Administrador sem a chave de faturamento (RN-ACE-32) só lê hoje, no fuso da unidade: qualquer outro período é 403.
         Só leitura: sem CSRF e sem auditoria.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -2739,6 +2740,7 @@ paths:
         Grava a cobrança do mês como `CANCELED` com o motivo (obrigatório, sem espaços nas pontas, até 200 caracteres) e avança o ponteiro; a geração
         não a recria. `referenceMonth` é o mês que a tela mostrou; outro mês, ou a modalidade cujo próximo mês a gerar não é esse, 409 (duas chamadas
         não cancelam dois meses). Sem `referenceMonth`, vale o mês seguinte ao corrente.
+        Fora do alcance: 404. Administrador sem a chave de cancelar cobrança (RN-ACE-32): 403 e nada é gravado.
         Modalidade encerrada ou de valor final zero: 422. Grava `charge.canceled` e `charge.generation_adjusted` na auditoria.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -4901,7 +4903,8 @@ paths:
     post:
       summary: Encerra uma modalidade ativa do aluno (RF-MAT-03, RN-MAT-17). Coordenador e Administrador.
       description: |
-        Exige `STUDENT_MANAGE` na unidade da modalidade (403). A linha fica com `status` `ENDED`, `ended_at`, motivo e observação; a vaga da turma
+        Exige `STUDENT_MANAGE` na unidade da modalidade (403). Com alguma cobrança em `CANCEL`, o Administrador precisa da chave de cancelar cobrança
+        (RN-ACE-32): sem ela, 403 e nada muda; só `KEEP` não pede a chave. A linha fica com `status` `ENDED`, `ended_at`, motivo e observação; a vaga da turma
         é liberada e o benefício ativo da modalidade encerra junto ("Modalidade encerrada"). Motivo fora da lista ou observação com mais de 500
         caracteres, 400. Aluno ou modalidade inexistente, de outra organização ou já encerrada, 404. Grava `student.modality_ended` (sem a observação).
         Os pedidos do portal ainda abertos da modalidade ficam `CLOSED` (`portal_request.closed` em cada um).
@@ -6688,7 +6691,7 @@ paths:
         Recebido (pagamentos `CONFIRMED` pela data do pagamento no fuso de cada unidade; estornado por inteiro não entra), Pago (contas `PAID` pela data do pagamento, por
         categoria), Resultado (recebido menos pago) e A pagar até o fim do mês (vencimento até o último dia, nem paga nem cancelada até o fim desse dia; a variável sem valor
         fica fora da soma e é contada em `toConfirmCount`), do mês pedido e do anterior. Sem `unitId`, soma as unidades do alcance (o Administrador, as dele); com `unitId`,
-        só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
+        só a unidade (de outra organização: 404; fora do alcance do Administrador: 403). O Administrador sem a chave de faturamento (RN-ACE-32) recebe 403. Sem `month`, vale o mês corrente da unidade (em "todas", o mais adiantado). Mês futuro,
         fora do formato `AAAA-MM` ou anterior à criação da unidade mais antiga do alcance: 422 em `month`. Professor, Aluno e Responsável: 403. Só lê; não audita e não traz dado pessoal.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -10956,8 +10959,8 @@ components:
               description: Quantidade e soma em centavos de tudo o que está filtrado, não só da página.
               properties:
                 count: { type: integer, minimum: 0 }
-                amountCents: { type: integer, format: int64, minimum: 0 }
-                paidCents: { type: integer, format: int64, minimum: 0, description: Soma das pagas (PAID e PAID_LATE) do filtro. }
+                amountCents: { type: integer, format: int64, minimum: 0, nullable: true, description: 'Nulo para o Administrador sem a chave de faturamento, fora da consulta por aluno (RN-ACE-32).' }
+                paidCents: { type: integer, format: int64, minimum: 0, nullable: true, description: 'Soma das pagas (PAID e PAID_LATE) do filtro; nulo nas mesmas condições de `amountCents`.' }
                 openCents: { type: integer, format: int64, minimum: 0, description: "Soma das abertas (PENDING, DUE_TODAY, OVERDUE e IN_REVIEW) do filtro; cancelada, renegociada e estornada não somam." }
                 overdueCents: { type: integer, format: int64, minimum: 0, description: "Soma só das em atraso (OVERDUE) do filtro; já inclusa em openCents." }
     StudentRef:
