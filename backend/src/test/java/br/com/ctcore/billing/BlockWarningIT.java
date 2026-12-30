@@ -47,7 +47,7 @@ class BlockWarningIT extends ReminderBase {
         assertThat(adminJdbc().queryForObject("select count(*) from sms_log where student_id = ?", Integer.class, s)).isZero();
         // RN-COB-21 (issue 98, CA8): o aviso de bloqueio por e-mail traz o botão "Pagar agora" com o link da cobrança.
         assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL).singleElement().satisfies(m -> assertThat(m.content())
-                .contains("Pagar agora", PayLinkFixtures.link(c), "5 dias").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
+                .contains("Pagar agora", PayLinkFixtures.link(c), "A partir de 10/10/2026").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("rem-bloqueio") || e.getFormattedMessage().contains("11912345678")
                 || e.getFormattedMessage().contains("bloqueado"));
     }
@@ -71,7 +71,7 @@ class BlockWarningIT extends ReminderBase {
 
         for (UUID c : new UUID[] {withPhone, noPhone, opened}) {
             assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL && m.content().contains(PayLinkFixtures.link(c))).singleElement()
-                    .satisfies(m -> assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link(c), "5 dias"));
+                    .satisfies(m -> assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link(c), "A partir de 10/10/2026"));
         }
         assertThat(outbox.list()).hasSize(3).allMatch(m -> m.type() == Outbox.Type.EMAIL);
         for (UUID c : new UUID[] {withPhone, noPhone}) {

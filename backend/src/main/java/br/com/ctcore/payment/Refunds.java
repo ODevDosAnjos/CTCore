@@ -110,7 +110,8 @@ public class Refunds {
             var p = paid(org, chargeId).filter(x -> providerId.equals(x.providerId()) && x.net() > 0);
             if (p.isEmpty()) continue;
             apply(org, chargeId, unit, p.get(), p.get().net(), true, "CHARGEBACK", UUID.randomUUID(), null, null, SYSTEM, "payment.charged_back", null);
-            jdbc.sql("update charge set status = 'OPEN' where id = :id").param("id", chargeId).update();
+            // #1275: a data que um aviso atrasado tinha empurrado não vale para a cobrança reaberta; o bloqueio volta a pedir aviso.
+            jdbc.sql("update charge set status = 'OPEN', block_not_before = null where id = :id").param("id", chargeId).update();
         }
     }
 

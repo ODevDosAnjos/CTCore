@@ -31,12 +31,16 @@ public class OverdueBlockJob {
     private static final Logger LOG = LoggerFactory.getLogger(OverdueBlockJob.class);
     private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
 
-    /** A modalidade de alias {@code m} tem cobrança que já chegou à data de bloqueio e a unidade dela já passou das 6h. */
+    /**
+     * A modalidade de alias {@code m} tem cobrança que já chegou à data de bloqueio e a unidade dela já passou das 6h. A que a data mínima da academia segura
+     * ainda exige o aviso enviado: com o sistema parado ou a conta fora, ninguém é bloqueado por ligar o bloqueio antes de saber (#1275).
+     */
     private static final String DUE = "exists (select 1 from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
             + "join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
             + "join organization_settings os on os.organization_id = c.organization_id "
             + "where c.organization_id = m.organization_id and c.enrollment_modality_id = m.id and " + Charges.blocking()
-            + " and " + Charges.today("u") + " >= " + Charges.BLOCK_DATE + " and extract(hour from cast(:now as timestamptz) at time zone u.timezone) >= 6)";
+            + " and " + Charges.today("u") + " >= " + Charges.BLOCK_DATE + " and (not " + Charges.HELD_BY_FLOOR + " or " + Charges.WARNED_SINCE_FLOOR + ")"
+            + " and extract(hour from cast(:now as timestamptz) at time zone u.timezone) >= 6)";
 
     private record Blocked(UUID row, UUID unit) {}
 

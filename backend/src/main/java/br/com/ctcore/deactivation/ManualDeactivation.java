@@ -135,7 +135,7 @@ public class ManualDeactivation {
             }
             reactivation.activate(org, rowIds, now);
             for (Row r : rows) {
-                jdbc.sql("update charge set block_from = :today, block_pause_days = 0 where organization_id = :org and enrollment_modality_id = :row")
+                jdbc.sql("update charge set block_from = :today, block_pause_days = 0, block_not_before = null where organization_id = :org and enrollment_modality_id = :row")
                         .param("today", LocalDate.ofInstant(clock.instant(), ZoneId.of(r.timezone()))).param("org", org).param("row", r.id()).update();
                 record(who, r, "student.modality_reactivated", "ACTIVE", reason, ip);
                 notice.record(org, r.student(), r.id(), SituationNotice.Change.REACTIVATED);

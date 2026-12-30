@@ -6,6 +6,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.deactivation.OverdueBlockFunction;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.CriticalAction;
 import br.com.ctcore.identity.CriticalActionGuard;
@@ -47,16 +48,18 @@ public class PaymentAccounts {
     private final CriticalActionGuard guard;
     private final AuditService audit;
     private final Notifications notifications;
+    private final OverdueBlockFunction block;
     private final Clock clock;
 
     public PaymentAccounts(@Lazy JdbcClient jdbc, PaymentConfirmations scope, PaymentGateway gateway, CriticalActionGuard guard, AuditService audit,
-            Notifications notifications, Clock clock) {
+            Notifications notifications, OverdueBlockFunction block, Clock clock) {
         this.jdbc = jdbc;
         this.scope = scope;
         this.gateway = gateway;
         this.guard = guard;
         this.audit = audit;
         this.notifications = notifications;
+        this.block = block;
         this.clock = clock;
     }
 
@@ -115,10 +118,14 @@ public class PaymentAccounts {
             if (disabled.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             boolean before = disabled.stream().noneMatch(Boolean::booleanValue);
             if (before == enabled) return null;
+            // #1275: com a conta fora, ninguém era bloqueado; sem pagamento online o bloqueio volta, e não de surpresa.
+            boolean stopped = !enabled && jdbc.sql("select exists (select 1 from unit_payment_account where organization_id = :org "
+                    + "and state not in ('CONNECTED', 'NOT_USED'))").param("org", org).query(Boolean.class).single();
             if (!enabled) inUse(org).ifPresent(id -> use(org, id));
             jdbc.sql("update unit_settings set payment_online_disabled = :off where organization_id = :org").param("off", !enabled).param("org", org).update();
             audit.record(new AuditEntry(actor(who), "organization.online_payment_changed", "organization", org.toString(), null,
                     Map.of("onlinePayment", before), Map.of("onlinePayment", enabled), null, ip));
+            if (stopped) block.restart(org);
             return null;
         });
     }
