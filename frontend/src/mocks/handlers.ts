@@ -18,7 +18,7 @@ import { trialPage, trialRequest } from "./trial";
 import { payByLinkStart, payByLinkView, resetPayByLink } from "./payByLink";
 import { platformAccounts, resetPlatformAccounts } from "./platformAccounts";
 import { platformTeam, resetPlatformTeam } from "./platformTeam";
-import { mockPermissions } from "./permissions";
+import { ALL_KEYS, mockPermissions, NO_KEYS, type MockKeys } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
 import { importRoutes, resetImports } from "./imports";
@@ -126,6 +126,12 @@ const accounts: Record<string, ReturnType<typeof withTwoFactor>> = {
     ...withTwoFactor("prof@exemplo.com", false, false),
     links: [{ id: "00000000-0000-0000-0000-000000000018", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "TEACHER", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
     activeLinkId: "00000000-0000-0000-0000-000000000018",
+  },
+  // issue 1287: Administrador sem nenhuma das três liberações (estornar, cancelar cobrança e ver o faturamento).
+  "restrito@exemplo.com": {
+    ...withTwoFactor("restrito@exemplo.com", false, false),
+    links: [{ id: "00000000-0000-0000-0000-00000000001b", organizationId: "00000000-0000-0000-0000-000000000003", organizationName: "Academia Alfa", role: "ADMINISTRATOR", unitIds: [], unitNames: ["Centro"], startsOn: "2026-01-10" as string | null, studentNames: [] as string[], lastAccessAt: null }],
+    activeLinkId: "00000000-0000-0000-0000-00000000001b",
   },
   // RN-ACE-27 / RF-ACE-10: a mesma pessoa é Administradora e Professora da Academia Alfa e troca pelo menu do avatar; entra na gestão.
   "doisvinculos@exemplo.com": {
@@ -481,6 +487,11 @@ const POSTAL_CODES: Record<string, { street: string; district: string; city: str
 };
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
+// RN-ACE-32 (issue 1287): o que o Dono liberou ao vínculo ativo; só o Administrador depende disto.
+const RESTRICTED_LINK = "00000000-0000-0000-0000-00000000001b";
+const sessionKeys = () => (current.activeLinkId === RESTRICTED_LINK ? NO_KEYS : ALL_KEYS);
+const lacks = (key: keyof MockKeys) => activeRole() === "ADMINISTRATOR" && !sessionKeys()[key];
+const notReleased = () => error(403, "FORBIDDEN", "Sem permissão.");
 // RF-COM-04 (issue 925): dados fictícios, com datas fixas (Enviado, Não entregue, lido no portal e endereço Com problema).
 const emailRow = (n: number, recipient: string, subject: string, sentAt: string, status: "SENT" | "NOT_DELIVERED", kind: "ANNOUNCEMENT" | "AUTOMATIC", read: boolean | null = null, emailProblem = false) =>
   ({ id: `00000000-0000-0000-0000-0000000009${String(n).padStart(2, "0")}`, recipient, subject, sentAt, status, kind, read, emailProblem });
@@ -1239,8 +1250,8 @@ const staffUsersRole = () => {
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const NORTE = "00000000-0000-0000-0000-000000000022";
 const initialStaff = () => [
-  { linkId: "00000000-0000-0000-0000-000000000041", name: "Bruno", email: "bruno@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: "2026-10-17T10:00:00Z" as string | null, status: "ACTIVE", self: false, resends: 0 },
-  { linkId: "00000000-0000-0000-0000-000000000042", name: "Carla", email: "carla@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0 },
+  { linkId: "00000000-0000-0000-0000-000000000041", name: "Bruno", email: "bruno@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: "2026-10-17T10:00:00Z" as string | null, status: "ACTIVE", self: false, resends: 0, permissions: ALL_KEYS as MockKeys },
+  { linkId: "00000000-0000-0000-0000-000000000042", name: "Carla", email: "carla@alfa.test", role: "ADMINISTRATOR", unitIds: [CENTRO], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS as MockKeys },
 ];
 type MockStaff = ReturnType<typeof initialStaff>[number];
 let staff = initialStaff();
@@ -1254,6 +1265,7 @@ const staffRow = (s: MockStaff) => ({
   lastAccessAt: s.lastAccessAt,
   status: s.status,
   canManage: true,
+  permissions: s.permissions,
 });
 // RN-ORG-07: unidades ativas, entre as que o Administrador perde, sem outro Administrador ativo.
 const orphans = (row: MockStaff, losing: string[]) =>
@@ -2039,7 +2051,7 @@ const chargeDetail = (c: MockCharge) => {
         }]
       : [],
     refunds: (receipt?.refunds ?? []).map((f) => ({ amountCents: f.amountCents, kind: f.kind, origin: f.origin ?? "MANAGEMENT", reason: f.reason, reasonText: f.reasonText, refundedAt: f.refundedAt, refundedBy: f.by })),
-    reminders: remindersOf(c.id), actions: { cancel: open, renegotiate: open, registerPayment: open, refund: c.status === "PAID" },
+    reminders: remindersOf(c.id), actions: { cancel: open && !lacks("cancelCharge"), renegotiate: open, registerPayment: open, refund: c.status === "PAID" && !lacks("refund") },
   };
 };
 const cancelMock = (c: MockCharge, body: { reason?: unknown; reasonText?: unknown }) => {
@@ -4181,7 +4193,7 @@ export const routes: Route[] = [
     path: "/permissions",
     resolver: () =>
       loggedIn
-        ? HttpResponse.json({ permissions: mockPermissions(current.links.find((l) => l.id === current.activeLinkId)?.role) })
+        ? HttpResponse.json({ permissions: mockPermissions(current.links.find((l) => l.id === current.activeLinkId)?.role, sessionKeys()) })
         : unauthenticated(),
   },
   {
@@ -6209,8 +6221,8 @@ export const routes: Route[] = [
           const email = teacherContacts[found.id].email!;
           const ended = staff.find((s) => s.role === "ADMINISTRATOR" && s.email === email);
           const status = found.access === "ACTIVE" ? "ACTIVE" : "PENDING";
-          if (ended) Object.assign(ended, { status, unitIds: [unitId] });
-          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0 }];
+          if (ended) Object.assign(ended, { status, unitIds: [unitId], permissions: NO_KEYS });
+          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0, permissions: NO_KEYS }];
         }
       } else {
         const left = row!.status === "ACTIVE" ? orphans(row!, [unitId]) : [];
@@ -6313,7 +6325,7 @@ export const routes: Route[] = [
       if (email === "existente@exemplo.com" || staff.some((s) => s.email === email && s.role === "ADMINISTRATOR" && s.status !== "ENDED")) {
         return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta organização neste perfil.");
       }
-      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: body.unitIds!, lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0 };
+      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: body.unitIds!, lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
       staff = [...staff, row];
       return HttpResponse.json(staffRow(row), { status: 201 });
     },
@@ -6331,10 +6343,11 @@ export const routes: Route[] = [
       }
       let own = staff.find((s) => s.self);
       if (!own) {
-        own = { linkId: crypto.randomUUID(), name: current.account.name, email: current.account.email, role: "ADMINISTRATOR", unitIds: [], lastAccessAt: null, status: "ACTIVE", self: true, resends: 0 };
+        own = { linkId: crypto.randomUUID(), name: current.account.name, email: current.account.email, role: "ADMINISTRATOR", unitIds: [], lastAccessAt: null, status: "ACTIVE", self: true, resends: 0, permissions: ALL_KEYS };
         staff = [...staff, own];
       }
       own.status = "ACTIVE";
+      own.permissions = ALL_KEYS;
       own.unitIds = [...new Set([...own.unitIds, ...body.unitIds])];
       return HttpResponse.json(staffRow(own));
     },
@@ -6371,6 +6384,25 @@ export const routes: Route[] = [
       const left = row.status === "ACTIVE" ? orphans(row, row.unitIds.filter((id) => !next.includes(id))) : [];
       if (left.length) return lastAdministrator(left);
       row.unitIds = next;
+      return HttpResponse.json(staffRow(row));
+    },
+  },
+  {
+    // RN-ACE-32 (issue 1287): só o Coordenador; as três vêm juntas e valem no vínculo aberto.
+    method: "put",
+    path: "/users/{linkId}/permissions",
+    resolver: async ({ request, params }) => {
+      const denied = staffUsersRole();
+      if (denied) return denied;
+      const row = staff.find((s) => s.linkId === params.linkId);
+      if (!row || row.status === "ENDED" || !reaches(row)) return error(404, "NOT_FOUND", "Não encontrado.");
+      const body = (await request.json()) as Partial<MockKeys>;
+      const { refund, cancelCharge, revenue } = body;
+      if (typeof refund !== "boolean" || typeof cancelCharge !== "boolean" || typeof revenue !== "boolean") {
+        const missing = (["refund", "cancelCharge", "revenue"] as const).filter((k) => typeof body[k] !== "boolean");
+        return error(400, "VALIDATION_ERROR", "Dados inválidos.", missing.map((field) => ({ field, message: "informe se está liberado" })));
+      }
+      row.permissions = { refund, cancelCharge, revenue };
       return HttpResponse.json(staffRow(row));
     },
   },
@@ -6863,7 +6895,7 @@ export const routes: Route[] = [
       if (studentId && !mockStudents.some((s) => s.id === studentId && studentInReach(s))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (unitIds?.some((id) => !units.some((u) => u.id === id)) || modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT))
-        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: 0, paidCents: 0, openCents: 0, overdueCents: 0 } });
+        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: lacks("revenue") && !p.get("studentId") ? null : 0, paidCents: lacks("revenue") && !p.get("studentId") ? null : 0, openCents: 0, overdueCents: 0 } });
       const today = isoDay(new Date());
       const rowOf = (c: MockCharge) => ({
         c, row: mockEnrollments[c.studentId]?.modalities.find((m) => m.id === c.modalityRowId), name: mockStudents.find((s) => s.id === c.studentId)!.name,
@@ -6894,10 +6926,12 @@ export const routes: Route[] = [
           return (sortDir === "asc" ? by : -by) || a.c.id.localeCompare(b.c.id);
         });
       const sumOf = (statuses: string[]) => found.filter((r) => statuses.includes(r.view.status)).reduce((sum, r) => sum + r.c.amountCents, 0);
+      // RN-ACE-32 (D2): sem o faturamento e sem filtro por aluno, o total e o pago não saem.
+      const hidden = lacks("revenue") && !studentId;
       const totals = {
         count: found.length,
-        amountCents: found.reduce((sum, r) => sum + r.c.amountCents, 0),
-        paidCents: sumOf(["PAID", "PAID_LATE"]),
+        amountCents: hidden ? null : found.reduce((sum, r) => sum + r.c.amountCents, 0),
+        paidCents: hidden ? null : sumOf(["PAID", "PAID_LATE"]),
         openCents: sumOf(["PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW"]),
         overdueCents: sumOf(["OVERDUE"]),
       };
@@ -7072,6 +7106,7 @@ export const routes: Route[] = [
       if (!batchIds(ids)) return studentBad("chargeIds", "de 1 a 100, sem repetir");
       const found = ids.map((id) => mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)));
       if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
+      if (lacks("cancelCharge")) return notReleased();
       const n = found.findIndex((c) => c!.status !== "OPEN" && c!.status !== "CANCELED");
       if (n >= 0) return error(409, "CONFLICT", "Conflito.", [{ field: `chargeIds[${n}]`, message: "a cobrança não está em aberto" }]);
       const open = found.filter((c) => c!.status === "OPEN") as MockCharge[];
@@ -7089,6 +7124,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string };
       const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
+      if (lacks("cancelCharge")) return notReleased();
       if (c.status === "OPEN") cancelMock(c, body);
       else if (c.status !== "CANCELED") return conflict();
       return HttpResponse.json(chargeDetail(c));
@@ -7107,6 +7143,7 @@ export const routes: Route[] = [
       if (!Number.isInteger(b.amountCents) || b.amountCents! <= 0) return studentBad("amountCents", "maior que zero");
       const bad = reasonCheck("REFUND", b.reason, b.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
+      if (lacks("refund")) return notReleased();
       const used = mockReceipts.find((r) => r.refunds?.some((f) => f.key === b.key));
       if (used) return used.chargeId === c.id ? HttpResponse.json(chargeDetail(c)) : conflict();
       const r = mockReceipts.find((x) => x.chargeId === c.id);
@@ -7343,6 +7380,8 @@ export const routes: Route[] = [
       const to = wantedTo || from;
       if (to < from) return studentBad("to", "anterior ao início");
       const reach = activeRole() === "COORDINATOR" || unitId === ADMIN_UNIT;
+      // RN-ACE-32 (D1): sem o faturamento, só o dia de hoje.
+      if (reach && lacks("revenue") && !(from === today && to === today)) return notReleased();
       // Fora do alcance, since = today: não revela a criação da unidade.
       const since = reach ? (unitCreatedOn.get(unitId) ?? UNIT_CREATED_ON) : today;
       if (reach) {
@@ -7397,6 +7436,7 @@ export const routes: Route[] = [
       const body = ((await request.json().catch(() => ({}))) as { reason?: unknown; reasonText?: unknown; referenceMonth?: string }) ?? {};
       const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
+      if (lacks("cancelCharge")) return notReleased();
       if ((body.referenceMonth ?? found.ref) !== nextMonth(firstOfMonth(isoDay(new Date()))) || found.ref !== nextMonth(firstOfMonth(isoDay(new Date())))) return conflict();
       const c: MockCharge = {
         id: crypto.randomUUID(), type: "MONTHLY", studentId: params.id as string, unitId: found.row.unitId, modalityRowId: found.row.id, referenceMonth: found.ref,
@@ -7596,6 +7636,7 @@ export const routes: Route[] = [
         const bad = d.action === "CANCEL" ? reasonCheck("CANCEL_CHARGE", d.reason, d.reasonText, { codeField: `charges[${i}].reason`, textField: `charges[${i}].reasonText` }) : null;
         if (bad) return studentBad(bad.field, bad.message);
       }
+      if (decisions.some((d) => d.action === "CANCEL") && lacks("cancelCharge")) return notReleased();
       // RN-MAT-18 (#86): com pedido de encerramento aberto, as cobranças com vencimento depois dele saem canceladas, sem escolha.
       for (const c of mockCharges) if (c.modalityRowId === found.row.id && c.status === "OPEN" && afterClosure(found.row.id, c.dueOn)) cancelMock(c, { reason: "OTHER", reasonText: "Encerramento solicitado pelo aluno" });
       for (const d of decisions) if (d.action === "CANCEL" && open(d.chargeId)) cancelMock(open(d.chargeId)!, d);
@@ -8897,7 +8938,7 @@ export const routes: Route[] = [
   ...signupRoutes,
   ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
-  ...payableRoutes({ access: studentAccess, role: activeRole, unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: "Unidade Centro", [UNIT_NORTE]: "Unidade Norte" }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
   ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   {
     method: "post",

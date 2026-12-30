@@ -29,6 +29,28 @@ describe("equipe da gestão x OpenAPI (CA22)", () => {
     expect((await send("GET", "?status=ENDED").then((r) => r.json())).length).toBe(0);
     expect((await send("GET", "?status=XYZ")).status).toBe(400);
   });
+  it("RN-ACE-32: o Coordenador define as três; faltando uma é 400; vínculo que não existe é 404; o convite começa sem nenhuma", async () => {
+    await login("ana@exemplo.com");
+    const released = { refund: true, cancelCharge: false, revenue: true };
+    const ok = await send("PUT", `/${CARLA}/permissions`, released);
+    expect(ok.status).toBe(200);
+    expect((await ok.json()).permissions).toEqual(released);
+    expect((await send("GET", "").then((r) => r.json())).map((r: { permissions: unknown }) => r.permissions)).toEqual([{ refund: true, cancelCharge: true, revenue: true }, released]);
+    expect((await send("PUT", `/${BRUNO}/permissions`, { refund: true })).status).toBe(400);
+    expect((await send("PUT", "/00000000-0000-0000-0000-000000000099/permissions", released)).status).toBe(404);
+    const invited = await send("POST", "", { email: "sem@alfa.test", name: "Sem", unitIds: [CENTRO] });
+    expect((await invited.json()).permissions).toEqual({ refund: false, cancelCharge: false, revenue: false });
+    expect(Object.keys(openapi.components.schemas.StaffPermissions.properties)).toEqual(Object.keys(released));
+    expect(declared("/users/{linkId}/permissions", "put")).toEqual(expect.arrayContaining(["200", "400", "403", "404"]));
+  });
+
+  it("RN-ACE-32: o Auxiliar sem liberação não as tem nas permissões, e o que é livre continua", async () => {
+    await login("restrito@exemplo.com");
+    const { permissions } = await (await fetch("/api/v1/permissions")).json();
+    expect(permissions).toMatchObject({ REFUND: "NONE", CHARGE_CANCEL: "NONE", REVENUE: "NONE", COLLECTIONS: "FULL", RENEGOTIATION: "FULL" });
+    expect((await send("PUT", `/${BRUNO}/permissions`, { refund: true, cancelCharge: true, revenue: true })).status).toBe(403);
+  });
+
   it("R1/CA1 (#611): o Administrador recebe 403 em todas as rotas e nada muda", async () => {
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await send("GET", "")).status).toBe(403);

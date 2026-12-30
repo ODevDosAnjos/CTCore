@@ -28,7 +28,7 @@ class StaffUsersListIT extends StaffBase {
         assertThat(names(rows)).containsExactly("Ana Admin", "Bruno Admin");
         var first = rows.get(0);
         assertThat(first.fieldNames()).toIterable().containsExactlyInAnyOrder("linkId", "name", "email", "role", "units", "lastAccessAt",
-                "status", "canManage");
+                "status", "canManage", "permissions");
         assertThat(first.path("units").findValuesAsText("name")).containsExactly("Unit", "Zeta");
         assertThat(first.path("lastAccessAt").isNull()).isFalse();
         assertThat(first.path("status").asText()).isEqualTo("ACTIVE");

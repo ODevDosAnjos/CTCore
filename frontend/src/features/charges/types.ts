@@ -33,7 +33,8 @@ export interface ChargeList {
   size: number;
   total: number;
   counts: { overdue: number; dueToday: number; inReview: number; paidMonth: number; all: number };
-  totals: { count: number; amountCents: number; paidCents: number; openCents: number; overdueCents: number };
+  // RN-ACE-32: sem a liberação de faturamento e sem filtro por aluno, `amountCents` e `paidCents` vêm nulos.
+  totals: { count: number; amountCents: number | null; paidCents: number | null; openCents: number; overdueCents: number };
   /** Só na consulta por aluno (issue 112). */
   studentSummary?: StudentSummary;
 }

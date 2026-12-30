@@ -73,6 +73,7 @@ const escolherCentro: Passo[] = [{ clicar: "Menu", seExistir: true }, { clicar: 
 const ana = "ana@exemplo.com"; // Coordenador, todas as áreas
 const admin = "admin@exemplo.com"; // Administrador
 const prof = "prof@exemplo.com"; // Professor
+const restrito = "restrito@exemplo.com"; // Administrador sem as liberações (issue 1287)
 const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
@@ -256,6 +257,8 @@ export const casos: Caso[] = [
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
   { nome: "cobrancas-recebimentos-devolvido", rota: "/cobrancas/recebimentos", perfil: admin, falha: { path: "/billing/daily-receipts", status: 200, body: recebimentosComDevolucao } },
+  { nome: "cobrancas-sem-faturamento", rota: "/cobrancas", perfil: restrito, matricula: true }, // issue 1287: sem Total, Pago nem caixas de seleção; fica o Em aberto
+  { nome: "cobrancas-recebimentos-so-hoje", rota: "/cobrancas/recebimentos", perfil: restrito }, // issue 1287: sem o filtro de período
   { nome: "cobrancas-previa", rota: "/cobrancas/proximas-mensalidades", perfil: admin },
   { nome: "cobrancas-previa-alunos", rota: "/cobrancas/proximas-mensalidades", perfil: admin, passos: [{ clicar: "Dia ", papel: "link" }], aguardar: 'button[aria-label*="Dia 10"]' }, // issue 915: os alunos do dia, com os valores alinhados
   { nome: "cobrancas-previa-nao-cobrados", rota: "/cobrancas/proximas-mensalidades?lista=nao-cobrados", perfil: admin }, // issue 915: quem não vai ser cobrado, com o motivo
@@ -396,6 +399,7 @@ export const casos: Caso[] = [
   { nome: "administrador-ficha", rota: "/administradores/00000000-0000-0000-0000-0000000004b1", perfil: ana, usuariosCanvas: true }, // #902: ficha no modelo, sem custo (Carla Mendes, ativa em duas unidades)
   { nome: "administrador-ficha-pendente", rota: "/administradores/00000000-0000-0000-0000-0000000004b3", perfil: ana, usuariosCanvas: true }, // #902: convite pendente (Paula Ribeiro), com Reenviar convite no "⋯"
   { nome: "administrador-editar", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Tijuca", papel: "checkbox" }] }, // #902: edição das unidades
+  { nome: "administrador-editar-liberacoes", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true, fullPage: true, passos: [{ clicar: "Estornar", papel: "switch" }] }, // issue 1287: o cartão O que está liberado, com uma desligada
   { nome: "administradores-desativar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Ações de Carla Mendes" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "administradores-convidar", rota: "/administradores", perfil: ana, usuariosCanvas: true, passos: [{ clicar: "Convidar" }, { preencher: ["Nome *", "Fernanda Rocha"] }, { preencher: ["E-mail *", "fernanda@academialeao.example"] }, { clicar: "Tijuca", papel: "checkbox" }] },
   { nome: "administradores-aviso", rota: "/administradores", perfil: ana, passos: [{ clicar: "Ações de Carla" }, { clicar: "Reenviar convite", papel: "menuitem" }] }, // #775: o aviso de sucesso aberto depois de reenviar o convite de Carla (lista do MSW); sem canvas do aviso, o Toast está em docs/design/README.md
@@ -473,6 +477,7 @@ export const casos: Caso[] = [
   { nome: "cobranca-estornar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }, { clicar: "Registrar pagamento" }, { clicar: "Fechar" }, ...viaMais("Estornar"), { clicar: "Parcial", papel: "radio" }] },
   { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Renegociar")] },
   { nome: "aluno-encerrar-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Encerrar", papel: "menuitem" }] },
+  { nome: "aluno-encerrar-modalidade-sem-cancelar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: restrito, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Encerrar", papel: "menuitem" }] }, // issue 1287: sem a opção Cancelar
   { nome: "aluno-trocar-turma", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Turma", papel: "menuitem" }] },
   // #1281: turma fora da faixa etária só avisa e pede a confirmação (Carla tem 33 anos no relógio do teste).
   { nome: "aluno-trocar-turma-fora-da-faixa", rota: "/alunos/00000000-0000-0000-0000-000000000722", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Judô" }, { clicar: "Trocar Turma", papel: "menuitem" }, { escolher: ["Nova turma principal", "Judô Juvenil"] }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },

@@ -602,6 +602,8 @@ public class Enrollments {
                     cancels.put(d.chargeId(), "CANCEL".equals(d.action()) ? Reasons.validate(Context.CANCEL_CHARGE, d.reason(), d.reasonText()) : null);
                 }
             }
+            // RN-ACE-32: cancelar cobrança ao encerrar pede a chave; o cancelamento do sistema (endLocked) não.
+            if (cancels.values().stream().anyMatch(java.util.Objects::nonNull)) permissions.require(who, Permission.CHARGE_CANCEL, row.unitId());
             closed[0] = endLocked(org, actor(who), studentId, rowId, row.unitId(), reason, savedNote, cancels, OffsetDateTime.now(clock), ip);
             return read(who, studentId);
         });

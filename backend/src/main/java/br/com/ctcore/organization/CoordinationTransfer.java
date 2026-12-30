@@ -179,19 +179,27 @@ public class CoordinationTransfer {
     /**
      * Passa o vínculo para o perfil de destino. Se a conta já tem uma linha desse perfil (unique conta, organização, perfil, mesmo encerrada),
      * reaproveita essa linha, encerra a antiga e leva as sessões; as unidades da antiga saem. Devolve o vínculo que vale agora.
+     * RN-ACE-32: o Dono anterior que vira Administrador mantém o que já fazia; o vínculo de Coordenador não guarda chaves.
      */
     private UUID becomes(UUID org, UUID account, UUID linkId, String role) {
         UUID existing = jdbc.sql("select id from account_link where organization_id = :org and account_id = :a and role = :role and id <> :id")
                 .param("org", org).param("a", account).param("role", role).param("id", linkId).query(UUID.class).optional().orElse(null);
         if (existing == null) {
             jdbc.sql("update account_link set role = :role where id = :id").param("role", role).param("id", linkId).update();
+            releaseKeys(linkId, role);
             jdbc.sql("delete from account_link_unit where link_id = :id").param("id", linkId).update();
             return linkId;
         }
         jdbc.sql("update account_link set status = 'ENDED', ends_on = current_date where id = :id").param("id", linkId).update();
         jdbc.sql("update account_link set status = 'ACTIVE', ends_on = null where id = :id").param("id", existing).update();
+        releaseKeys(existing, role);
         jdbc.sql("delete from account_link_unit where link_id in (:old, :new)").param("old", linkId).param("new", existing).update();
         jdbc.sql("update account_session set active_link_id = :new where active_link_id = :old").param("old", linkId).param("new", existing).update();
         return existing;
+    }
+
+    private void releaseKeys(UUID linkId, String role) {
+        jdbc.sql("update account_link set can_refund = :on, can_cancel_charge = :on, can_see_revenue = :on where id = :id")
+                .param("on", role.equals("ADMINISTRATOR")).param("id", linkId).update();
     }
 }

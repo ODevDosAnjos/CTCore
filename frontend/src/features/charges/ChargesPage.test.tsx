@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
-import { mockPermissions } from "@/mocks/permissions";
+import { mockPermissions, NO_KEYS } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { expectTeacherAtHome, portalShellOk } from "@/test/portalShell";
 import { axeViolations } from "@/test/axe";
@@ -403,6 +403,23 @@ describe("ChargesPage (RF-COB-01)", () => {
     // Travado, o botão leva o motivo junto no nome acessível.
     await waitFor(() => expect(screen.getByRole("button", { name: /^Cancelar/ })).toHaveAttribute("aria-disabled", "true"));
     expect(screen.getByRole("button", { name: "Registrar Pagamento" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("RN-ACE-32: sem cancelar não há caixas nem Cancelar no menu da linha; sem faturamento não há Total nem Pago", async () => {
+    const user = userEvent.setup();
+    const hidden = { count: 3, amountCents: null, paidCents: null, openCents: 24000, overdueCents: 12000 };
+    setup("ADMINISTRATOR", () => HttpResponse.json({ items: [charge(), paid, fee], page: 1, size: 25, total: 3, counts, totals: hidden }), "/cobrancas", mockPermissions("ADMINISTRATOR", NO_KEYS));
+    await screen.findAllByText("Ana Souza");
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const summary = screen.getByLabelText("Totais da lista");
+    expect(within(summary).getByRole("button", { name: /Em aberto/ })).toHaveTextContent(/240,00.*120,00 em atraso/);
+    expect(within(summary).getAllByRole("button")).toHaveLength(1);
+    expect(within(summary).queryByText(/Total|Pago/)).toBeNull();
+    expect(screen.getByRole("button", { name: /^Nova cobrança$/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Ações da cobrança de Ana Souza: Jiu-Jitsu · 03\/2026$/i }));
+    expect(screen.getByRole("menuitem", { name: "Registrar Pagamento" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Renegociar" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /cancelar/i })).toBeNull();
   });
 
   it("issue 799 CA3: quem só consulta cobranças não tem caixas", async () => {

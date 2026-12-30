@@ -30,6 +30,7 @@ const user = (over: Partial<StaffUser> = {}): StaffUser => ({
   lastAccessAt: null,
   status: "ACTIVE",
   canManage: true,
+  permissions: { refund: true, cancelCharge: true, revenue: true },
   ...over,
 });
 
@@ -107,10 +108,21 @@ describe("AdministratorsPage", () => {
     rows = [user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE] }), user({ linkId: "b", name: "Bia", status: "PENDING" }), user({ linkId: "c", name: "Cris" })];
     setup();
     await ready();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Último Acesso", "Situação", "Ações"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Liberado", "Último Acesso", "Situação", "Ações"]);
     expect(screen.queryByText(/Vagas ativas/)).toBeNull();
     expect(screen.queryByText(/R\$/)).toBeNull();
     expect(screen.queryByText("Tabela de Permissões")).toBeNull();
+  });
+
+  it("RN-ACE-32: a coluna diz o que cada um tem liberado", async () => {
+    rows = [
+      user({ linkId: "a", name: "Ana", permissions: { refund: true, cancelCharge: false, revenue: true } }),
+      user({ linkId: "b", name: "Bia", permissions: { refund: false, cancelCharge: false, revenue: false } }),
+    ];
+    setup();
+    await ready();
+    expect(within(card("Ana")).getByText("Estorno e Faturamento")).toBeInTheDocument();
+    expect(within(card("Bia")).getByText("Nada liberado")).toBeInTheDocument();
   });
 
   it("CA3: clicar na linha abre a ficha e a trilha volta à lista com a consulta", async () => {
@@ -289,9 +301,10 @@ describe("AdministratorsPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "Convidar Administrador" });
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    expect(within(dialog).queryByText(/R\$|fatura|cobrad/)).toBeNull();
+    expect(within(dialog).queryByText(/R\$|\bfaturas?\b|cobrad/)).toBeNull();
     expect(within(dialog).queryByRole("radio")).toBeNull();
     expect(within(dialog).getByText(/O convite vale 7 dias/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.")).toBeInTheDocument();
   });
 
   it("CA8: Desativar de vínculo ativo diz que encerra o vínculo, não a conta, sem falar em valor; pendente cancela o convite", async () => {
