@@ -125,6 +125,29 @@ test("@critical Ficha da turma com abas, trilha e edição em tela", async ({ pa
   await expect(page).toHaveURL(/\/turmas\?status=ACTIVE$/);
 });
 
+// RN-TUR-01, RN-MOD-05 (#1317): turma com estilo e nível, na moldura e a 360 px.
+test("Coordenador cria uma turma com estilo e nível a 360 px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await open(page, "/turmas/nova");
+  await expect(page.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeVisible();
+  await expect(page.getByRole("banner")).toBeVisible(); // RNF-56: a moldura é da rota-pai
+  await expect(page.getByLabel("Estilo")).toHaveCount(0); // sem modalidade não há lista
+  await page.getByLabel("Modalidade").selectOption({ label: "Jiu-Jitsu" });
+  await page.getByLabel("Estilo").selectOption({ label: "No-Gi" });
+  await page.getByLabel("Nível ou Público").selectOption({ label: "Iniciante" });
+  await page.getByLabel("Professor Titular").selectOption({ label: "João Pereira" });
+  await page.getByRole("checkbox", { name: "Sexta-feira" }).check();
+  await expect(page.getByRole("status", { name: "Nome da Turma" })).toHaveText("Jiu-Jitsu · No-Gi · Iniciante · Sex 19h");
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
+  await page.getByRole("button", { name: "Salvar turma" }).click();
+  await expect(page.getByRole("heading", { name: "Jiu-Jitsu · No-Gi · Iniciante · Sex 19h", level: 1 })).toBeVisible();
+});
+
 // #458 CA6: a 360 px a lista vira cartões e não há rolagem lateral.
 test("Turmas em cartões a 360 px sem rolagem lateral", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });

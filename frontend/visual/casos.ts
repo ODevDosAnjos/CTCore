@@ -421,6 +421,7 @@ export const casos: Caso[] = [
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
   // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
+  { nome: "turma-nova-estilo", rota: "/turmas/nova", perfil: ana, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }] }, // #1317: modalidade com lista mostra o campo Estilo
   { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término de Segunda-feira", "21:00"] }], fullPage: true },
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
   { nome: "turmas-sem-professor", rota: "/turmas?withoutActiveHead=true", perfil: ana, titularInativo: true }, // #1185

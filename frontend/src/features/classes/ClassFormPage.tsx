@@ -242,7 +242,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
             {generated || t("classes.form.namePending")}
           </output>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {/* Até quatro campos, dois por linha; a janela curta, só com a modalidade, mantém a largura de antes. */}
+        <div className={compact ? "grid grid-cols-1 gap-4 sm:grid-cols-3" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
           <Field label={t("classes.form.modality")} error={errors.modality}>
             {(c) =>
               klass ? (
