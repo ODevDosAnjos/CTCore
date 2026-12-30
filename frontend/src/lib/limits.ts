@@ -7,8 +7,6 @@ export const LIMITS = {
   /** UnitUpdate: taxa por meio de pagamento (centavos). */
   /** UnitUpdate: taxa de matrícula (centavos). */
   enrollmentFeeCents: 100_000_000,
-  /** TrainingClassWrite: capacidade da turma. */
-  capacity: { min: 1, max: 30 },
   /** Graduation: grau máximo do nível. */
   maxDegree: { min: 0, max: 10 },
   /** Graduation: idade mínima e máxima do nível. */

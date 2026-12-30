@@ -22,6 +22,7 @@ import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.ZoneId;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -29,11 +30,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
@@ -56,8 +59,11 @@ public class LessonWrite {
 
     private record Edit(boolean following, LocalDate date, LocalTime start, LocalTime end, UUID teacherId, Clean reason) {}
 
-    /** keepSubstitute: aula seguinte que já tem substituto gravado (RN-AGE-04) mantém o professor e a marca de substituição. */
-    private record Row(UUID id, LocalDate date, LocalTime start, LocalTime end, boolean keepSubstitute) {}
+    /**
+     * keepSubstitute: aula seguinte que já tem substituto gravado (RN-AGE-04) mantém o professor e a marca de substituição. retime: a aula
+     * recebe o horário novo; a de um dia com outro horário na turma mantém o próprio (issue 1282).
+     */
+    private record Row(UUID id, LocalDate date, LocalTime start, LocalTime end, boolean keepSubstitute, boolean retime) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -218,32 +224,37 @@ public class LessonWrite {
             LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), l.zone());
 
             List<Row> rows = new ArrayList<>();
-            rows.add(new Row(id, oldDate, LocalTime.parse(before.startsAt()), LocalTime.parse(before.endsAt()), false));
+            rows.add(new Row(id, oldDate, LocalTime.parse(before.startsAt()), LocalTime.parse(before.endsAt()), false, true));
             if (e.following()) {
-                jdbc.sql("select id, lesson_date, starts_at, ends_at, cancelled, substitute from lesson where organization_id = :org and class_id = :class "
+                Predicate<DayOfWeek> retime = sameHours(org, classId, id);
+                jdbc.sql("select id, lesson_date, starts_at, ends_at, cancelled, substitute, coalesce(original_date, lesson_date) from lesson "
+                        + "where organization_id = :org and class_id = :class "
                         + "and lesson_date > :date and id <> :id order by lesson_date, starts_at").param("org", org).param("class", classId)
                         .param("date", oldDate).param("id", id).query((rs, n) -> {
                             LocalDate d = rs.getObject(2, LocalDate.class);
                             LocalTime s = rs.getObject(3, LocalTime.class);
                             LocalTime en = rs.getObject(4, LocalTime.class);
                             boolean open = Agenda.status(rs.getBoolean(5), d.atTime(s), d.atTime(en), now) == Status.SCHEDULED;
-                            return open ? new Row(rs.getObject(1, UUID.class), d, s, en, rs.getBoolean(6)) : null;
+                            return open ? new Row(rs.getObject(1, UUID.class), d, s, en, rs.getBoolean(6),
+                                    retime.test(rs.getObject(7, LocalDate.class).getDayOfWeek())) : null;
                         }).list().stream().filter(r -> r != null).forEach(rows::add);
             }
             // Sem colidir na própria operação: avançando as datas, a última aula vai primeiro; recuando, a primeira.
             if (delta > 0) java.util.Collections.reverse(rows);
             for (Row r : rows) {
                 LocalDate nd = r.date().plusDays(delta);
-                boolean moved = !nd.equals(r.date()) || !e.start().equals(r.start());
-                if (moved && nd.atTime(e.start()).isBefore(now)) {
+                LocalTime start = r.retime() ? e.start() : r.start();
+                LocalTime end = r.retime() ? e.end() : r.end();
+                boolean moved = !nd.equals(r.date()) || !start.equals(r.start());
+                if (moved && nd.atTime(start).isBefore(now)) {
                     throw new ApiValidationException("date", "o novo início não pode ficar no passado");
                 }
                 try {
                     jdbc.sql("update lesson set lesson_date = :date, starts_at = :start, ends_at = :end, teacher_id = case when :keep then teacher_id else :teacher end, "
                             + "substitute = case when :keep then substitute else :sub end, "
                             + "manually_edited = true, original_date = coalesce(original_date, :od), original_starts_at = coalesce(original_starts_at, :os) "
-                            + "where id = :id and organization_id = :org").param("date", completed ? r.date() : nd).param("start", e.start())
-                            .param("end", e.end()).param("teacher", e.teacherId()).param("sub", substitute).param("keep", r.keepSubstitute()).param("od", r.date())
+                            + "where id = :id and organization_id = :org").param("date", completed ? r.date() : nd).param("start", start)
+                            .param("end", end).param("teacher", e.teacherId()).param("sub", substitute).param("keep", r.keepSubstitute()).param("od", r.date())
                             .param("os", r.start()).param("id", r.id()).param("org", org).update();
                 } catch (DuplicateKeyException ex) {
                     throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("startsAt", "já existe aula da turma neste dia e horário")));
@@ -260,6 +271,22 @@ public class LessonWrite {
             audit.record(AuditEntry.coded(actor(who), "lesson.updated", "lesson", id.toString(), before.unit().id(), old, next, e.reason(), ip));
             return agenda.load(who, id, false).detail();
         });
+    }
+
+    /**
+     * RN-AGE-04 com horário por dia (issue 1282): de que dias originais as aulas seguintes recebem o horário novo. Turma de um horário só, de
+     * todos; senão, do dia da aula editada e dos que têm na turma o mesmo horário dele.
+     */
+    private Predicate<DayOfWeek> sameHours(UUID org, UUID classId, UUID lessonId) {
+        Map<DayOfWeek, String> week = new HashMap<>();
+        jdbc.sql("select weekday, starts_at, ends_at from training_class_schedule where organization_id = :org and class_id = :class")
+                .param("org", org).param("class", classId)
+                .query((rs, n) -> week.put(DayOfWeek.of(rs.getInt(1)), rs.getString(2) + rs.getString(3))).list();
+        if (week.values().stream().distinct().count() <= 1) return day -> true;
+        DayOfWeek edited = jdbc.sql("select coalesce(original_date, lesson_date) from lesson where organization_id = :org and id = :id")
+                .param("org", org).param("id", lessonId).query(LocalDate.class).single().getDayOfWeek();
+        String hours = week.get(edited);
+        return day -> day == edited || hours != null && hours.equals(week.get(day));
     }
 
     private static Map<String, Object> snapshot(String date, String start, String end, UUID teacher, boolean substitute) {

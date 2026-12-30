@@ -53,7 +53,7 @@ const draftOf = (page: Page, cpf: string) =>
   }, cpf);
 
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
-const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), capacity: 10, headTeacherId: ANA, assistantIds: [] });
+const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), headTeacherId: ANA, assistantIds: [] });
 
 // RN-MAT-01, 15, 20 (#63): matrícula feita pela API, troca de turma e transferência pela ficha do aluno.
 test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", async ({ page }) => {
@@ -125,9 +125,9 @@ test("@critical Coordenador conclui a nova matrícula em quatro etapas", async (
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
 
-  // RF-MAT-02 (#68): turma de faixa Infantil (aluno adulto fora dela) e capacidade 1.
+  // RF-MAT-02 (#68): turma de faixa Infantil (aluno adulto fora dela).
   const { items: faixas } = (await call(page, "GET", "/age-ranges")) as { items: { id: string; name: string }[] };
-  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id, capacity: 1 });
+  await call(page, "POST", "/classes", { ...classBody(CENTRO, 5), ageRangeId: faixas.find((f) => f.name === "Infantil")!.id });
 
   // CA24: a 360 px nenhuma etapa estoura na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
