@@ -14,7 +14,7 @@ import { FormFooter } from "@/components/ui/form-footer";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { Banner } from "@/components/ui/banner";
-import { Select } from "@/components/ui/field";
+import { Field, Select } from "@/components/ui/field";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Text } from "@/features/units/Text";
@@ -308,28 +308,30 @@ function Form({ student, onClose, onSaved }: { student: StudentDetail; onClose: 
           </FormCard>
           <FormCard title={t(`${k}optional`)}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block text-sm font-medium">
-              {t(`${k}gender`)}
-              <Select className="mt-1 font-normal" value={gender} onChange={(e) => setGender(e.target.value)}>
-                <option value="">{t(`${k}none`)}</option>
-                {GENDERS.map((g) => (
-                  <option key={g} value={g}>
-                    {t(`${k}genders.${g}`)}
-                  </option>
-                ))}
-              </Select>
-            </label>
-            <label className="block text-sm font-medium">
-              {t(`${k}referral`)}
-              <Select className="mt-1 font-normal" value={referral} onChange={(e) => setReferral(e.target.value)}>
-                <option value="">{t(`${k}none`)}</option>
-                {REFERRALS.map((r) => (
-                  <option key={r} value={r}>
-                    {t(`${k}referrals.${r}`)}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <Field label={t(`${k}gender`)}>
+              {(c) => (
+                <Select {...c} value={gender} onChange={(e) => setGender(e.target.value)}>
+                  <option value="">{t(`${k}none`)}</option>
+                  {GENDERS.map((g) => (
+                    <option key={g} value={g}>
+                      {t(`${k}genders.${g}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label={t(`${k}referral`)}>
+              {(c) => (
+                <Select {...c} value={referral} onChange={(e) => setReferral(e.target.value)}>
+                  <option value="">{t(`${k}none`)}</option>
+                  {REFERRALS.map((r) => (
+                    <option key={r} value={r}>
+                      {t(`${k}referrals.${r}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
           </div>
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-3 text-sm font-medium">{t(`${k}emergency`)}</legend>
