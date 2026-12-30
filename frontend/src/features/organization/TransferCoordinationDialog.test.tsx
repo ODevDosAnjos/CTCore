@@ -42,12 +42,6 @@ const USERS = [
   staff({ linkId: "l-diego", name: "Diego Souza", email: "diego@alfa.test", role: "TEACHER", units: [{ id: "u1", name: "Tijuca" }] }),
 ];
 
-// As duas unidades só alimentam a escolha de "manter", que sai com a transferência sem unidades (etapa 4).
-const UNITS = [
-  { id: "u1", name: "Tijuca", coverUrl: null },
-  { id: "u2", name: "Barra", coverUrl: null },
-];
-
 let role: string;
 let reauths: unknown[];
 let transfers: { token: string | null; body: unknown }[];
@@ -60,7 +54,6 @@ function setup({ users = USERS as unknown[], twoFactor = true, reauth, transfer,
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role, twoFactor))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: UNITS })),
     http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/organization", () => HttpResponse.json(view)),
     http.get("/api/v1/users", usersHandler ?? (() => HttpResponse.json(users))),
@@ -95,9 +88,9 @@ const open = async (user: User) => {
 };
 const submitButton = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: /^Transferir coordenação$/i });
 const done = "Coordenação transferida. Você não tem mais acesso à gestão desta organização.";
-const fill = async (user: User, dialog: HTMLElement, { word = "transferir", password = "segredo123", code = "123456", pick = true, keep = [] as string[] } = {}) => {
+const fill = async (user: User, dialog: HTMLElement, { word = "transferir", password = "segredo123", code = "123456", pick = true, keep = false } = {}) => {
   if (pick) await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");
-  for (const name of keep) await user.click(within(dialog).getByRole("checkbox", { name }));
+  if (keep) await user.click(within(dialog).getByRole("checkbox", { name: /^Continuar como Administrador$/i }));
   await user.type(within(dialog).getByLabelText("Digite TRANSFERIR"), word);
   await user.type(within(dialog).getByLabelText("Sua Senha"), password);
   const field = within(dialog).queryByLabelText("Código de Duas Etapas");
@@ -109,9 +102,9 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
-    expect(within(dialog).getByText(/você perde o acesso à gestão, a menos que marque abaixo as unidades/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/você perde o acesso à gestão, a menos que marque abaixo que continua como Administrador/)).toBeInTheDocument();
     const options = within(dialog).getAllByRole("option").map((o) => o.textContent);
-    expect(options).toEqual(["Escolha um Administrador", "Carla Mendes · Administrador · Tijuca e Barra"]);
+    expect(options).toEqual(["Escolha um Administrador", "Carla Mendes · Administrador"]);
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
     expect(submitButton(dialog)).toBeDisabled();
@@ -122,46 +115,27 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(items[2]).toContain("Você perde o acesso à gestão desta organização");
   });
 
-  it("CA12 / CA13: lista só as unidades ativas, todas desmarcadas, sem custo (RN-ASS-20); o resumo diz onde o acesso continua", async () => {
+  it("CA12 / CA13 (issue 1268, D8): uma caixa só, desmarcada, sem custo (RN-ASS-20); o resumo diz se o acesso continua", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
     const boxes = within(dialog).getAllByRole("checkbox");
-    expect(boxes.map((b) => b.closest("label")?.textContent)).toEqual(["Tijuca", "Barra"]);
-    expect(boxes.every((b) => !(b as HTMLInputElement).checked)).toBe(true);
+    expect(boxes.map((b) => b.closest("label")?.textContent)).toEqual(["Continuar como Administrador"]);
+    expect(boxes[0]).not.toBeChecked();
+    expect(within(dialog).getAllByRole("listitem")[2].textContent).toContain("Você perde o acesso à gestão");
     await user.click(boxes[0]);
-    expect(within(dialog).getAllByRole("listitem")[2].textContent).toContain("só em: Tijuca");
+    expect(within(dialog).getAllByRole("listitem")[2].textContent).toBe("Você continua como Administrador.");
     expect(within(dialog).queryByText(/R\$|custo/i)).toBeNull();
   });
 
-  it("CA14: a unidade que o escolhido administra sozinho aparece com aviso até ser marcada", async () => {
-    const user = userEvent.setup();
-    setup({ users: [CARLA, staff({ linkId: "l-edu", name: "Edu", email: "edu@alfa.test", units: [{ id: "u2", name: "Barra" }] })] });
-    const dialog = await open(user);
-    expect(within(dialog).queryByText(/é a única pessoa que administra esta unidade/)).not.toBeInTheDocument();
-    await user.selectOptions(within(dialog).getByLabelText("Novo Coordenador"), "l-carla");
-    expect(within(dialog).getAllByText(/Carla é a única pessoa que administra esta unidade/i)).toHaveLength(1);
-    await user.click(within(dialog).getByRole("checkbox", { name: /^Tijuca$/i }));
-    expect(within(dialog).queryByText(/é a única pessoa que administra esta unidade/i)).not.toBeInTheDocument();
-  });
-
-  it("CA14: 409 do servidor cita as unidades que ficariam sem Administrador", async () => {
-    const user = userEvent.setup();
-    setup({ transfer: () => HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", message: "x", fields: [{ field: "unitIds", message: "u1,u2" }] }, { status: 409 }) });
-    const dialog = await open(user);
-    await fill(user, dialog);
-    await user.click(submitButton(dialog));
-    expect(await within(dialog).findByText("Estas unidades ficariam sem Administrador: Tijuca e Barra. Marque-as e tente de novo.")).toBeInTheDocument();
-  });
-
-  it("CA15: com unidades marcadas manda keepUnitIds, a janela fecha com aviso e a tela segue na sessão", async () => {
+  it("CA15: marcando a caixa manda keepAsAdministrator, a janela fecha com aviso e a tela segue na sessão", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
-    await fill(user, dialog, { keep: ["Tijuca", "Barra"] });
+    await fill(user, dialog, { keep: true });
     await user.click(submitButton(dialog));
     expect(await screen.findByText("Coordenação transferida.")).toBeInTheDocument();
-    expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepUnitIds: ["u1", "u2"] } }]);
+    expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepAsAdministrator: true } }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Organização$/i, level: 1 })).toBeInTheDocument();
   });
@@ -207,7 +181,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     expect(reauths).toEqual([{ action: "TRANSFER_COORDINATION", password: "segredo123" }]);
   });
 
-  it("CA15: confirma com reautenticação e transferência no mesmo clique; sem unidades a sessão acaba e o login avisa", async () => {
+  it("CA15: confirma com reautenticação e transferência no mesmo clique; sem marcar a caixa a sessão acaba e o login avisa", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await open(user);
@@ -215,7 +189,7 @@ describe("TransferCoordinationDialog (RF-ORG-06, R9, R10)", () => {
     await user.click(submitButton(dialog));
     expect(await screen.findByText(done)).toBeInTheDocument();
     expect(reauths).toEqual([{ action: "TRANSFER_COORDINATION", password: "segredo123", code: "123456" }]);
-    expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepUnitIds: [] } }]);
+    expect(transfers).toEqual([{ token: "tok", body: { email: "carla@alfa.test", confirmation: "transferir", keepAsAdministrator: false } }]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Transferir Coordenação$/i })).not.toBeInTheDocument();
   });

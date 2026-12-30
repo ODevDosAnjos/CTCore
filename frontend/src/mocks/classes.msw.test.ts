@@ -206,7 +206,7 @@ describe("janela de turma x OpenAPI (RF-TUR-03, CA14)", () => {
     expect((await bad.json()).fields[0].field).toBe("headTeacherId");
     expect(openapi.components.schemas.ClassOptions.properties.units.items.properties.teachers.items.required).toEqual(["id", "name", "modalityIds"]);
 
-    const refused = await send("PUT", `/teachers/${JOAO}`, { name: "João Pereira", unitIds: [UNIT_CENTRO], modalities: [{ modalityId: boxe, levelId: null, degree: null }] });
+    const refused = await send("PUT", `/teachers/${JOAO}`, { name: "João Pereira", modalities: [{ modalityId: boxe, levelId: null, degree: null }] });
     expect(refused.status).toBe(409);
     const body = await refused.json();
     expect(body.code).toBe("TEACHER_MODALITY_IN_USE");

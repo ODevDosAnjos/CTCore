@@ -8,7 +8,7 @@ const violations = async (page: Page) => {
 };
 
 // A sessão simulada vive na memória da página: a navegação é feita pelo roteador, sem recarregar (ver unidades.spec.ts).
-// RF-ACE-06 / RN-ORG-07: convidar, tentar desativar o último Administrador da unidade, nomear a si mesmo e desativar.
+// RF-ACE-06 / RN-ORG-07: convidar e desativar; o único Administrador também sai (issue 1268, D7).
 test("@critical Coordenador convida um Administrador e desativa outro", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
@@ -22,7 +22,7 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   const invite = page.getByRole("dialog");
   await invite.getByLabel(/^Nome/).fill("Fabio");
   await invite.getByLabel(/^E-mail/).fill("fabio@exemplo.com");
-  await invite.getByRole("checkbox", { name: "Unidade Centro" }).check();
+  await expect(invite.getByRole("checkbox")).toHaveCount(0);
   await invite.getByRole("button", { name: "Enviar Convite" }).click();
   const fabio = page.getByRole("row").filter({ hasText: "fabio@exemplo.com" });
   await expect(fabio.getByText("Convite Enviado")).toBeVisible();
@@ -31,14 +31,12 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await page.getByRole("menuitem", { name: "Desativar" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Desativar" }).click();
-  await expect(dialog.getByText("Estas unidades ficariam sem Administrador ativo:")).toBeVisible();
-  await dialog.getByRole("button", { name: "Nomear a Mim Mesmo" }).click();
   await expect(page.getByTestId("toast-live").getByText("Administrador desativado.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Bruno" })).toHaveCount(0);
 });
 
 // Issue 902 (RNF-59): a lista e o convite não mostram custo (issue 1266); a ficha e a edição abrem dentro da moldura.
-test("@critical Coordenador abre a ficha do Administrador e edita as unidades", async ({ page }) => {
+test("@critical Coordenador abre a ficha do Administrador e a edição", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
@@ -59,8 +57,9 @@ test("@critical Coordenador abre a ficha do Administrador e edita as unidades", 
   await expect(page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Administradores" })).toBeVisible();
   await page.getByRole("button", { name: "Editar" }).click();
   await expect(page.getByRole("heading", { name: "Editar Administrador", level: 1 })).toBeVisible();
-  // Tirar a unidade não fala em valor: o preço da assinatura é um só.
-  await page.getByRole("checkbox", { name: "Unidade Centro" }).uncheck();
+  // A edição só tem as liberações (issue 1268) e não fala em valor: o preço da assinatura é um só.
+  await expect(page.getByRole("switch", { name: "Estornar" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("checkbox")).toHaveCount(0);
   await expect(page.getByRole("main").getByText(/R\$|devolução/)).toHaveCount(0);
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("heading", { name: "Bruno", level: 1 })).toBeVisible();

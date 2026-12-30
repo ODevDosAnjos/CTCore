@@ -1255,8 +1255,7 @@ const staffUsersRole = () => {
   if (!loggedIn) return unauthenticated();
   return activeRole() === "COORDINATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
-// Equipe da gestão (RF-ACE-06), em memória. Bruno é o único Administrador ativo da Unidade Centro (RN-ORG-07);
-// Carla está pendente. Só o Coordenador usa /users (#611); o acesso do Professor passa por /teachers/{id}/access.
+// Equipe da gestão (RF-ACE-06), em memória. Bruno é o único Administrador ativo da academia; Carla está pendente. Só o Coordenador usa /users (#611); o acesso do Professor passa por /teachers/{id}/access.
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const NORTE = "00000000-0000-0000-0000-000000000022";
 const initialStaff = () => [
@@ -1277,11 +1276,8 @@ const staffRow = (s: MockStaff) => ({
   canManage: true,
   permissions: s.permissions,
 });
-// RN-ORG-07: unidades ativas, entre as que o Administrador perde, sem outro Administrador ativo.
-const orphans = (row: MockStaff, losing: string[]) =>
-  losing.filter((id) => units.some((u) => u.id === id && u.active) && !staff.some((s) => s !== row && s.role === "ADMINISTRATOR" && s.status === "ACTIVE" && s.unitIds.includes(id)));
-const lastAdministrator = (ids: string[]) =>
-  error(409, "LAST_UNIT_ADMINISTRATOR", "Uma unidade ficaria sem Administrador ativo.", [{ field: "unitIds", message: ids.join(",") }]);
+// Issue 1268: a unidade da academia que quem chama alcança; o servidor a grava sozinho nos vínculos e no professor.
+const academyUnit = () => units.filter((u) => u.active && (activeRole() !== "ADMINISTRATOR" || u.id === ADMIN_UNIT)).sort((a, b) => a.name.localeCompare(b.name))[0];
 const newPhoto = (unitId: string) => ({ id: `unit-${unitId}-${crypto.randomUUID()}`, url: MOCK_PHOTO });
 // Sem decodificar a imagem: só confere que veio um arquivo de até 5 MB (o servidor confere tipo e proporção).
 const photoFileError = async (request: Request) => {
@@ -1345,11 +1341,8 @@ const adminRowOf = (t: MockTeacher) => {
 };
 const teacherManagement = (t: MockTeacher) => {
   const row = adminRowOf(t);
-  const reach = t.units.filter((u) => activeRole() === "COORDINATOR" || u.id === ADMIN_UNIT);
-  return {
-    canChange: activeRole() === "COORDINATOR",
-    units: reach.map((u) => ({ unitId: u.id, name: u.name, enabled: !!row?.unitIds.includes(u.id), invitePending: !!row?.unitIds.includes(u.id) && row.status === "PENDING" })),
-  };
+  const on = !!row && row.unitIds.length > 0;
+  return { canChange: activeRole() === "COORDINATOR", enabled: on, invitePending: on && row.status === "PENDING" };
 };
 // Quem chama: 401 sem sessão, 403 sem TEACHERS, 404 fora do alcance (Administrador sem a unidade dele) ou inexistente.
 const teacherFor = (id: string) => {
@@ -1367,16 +1360,8 @@ let teacherRemoved: Record<string, string[]> = {};
 const teacherEnding = (t: MockTeacher) => {
   const row = adminRowOf(t);
   const admin = row && !row.self ? row : undefined;
-  const without = admin?.status === "ACTIVE" ? orphans(admin, admin.unitIds) : [];
-  const blockedBy = t.status === "INACTIVE" ? "INACTIVE" : !teacherInReach(t) ? "OUT_OF_REACH" : admin && activeRole() === "ADMINISTRATOR" ? "MANAGEMENT" : without.length ? "LAST_ADMINISTRATOR" : null;
-  return { admin, without, blockedBy, coordinator: !!row?.self };
-};
-// RN-PRO-02: o vínculo de Professor perde as unidades que saem do cadastro, ganha as que entram e acaba sem nenhuma.
-const syncTeacherUnits = (t: MockTeacher, next: MockTeacher["units"]) => {
-  const linked = t.units.map((u) => u.id).filter((id) => !(teacherRemoved[t.id] ?? []).includes(id));
-  const left = next.map((u) => u.id).filter((id) => linked.includes(id) || !t.units.some((u) => u.id === id));
-  if ((t.access === "PENDING" || t.access === "ACTIVE") && left.length === 0) t.access = "ENDED";
-  teacherRemoved[t.id] = next.map((u) => u.id).filter((id) => !left.includes(id));
+  const blockedBy = t.status === "INACTIVE" ? "INACTIVE" : !teacherInReach(t) ? "OUT_OF_REACH" : admin && activeRole() === "ADMINISTRATOR" ? "MANAGEMENT" : null;
+  return { admin, blockedBy, coordinator: !!row?.self };
 };
 // RN-PRO-01: CPF ou e-mail de outro professor ativo; o nome só para quem o alcança. Na edição, só o campo que mudou.
 const teacherTaken = (contact: { cpf: string | null; email: string | null }, current: MockTeacher | null) => {
@@ -1813,7 +1798,7 @@ const teacherOptions = () =>
       return { id: m.id, name: m.name, graduationEnabled: g.enabled, levels: g.enabled ? g.levels.map(({ id, name, maxDegree }) => ({ id, name, maxDegree })) : [] };
     });
 type TeacherPersonal = { cpf: string | null; postalCode: string | null; street: string | null; number: string | null; complement: string | null; district: string | null; city: string | null; state: string | null };
-type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; unitIds?: string[]; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[]; remuneration?: MockPay };
+type TeacherInput = Partial<TeacherPersonal> & { name?: string; email?: string | null; phone?: string | null; bio?: string | null; directoryConsent?: boolean; consentDeclaredByManagement?: boolean; modalities?: { modalityId?: string; levelId?: string | null; degree?: number | null }[]; remuneration?: MockPay };
 type MockPay = { kind: string; amountCents: number | null; dueDay: number | null; unitId: string | null };
 const NO_PAY: MockPay = { kind: "NONE", amountCents: null, dueDay: null, unitId: null };
 // RN-PRO-10: remuneração por professor. A conta a pagar é lançada só pelo servidor.
@@ -1852,7 +1837,7 @@ const optionalAddress = (b: AddressInput): CheckedAddress => {
   return { address };
 };
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
-// Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
+// Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação); a unidade não muda na edição (issue 1268).
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   const name = (b.name ?? "").trim();
   if (name.length < 2 || name.length > 80) return teacherBad("name", "de 2 a 80 caracteres");
@@ -1874,12 +1859,6 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   const checked = optionalAddress(b);
   if ("field" in checked) return teacherBad(checked.field, checked.message);
   const address = checked.address;
-  const asked = [...new Set(b.unitIds ?? [])];
-  const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
-  // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa.
-  if (asked.length === 0 && !kept.some((k) => units.some((u) => u.id === k.id && u.active))) return teacherBad("unitIds", "escolha ao menos uma unidade");
-  if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
-  if (asked.some((id) => !units.some((u) => u.id === id && u.active))) return teacherBad("unitIds", "escolha unidades ativas da organização");
   const options = teacherOptions();
   const seen = new Set<string>();
   // A modalidade desativada na organização que ele já tinha fica como estava.
@@ -1901,7 +1880,9 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
     const full = graduationOf(option.id).levels.find((l) => l.id === level.id);
     modalities.push({ id: option.id, name: option.name, levelId: level.id, level: level.name, degree: m.degree!, levelColor: full?.color ?? null, levelSecondaryColor: full?.secondaryColor ?? null });
   }
-  const chosen = [...kept, ...asked.map((id) => ({ id, name: units.find((u) => u.id === id)!.name }))].sort((a, c) => a.name.localeCompare(c.name));
+  const own = academyUnit();
+  if (!current && !own) return error(403, "FORBIDDEN", "Sem permissão.");
+  const chosen = current ? current.units : [{ id: own!.id, name: own!.name }];
   return { name, directoryConsent: consent, modalities: modalities.sort((a, c) => a.name.localeCompare(c.name)), units: chosen, contact: { bio, email, phone, consentDeclaredByManagement: declared, cpf, ...address } };
 };
 
@@ -4302,16 +4283,15 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-ORG-06 / RN-ORG-06: só o Coordenador; "admin@alfa.test" é o único Administrador elegível. Sem keepUnitIds o antigo Coordenador sai da
-    // gestão e a sessão acaba; com unidades marcadas (ativas, sem repetição) o vínculo ativo vira Administrador. 409 se o escolhido era o único
-    // Administrador de uma unidade ativa não marcada (RN-ORG-07).
+    // RF-ORG-06 / RN-ORG-06: só o Coordenador; "admin@alfa.test" é um Administrador elegível. Sem keepAsAdministrator o antigo Coordenador sai
+    // da gestão e a sessão acaba; com ele o vínculo ativo vira Administrador.
     method: "post",
     path: "/organization/coordination-transfer",
     resolver: async ({ request }) => {
       const denied = organizationAccess(true);
       if (denied) return denied;
       if (!request.headers.get("X-Reauth-Token")) return error(403, "REAUTH_REQUIRED", "Confirme sua senha para continuar.");
-      const { email, confirmation, keepUnitIds = [] } = (await request.json()) as { email?: string; confirmation?: string; keepUnitIds?: string[] };
+      const { email, confirmation, keepAsAdministrator = false } = (await request.json()) as { email?: string; confirmation?: string; keepAsAdministrator?: boolean };
       if ((confirmation ?? "").trim().toUpperCase() !== "TRANSFERIR") {
         return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "confirmation", message: "digite TRANSFERIR" }]);
       }
@@ -4319,19 +4299,13 @@ export const routes: Route[] = [
       if (target !== TRANSFER_TARGET && !staff.some((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE" && x.email === target)) {
         return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "informe um Administrador ativo da organização" }]);
       }
-      if (new Set(keepUnitIds).size !== keepUnitIds.length || keepUnitIds.some((id) => !units.some((u) => u.id === id && u.active))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "keepUnitIds", message: "informe unidades ativas da organização" }]);
-      }
-      const chosen = staff.find((x) => x.email === target);
-      const left = chosen ? orphans(chosen, chosen.unitIds).filter((id) => !keepUnitIds.includes(id)) : [];
-      if (left.length > 0) return lastAdministrator(left);
-      if (keepUnitIds.length === 0) {
+      if (!keepAsAdministrator) {
         loggedIn = false;
         rememberLogin();
       } else {
         current = {
           ...current,
-          links: current.links.map((l) => (l.id === current.activeLinkId ? { ...l, role: "ADMINISTRATOR" as const, unitIds: keepUnitIds as never[] } : l)),
+          links: current.links.map((l) => (l.id === current.activeLinkId ? { ...l, role: "ADMINISTRATOR" as const, unitIds: [academyUnit()!.id] as never[] } : l)),
         };
       }
       return new HttpResponse(null, { status: 204 });
@@ -6040,12 +6014,6 @@ export const routes: Route[] = [
       const newEmail = (made.contact.email ?? "").toLowerCase() !== (old?.email ?? "").toLowerCase();
       if ((newEmail || made.contact.cpf !== (old?.cpf ?? null)) && !teacherInReach(found)) return error(403, "FORBIDDEN", "Sem permissão.");
       if (found.status === "ACTIVE") {
-        // RN-TUR-05: sair da unidade em que é titular ou auxiliar de turma ativa é recusado, listando as turmas.
-        const inUnit = mockClasses
-          .filter((c) => c.status === "ACTIVE" && (c.head === found.id || c.assistants.includes(found.id)) && !made.units.some((u) => u.id === c.unitId))
-          .map((c) => `${c.name} · ${units.find((u) => u.id === c.unitId)?.name ?? ""}`)
-          .sort((a, b) => a.localeCompare(b));
-        if (inUnit.length > 0) return error(409, "TEACHER_UNIT_IN_USE", "Há turmas ativas na unidade.", inUnit.map((message) => ({ field: "class", message })));
         const taken = teacherTaken(made.contact, found);
         if (taken) return taken;
       }
@@ -6058,7 +6026,6 @@ export const routes: Route[] = [
       if (blocking.length > 0) return error(409, "TEACHER_MODALITY_IN_USE", "Há turmas ativas.", blocking.map((name) => ({ field: "class", message: name })));
       const { contact, ...fields } = made;
       if (found.status === "ACTIVE") {
-        syncTeacherUnits(found, made.units);
         // E-mail novo: o convite que ainda não foi aceito deixa de valer, com o de gestão.
         if (newEmail && found.access !== "ACTIVE") {
           const row = adminRowOf(found);
@@ -6069,7 +6036,6 @@ export const routes: Route[] = [
       Object.assign(found, fields);
       savePay(found.id, body.remuneration, found.units.map((u) => u.id));
       teacherContacts[found.id] = contact;
-      if (!body.unitIds?.length) return new HttpResponse(null, { status: 204 });
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6107,25 +6073,18 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-PRO-02: dá acesso (convite + vínculo pendente). Sem unitIds, usa as unidades do professor ao alcance de quem chama.
+    // RN-PRO-02: dá acesso (convite + vínculo pendente) na unidade do professor ao alcance de quem chama; sem corpo.
     method: "post",
     path: "/teachers/{id}/access",
-    resolver: async ({ request, params }) => {
+    resolver: ({ params }) => {
       const found = teacherFor(params.id as string);
       if (found instanceof HttpResponse) return found;
-      const body = (await request.json().catch(() => ({}))) as { unitIds?: string[] };
       const mine = found.units.map((u) => u.id).filter((id) => activeRole() === "COORDINATOR" || id === ADMIN_UNIT);
-      const asked = body.unitIds ?? [];
-      if (activeRole() === "ADMINISTRATOR" && asked.some((id) => id !== ADMIN_UNIT)) return error(403, "FORBIDDEN", "Sem permissão.");
-      if (asked.some((id) => !found.units.some((u) => u.id === id))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha unidades ativas do professor" }]);
-      }
       if (!teacherContacts[found.id].email) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "o professor não tem e-mail cadastrado" }]);
       if (found.status === "INACTIVE" || found.access === "PENDING" || found.access === "ACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-      if ((asked.length ? asked : mine).length === 0) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha ao menos uma unidade" }]);
+      if (mine.length === 0) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       found.access = "PENDING";
-      const given = asked.length ? asked : mine;
-      teacherRemoved[found.id] = found.units.map((u) => u.id).filter((id) => !given.includes(id));
+      teacherRemoved[found.id] = found.units.map((u) => u.id).filter((id) => !mine.includes(id));
       return HttpResponse.json(teacherDetail(found));
     },
   },
@@ -6168,9 +6127,9 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-ACE-27: só o Coordenador liga e desliga "Também faz gestão nesta unidade"; as mesmas recusas do servidor.
+    // RN-ACE-27: só o Coordenador liga e desliga "Também faz gestão"; as mesmas recusas do servidor.
     method: "put",
-    path: "/teachers/{id}/units/{unitId}/management",
+    path: "/teachers/{id}/management",
     resolver: async ({ request, params }) => {
       if (!loggedIn) return unauthenticated();
       if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
@@ -6178,28 +6137,22 @@ export const routes: Route[] = [
       if (found instanceof HttpResponse) return found;
       const body = (await request.json().catch(() => ({}))) as { enabled?: boolean };
       if (typeof body.enabled !== "boolean") return teacherBad("enabled", "obrigatório");
-      const unitId = params.unitId as string;
-      if (!found.units.some((u) => u.id === unitId)) return teacherBad("unitId", "escolha uma unidade do professor");
       const row = adminRowOf(found);
-      const on = !!row?.unitIds.includes(unitId);
+      const on = !!row && row.unitIds.length > 0;
       if (on === body.enabled) return HttpResponse.json(teacherDetail(found));
       if (body.enabled) {
-        if (found.access !== "ACTIVE" && found.access !== "PENDING") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-        if (found.status === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
-        if (!units.some((u) => u.id === unitId && u.active)) return teacherBad("unitId", "escolha uma unidade ativa");
-        if (row) row.unitIds = [...row.unitIds, unitId];
+        const own = academyUnit();
+        if ((found.access !== "ACTIVE" && found.access !== "PENDING") || found.status === "INACTIVE" || !own) return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
+        if (row) row.unitIds = [own.id];
         else {
           const email = teacherContacts[found.id].email!;
           const ended = staff.find((s) => s.role === "ADMINISTRATOR" && s.email === email);
           const status = found.access === "ACTIVE" ? "ACTIVE" : "PENDING";
-          if (ended) Object.assign(ended, { status, unitIds: [unitId], permissions: NO_KEYS });
-          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [unitId], lastAccessAt: null as string | null, status, self: false, resends: 0, permissions: NO_KEYS }];
+          if (ended) Object.assign(ended, { status, unitIds: [own.id], permissions: NO_KEYS });
+          else staff = [...staff, { linkId: crypto.randomUUID(), name: found.name, email, role: "ADMINISTRATOR", unitIds: [own.id], lastAccessAt: null as string | null, status, self: false, resends: 0, permissions: NO_KEYS }];
         }
       } else {
-        const left = row!.status === "ACTIVE" ? orphans(row!, [unitId]) : [];
-        if (left.length) return lastAdministrator(left);
-        row!.unitIds = row!.unitIds.filter((id) => id !== unitId);
-        if (row!.unitIds.length === 0) row!.status = "ENDED";
+        Object.assign(row!, { unitIds: [], status: "ENDED" });
       }
       return HttpResponse.json(teacherDetail(found));
     },
@@ -6217,15 +6170,13 @@ export const routes: Route[] = [
         mockTeachers.filter((t) => t.id !== found.id && t.status === "ACTIVE" && t.units.some((u) => u.id === c.unitId) && t.modalities.some((m) => m.id === c.modalityId)).map(({ id, name }) => ({ id, name }));
       const ending = teacherEnding(found);
       const shows = activeRole() === "COORDINATOR" && found.status === "ACTIVE";
-      const named = (ids: string[]) => (shows ? units.filter((u) => ids.includes(u.id)).map(({ id, name }) => ({ id, name })) : []);
       return HttpResponse.json({
         headClasses: mine.filter((c) => c.head === found.id).map((c) => ({ id: c.id, name: c.name, role: "HEAD", unitName: unitName(c), candidates: candidates(c) })),
         assistantClasses: mine.filter((c) => c.head !== found.id).map((c) => ({ id: c.id, name: c.name, role: "ASSISTANT", unitName: unitName(c) })),
         canDeactivate: ending.blockedBy === null,
         blockedBy: ending.blockedBy,
-        managementUnits: named(ending.admin?.unitIds ?? []),
+        endsManagement: shows && !!ending.admin,
         managementName: shows && found.access === "NONE" ? (ending.admin?.name ?? null) : null,
-        unitsWithoutAdministrator: named(ending.without),
         coordinator: ending.coordinator,
       });
     },
@@ -6239,7 +6190,6 @@ export const routes: Route[] = [
       if (found instanceof HttpResponse) return found;
       const ending = teacherEnding(found);
       if (ending.blockedBy === "OUT_OF_REACH" || ending.blockedBy === "MANAGEMENT") return error(403, "FORBIDDEN", "Sem permissão.");
-      if (ending.blockedBy === "LAST_ADMINISTRATOR") return lastAdministrator(ending.without);
       if (ending.blockedBy === "INACTIVE") return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
       // Corpo validado antes de gravar: motivo de 3 a 200 e, por troca, turma ativa dele como titular e novo titular ativo da unidade que ensina a modalidade.
       const body = (await request.json().catch(() => ({}))) as { reason?: string; reasonText?: string; replacements?: { classId?: string; teacherId?: string }[] };
@@ -6285,42 +6235,18 @@ export const routes: Route[] = [
     resolver: async ({ request }) => {
       const denied = staffUsersRole();
       if (denied) return denied;
-      const body = (await request.json()) as { email?: string; name?: string; unitIds?: string[] };
+      const body = (await request.json()) as { email?: string; name?: string };
       const bad: { field: string; message: string }[] = [];
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email?.trim() ?? "")) bad.push({ field: "email", message: "informe um e-mail válido" });
       if (!body.name?.trim()) bad.push({ field: "name", message: "informe o nome" });
-      if (!body.unitIds?.length) bad.push({ field: "unitIds", message: "escolha ao menos uma unidade" });
-      else if (body.unitIds.some((id) => !units.some((u) => u.id === id && u.active))) bad.push({ field: "unitIds", message: "escolha unidades ativas da organização" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const email = body.email!.trim();
       if (email === "existente@exemplo.com" || staff.some((s) => s.email === email && s.role === "ADMINISTRATOR" && s.status !== "ENDED")) {
         return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta organização neste perfil.");
       }
-      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: body.unitIds!, lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
+      const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: [academyUnit()!.id], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
       staff = [...staff, row];
       return HttpResponse.json(staffRow(row), { status: 201 });
-    },
-  },
-  {
-    // RN-ORG-07 (D7): só o Coordenador; cria ou reativa o próprio vínculo de Administrador e soma as unidades.
-    method: "post",
-    path: "/users/coordinator-appointment",
-    resolver: async ({ request }) => {
-      if (!loggedIn) return unauthenticated();
-      if (activeRole() !== "COORDINATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const body = (await request.json()) as { unitIds?: string[] };
-      if (!body.unitIds?.length || body.unitIds.some((id) => !units.some((u) => u.id === id && u.active))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha unidades ativas da organização" }]);
-      }
-      let own = staff.find((s) => s.self);
-      if (!own) {
-        own = { linkId: crypto.randomUUID(), name: current.account.name, email: current.account.email, role: "ADMINISTRATOR", unitIds: [], lastAccessAt: null, status: "ACTIVE", self: true, resends: 0, permissions: ALL_KEYS };
-        staff = [...staff, own];
-      }
-      own.status = "ACTIVE";
-      own.permissions = ALL_KEYS;
-      own.unitIds = [...new Set([...own.unitIds, ...body.unitIds])];
-      return HttpResponse.json(staffRow(own));
     },
   },
   {
@@ -6335,27 +6261,6 @@ export const routes: Route[] = [
       if (row.resends >= 3) return error(429, "TOO_MANY_REQUESTS", "Muitas tentativas.");
       row.resends += 1;
       return new HttpResponse(null, { status: 204 });
-    },
-  },
-  {
-    // D5: o Coordenador define a lista. RN-ORG-07 em 409 LAST_UNIT_ADMINISTRATOR.
-    method: "put",
-    path: "/users/{linkId}/units",
-    resolver: async ({ request, params }) => {
-      const denied = staffUsersRole();
-      if (denied) return denied;
-      const row = staff.find((s) => s.linkId === params.linkId);
-      if (!row || row.status === "ENDED" || !reaches(row)) return error(404, "NOT_FOUND", "Não encontrado.");
-      const body = (await request.json()) as { unitIds?: string[] };
-      const desired = body.unitIds ?? [];
-      if (desired.length === 0 || desired.some((id) => !units.some((u) => u.id === id && u.active))) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "unitIds", message: "escolha unidades ativas da organização" }]);
-      }
-      const next = desired;
-      const left = row.status === "ACTIVE" ? orphans(row, row.unitIds.filter((id) => !next.includes(id))) : [];
-      if (left.length) return lastAdministrator(left);
-      row.unitIds = next;
-      return HttpResponse.json(staffRow(row));
     },
   },
   {
@@ -6386,8 +6291,6 @@ export const routes: Route[] = [
       const row = staff.find((s) => s.linkId === params.linkId);
       if (!row || row.status === "ENDED" || !reaches(row)) return error(404, "NOT_FOUND", "Não encontrado.");
       if (row.self) return error(409, "CONFLICT", "Ninguém desativa a si mesmo.");
-      const left = row.status === "ACTIVE" ? orphans(row, row.unitIds) : [];
-      if (left.length) return lastAdministrator(left);
       row.status = "ENDED";
       return new HttpResponse(null, { status: 204 });
     },

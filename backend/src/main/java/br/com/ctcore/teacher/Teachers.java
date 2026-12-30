@@ -72,9 +72,7 @@ public class Teachers {
             boolean canChangeIdentity, Management management, br.com.ctcore.payable.TeacherPay.Remuneration remuneration, @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) br.com.ctcore.organization.LastChange lastChange) {}
 
     /** RN-ACE-27: a chave "Também faz gestão nesta unidade" de cada unidade do professor ao alcance de quem lê. */
-    public record ManagementUnit(UUID unitId, String name, boolean enabled, boolean invitePending) {}
-
-    public record Management(boolean canChange, List<ManagementUnit> units) {}
+    public record Management(boolean canChange, boolean enabled, boolean invitePending) {}
 
     record Basic(UUID id, String name, String photo, String bio, String email, String phone, boolean consent, boolean declared, String status,
             UUID accountId, String access, String cpf, PersonalData.Address address) {}
@@ -244,23 +242,23 @@ public class Teachers {
                 modalities.getOrDefault(id, List.of()), units.getOrDefault(id, List.of()), classes(id), upcoming(id), substitutions(id),
                 lastAccess(who.organizationId(), b.accountId()), b.access(), b.cpf(), a == null ? null : a.postalCode(), a == null ? null : a.street(),
                 a == null ? null : a.number(), a == null ? null : a.complement(), a == null ? null : a.district(), a == null ? null : a.city(),
-                a == null ? null : a.state(), inReach(who, id), management(who, id, b.accountId()),
+                a == null ? null : a.state(), inReach(who, id), management(who, b.accountId()),
                 who.role() == Role.COORDINATOR ? pay.read(who.organizationId(), id) : null,
                 br.com.ctcore.organization.LastChange.find(jdbc, who.organizationId(), "teacher", id, LAST_CHANGE_ACTIONS));
     }
 
-    /** RN-ACE-27: unidades do professor (as do alcance, para o Administrador) cruzadas com o vínculo de Administrador da mesma conta. */
-    private Management management(AccountPrincipal who, UUID id, UUID accountId) {
+    /** RN-ACE-27: a gestão é o vínculo de Administrador da mesma conta; o Administrador só a vê numa unidade dele. */
+    private Management management(AccountPrincipal who, UUID accountId) {
         boolean admin = who.role() == Role.ADMINISTRATOR;
-        var query = jdbc.sql("select u.id, u.name, lu.unit_id is not null, coalesce(l.status, '') = 'PENDING' from teacher_unit tu join unit u on u.id = tu.unit_id "
-                + "left join account_link l on l.organization_id = tu.organization_id and l.account_id = :acc and l.role = 'ADMINISTRATOR' and l.status in ('PENDING', 'ACTIVE') "
-                + "left join account_link_unit lu on lu.link_id = l.id and lu.unit_id = u.id "
-                + "where tu.organization_id = :org and tu.teacher_id = :id" + (admin ? " and u.id in (:reach)" : "") + " order by u.name, u.id")
-                .param("acc", accountId == null ? new UUID(0, 0) : accountId).param("org", who.organizationId()).param("id", id);
-        if (admin) query = query.param("reach", who.units() == null ? Set.of() : who.units());
-        List<ManagementUnit> units = query.query((rs, n) -> new ManagementUnit(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3),
-                rs.getBoolean(3) && rs.getBoolean(4))).list();
-        return new Management(who.role() == Role.COORDINATOR, units);
+        String status = null;
+        if (accountId != null) {
+            var query = jdbc.sql("select l.status from account_link l where l.organization_id = :org and l.account_id = :acc and l.role = 'ADMINISTRATOR' "
+                    + "and l.status in ('PENDING', 'ACTIVE') and exists (select 1 from account_link_unit lu where lu.link_id = l.id"
+                    + (admin ? " and lu.unit_id in (:reach)" : "") + ")").param("org", who.organizationId()).param("acc", accountId);
+            if (admin) query = query.param("reach", who.units());
+            status = query.query(String.class).optional().orElse(null);
+        }
+        return new Management(who.role() == Role.COORDINATOR, status != null, "PENDING".equals(status));
     }
 
     /** RF-PRO-02: último acesso da conta, só com vínculo de Professor na organização; sem conta ou sem acesso, nulo. */

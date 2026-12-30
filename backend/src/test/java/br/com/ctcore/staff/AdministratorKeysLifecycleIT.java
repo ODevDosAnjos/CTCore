@@ -56,59 +56,27 @@ class AdministratorKeysLifecycleIT extends StaffBase {
     }
 
     @Test
-    @DisplayName("Trocar as unidades mantém as liberações")
-    void changingUnits() throws Exception {
-        var t = tenant();
-        var b = addUnit(t, "B", true);
-        var coordinator = coordinator(t);
-        member(t, Role.ADMINISTRATOR, "Fica", "ACTIVE", t.unitId());
-        var admin = member(t, Role.ADMINISTRATOR, "Ana", "ACTIVE", t.unitId());
-        release(admin.link());
-        assertThat(call(units(admin.link(), b), coordinator).getStatus()).isEqualTo(200);
-        assertThat(keysOf(admin.link())).containsExactly(true, true, true);
-    }
-
-    @Test
-    @DisplayName("O Coordenador que se nomeia Administrador fica com as três, no vínculo novo e no reaberto")
-    void appointingHimself() throws Exception {
-        var t = tenant();
-        var coordinator = coordinator(t);
-        assertThat(call(appoint(t.unitId()), coordinator).getStatus()).isEqualTo(200);
-        UUID link = linkOf(coordinator.account(), Role.ADMINISTRATOR);
-        assertThat(keysOf(link)).containsExactly(true, true, true);
-
-        adminJdbc().update("update account_link set status = 'ENDED', can_refund = false, can_cancel_charge = false, can_see_revenue = false where id = ?", link);
-        assertThat(call(appoint(t.unitId()), coordinator).getStatus()).isEqualTo(200);
-        assertThat(keysOf(link)).containsExactly(true, true, true);
-    }
-
-    @Test
-    @DisplayName("Também faz gestão: vínculo novo e reaberto começam sem as três; somar unidade a um vínculo aberto mantém")
+    @DisplayName("Também faz gestão: vínculo novo e reaberto começam sem as três; ligar o que já está ligado mantém")
     void teacherWhoAlsoManages() throws Exception {
         var t = tenant();
-        var b = addUnit(t, "B", true);
         var coordinator = coordinator(t);
-        member(t, Role.ADMINISTRATOR, "Fica", "ACTIVE", t.unitId(), b);
-        var teacher = member(t, Role.TEACHER, "Prof Ana", "ACTIVE", t.unitId(), b);
+        var teacher = member(t, Role.TEACHER, "Prof Ana", "ACTIVE", t.unitId());
         UUID teacherId = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key, email, status, account_id) values (?, ?, 'Prof Ana', ?, ?, 'ACTIVE', ?)",
                 teacherId, t.orgId(), Modalities.normalize("Prof Ana"), teacher.email(), teacher.account());
-        for (UUID unit : new UUID[] {t.unitId(), b}) {
-            adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacherId, unit);
-        }
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacherId, t.unitId());
 
-        management(teacherId, t.unitId(), true, coordinator);
+        management(teacherId, true, coordinator);
         UUID link = linkOf(teacher.account(), Role.ADMINISTRATOR);
         assertThat(keysOf(link)).containsExactly(false, false, false);
 
         release(link);
-        management(teacherId, b, true, coordinator);
+        management(teacherId, true, coordinator);
         assertThat(keysOf(link)).containsExactly(true, true, true);
 
-        management(teacherId, b, false, coordinator);
-        management(teacherId, t.unitId(), false, coordinator);
+        management(teacherId, false, coordinator);
         assertThat(status(link)).isEqualTo("ENDED");
-        management(teacherId, t.unitId(), true, coordinator);
+        management(teacherId, true, coordinator);
         assertThat(status(link)).isEqualTo("ACTIVE");
         assertThat(keysOf(link)).containsExactly(false, false, false);
     }
@@ -119,7 +87,6 @@ class AdministratorKeysLifecycleIT extends StaffBase {
         var t = tenant();
         coordinator(t);
         var target = member(t, Role.ADMINISTRATOR, "Alvo", "ACTIVE", t.unitId());
-        member(t, Role.ADMINISTRATOR, "Fica", "ACTIVE", t.unitId());
         release(target.link());
 
         transfer.transferByPlatform(t.orgId(), target.account(), "Comprovação fictícia", new AuditActor(AuditActor.Type.PLATFORM_OWNER, UUID.randomUUID(), "OWNER"), null);
@@ -128,8 +95,8 @@ class AdministratorKeysLifecycleIT extends StaffBase {
         assertThat(keysOf(target.link())).containsExactly(false, false, false);
     }
 
-    private void management(UUID teacher, UUID unit, boolean enabled, Member who) throws Exception {
-        var response = call(MockMvcRequestBuilders.put("/api/v1/teachers/" + teacher + "/units/" + unit + "/management").contentType("application/json")
+    private void management(UUID teacher, boolean enabled, Member who) throws Exception {
+        var response = call(MockMvcRequestBuilders.put("/api/v1/teachers/" + teacher + "/management").contentType("application/json")
                 .content("{\"enabled\":" + enabled + "}"), who);
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
     }

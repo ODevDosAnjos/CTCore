@@ -28,15 +28,12 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(within(dialog).getByText("Informe o nome, de 2 a 80 caracteres.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe o e-mail.")).toBeInTheDocument();
     expect(within(dialog).getByText("Informe o celular.")).toBeInTheDocument();
-    // R11: unidades e modalidades só aparecem com os dados de cima válidos.
-    expect(within(dialog).queryByText("Escolha ao menos uma unidade.")).toBeNull();
     expect(sent).toEqual([]);
 
     await user.type(within(dialog).getByLabelText("Nome Completo *"), "  Nova Pessoa ");
     await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
     await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
     expect(within(dialog).getByLabelText("Celular *")).toHaveValue("(11) 98888-7777");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Judô" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Jiu-Jitsu" }));
     expect(within(dialog).getByText("Graduação · Jiu-Jitsu")).toBeInTheDocument();
@@ -70,12 +67,11 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
           state: null,
           directoryConsent: false,
           consentDeclaredByManagement: false,
-          unitIds: ["u1"],
           modalities: [{ modalityId: "m1", levelId: "l2", degree: 2 }, { modalityId: "m2", levelId: null, degree: null }],
           remuneration: { kind: "NONE", amountCents: null, dueDay: null, unitId: null },
         },
       },
-      { method: "POST", url: "/teachers/n1/access", body: { unitIds: ["u1"] } },
+      { method: "POST", url: "/teachers/n1/access", body: "" },
     ]);
   });
 
@@ -111,16 +107,16 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     expect(sent[0].body).toMatchObject({ cpf: "52998224725", postalCode: "01310100", street: "Rua Fictícia", number: "12", complement: null, district: "Centro", city: "São Paulo", state: "SP" });
   });
 
-  it("o formulário tem as seções Dados, Modalidades e graduação, Unidades e Acesso, reveladas conforme os dados ficam válidos", async () => {
+  it("o formulário tem as seções Dados, Modalidades e graduação e Acesso, sem Unidades (issue 1268), reveladas conforme os dados ficam válidos", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew();
     await user.type(await within(dialog).findByLabelText("Nome Completo *"), "Nova Pessoa");
-    expect(within(dialog).queryByRole("region", { name: "Unidades" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Acesso" })).toBeNull();
     await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
     await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
-    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
-    for (const name of ["Dados", "Modalidades e Graduação", "Unidades", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
+    for (const name of ["Dados", "Modalidades e Graduação", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("region", { name: "Unidades" })).toBeNull();
   });
 
   it("#1200 CA15: o cadastro não pede a apresentação", async () => {
@@ -140,18 +136,6 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
     expect(await within(dialog).findByText("E-mail inválido.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("E-mail *")).toHaveAttribute("aria-invalid", "true");
-  });
-
-  it("issue 1200 CA2: sem unidade, o foco vai à primeira opção de Unidades", async () => {
-    const user = userEvent.setup();
-    setup();
-    const dialog = await openNew();
-    await fillNew(user, dialog);
-    await user.click(within(dialog).getByRole("checkbox", { name: "Centro" }));
-    await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
-    expect(within(dialog).getByText("Escolha ao menos uma unidade.")).toBeInTheDocument();
-    expect(within(within(dialog).getByRole("group", { name: "Unidades" })).getAllByRole("checkbox")[0]).toHaveFocus();
-    expect(sent).toEqual([]);
   });
 
   it("falha geral mostra a mensagem do formulário", async () => {

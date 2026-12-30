@@ -2,38 +2,28 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { Button } from "@/components/ui/button";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
-import { UnitChecks } from "@/features/users/UnitChecks";
 import { ApiError } from "@/lib/api";
 import { grantAccess, type TeacherDetail } from "./useTeachers";
 import { Banner } from "@/components/ui/banner";
 import { ActionError } from "@/components/errors/ActionError";
 
 const KNOWN = ["ALREADY_LINKED", "STAFF_LIMIT_REACHED", "FORBIDDEN", "CONFLICT"];
-type Choice = { id: string; name: string };
 
-// RN-PRO-02: escolhe, entre as unidades do professor ao alcance de quem chama, onde o vínculo de Professor nasce; o servidor reconfere tudo.
+// RN-PRO-02: envia o convite do vínculo de Professor; a unidade é a da academia, escolhida pelo servidor, que reconfere tudo.
 export function GrantAccessDialog({ teacher, onClose, onDone }: { teacher: TeacherDetail | null; onClose: () => void; onDone: () => void }) {
-  const { units } = useUnitScope();
-  if (!teacher) return null;
-  const choices = teacher.units.filter((u) => units.some((r) => r.id === u.id));
-  return <Body key={teacher.id} teacher={teacher} choices={choices} onClose={onClose} onDone={onDone} />;
+  return teacher ? <Body key={teacher.id} teacher={teacher} onClose={onClose} onDone={onDone} /> : null;
 }
 
-function Body({ teacher, choices, onClose, onDone }: { teacher: TeacherDetail; choices: Choice[]; onClose: () => void; onDone: () => void }) {
+function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
-  const [unitIds, setUnitIds] = useState(() => choices.map((c) => c.id));
-  const [error, setError] = useState<string>();
   const [form, setForm] = useState<ReactNode>();
   const [busy, setBusy] = useState(false);
 
   async function submit() {
     setForm(undefined);
-    if (unitIds.length === 0) return setError(t("administrators.invite.unitsRequired"));
-    setError(undefined);
     setBusy(true);
     try {
-      await grantAccess(teacher.id, unitIds);
+      await grantAccess(teacher.id);
     } catch (e) {
       setForm(e instanceof ApiError && KNOWN.includes(e.code) ? t(`teachers.panel.grant.errors.${e.code}`) : <ActionError plain error={e} />);
       setBusy(false);
@@ -56,7 +46,6 @@ function Body({ teacher, choices, onClose, onDone }: { teacher: TeacherDetail; c
         }}
       >
         <p className="text-sm text-muted-foreground">{t("teachers.panel.grant.explain", { email: teacher.email })}</p>
-        <UnitChecks units={choices} value={unitIds} onChange={setUnitIds} error={error} />
         {form && (
           <Banner tone="danger">
             {form}

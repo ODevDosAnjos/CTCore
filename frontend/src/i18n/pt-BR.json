@@ -750,21 +750,17 @@
     "transfer": {
       "title": "Transferir Coordenação",
       "open": "Transferir Coordenação",
-      "intro": "Só existe um Coordenador por organização. Depois da transferência, você perde o acesso à gestão, a menos que marque abaixo as unidades em que continua como Administrador.",
-      "keepLegend": "Unidades em que você continua como Administrador",
-      "aloneWarning": "{{name}} é a única pessoa que administra esta unidade. Marque a unidade para não ficar sem Administrador.",
-      "keepInvalid": "Escolha só unidades ativas da organização, sem repetir.",
-      "lastAdmin": "Estas unidades ficariam sem Administrador: {{units}}. Marque-as e tente de novo.",
+      "intro": "Só existe um Coordenador por organização. Depois da transferência, você perde o acesso à gestão, a menos que marque abaixo que continua como Administrador.",
+      "keep": "Continuar como Administrador",
       "newCoordinator": "Novo Coordenador",
       "choose": "Escolha um Administrador",
       "noneActive": "Nenhum Administrador Ativo",
-      "option": "{{name}} · Administrador · {{units}}",
-      "unitsJoin": " e ",
+      "option": "{{name}} · Administrador",
       "summaryLabel": "Resumo",
       "summary": {
         "mail": "{{name}} recebe um e-mail e ativa as duas etapas no próximo acesso.",
         "assets": "Assinatura, faturas e “Liberar acesso de suporte” passam para {{name}}.",
-        "stay": "Você continua como Administrador só em: {{units}}.",
+        "stay": "Você continua como Administrador.",
         "lose": "Você perde o acesso à gestão desta organização e a sessão é encerrada.",
         "generic": "o novo Coordenador"
       },
@@ -876,13 +872,12 @@
       "email": "E-mail",
       "nameRequired": "Informe o nome.",
       "emailInvalid": "Informe um e-mail válido.",
-      "unitsRequired": "Escolha ao menos uma unidade.",
       "send": "Enviar Convite",
       "done": "Convite enviado.",
       "errors": {
         "ALREADY_LINKED": "Esta pessoa já está ligada à organização neste perfil.",
         "STAFF_LIMIT_REACHED": "A organização atingiu o limite de 200 usuários da gestão.",
-        "FORBIDDEN": "Você não tem permissão para convidar nestas unidades.",
+        "FORBIDDEN": "Você não tem permissão para convidar.",
         "generic": "Não foi possível enviar o convite. Tente de novo."
       }
     },
@@ -897,7 +892,7 @@
     },
     "permissions": {
       "title": "O que Está Liberado",
-      "help": "Vale em todas as unidades deste Administrador.",
+      "help": "Vale para este Administrador.",
       "column": "Liberado",
       "on": "Liberado",
       "off": "Não liberado",
@@ -920,12 +915,8 @@
     },
     "edit": {
       "title": "Editar Administrador",
-      "unitsCard": "Unidades",
       "save": "Salvar",
-      "done": "Unidades atualizadas.",
-      "donePermissions": "Liberações atualizadas.",
-      "doneBoth": "Alterações salvas.",
-      "error": "Não foi possível alterar as unidades. Tente de novo."
+      "donePermissions": "Liberações atualizadas."
     },
     "deactivate": {
       "button": "Desativar",
@@ -935,12 +926,6 @@
       "summaryPending": "Cancela o convite. A pessoa não chega a ter acesso a esta organização.",
       "done": "Administrador desativado.",
       "error": "Não foi possível desativar. Tente de novo."
-    },
-    "lastAdmin": {
-      "explain": "Estas unidades ficariam sem Administrador ativo:",
-      "coordinatorHelp": "Nomeie você mesmo como Administrador delas, convide outro Administrador ou altere as unidades de outro.",
-      "adminHelp": "Peça ao Coordenador para nomear outro Administrador antes.",
-      "appoint": "Nomear a Mim Mesmo"
     }
   },
   "permissionsTable": {
@@ -1859,8 +1844,6 @@
       "identityLocked": "Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.",
       "inviteDropped": "O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.",
       "phone": "Celular",
-      "units": "Unidades",
-      "unitsHelp": "Pode substituir em outra unidade",
       "graduation": "Graduação · {{name}}",
       "modalities": "Modalidades que Ensina",
       "noModalities": "Nenhuma modalidade ativa na organização.",
@@ -1887,7 +1870,6 @@
       "sections": {
         "data": "Dados",
         "modalities": "Modalidades e Graduação",
-        "units": "Unidades",
         "pay": "Remuneração",
         "access": "Acesso"
       },
@@ -1899,9 +1881,6 @@
         "FIXED": "Valor Fixo Mensal",
         "VARIABLE": "Valor Variável"
       },
-      "payUnit": "Unidade que Paga",
-      "payUnitChoose": "Escolha a Unidade",
-      "payUnitRequired": "Escolha a unidade que paga.",
       "payDay": "Dia do Vencimento",
       "payDayHelp": "De 1 a 31; em mês curto, o último dia.",
       "payDayInvalid": "Informe um dia de 1 a 31.",
@@ -1918,12 +1897,6 @@
       "leavesHead": "Titular: {{classes}} ({{units}})",
       "leavesAssistant": "Auxiliar: {{classes}} ({{units}})",
       "leavesHelp": "Troque o professor dessas turmas antes.",
-      "leavesUnit": "{{name}} não pode sair da unidade {{unit}}",
-      "leavesUnitHead": "Titular: {{classes}}",
-      "leavesUnitAssistant": "Auxiliar: {{classes}}",
-      "leavesAll": "Ao salvar, {{name}} sai das suas unidades e você deixa de ver este cadastro. As turmas dele nas outras unidades não mudam. Só o Coordenador pode trazê-lo de volta.",
-      "left": "{{name}} saiu das suas unidades.",
-      "managementStays": "A gestão de {{units}} continua ligada. Para tirar, use Pessoas › Administradores.",
       "photo": "Foto (Opcional)",
       "photoHint": "Imagem quadrada de 512 x 512 pixels, recortada aqui.",
       "photoChosen": "Foto escolhida. Ela é enviada ao salvar.",
@@ -1989,21 +1962,18 @@
         "accessEnds": "O acesso dele como professor é desligado agora. O histórico de aulas e graduações continua. Se ele também é aluno ou responsável, esse acesso continua.",
         "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
-        "managementEnds": "Ele também deixa de administrar: {{units}}.",
-        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba em: {{units}}. Confira se é a mesma pessoa antes de inativar.",
+        "managementEnds": "Ele também deixa de ser Administrador.",
+        "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba. Confira se é a mesma pessoa antes de inativar.",
         "staysCoordinator": "Ele continua Coordenador da academia.",
         "blocked": {
           "INACTIVE": "Este professor já está inativo.",
-          "OUT_OF_REACH": "Só o Coordenador inativa este professor, porque ele também dá aula em outra unidade. Para tirá-lo só das suas unidades, use Editar.",
-          "MANAGEMENT": "Este professor também faz gestão. Só o Coordenador pode inativá-lo.",
-          "LAST_ADMINISTRATOR_one": "{{units}} ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
-          "LAST_ADMINISTRATOR_other": "{{units}} ficariam sem Administrador. Indique outro em Pessoas › Administradores antes de inativar."
+          "OUT_OF_REACH": "Só o Coordenador pode inativar este professor.",
+          "MANAGEMENT": "Este professor também faz gestão. Só o Coordenador pode inativá-lo."
         },
         "done": "Professor inativado.",
         "errors": {
           "FORBIDDEN": "Você não tem permissão para inativar este professor.",
           "CONFLICT": "Este professor já está inativo.",
-          "LAST_UNIT_ADMINISTRATOR": "Uma unidade ficaria sem Administrador. Indique outro em Pessoas › Administradores antes de inativar.",
           "generic": "Não foi possível inativar o professor. Tente de novo."
         }
       },
@@ -2025,30 +1995,27 @@
         }
       },
       "management": {
-        "label": "Também faz gestão nesta unidade",
-        "unitLabel": "{{unit}}: também faz gestão nesta unidade",
+        "label": "Também faz gestão",
         "invitePending": "Convite Enviado",
         "needsAccess": "Dê acesso ao professor para ligar.",
         "readOnly": "Só o Coordenador liga ou desliga.",
         "enable": {
-          "title": "Também faz gestão em {{unit}}",
-          "summary": "{{name}} poderá fazer nesta unidade tudo o que um Administrador faz.",
+          "title": "Também faz gestão",
+          "summary": "{{name}} poderá fazer tudo o que um Administrador faz.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
           "noKeys": "Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.",
           "confirmYes": "Sim, ligar"
         },
         "disable": {
-          "title": "Tirar a gestão de {{unit}}",
-          "summary": "{{name}} deixa de ser Administrador desta unidade. O acesso como professor continua.",
+          "title": "Tirar a gestão",
+          "summary": "{{name}} deixa de ser Administrador. O acesso como professor continua.",
           "confirmYes": "Sim, desligar"
         },
         "done": "Gestão atualizada.",
         "errors": {
           "FORBIDDEN": "Só o Coordenador pode mudar isto. Nada foi salvo.",
           "CONFLICT": "Este professor não está apto a fazer gestão agora. Nada foi salvo.",
-          "LAST_UNIT_ADMINISTRATOR": "Esta pessoa é a única que administra a unidade. Indique outro Administrador antes. Nada foi salvo.",
           "STAFF_LIMIT_REACHED": "A organização atingiu o limite de usuários de gestão. Nada foi salvo.",
-          "VALIDATION_ERROR": "Unidade inválida para este professor. Nada foi salvo.",
           "NOT_FOUND": "Professor não encontrado. Nada foi salvo.",
           "generic": "Não foi possível mudar a gestão. Nada foi salvo. Tente de novo."
         }
@@ -2081,13 +2048,13 @@
       "grant": {
         "button": "Dar Acesso",
         "title": "Dar Acesso a {{name}}",
-        "explain": "O convite será enviado para {{email}}. Escolha as unidades do vínculo de Professor.",
+        "explain": "O convite será enviado para {{email}}.",
         "send": "Enviar Convite",
         "done": "Convite enviado.",
         "errors": {
           "ALREADY_LINKED": "O e-mail deste professor já está ligado a outro cadastro desta organização.",
           "STAFF_LIMIT_REACHED": "A organização atingiu o limite de 200 usuários da gestão.",
-          "FORBIDDEN": "Você não tem permissão para dar acesso nestas unidades.",
+          "FORBIDDEN": "Você não tem permissão para dar acesso a este professor.",
           "CONFLICT": "Este professor não pode receber acesso agora: ele está inativo ou já tem acesso.",
           "generic": "Não foi possível enviar o convite. Tente de novo."
         }
@@ -2104,8 +2071,8 @@
           "ENDED": "Acesso encerrado."
         },
         "management": {
-          "title": "Gestão da Unidade",
-          "hint": "Nas unidades ligadas, o professor também é Administrador."
+          "title": "Gestão",
+          "hint": "Com a chave ligada, o professor também é Administrador."
         }
       },
       "modalityColumn": "Modalidade",
@@ -4281,7 +4248,6 @@
         "errors": {
           "validation": "Confira os campos e tente de novo.",
           "conflict": "A situação mudou e a ação não vale mais. Recarregue a ficha.",
-          "LAST_UNIT_ADMINISTRATOR": "Uma unidade ativa ficaria sem Administrador.",
           "unprocessable": "A organização não tem documento cadastrado para o reembolso.",
           "tooMany": "Limite de 3 reenvios por dia atingido.",
           "notFound": "Não foi encontrado. Recarregue a ficha.",
@@ -7733,13 +7699,6 @@
         "2": "Se a pessoa voltou, faça um novo cadastro."
       }
     },
-    "LAST_UNIT_ADMINISTRATOR": {
-      "message": "Uma unidade ficaria sem Administrador ativo. Nada foi salvo.",
-      "steps": {
-        "1": "Nomeie ou convide outro Administrador para a unidade.",
-        "2": "Tente de novo."
-      }
-    },
     "MODALITY_IN_USE": {
       "message": "A modalidade não pode ser desativada enquanto houver turmas ou alunos ativos nela. Nada foi salvo.",
       "steps": {
@@ -7756,13 +7715,6 @@
     },
     "TEACHER_MODALITY_IN_USE": {
       "message": "O professor é titular ou auxiliar de turmas ativas desta modalidade. Nada foi salvo.",
-      "steps": {
-        "1": "Troque o professor nessas turmas ou desative-as.",
-        "2": "Tente de novo."
-      }
-    },
-    "TEACHER_UNIT_IN_USE": {
-      "message": "O professor é titular ou auxiliar de turmas ativas desta unidade. Nada foi salvo.",
       "steps": {
         "1": "Troque o professor nessas turmas ou desative-as.",
         "2": "Tente de novo."
@@ -8586,6 +8538,7 @@
       "unitName": "Unidade",
       "registeredUnitId": "Unidade do Cadastro",
       "keptUnitIds": "Unidades Mantidas",
+      "keptAsAdministrator": "Continuou como Administrador",
       "removedUnitIds": "Unidades Retiradas",
       "classIds": "Turmas",
       "primaryClassId": "Turma Principal",

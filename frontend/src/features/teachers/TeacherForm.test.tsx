@@ -113,10 +113,9 @@ describe("Remuneração no cadastro do professor (RN-PRO-10, issue 926)", () => 
     setup({ path: "/professores/t1/editar" });
     await screen.findByLabelText("Nome Completo *");
     expect(screen.getByRole("radio", { name: /^Não Recebe pelo Sistema$/i })).toBeChecked();
-    expect(screen.queryByLabelText("Unidade que Paga *")).toBeNull();
     await user.click(screen.getByRole("radio", { name: /^Valor Fixo Mensal$/i }));
-    // Uma unidade só marcada: já vem escolhida.
-    expect(screen.getByLabelText("Unidade que Paga *")).toHaveValue("u1");
+    // Issue 1268: a unidade que paga é a do professor, sem escolha na tela.
+    expect(screen.queryByLabelText(/Unidade que Paga/)).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
     expect(screen.getByText("Informe o valor.")).toBeInTheDocument();
     expect(screen.getByText("Informe um dia de 1 a 31.")).toBeInTheDocument();

@@ -52,11 +52,6 @@ public class TeacherPay {
                 .query((rs, n) -> new Remuneration(rs.getString(1), rs.getObject(2, Long.class), rs.getObject(3, Integer.class), rs.getObject(4, UUID.class))).single();
     }
 
-    /** A unidade que paga; nulo para quem não recebe. */
-    public UUID payingUnit(UUID org, UUID teacher) {
-        return read(org, teacher).unitId();
-    }
-
     /** RN-PRO-10: encerra a geração; as contas já criadas ficam. */
     public void stop(AccountPrincipal who, UUID teacher, String ip) {
         save(who, teacher, NONE, ip);

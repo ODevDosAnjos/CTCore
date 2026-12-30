@@ -163,8 +163,9 @@ class TeacherPayIT extends PayableBase {
         ok(put(teacher, pay("VARIABLE", 1L, 1, t.unitId()), coordinator, t.unitId()), 400);
         ok(put(teacher, pay("FIXED", 1L, 0, t.unitId()), coordinator, t.unitId()), 400);
         ok(put(teacher, pay("FIXED", 1L, 1, closed.unitId()), coordinator, t.unitId()), 400);
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacher, outside.unitId());
         adminJdbc().update("update unit set active = false where id = ?", outside.unitId());
-        ok(put(teacher, pay("FIXED", 1L, 1, outside.unitId()), coordinator, t.unitId(), outside.unitId()), 400);
+        ok(put(teacher, pay("FIXED", 1L, 1, outside.unitId()), coordinator, t.unitId()), 400);
         assertThat(kindOf(teacher)).isEqualTo("NONE");
         assertThat(accounts(teacher)).isEmpty();
     }
@@ -196,6 +197,7 @@ class TeacherPayIT extends PayableBase {
         UUID teacher = teacher(t, "ACTIVE");
         save(t, teacher, fixed(t, 180000, 15));
         UUID first = (UUID) only(teacher).get("id");
+        adminJdbc().update("insert into teacher_unit (organization_id, teacher_id, unit_id) values (?, ?, ?)", t.orgId(), teacher, second.unitId());
 
         ok(put(teacher, pay("FIXED", 200000L, 20, second.unitId()), staff(t, Role.COORDINATOR), t.unitId(), second.unitId()), 200);
         assertThat(only(teacher)).containsEntry("id", first).containsEntry("amount_cents", 200000L).containsEntry("unit_id", second.unitId());
@@ -255,20 +257,17 @@ class TeacherPayIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("RN-PRO-10 CA9: desligar, inativar, tirar a unidade ou parar a recorrência encerram a geração")
+    @DisplayName("RN-PRO-10 CA9: desligar, inativar ou parar a recorrência encerram a geração")
     void stops() throws Exception {
         var t = tenant();
-        var second = secondUnit(t);
         var coordinator = staff(t, Role.COORDINATOR);
-        List<UUID> all = List.of(teacher(t, "ACTIVE"), teacher(t, "ACTIVE"), teacher(t, "ACTIVE"), teacher(t, "ACTIVE"), teacher(t, "ACTIVE"));
+        List<UUID> all = List.of(teacher(t, "ACTIVE"), teacher(t, "ACTIVE"), teacher(t, "ACTIVE"));
         for (UUID teacher : all) {
-            ok(put(teacher, fixed(t, 180000, 15), coordinator, t.unitId(), second.unitId()), 200);
+            ok(put(teacher, fixed(t, 180000, 15), coordinator, t.unitId()), 200);
         }
         ok(put(all.get(0), pay("NONE", null, null, null), coordinator, t.unitId()), 200);
         ok(teachers(HttpMethod.POST, "/" + all.get(1) + "/deactivate", Map.of("reason", "RESIGNED"), coordinator), 200);
-        ok(put(all.get(2), null, coordinator, second.unitId()), 200);
-        ok(put(all.get(3), null, staff(t, Role.ADMINISTRATOR, t.unitId(), second.unitId()), second.unitId()), 200);
-        ok(send(HttpMethod.POST, "/" + only(all.get(4)).get("id") + "/stop-recurrence", null, coordinator), 200);
+        ok(send(HttpMethod.POST, "/" + only(all.get(2)).get("id") + "/stop-recurrence", null, coordinator), 200);
         for (UUID teacher : all) {
             assertThat(kindOf(teacher)).isEqualTo("NONE");
             assertThat(only(teacher)).containsEntry("recurrence_active", false).containsEntry("status", "PAYABLE");

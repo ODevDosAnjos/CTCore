@@ -94,7 +94,7 @@ class TeacherAccessIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA4, CA5: Coordenador dá acesso (sem unitIds usa as unidades do professor): vínculo PENDING, conta ligada, convite, access PENDING e auditoria sem código")
+    @DisplayName("CA4, CA5: Coordenador dá acesso nas unidades do professor: vínculo PENDING, conta ligada, convite, access PENDING e auditoria sem código")
     void grants() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul", true);
@@ -130,22 +130,17 @@ class TeacherAccessIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5: Administrador marca só unidade dele; unidade fora do alcance 403; fora do professor ou inativa 400; sem unitIds usa as dele; nada é criado nas recusas")
+    @DisplayName("CA5 (issue 1268): o corpo não escolhe a unidade; a de outra academia não tem efeito nem vaza; o Administrador sem unidade não alcança")
     void units() throws Exception {
         var t = tenant();
-        UUID second = unit(t, "Zona Sul", true);
-        UUID closed = unit(t, "Fechada", false);
-        UUID elsewhere = unit(t, "Sem professor", true);
+        var foreign = tenant();
         String email = email();
-        UUID id = teacher(t, email, "ACTIVE", t.unitId(), second, closed);
-        var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(grant(id, units(second), admin).getStatus()).isEqualTo(403);
-        var coordinator = who(t, Role.COORDINATOR);
-        assertThat(grant(id, units(elsewhere), coordinator).getStatus()).isEqualTo(400);
-        assertThat(grant(id, units(closed), coordinator).getStatus()).isEqualTo(400);
+        UUID id = teacher(t, email, "ACTIVE", t.unitId());
+        assertThat(grant(id, null, principal(t, Role.ADMINISTRATOR, Set.of())).getStatus()).isEqualTo(404);
         assertThat(pending(t, email)).isZero();
-        var ok = grant(id, null, admin);
-        assertThat(ok.getStatus()).isEqualTo(200);
+        var ok = grant(id, units(foreign.unitId()), who(t, Role.COORDINATOR));
+        assertThat(ok.getStatus()).as(ok.getContentAsString()).isEqualTo(200);
+        assertThat(ok.getContentAsString()).doesNotContain(foreign.unitId().toString());
         assertThat(adminJdbc().queryForList("select unit_id from account_link_unit u join account_link l on l.id = u.link_id join account a on a.id = l.account_id "
                 + "where a.email = ?", UUID.class, email)).containsExactly(t.unitId());
     }

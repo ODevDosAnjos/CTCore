@@ -32,7 +32,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         JsonNode p = preview(ana.teacher(), c);
         assertThat(p.get("canDeactivate").asBoolean()).isTrue();
         assertThat(p.path("blockedBy").isNull()).isTrue();
-        assertThat(names(p.path("managementUnits"))).containsExactly("Unit", "Zona Sul");
+        assertThat(p.get("endsManagement").asBoolean()).isTrue();
         assertThat(p.path("managementName").isNull()).isTrue();
         assertThat(body(deactivate(ana.teacher(), c), 200).get("access").asText()).isEqualTo("ENDED");
 
@@ -67,34 +67,17 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
     }
 
     @Test
-    @DisplayName("CA3: o único Administrador de uma unidade ativa não é inativado: a prévia diz qual, 409, e nada muda, nem o titular já escolhido")
-    void lastAdministrator() throws Exception {
+    @DisplayName("CA3 (issue 1268, D7): o único Administrador da academia é inativado junto com a gestão, sem pedir outro")
+    void onlyAdministrator() throws Exception {
         var t = tenant();
-        UUID b = unit(t, "Zona Sul");
-        administrator(t, t.unitId());
-        UUID judo = modality(t, "Judô", t.unitId());
-        var ana = person(t, "Ana", t.unitId(), b);
-        UUID beto = teacher(t, "Beto", email(), t.unitId());
-        teaches(t, ana.teacher(), judo);
-        teaches(t, beto, judo);
-        UUID klass = klass(t, t.unitId(), "Judô Adulto", judo, ana.teacher(), "ACTIVE");
-        UUID managing = link(t, ana.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId(), b);
+        var ana = person(t, "Ana", t.unitId());
+        UUID managing = link(t, ana.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId());
         var c = coordinator(t);
-
         JsonNode p = preview(ana.teacher(), c);
-        assertThat(p.path("blockedBy").asText()).isEqualTo("LAST_ADMINISTRATOR");
-        assertThat(names(p.path("unitsWithoutAdministrator"))).containsExactly("Zona Sul");
-        assertThat(p.get("canDeactivate").asBoolean()).isFalse();
-        var r = send(HttpMethod.POST, "/teachers/" + ana.teacher() + "/deactivate",
-                Map.of("reason", "RESIGNED", "replacements", List.of(Map.of("classId", klass, "teacherId", beto))), c);
-        assertThat(body(r, 409).get("code").asText()).isEqualTo("LAST_UNIT_ADMINISTRATOR");
-        assertThat(teacherStatus(ana.teacher())).isEqualTo("ACTIVE");
-        assertThat(status(managing)).isEqualTo("ACTIVE");
-        assertThat(adminJdbc().queryForObject("select head_teacher_id from training_class where id = ?", UUID.class, klass)).isEqualTo(ana.teacher());
-
-        administrator(t, b);
-        assertThat(preview(ana.teacher(), c).path("blockedBy").isNull()).isTrue();
+        assertThat(p.path("blockedBy").isNull()).isTrue();
+        assertThat(p.get("canDeactivate").asBoolean()).isTrue();
         body(deactivate(ana.teacher(), c), 200);
+        assertThat(teacherStatus(ana.teacher())).isEqualTo("INACTIVE");
         assertThat(status(managing)).isEqualTo("ENDED");
     }
 
@@ -110,7 +93,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         var c = new br.com.ctcore.identity.AccountPrincipal(ana.account(), UUID.randomUUID(), coordinating, t.orgId(), Role.COORDINATOR, java.util.Set.of());
         JsonNode p = preview(ana.teacher(), c);
         assertThat(p.path("coordinator").asBoolean()).isTrue();
-        assertThat(p.path("managementUnits").size()).isZero();
+        assertThat(p.get("endsManagement").asBoolean()).isFalse();
         assertThat(p.path("blockedBy").isNull()).isTrue();
         body(deactivate(ana.teacher(), c), 200);
         assertThat(List.of(status(teaching), status(coordinating), status(managing))).containsExactly("ENDED", "ACTIVE", "ACTIVE");
@@ -135,7 +118,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
     }
 
     @Test
-    @DisplayName("CA6: o Administrador não inativa quem também faz gestão: a prévia diz o motivo sem nome de unidade, 403, nada muda; sem gestão, inativa")
+    @DisplayName("CA6: o Administrador não inativa quem também faz gestão: a prévia diz só o motivo, 403, nada muda; sem gestão, inativa")
     void administratorCannotEndManagement() throws Exception {
         var t = tenant();
         var admin = administrator(t, t.unitId());
@@ -144,7 +127,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         JsonNode p = preview(ana.teacher(), admin);
         assertThat(p.get("canDeactivate").asBoolean()).isFalse();
         assertThat(p.path("blockedBy").asText()).isEqualTo("MANAGEMENT");
-        assertThat(p.path("managementUnits").isEmpty() && p.path("unitsWithoutAdministrator").isEmpty()).isTrue();
+        assertThat(p.get("endsManagement").asBoolean()).isFalse();
         assertThat(p.path("managementName").isNull()).isTrue();
         assertThat(deactivate(ana.teacher(), admin).getStatus()).isEqualTo(403);
         assertThat(List.of(status(teaching), status(managing), teacherStatus(ana.teacher()))).containsExactly("ACTIVE", "ACTIVE", "ACTIVE");
@@ -165,7 +148,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         UUID managing = link(t, account(shared, "Caio Lima"), Role.ADMINISTRATOR, "ACTIVE", t.unitId());
         JsonNode p = preview(ana, c);
         assertThat(p.path("managementName").asText()).isEqualTo("Caio Lima");
-        assertThat(names(p.path("managementUnits"))).containsExactly("Unit");
+        assertThat(p.get("endsManagement").asBoolean()).isTrue();
         body(deactivate(ana, c), 200);
         assertThat(status(managing)).isEqualTo("ENDED");
 
@@ -173,7 +156,7 @@ class TeacherStaffAccessIT extends TeacherPeopleBase {
         UUID his = link(t, beto.account(), Role.ADMINISTRATOR, "ACTIVE", t.unitId());
         adminJdbc().update("update teacher set email = ? where id = ?", email(), beto.teacher());
         UUID other = teacher(t, "Outra", beto.email(), t.unitId());
-        assertThat(preview(other, c).path("managementUnits").isEmpty()).isTrue();
+        assertThat(preview(other, c).get("endsManagement").asBoolean()).isFalse();
         body(deactivate(other, c), 200);
         assertThat(status(his)).isEqualTo("ACTIVE");
     }

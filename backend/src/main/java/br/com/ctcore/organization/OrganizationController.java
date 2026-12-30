@@ -31,7 +31,7 @@ class OrganizationController {
     record UpdateRequest(String name, String website, String instagram, String facebook, String youtube,
             OrganizationRules.Request rules) {}
 
-    record TransferRequest(String email, String confirmation, List<UUID> keepUnitIds) {}
+    record TransferRequest(String email, String confirmation, Boolean keepAsAdministrator) {}
 
     record AdminTwoFactorRequest(JsonNode required) {}
 
@@ -87,6 +87,6 @@ class OrganizationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void transferCoordination(@AuthenticationPrincipal AccountPrincipal who, @RequestBody TransferRequest body,
             @RequestHeader(value = "X-Reauth-Token", required = false) String token, HttpServletRequest request) {
-        transfer.transfer(who, body.email(), body.confirmation(), body.keepUnitIds(), token, request.getRemoteAddr());
+        transfer.transfer(who, body.email(), body.confirmation(), Boolean.TRUE.equals(body.keepAsAdministrator()), token, request.getRemoteAddr());
     }
 }

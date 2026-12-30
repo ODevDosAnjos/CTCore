@@ -19,20 +19,9 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RN-ORG-06 / RN-ORG-07 (#609): o antigo Coordenador sai sem acesso, ou fica Administrador só nas unidades marcadas. */
-class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
+/** RN-ORG-06 (#609, issue 1268): o antigo Coordenador sai sem acesso ou, com a caixa marcada, fica Administrador da academia. */
+class CoordinationTransferKeepAccessIT extends CoordinationTransferBase {
     @Autowired br.com.ctcore.permission.Permissions permissions;
-
-    private UUID unit(Tenant t, boolean active) {
-        return adminJdbc().queryForObject("insert into unit (organization_id, name, short_name, active) values (?, 'U', ?, ?) returning id", UUID.class,
-                t.orgId(), "u-" + UUID.randomUUID(), active);
-    }
-
-    private void admins(Member member, UUID... units) {
-        for (UUID u : units) {
-            adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", member.link, member.tenant.orgId(), u);
-        }
-    }
 
     private List<String> roles(UUID account) {
         return adminJdbc().queryForList("select role || ':' || status from account_link where account_id = ?", String.class, account);
@@ -49,8 +38,8 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
     }
 
     @Test
-    @DisplayName("CA1 / CA2 / CA11 / CA17: sem unidades, o vínculo do antigo termina, a sessão de gestão sai, a do portal fica e o e-mail sai")
-    void withoutUnits() throws Exception {
+    @DisplayName("CA1 / CA2 / CA11 / CA17: com a caixa desmarcada, o vínculo do antigo termina, a sessão de gestão sai, a do portal fica e o e-mail sai")
+    void withoutKeeping() throws Exception {
         var t = tenant();
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
@@ -71,77 +60,61 @@ class CoordinationTransferKeepUnitsIT extends CoordinationTransferBase {
         assertThat(adminJdbc().queryForObject("select count(*) from account_session where id = ?", Integer.class, portalSession)).isEqualTo(1);
         assertThat(withSession(MockMvcRequestBuilders.get("/api/v1/organization"), a).getStatus()).isEqualTo(401);
         assertThat(emails(b.email)).isEqualTo(1);
-        assertThat(audit(t).get(0).toString()).contains("keptUnitIds").doesNotContain("seats");
+        assertThat(audit(t).get(0).toString()).contains("\"keptAsAdministrator\": false").doesNotContain("seats");
     }
 
     @Test
-    @DisplayName("CA3 / CA4 / CA9: com unidades, o antigo é Administrador só nelas, reaproveita a linha encerrada, mantém a sessão e a auditoria traz as unidades")
-    void withUnits() throws Exception {
+    @DisplayName("CA3 / CA4 / CA9: com a caixa marcada, o antigo é Administrador da academia, reaproveita a linha encerrada, mantém a sessão e a auditoria registra a escolha")
+    void keeping() throws Exception {
         var t = tenant();
-        UUID second = unit(t, true);
-        unit(t, true);
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status, ends_on) values (?, ?, 'ADMINISTRATOR', 'ENDED', ?)", a.account, t.orgId(),
                 LocalDate.ofInstant(FixedClock.NOW, ZoneOffset.UTC));
 
-        var response = send(a, b.email, "TRANSFERIR", a.reauth, t.unitId(), second);
+        var response = sendKeeping(a, b.email, "TRANSFERIR", a.reauth);
 
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(204);
         assertThat(roles(a.account)).containsExactlyInAnyOrder("COORDINATOR:ENDED", "ADMINISTRATOR:ACTIVE");
         assertThat(adminJdbc().queryForList("select lu.unit_id from account_link_unit lu join account_link l on l.id = lu.link_id "
-                + "where l.account_id = ? and l.status = 'ACTIVE'", UUID.class, a.account)).containsExactlyInAnyOrder(t.unitId(), second);
+                + "where l.account_id = ? and l.status = 'ACTIVE'", UUID.class, a.account)).containsExactly(t.unitId());
         assertThat(sessions(a)).isEqualTo(1);
         var reachable = withSession(MockMvcRequestBuilders.get("/api/v1/units/reachable"), a);
         assertThat(reachable.getStatus()).isEqualTo(200);
-        assertThat(reachable.getContentAsString()).contains(t.unitId().toString(), second.toString());
+        assertThat(reachable.getContentAsString()).contains(t.unitId().toString());
         String trail = audit(t).get(0).toString();
-        assertThat(trail).contains("keptUnitIds", t.unitId().toString(), second.toString()).doesNotContain("seats", a.reauth, "password");
+        assertThat(trail).contains("\"keptAsAdministrator\": true").doesNotContain("seats", a.reauth, "password");
     }
 
     @Test
-    @DisplayName("CA5 / CA10: unidade inativa, de outra organização, inexistente ou repetida dá 400 em keepUnitIds, nada muda e o token não é gasto")
-    void invalidUnits() throws Exception {
+    @DisplayName("CA5 / CA10: unidade no corpo, desta ou de outra academia, não tem efeito: sem a caixa, o antigo sai e nada do outro lado muda")
+    void unitsInTheBodyAreIgnored() throws Exception {
         var t = tenant();
         var other = tenant();
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
-        UUID inactive = unit(t, false);
-        for (UUID[] keep : new UUID[][] {{inactive}, {other.unitId()}, {UUID.randomUUID()}, {t.unitId(), t.unitId()}}) {
-            var response = send(a, b.email, "TRANSFERIR", a.reauth, keep);
-            assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(400);
-            assertThat(response.getContentAsString()).contains("\"field\":\"keepUnitIds\"");
-        }
-        untouched(a, b);
+
+        var response = call(transfer(b.email, "TRANSFERIR", a.reauth,
+                ",\"keepUnitIds\":[\"" + t.unitId() + "\",\"" + other.unitId() + "\"]"), a.principal()).getResponse();
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(204);
+        assertThat(roles(a.account)).containsExactly("COORDINATOR:ENDED");
+        assertThat(adminJdbc().queryForObject("select count(*) from account_link_unit where unit_id = ?", Integer.class, other.unitId())).isZero();
         assertThat(audits(other)).isZero();
-        assertThat(send(a, b.email, "TRANSFERIR", a.reauth, t.unitId()).getStatus()).isEqualTo(204);
+        assertThat(audit(t).get(0).toString()).doesNotContain(other.unitId().toString());
     }
 
     @Test
-    @DisplayName("CA6 / CA7: o escolhido era o único Administrador de uma unidade não marcada dá 409 e nada muda; marcando, ou com outro Administrador, dá 204")
-    void lastAdministrator() throws Exception {
+    @DisplayName("Issue 1268 (D7): o escolhido ser o único Administrador da academia não trava a transferência")
+    void onlyAdministratorBecomesCoordinator() throws Exception {
         var t = tenant();
-        UUID x = unit(t, true);
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
-        admins(b, x);
+        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", b.link, t.orgId(), t.unitId());
 
-        var refused = send(a, b.email, "TRANSFERIR", a.reauth);
-
-        assertThat(refused.getStatus()).as(refused.getContentAsString()).isEqualTo(409);
-        assertThat(refused.getContentAsString()).contains("LAST_UNIT_ADMINISTRATOR", x.toString());
-        untouched(a, b);
-        assertThat(send(a, b.email, "TRANSFERIR", a.reauth, x).getStatus()).isEqualTo(204);
-
-        var u = tenant();
-        UUID y = unit(u, true);
-        var c = new Member(u, Role.COORDINATOR, "ACTIVE");
-        var d = new Member(u, Role.ADMINISTRATOR, "ACTIVE");
-        var e = new Member(u, Role.ADMINISTRATOR, "ACTIVE");
-        admins(d, y);
-        admins(e, y);
-        assertThat(send(c, d.email, "TRANSFERIR", c.reauth).getStatus()).isEqualTo(204);
-        assertThat(roles(c.account)).containsExactly("COORDINATOR:ENDED");
+        assertThat(send(a, b.email, "TRANSFERIR", a.reauth).getStatus()).isEqualTo(204);
+        assertThat(b.role()).isEqualTo("COORDINATOR");
+        assertThat(b.units()).isEmpty();
     }
 
     @Test

@@ -25,21 +25,20 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RF-ORG-06: transferência da coordenação pela rota, com o banco real. */
 class CoordinationTransferIT extends CoordinationTransferBase {
     @Test
-    @DisplayName("RN-ORG-06 / CA3 / CA9: troca os perfis, dá ao antigo só as unidades marcadas, tira as do novo, envia o e-mail e audita sem segredo")
+    @DisplayName("RN-ORG-06 / CA3 / CA9: troca os perfis, dá ao antigo o acesso de Administrador quando marcado, tira o do novo, envia o e-mail e audita sem segredo")
     void transfers() throws Exception {
         var t = tenant();
-        UUID outra = adminJdbc().queryForObject("insert into unit (organization_id, name, short_name) values (?, 'Outra', ?) returning id", UUID.class, t.orgId(), "outra-" + t.orgId());
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", b.link, t.orgId(), t.unitId());
         adminJdbc().update("update account_link set can_refund = true, can_cancel_charge = true, can_see_revenue = true where id = ?", b.link);
 
-        var response = send(a, "  " + b.email.toUpperCase() + " ", "  transferir ", a.reauth, t.unitId(), outra);
+        var response = sendKeeping(a, "  " + b.email.toUpperCase() + " ", "  transferir ", a.reauth);
 
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(204);
         assertThat(a.role()).isEqualTo("ADMINISTRATOR");
         assertThat(b.role()).isEqualTo("COORDINATOR");
-        assertThat(a.units()).hasSize(2);
+        assertThat(a.units()).containsExactly(t.unitId());
         assertThat(b.units()).isEmpty();
         // RN-ACE-32 (issue 1287, D5): o antigo Coordenador mantém o que fazia; o vínculo de Coordenador não guarda as liberações.
         String released = "select count(*) from account_link where account_id = ? and status = 'ACTIVE' and can_refund and can_cancel_charge and can_see_revenue";
@@ -50,7 +49,7 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         var rows = audit(t);
         assertThat(rows).hasSize(1);
         String trail = rows.get(0).toString();
-        assertThat(trail).contains(a.account.toString(), b.account.toString()).doesNotContain(a.reauth, b.email, "password");
+        assertThat(trail).contains(a.account.toString(), b.account.toString(), "\"keptAsAdministrator\": true").doesNotContain(a.reauth, b.email, "password");
     }
 
     @Test
@@ -83,7 +82,7 @@ class CoordinationTransferIT extends CoordinationTransferBase {
             assertThat(response.getContentAsString()).contains("REAUTH_REQUIRED");
         }
         untouched(a, b);
-        assertThat(send(a, b.email, "TRANSFERIR", a.reauth, t.unitId()).getStatus()).isEqualTo(204);
+        assertThat(sendKeeping(a, b.email, "TRANSFERIR", a.reauth).getStatus()).isEqualTo(204);
         // o antigo Coordenador agora é Administrador: o mesmo token usado não serve nem a ele nem ao novo
         assertThat(send(b, a.email, "TRANSFERIR", a.reauth).getStatus()).isEqualTo(403);
         assertThat(b.role()).isEqualTo("COORDINATOR");
@@ -134,12 +133,12 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         var t = tenant();
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
-        // o último passo da troca (dar as unidades ao antigo Coordenador) falha: os perfis já trocados voltam
+        // o último passo da troca (dar o acesso ao antigo Coordenador) falha: os perfis já trocados voltam
         adminJdbc().execute("create or replace function atomic_probe_fail() returns trigger language plpgsql as $$ begin raise exception 'probe'; end $$");
         adminJdbc().execute("create trigger atomic_probe before insert on account_link_unit for each row when (new.organization_id = '" + t.orgId()
                 + "') execute function atomic_probe_fail()");
         try {
-            assertThat(send(a, b.email, "TRANSFERIR", a.reauth, t.unitId()).getStatus()).isGreaterThanOrEqualTo(500);
+            assertThat(sendKeeping(a, b.email, "TRANSFERIR", a.reauth).getStatus()).isGreaterThanOrEqualTo(500);
         } finally {
             adminJdbc().execute("drop trigger atomic_probe on account_link_unit");
             adminJdbc().execute("drop function atomic_probe_fail()");
@@ -148,24 +147,23 @@ class CoordinationTransferIT extends CoordinationTransferBase {
     }
 
     @Test
-    @DisplayName("RN-ORG-06 / RN-ORG-07: Coordenador que se nomeou Administrador transfere a coordenação sem erro e fica com um só vínculo ativo, de Administrador, com as unidades marcadas")
-    void selfAppointedCoordinatorTransfers() throws Exception {
+    @DisplayName("RN-ORG-06 / RN-ORG-07: Coordenador que já tinha vínculo de Administrador transfere a coordenação sem erro e fica com um só vínculo ativo, de Administrador")
+    void coordinatorWithAdministratorLinkTransfers() throws Exception {
         var t = tenant();
-        UUID outra = adminJdbc().queryForObject("insert into unit (organization_id, name, short_name) values (?, 'Outra', ?) returning id", UUID.class, t.orgId(), "outra-" + t.orgId());
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", b.link, t.orgId(), t.unitId());
-        var appointment = call(MockMvcRequestBuilders.post("/api/v1/users/coordinator-appointment").contentType("application/json")
-                .content("{\"unitIds\":[\"" + t.unitId() + "\"]}"), a.principal()).getResponse();
-        assertThat(appointment.getStatus()).as(appointment.getContentAsString()).isEqualTo(200);
+        adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, 'ADMINISTRATOR', 'ACTIVE')", a.account, t.orgId());
+        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) select id, organization_id, ? from account_link "
+                + "where account_id = ? and role = 'ADMINISTRATOR'", t.unitId(), a.account);
 
-        var response = send(a, b.email, "TRANSFERIR", a.reauth, t.unitId(), outra);
+        var response = sendKeeping(a, b.email, "TRANSFERIR", a.reauth);
 
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(204);
         assertThat(roles(a.account)).containsExactlyInAnyOrder("ADMINISTRATOR:ACTIVE", "COORDINATOR:ENDED");
         assertThat(roles(b.account)).containsExactly("COORDINATOR:ACTIVE");
         assertThat(adminJdbc().queryForList("select lu.unit_id from account_link_unit lu join account_link l on l.id = lu.link_id "
-                + "where l.account_id = ? and l.status = 'ACTIVE'", UUID.class, a.account)).hasSize(2);
+                + "where l.account_id = ? and l.status = 'ACTIVE'", UUID.class, a.account)).containsExactly(t.unitId());
         assertThat(adminJdbc().queryForObject("select count(*) from account_link where organization_id = ? and role = 'COORDINATOR' and status = 'ACTIVE'",
                 Integer.class, t.orgId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select active_link_id from account_session where id = ?", UUID.class, a.session))
@@ -181,7 +179,7 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", b.link, t.orgId(), t.unitId());
         adminJdbc().update("insert into account_link (account_id, organization_id, role, status) values (?, ?, 'COORDINATOR', 'ENDED')", b.account, t.orgId());
 
-        var response = send(a, b.email, "TRANSFERIR", a.reauth, t.unitId());
+        var response = sendKeeping(a, b.email, "TRANSFERIR", a.reauth);
 
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(204);
         assertThat(roles(b.account)).containsExactlyInAnyOrder("COORDINATOR:ACTIVE", "ADMINISTRATOR:ENDED");
@@ -213,7 +211,7 @@ class CoordinationTransferIT extends CoordinationTransferBase {
         var a = new Member(t, Role.COORDINATOR, "ACTIVE");
         var b = new Member(t, Role.ADMINISTRATOR, "ACTIVE");
         assertThat(twoFactor.setupRequired(b.account)).isFalse();
-        assertThat(send(a, b.email, "TRANSFERIR", a.reauth, t.unitId()).getStatus()).isEqualTo(204);
+        assertThat(sendKeeping(a, b.email, "TRANSFERIR", a.reauth).getStatus()).isEqualTo(204);
 
         assertThat(twoFactor.setupRequired(b.account)).isTrue();
         assertThat(withSession(get(), b).getStatus()).isEqualTo(403);

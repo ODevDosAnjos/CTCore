@@ -53,7 +53,7 @@ Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33
 - [x] Etapa 1: especificação, decisão e histórico.
 - [x] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
 - [x] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
-- [ ] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
+- [x] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
 - [ ] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
 - [ ] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
 - [ ] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
@@ -104,6 +104,16 @@ Na etapa 3:
 - Testes que ainda precisam de uma segunda unidade no simulado usam `addMockUnit` (e2e: `window.__mswAddUnit`), porque a tela não cria mais.
 - Testes removidos, porque a função saiu: `UnitListIT`, `UnitCreateIT`, `UnitCreateRouteIT`, `UnitDeactivationIT`, `UnitPendingProofsIT`, `UnitsPage`, `NewUnitPage`, `DeactivateUnitDialog`, `units.msw` e os e2e `unidades` e `nova-unidade`; as contagens de alunos e turmas só da desativação saíram de `EnrollmentCountsIT`, `ModalitySituationIT` e `TrainingClassIT`, e os casos de convite do Administrador na criação, de `ContactDataTest`.
 - Testes convertidos: alcance e isolamento da lista e de `/units/mine` passam para `CurrentUnitRouteIT`; `UnitRouteIT` prova que as rotas não existem; a prova de que o item do menu abre dentro da moldura e sem rolar a 360 px passa do e2e `unidades` para `configuracao-unidade`; as sondas de `SupportModeIT`, `SubscriptionGuardIT`, `ReauthIT` e afins usam outra rota ou ação.
+
+Na etapa 4:
+
+- A unidade de convite, Auxiliar e professor vem de `Organizations.academyUnit` (primeira ativa ao alcance, por nome, a mesma de `/units/current`). Vínculo sem unidade não ganha nenhuma: 403, 404 ou 409. O `unitIds` do corpo é ignorado.
+- O `PUT /teachers/{id}` nunca muda as unidades e não responde mais 204. Dar acesso usa as unidades do professor que quem chama alcança.
+- "Também faz gestão" é uma chave só: `PUT /teachers/{id}/management`.
+- Troca de Dono: `keepUnitIds` virou `keepAsAdministrator` (caixa desmarcada); a auditoria grava `keptAsAdministrator`. O rótulo de `keptUnitIds` fica para registros antigos.
+- Saíram `LAST_UNIT_ADMINISTRATOR` e `TEACHER_UNIT_IN_USE` (D7).
+- Remuneração: a unidade que paga é a do professor, sem escolha na tela.
+- Testes da etapa não rodaram local; ficam para o CI.
 
 ## 7. Telas que este item pode mudar
 

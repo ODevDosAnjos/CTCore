@@ -78,13 +78,14 @@ export interface TeacherDetail extends TeacherPersonal {
   lastChange?: { at: string; by: string | null };
 }
 
-// RN-ACE-27: a chave "Também faz gestão nesta unidade", uma por unidade do professor ao alcance de quem lê; só o Coordenador muda (canChange).
+// RN-ACE-27: a chave "Também faz gestão"; só o Coordenador muda (canChange).
 export interface TeacherManagement {
   canChange: boolean;
-  units: { unitId: string; name: string; enabled: boolean; invitePending: boolean }[];
+  enabled: boolean;
+  invitePending: boolean;
 }
 
-export const grantAccess = (id: string, unitIds: string[]) => api<TeacherDetail>(`/teachers/${id}/access`, { method: "POST", body: { unitIds } });
+export const grantAccess = (id: string) => api<TeacherDetail>(`/teachers/${id}/access`, { method: "POST" });
 export const resendTeacherInvite = (id: string) => api<void>(`/teachers/${id}/access/resend`, { method: "POST" });
 
 export function useTeacher(id: string) {
@@ -111,7 +112,6 @@ export interface TeacherInput extends Partial<TeacherPersonal> {
   bio: string | null;
   directoryConsent: boolean;
   consentDeclaredByManagement: boolean;
-  unitIds: string[];
   // Só o Coordenador envia; ausente, não muda.
   remuneration?: TeacherRemuneration;
   modalities: { modalityId: string; levelId: string | null; degree: number | null }[];
@@ -121,8 +121,7 @@ export interface TeacherOptions {
 }
 
 export const createTeacher = (input: TeacherInput) => api<TeacherDetail>("/teachers", { method: "POST", body: input });
-// 204 (sem corpo): o Administrador tirou o professor de todas as unidades dele e deixou de alcançar o cadastro (RN-PRO-05).
-export const updateTeacher = (id: string, input: TeacherInput) => api<TeacherDetail | undefined>(`/teachers/${id}`, { method: "PUT", body: input });
+export const updateTeacher = (id: string, input: TeacherInput) => api<TeacherDetail>(`/teachers/${id}`, { method: "PUT", body: input });
 export const uploadTeacherPhoto = (id: string, photo: Blob) => {
   const form = new FormData();
   form.append("file", photo, "foto.png");
@@ -140,11 +139,11 @@ export interface DeactivationPreview {
   headClasses: { id: string; name: string; role: "HEAD"; unitName: string; candidates: { id: string; name: string }[] }[];
   assistantClasses: { id: string; name: string; role: "ASSISTANT"; unitName: string }[];
   canDeactivate: boolean;
-  blockedBy: "INACTIVE" | "OUT_OF_REACH" | "MANAGEMENT" | "LAST_ADMINISTRATOR" | null;
-  managementUnits: Choice[];
+  blockedBy: "INACTIVE" | "OUT_OF_REACH" | "MANAGEMENT" | null;
+  // O acesso de Administrador dele acaba junto.
+  endsManagement: boolean;
   // De quem é o acesso de gestão, só quando ele foi achado pelo e-mail do cadastro.
   managementName: string | null;
-  unitsWithoutAdministrator: Choice[];
   coordinator: boolean;
 }
 export const fetchDeactivationPreview = (id: string) => api<DeactivationPreview>(`/teachers/${id}/deactivation`);
@@ -159,5 +158,4 @@ export interface AccessRemoval {
 export const fetchAccessRemoval = (id: string) => api<AccessRemoval>(`/teachers/${id}/access-removal`);
 export const removeTeacherAccess = (id: string) => api<TeacherDetail>(`/teachers/${id}/access`, { method: "DELETE" });
 
-export const setTeacherManagement = (id: string, unitId: string, enabled: boolean) =>
-  api<TeacherDetail>(`/teachers/${id}/units/${unitId}/management`, { method: "PUT", body: { enabled } });
+export const setTeacherManagement = (id: string, enabled: boolean) => api<TeacherDetail>(`/teachers/${id}/management`, { method: "PUT", body: { enabled } });

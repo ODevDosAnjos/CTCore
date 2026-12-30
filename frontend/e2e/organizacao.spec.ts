@@ -147,23 +147,22 @@ test("@critical termos: cabeçalho sem seletor de unidade e publicar o corpo", a
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 });
 
-// RF-ORG-06 / RN-ORG-06: a janela abre dentro da moldura; o escolhido que administra uma unidade sozinho exige marcá-la (aviso e 409),
-// marcar unidade não muda o preço e, com a unidade marcada, a transferência conclui e a tela segue na sessão.
-test("@critical transferir coordenação: unidade marcada, aviso do Administrador único e sucesso na moldura", async ({ page }) => {
+// RF-ORG-06 / RN-ORG-06 (issue 1268, D8): a janela abre dentro da moldura, com uma caixa só, desmarcada; marcada, quem sai continua como
+// Administrador, a transferência conclui e a tela segue na sessão, sem falar em valor.
+test("@critical transferir coordenação: caixa desmarcada, continuar como Administrador e sucesso na moldura", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/organizacao");
   await page.getByRole("button", { name: "Transferir Coordenação" }).click();
   const dialog = page.getByRole("dialog", { name: "Transferir coordenação" });
-  await dialog.getByLabel("Novo Coordenador").selectOption({ label: "Bruno · Administrador · Unidade Centro" });
-  await expect(dialog.getByText(/é a única pessoa que administra esta unidade/)).toBeVisible();
+  await dialog.getByLabel("Novo Coordenador").selectOption({ label: "Bruno · Administrador" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  const keep = dialog.getByRole("checkbox", { name: "Continuar como Administrador" });
+  await expect(keep).not.toBeChecked();
   await expect(dialog.getByText(/R\$|custo/i)).toHaveCount(0);
+  await keep.check();
   await dialog.getByLabel("Digite TRANSFERIR").fill("TRANSFERIR");
   await dialog.getByLabel("Sua Senha").fill("segredo123");
-  await dialog.getByRole("button", { name: "Transferir Coordenação" }).click();
-  await expect(dialog.getByText(/Estas unidades ficariam sem Administrador: Unidade Centro/)).toBeVisible();
-
-  await dialog.getByRole("checkbox", { name: "Unidade Centro" }).check();
   await dialog.getByRole("button", { name: "Transferir Coordenação" }).click();
   await expect(page.getByText("Coordenação transferida.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Organização", level: 1 })).toBeVisible();

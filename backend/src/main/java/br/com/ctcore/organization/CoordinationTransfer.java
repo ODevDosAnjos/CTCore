@@ -1,6 +1,5 @@
 package br.com.ctcore.organization;
 
-import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
@@ -17,12 +16,9 @@ import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -60,27 +56,22 @@ public class CoordinationTransfer {
 
     private record Target(UUID linkId, UUID accountId, String email) {}
 
-    /** RN-ORG-06: sem unidades marcadas o antigo Coordenador sai da gestão; com elas, vira Administrador nelas, sem mudar o preço. */
-    public void transfer(AccountPrincipal who, String targetEmail, String confirmation, List<UUID> keepUnitIds, String reauthToken, String ip) {
+    /** RN-ORG-06: sem a escolha, o antigo Coordenador sai da gestão; com ela, vira Administrador da academia, sem mudar o preço. */
+    public void transfer(AccountPrincipal who, String targetEmail, String confirmation, boolean keepAsAdministrator, String reauthToken, String ip) {
         if (permissions.grant(who, Permission.ORGANIZATION_SETTINGS, null) != Access.FULL) throw new AccessDeniedException("Permission denied");
         requireConfirmation(confirmation);
         String wanted = targetEmail == null ? "" : targetEmail.strip().toLowerCase(Locale.ROOT);
-        Set<UUID> keep = keepSet(keepUnitIds);
-        Target target = transactions.execute(() -> {
-            Target found = find(who, wanted);
-            if (found != null) checkUnits(who.organizationId(), who.accountId(), found, keep);
-            return found;
-        });
+        Target target = transactions.execute(() -> find(who, wanted));
         if (target == null) throw new ApiValidationException("email", "informe um Administrador ativo da organização");
         guard.consume(who, CriticalAction.TRANSFER_COORDINATION, reauthToken);
-        String organizationName = transactions.execute(() -> swap(who, target, keep, ip));
+        String organizationName = transactions.execute(() -> swap(who, target, keepAsAdministrator, ip));
         email.sendUnfiltered(who.organizationId(), target.email(), EmailTemplate.COORDINATION_TRANSFERRED, organizationName);
     }
 
     /**
      * RF-PNL-04 (R11, D5): a equipe da plataforma passa a coordenação a um Administrador ativo da organização, com a comprovação na auditoria. O antigo Coordenador deixa a
-     * gestão e as sessões dele caem; tudo ou nada, e-mail só depois do commit. 409 sem Coordenador ativo ou se uma unidade ativa ficaria sem Administrador; 400 no campo accountId se o
-     * alvo não é Administrador ativo da organização.
+     * gestão e as sessões dele caem; tudo ou nada, e-mail só depois do commit. 409 sem Coordenador ativo; 400 no campo accountId se o alvo não é Administrador
+     * ativo da organização.
      */
     public void transferByPlatform(UUID org, UUID targetAccountId, String proof, AuditActor actor, String ip) {
         String[] name = new String[1];
@@ -95,43 +86,14 @@ public class CoordinationTransfer {
                     .param("org", org).param("target", targetAccountId).param("self", coordinator)
                     .query((rs, n) -> new Target(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class), rs.getString("email"))).optional()
                     .orElseThrow(() -> new ApiValidationException("accountId", "informe um Administrador ativo da organização"));
-            checkUnits(org, coordinator, found, Set.of());
             endManagement(org, coordinator);
             becomes(org, found.accountId(), found.linkId(), "COORDINATOR");
             audit.record(new AuditEntry(actor, "organization.coordination_transferred", "organization", org.toString(), null,
                     Map.of("coordinatorAccount", coordinator.toString(), "administratorAccount", found.accountId().toString()),
-                    Map.of("coordinatorAccount", found.accountId().toString(), "administratorAccount", coordinator.toString(), "keptUnitIds", List.of(), "proof", proof), null, ip));
+                    Map.of("coordinatorAccount", found.accountId().toString(), "administratorAccount", coordinator.toString(), "keptAsAdministrator", false, "proof", proof), null, ip));
             return found;
         });
         email.sendUnfiltered(org, target.email(), EmailTemplate.COORDINATION_TRANSFERRED, name[0]);
-    }
-
-    private static Set<UUID> keepSet(List<UUID> ids) {
-        List<UUID> list = ids == null ? List.of() : ids;
-        Set<UUID> keep = new LinkedHashSet<>(list);
-        if (keep.size() != list.size() || keep.contains(null)) throw new ApiValidationException("keepUnitIds", "unidades repetidas ou inválidas");
-        return keep;
-    }
-
-    /** R2 (só unidade ativa da organização) e R5/RN-ORG-07 (nenhuma unidade ativa fica sem Administrador ativo). */
-    private void checkUnits(UUID org, UUID self, Target target, Set<UUID> keep) {
-        if (!keep.isEmpty()) {
-            int active = jdbc.sql("select count(*) from unit where organization_id = :org and active and id in (:u)")
-                    .param("org", org).param("u", keep).query(Integer.class).single();
-            if (active != keep.size()) throw new ApiValidationException("keepUnitIds", "informe unidades ativas da organização");
-        }
-        Set<UUID> left = new TreeSet<>(jdbc.sql("""
-                select tu.unit_id from account_link_unit tu join unit u on u.id = tu.unit_id
-                where tu.link_id = :t and u.organization_id = :org and u.active and not exists (
-                    select 1 from account_link_unit lu join account_link l on l.id = lu.link_id
-                    where lu.unit_id = tu.unit_id and l.organization_id = :org and l.role = 'ADMINISTRATOR' and l.status = 'ACTIVE'
-                    and l.id <> :t and l.account_id <> :self)""")
-                .param("t", target.linkId()).param("org", org).param("self", self).query(UUID.class).list());
-        left.removeAll(keep);
-        if (!left.isEmpty()) {
-            throw new ApiStatusException(ErrorCode.LAST_UNIT_ADMINISTRATOR,
-                    List.of(new ApiError.Field("unitIds", String.join(",", left.stream().map(UUID::toString).toList()))));
-        }
     }
 
     private Target find(AccountPrincipal who, String wanted) {
@@ -144,27 +106,26 @@ public class CoordinationTransfer {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    private String swap(AccountPrincipal who, Target target, Set<UUID> keep, String ip) {
+    private String swap(AccountPrincipal who, Target target, boolean keep, String ip) {
         UUID org = who.organizationId();
         String name = jdbc.sql("select name from organization where id = :org for update").param("org", org).query(String.class).single();
         UUID mine = jdbc.sql("select id from account_link where organization_id = :org and account_id = :self and role = 'COORDINATOR' and status = 'ACTIVE'")
                 .param("org", org).param("self", who.accountId()).query(UUID.class).optional().orElseThrow(() -> new AccessDeniedException("Not the active coordinator"));
-        checkUnits(org, who.accountId(), target, keep);
-        UUID demoted = keep.isEmpty() ? null : becomes(org, who.accountId(), mine, "ADMINISTRATOR");
+        UUID demoted = keep ? becomes(org, who.accountId(), mine, "ADMINISTRATOR") : null;
         boolean targetStillAdministrator = jdbc.sql("select count(*) from account_link where id = :id and organization_id = :org and role = 'ADMINISTRATOR' and status = 'ACTIVE'")
                 .param("id", target.linkId()).param("org", org).query(Integer.class).single() == 1;
         if (!targetStillAdministrator) throw new ApiValidationException("email", "informe um Administrador ativo da organização");
-        if (keep.isEmpty()) endManagement(org, who.accountId());
+        if (!keep) endManagement(org, who.accountId());
         becomes(org, target.accountId(), target.linkId(), "COORDINATOR");
-        for (UUID unit : keep) {
+        if (keep) {
             jdbc.sql("insert into account_link_unit (link_id, organization_id, unit_id) values (:link, :org, :unit) on conflict do nothing")
-                    .param("link", demoted).param("org", org).param("unit", unit).update();
+                    .param("link", demoted).param("org", org).param("unit", Organizations.academyUnit(jdbc, org).orElseThrow()).update();
         }
         audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()),
                 "organization.coordination_transferred", "organization", org.toString(), null,
                 Map.of("coordinatorAccount", who.accountId().toString(), "administratorAccount", target.accountId().toString()),
                 Map.of("coordinatorAccount", target.accountId().toString(), "administratorAccount", who.accountId().toString(),
-                        "keptUnitIds", keep.stream().map(UUID::toString).sorted().toList()), null, ip));
+                        "keptAsAdministrator", keep), null, ip));
         return name;
     }
 

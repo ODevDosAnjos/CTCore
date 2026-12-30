@@ -15,7 +15,7 @@ class StaffUsersInviteIT extends StaffBase {
     }
 
     @Test
-    @DisplayName("CA5: o Coordenador convida um Administrador: 201, vínculo PENDING nas unidades, convite emitido e auditoria sem e-mail nem código")
+    @DisplayName("CA5: o Coordenador convida um Administrador: 201, vínculo PENDING na unidade da academia, convite emitido e auditoria sem e-mail nem código")
     void coordinatorInvites() throws Exception {
         var t = tenant();
         var email = "novo-" + UUID.randomUUID() + "@synthetic.example";
@@ -33,7 +33,7 @@ class StaffUsersInviteIT extends StaffBase {
     }
 
     @Test
-    @DisplayName("CA6 / CA1 (#611): o Administrador não convida (403, nada criado); role do corpo é ignorado; unidade de outra organização é 400 para o Coordenador")
+    @DisplayName("CA6 / CA1 (#611): o Administrador não convida (403, nada criado); role do corpo é ignorado; unidade de outra organização no corpo não tem efeito")
     void administratorIsDeniedAndRoleIsImplicit() throws Exception {
         var t = tenant();
         var admin = member(t, Role.ADMINISTRATOR, "Ana Admin", "ACTIVE", t.unitId());
@@ -46,10 +46,12 @@ class StaffUsersInviteIT extends StaffBase {
         assertThat(response.getStatus()).isEqualTo(201);
         assertThat(body(response).path("role").asText()).isEqualTo("ADMINISTRATOR");
         var foreign = tenant();
-        assertThat(call(invite(inviteBody("x-" + email, "Prof", foreign.unitId())), coordinator).getStatus()).isEqualTo(400);
+        var other = call(invite(inviteBody("x-" + email, "Prof", foreign.unitId())), coordinator);
+        assertThat(other.getStatus()).isEqualTo(201);
+        assertThat(unitsOf(UUID.fromString(body(other).path("linkId").asText()))).containsExactly(t.unitId());
+        assertThat(other.getContentAsString()).doesNotContain(foreign.unitId().toString());
         assertThat(call(invite(inviteBody("not-an-email", "Prof", t.unitId())), coordinator).getStatus()).isEqualTo(400);
         assertThat(call(invite(inviteBody("y-" + email, " ", t.unitId())), coordinator).getStatus()).isEqualTo(400);
-        assertThat(call(invite("{\"email\":\"z-" + email + "\",\"name\":\"Prof\",\"unitIds\":[]}"), coordinator).getStatus()).isEqualTo(400);
     }
 
 

@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** RF-ACE-06 (desativar), RN-ORG-07 e RN-ACE-20, com o banco real. */
+/** RF-ACE-06 (desativar) e RN-ACE-20, com o banco real. */
 class StaffUsersDeactivateIT extends StaffBase {
     private int sessions(UUID account) {
         return adminJdbc().queryForObject("select count(*) from account_session where account_id = ?", Integer.class, account);
@@ -20,19 +20,14 @@ class StaffUsersDeactivateIT extends StaffBase {
     }
 
     @Test
-    @DisplayName("CA12: desativar o último Administrador ativo da unidade é 409 e nada muda; com outro ativo funciona, com outro pendente não")
+    @DisplayName("Issue 1268 (D7): o último Administrador da academia pode ser desativado, o Dono já alcança tudo")
     void lastAdministrator() throws Exception {
         var t = tenant();
         var coordinator = coordinator(t);
         var only = member(t, Role.ADMINISTRATOR, "Unica", "ACTIVE", t.unitId());
-        var pending = member(t, Role.ADMINISTRATOR, "Pendente", "PENDING", t.unitId());
-        var refused = call(deactivate(only.link()), coordinator);
-        assertThat(refused.getStatus()).isEqualTo(409);
-        assertThat(body(refused).path("code").asText()).isEqualTo("LAST_UNIT_ADMINISTRATOR");
-        assertThat(status(only.link())).isEqualTo("ACTIVE");
-        adminJdbc().update("update account_link set status = 'ACTIVE' where id = ?", pending.link());
         assertThat(call(deactivate(only.link()), coordinator).getStatus()).isEqualTo(204);
         assertThat(status(only.link())).isEqualTo("ENDED");
+        assertThat(unitsOf(only.link())).isEmpty();
     }
 
     @Test

@@ -5,53 +5,36 @@ import { FormCard } from "@/components/forms/FormPage";
 import { useScreenTrail } from "@/components/layout/screenTrail";
 import { listSearch, useListTo } from "@/components/query/useListTo";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
-import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { FormFooter } from "@/components/ui/form-footer";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
-import { ApiError } from "@/lib/api";
 import { hrefOf } from "@/routes";
-import { UnitChecks } from "./UnitChecks";
-import { changePermissions, changeUnits, PERMISSION_KEYS, useUsers, type StaffUser } from "./useUsers";
+import { changePermissions, PERMISSION_KEYS, useUsers, type StaffUser } from "./useUsers";
 import { ActionError } from "@/components/errors/ActionError";
 
-// R5 / D5: o cliente envia as unidades desejadas ao seu alcance; as demais do vínculo o servidor preserva. RN-ACE-32: as liberações vão juntas.
-function Form({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: (done: "done" | "donePermissions" | "doneBoth" | null) => void }) {
+// RN-ACE-32: as liberações vão juntas; a unidade é a da academia e não se edita (issue 1268).
+function Form({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void; onSaved: (changed: boolean) => void }) {
   const { t } = useTranslation();
-  const { units: choices } = useUnitScope();
-  const [initialIds] = useState(() => user.units.map((u) => u.id).filter((id) => choices.some((c) => c.id === id)));
-  const [unitIds, setUnitIds] = useState(initialIds);
   const [released, setReleased] = useState(user.permissions);
   const [failure, setFailure] = useState<unknown>(null);
-  const [error, setError] = useState<string>();
-  const [last, setLast] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  // Só vai ao servidor o que mudou. `user` é a última leitura: o que já foi salvo numa tentativa anterior não conta mais.
-  const keysChanged = PERMISSION_KEYS.some((k) => released[k] !== user.permissions[k]);
-  const unitsChanged = unitIds.length !== initialIds.length || unitIds.some((id) => !initialIds.includes(id));
+  // Só vai ao servidor o que mudou.
+  const changed = PERMISSION_KEYS.some((k) => released[k] !== user.permissions[k]);
 
   async function submit() {
-    setLast([]);
-    if (unitIds.length === 0) return setError(t("administrators.invite.unitsRequired"));
-    setError(undefined);
     setFailure(null);
     setBusy(true);
     try {
-      // As liberações vão primeiro: se as unidades forem recusadas, elas já estão salvas e repetir é seguro.
-      if (keysChanged) await changePermissions(user.linkId, released);
-      if (unitsChanged) await changeUnits(user.linkId, unitIds);
+      if (changed) await changePermissions(user.linkId, released);
     } catch (e) {
-      if (e instanceof ApiError && e.code === "LAST_UNIT_ADMINISTRATOR") {
-        setLast((e.fields[0]?.message ?? "").split(",").map((id) => choices.find((c) => c.id === id)?.name ?? id));
-      } else setFailure(e);
+      setFailure(e);
       setBusy(false);
       return;
     }
     setBusy(false);
-    onSaved(unitsChanged ? (keysChanged ? "doneBoth" : "done") : keysChanged ? "donePermissions" : null);
+    onSaved(changed);
   }
 
   return (
@@ -64,21 +47,8 @@ function Form({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void
         if (!busy) void submit();
       }}
     >
-      <FormCard title={t("administrators.edit.unitsCard")}>
-        {failure != null && <ActionError error={failure} />}
-        <UnitChecks units={choices} value={unitIds} onChange={setUnitIds} error={error} />
-        {last.length > 0 && (
-          <Banner tone="warn">
-            <p className="font-medium">{t("administrators.lastAdmin.explain")}</p>
-            <ul className="list-disc pl-5">
-              {last.map((n) => (
-                <li key={n}>{n}</li>
-              ))}
-            </ul>
-          </Banner>
-        )}
-      </FormCard>
       <FormCard title={t("administrators.permissions.title")}>
+        {failure != null && <ActionError error={failure} />}
         <p className="text-sm text-muted-foreground">{t("administrators.permissions.help")}</p>
         {PERMISSION_KEYS.map((k) => (
           <div key={k} className="flex flex-col gap-1">
@@ -105,7 +75,7 @@ function Form({ user, onClose, onSaved }: { user: StaffUser; onClose: () => void
   );
 }
 
-// RF-ACE-06 e RNF-59: edição das unidades e das liberações do Administrador como tela (modelo Formulário); cancelar e salvar voltam à ficha.
+// RF-ACE-06 e RNF-59: edição das liberações do Administrador como tela (modelo Formulário); cancelar e salvar voltam à ficha.
 export function AdministratorEditPage() {
   const { t } = useTranslation();
   const { id = "" } = useParams();
@@ -131,8 +101,8 @@ export function AdministratorEditPage() {
           key={user.linkId}
           user={user}
           onClose={() => void navigate(panel)}
-          onSaved={(done) => {
-            if (done) toast.success(t(`administrators.edit.${done}`));
+          onSaved={(changed) => {
+            if (changed) toast.success(t("administrators.edit.donePermissions"));
             void navigate(panel);
           }}
         />

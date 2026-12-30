@@ -1028,7 +1028,7 @@ paths:
   /platform/organizations/{id}/coordination-transfer:
     post:
       summary: Transfere a coordenação com comprovação (RF-PNL-04, RF-ORG-06).
-      description: "Dono e Suporte; Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. O Administrador ativo vira Coordenador, o Coordenador atual perde o acesso de gestão e as sessões dele saem, e o novo recebe e-mail. Grava `organization.coordination_transferred` com o ator da plataforma e a `proof` (texto de 10 a 500 caracteres, o que o atendente conferiu). `accountId` que não é Administrador ativo da organização, 400 no campo; sem Coordenador, 409; Administrador único de uma unidade ativa, 409 `LAST_UNIT_ADMINISTRATOR`."
+      description: "Dono e Suporte; Coordenador e demais perfis recebem 403; sem as duas etapas, 403 `TWO_FACTOR_SETUP_REQUIRED`. O Administrador ativo vira Coordenador, o Coordenador atual perde o acesso de gestão e as sessões dele saem, e o novo recebe e-mail. Grava `organization.coordination_transferred` com o ator da plataforma e a `proof` (texto de 10 a 500 caracteres, o que o atendente conferiu). `accountId` que não é Administrador ativo da organização, 400 no campo; sem Coordenador, 409."
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1536,12 +1536,10 @@ paths:
         Exige `X-Reauth-Token` da ação `TRANSFER_COORDINATION` (uso único; sem token válido, 403 REAUTH_REQUIRED) e a confirmação digitada
         `TRANSFERIR` (sem diferenciar maiúsculas, sem espaços nas pontas). O novo Coordenador é indicado pelo e-mail e precisa ser Administrador
         ativo da mesma organização; qualquer outro e-mail responde 400 VALIDATION_ERROR no campo `email`, sem revelar contas de outras organizações.
-        Sem `keepUnitIds`, o antigo Coordenador fica sem acesso de gestão: o vínculo termina e as sessões abertas nele saem na hora, inclusive a de
-        quem transfere (a de portal fica). Com `keepUnitIds` (unidades ativas da organização, sem repetição), ele segue como Administrador só nelas,
-        sem mudar o preço da assinatura (RN-ORG-06, RN-ASS-20); unidade inativa, alheia, inexistente ou repetida responde 400 VALIDATION_ERROR em
-        `keepUnitIds`. Se o novo Coordenador era o único Administrador de uma unidade ativa não marcada, responde 409 `LAST_UNIT_ADMINISTRATOR`
-        (campo `unitIds`) e nada muda. O novo perde os vínculos de unidade (tudo ou nada); vale na hora. O novo Coordenador recebe e-mail de
-        confirmação. Grava `organization.coordination_transferred` com `keptUnitIds`.
+        Sem `keepAsAdministrator` (ou `false`), o antigo Coordenador fica sem acesso de gestão: o vínculo termina e as sessões abertas nele saem na
+        hora, inclusive a de quem transfere (a de portal fica). Com `true`, ele segue como Administrador da academia, sem mudar o preço da assinatura
+        (RN-ORG-06, RN-ASS-20). O novo perde o vínculo de unidade (tudo ou nada); vale na hora. O novo Coordenador recebe e-mail de confirmação.
+        Grava `organization.coordination_transferred` com `keptAsAdministrator`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: X-Reauth-Token, in: header, required: true, schema: { type: string } }
@@ -1555,7 +1553,7 @@ paths:
               properties:
                 email: { type: string }
                 confirmation: { type: string, example: TRANSFERIR }
-                keepUnitIds: { type: array, items: { type: string, format: uuid }, description: Unidades em que o antigo Coordenador segue como Administrador. Omitido vale vazio. }
+                keepAsAdministrator: { type: boolean, description: O antigo Coordenador segue como Administrador. Omitido vale falso. }
       responses:
         '204': { description: Coordenação transferida. }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -3660,8 +3658,8 @@ paths:
     post:
       summary: Cadastra um professor (RF-PRO-03). Coordenador e Administrador.
       description: |
-        Nasce `ACTIVE`, sem conta. `name` de 2 a 80, `phone` brasileiro (guardado só com dígitos), `bio` até 300, ao menos uma unidade ativa da
-        organização. O Administrador só escolhe unidades dele (outra: 403). `directoryConsent` exige `consentDeclaredByManagement` (RN-PRO-04).
+        Nasce `ACTIVE`, sem conta. `name` de 2 a 80, `phone` brasileiro (guardado só com dígitos), `bio` até 300. A unidade é a da academia da
+        sessão, escolhida pelo servidor (um `unitIds` enviado é ignorado); Administrador sem unidade: 403. `directoryConsent` exige `consentDeclaredByManagement` (RN-PRO-04).
         Modalidade ativa na organização, uma entrada por modalidade; com graduação ligada, `levelId` e `degree` (0 ao máximo do nível) são
         obrigatórios, sem graduação ficam nulos (RN-PRO-03). Grava `teacher.created`, sem e-mail nem telefone. Foto pela rota própria.
         `remuneration` (RN-PRO-10) é opcional e só do Coordenador (outro perfil que a envie: 403). Tipo desconhecido, fixo sem valor, variável
@@ -3696,20 +3694,16 @@ paths:
     put:
       summary: Edita o professor (RF-PRO-03). Coordenador e Administrador.
       description: |
-        Substitui os campos do cadastro (unidades e modalidades como conjunto completo); não altera situação nem conta e vale também para
-        professor inativo. O Administrador troca só as unidades dele e as de fora do alcance dele permanecem; sem alcance sobre o professor,
+        Substitui os campos do cadastro (modalidades como conjunto completo); não altera situação, conta nem a unidade e vale também para
+        professor inativo. Sem alcance sobre o professor,
         404. Mesmas validações de `POST /teachers`. Grava `teacher.updated`, sem e-mail nem telefone. Tirar uma modalidade em que o
         professor é titular ou auxiliar de turma ativa responde 409 `TEACHER_MODALITY_IN_USE` (RN-PRO-09), `fields` com um item `class`
-        por turma que impede (o nome em `message`), e nada muda; turma desativada não impede. Tirar uma unidade em que ele é titular ou
-        auxiliar de turma ativa responde 409 `TEACHER_UNIT_IN_USE` (RN-TUR-05), do mesmo jeito, com "turma · unidade" em `message`.
-        O vínculo de Professor aberto acompanha as unidades que saem e entram e acaba quando fica sem nenhuma (RN-PRO-02). Modalidade desativada
+        por turma que impede (o nome em `message`), e nada muda; turma desativada não impede. Modalidade desativada
         na organização que o professor já tinha continua no cadastro, venha ou não no pedido. CPF ou e-mail de outro professor ativo: 409 como em
         `POST /teachers`, só para o campo que mudou. Mudar `email` ou `cpf` exige alcançar todas as unidades do professor (`canChangeIdentity`;
         senão 403). E-mail novo cancela o convite pendente de Professor, com o de Administrador ainda não aceito, e o próximo vai ao endereço novo.
-        `unitIds` vazia só vale para o Administrador que tira o professor de todas as unidades dele quando sobra outra unidade ativa no cadastro
-        (RN-PRO-05); ele deixa de alcançar o professor e a resposta é 204. Nos demais casos, 400 em `unitIds`.
         `remuneration` (RN-PRO-10): como em `POST /teachers` (403 fora do Coordenador, 400 nos campos; professor inativo não passa a receber);
-        ausente, não muda, salvo se a unidade que paga deixar de ser do professor, o que encerra a geração. Alterar vale para a conta em aberto
+        ausente, não muda. Alterar vale para a conta em aberto
         ainda não vencida e para as seguintes; paga, cancelada ou vencida não muda.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -3721,8 +3715,6 @@ paths:
         '200':
           description: Professor atualizado.
           content: { application/json: { schema: { $ref: '#/components/schemas/TeacherDetail' } } }
-        '204':
-          description: Professor atualizado e fora do alcance de quem salvou (`unitIds` vazia).
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -3788,21 +3780,12 @@ paths:
     post:
       summary: Dá acesso ao sistema ao professor (RN-PRO-02). Coordenador e Administrador.
       description: |
-        Envia o convite ao e-mail do cadastro, cria o vínculo `TEACHER` pendente nas unidades escolhidas e liga o cadastro à conta. Sem
-        `unitIds`, usa as unidades ativas do professor que quem chama alcança. Administrador com unidade fora do alcance: 403; unidade fora
-        das unidades do professor ou inativa: 400; sem e-mail: 400. Professor inativo, acesso já pendente ou ativo, conta já ligada a outro
+        Envia o convite ao e-mail do cadastro, cria o vínculo `TEACHER` pendente na unidade do professor que quem chama alcança e liga o cadastro
+        à conta. Não há corpo: a unidade é escolhida pelo servidor. Sem unidade ativa no alcance: 409; sem e-mail: 400. Professor inativo, acesso já pendente ou ativo, conta já ligada a outro
         cadastro ativo (`ALREADY_LINKED`) e limite de usuários de gestão (`STAFF_LIMIT_REACHED`): 409. Grava `teacher.access_granted`, sem código.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                unitIds: { type: array, items: { type: string, format: uuid } }
       responses:
         '200':
           description: Painel com `access` igual a `PENDING`.
@@ -3836,21 +3819,18 @@ paths:
         '409':
           description: Sem acesso a remover, ou nenhuma unidade do vínculo no alcance de quem chama.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-  /teachers/{id}/units/{unitId}/management:
+  /teachers/{id}/management:
     put:
-      summary: Liga ou desliga "Também faz gestão nesta unidade" (RN-ACE-27). Só o Coordenador.
+      summary: Liga ou desliga "Também faz gestão" (RN-ACE-27). Só o Coordenador.
       description: |
-        Ligar cria o vínculo `ADMINISTRATOR` da mesma conta naquela unidade: ativo na hora quando a conta já aceitou; pendente, com convite ao
-        e-mail do cadastro, quando não aceitou. Vínculo de Administrador já existente recebe a unidade (ou é reaberto). Desligar tira a
-        unidade do vínculo de Administrador; sem unidade restante o vínculo termina (ou o convite é cancelado) e o de Professor não muda.
-        Idempotente: repetir não muda nada nem audita. Perfil e organização vêm da sessão. Professor de outra organização ou inexistente: 404;
-        unidade que não é do professor, ou inativa ao ligar: 400; professor sem acesso dado ou inativo (ao ligar), `STAFF_LIMIT_REACHED` e
-        `LAST_UNIT_ADMINISTRATOR` (desligar a única pessoa que administra uma unidade ativa): 409. Grava `teacher.management_enabled` e
-        `teacher.management_disabled` (unidade e estado antes e depois), sem código de convite nem dado pessoal.
+        Ligar cria (ou reabre) o vínculo `ADMINISTRATOR` da mesma conta, na unidade da academia: ativo na hora quando a conta já aceitou;
+        pendente, com convite ao e-mail do cadastro, quando não aceitou. Desligar encerra o vínculo de Administrador (ou cancela o convite) e o
+        de Professor não muda, mesmo que seja o único Administrador. Idempotente: repetir não muda nada nem audita. Perfil, organização e
+        unidade vêm da sessão. Professor de outra organização ou inexistente: 404; professor sem acesso dado ou inativo (ao ligar) e
+        `STAFF_LIMIT_REACHED`: 409. Grava `teacher.management_enabled` e `teacher.management_disabled`, sem código de convite nem dado pessoal.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: unitId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
         content:
@@ -3869,7 +3849,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Sem acesso, inativo, último Administrador da unidade ou limite de usuários.
+          description: Sem acesso, inativo ou limite de usuários.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /teachers/{id}/access-removal:
     get:
@@ -3925,8 +3905,8 @@ paths:
         Não altera nada. `headClasses` lista as turmas ativas em que o professor é titular e que ficarão sem titular, cada uma com a unidade e os
         `candidates` a novo titular (professores ativos da unidade que ensinam a modalidade da turma, menos o próprio); `assistantClasses` lista as
         turmas ativas em que ele é auxiliar e das quais sai. `canDeactivate` é falso quando há `blockedBy`: já inativo (`INACTIVE`); para o Administrador,
-        alguma unidade do professor (ativa ou não) fora do alcance dele (`OUT_OF_REACH`) ou professor que também faz gestão (`MANAGEMENT`); ou
-        unidade que ficaria sem Administrador (`LAST_ADMINISTRATOR`). `managementUnits` são as unidades que ele deixa de administrar. Administrador sem alcance sobre o professor: 404.
+        alguma unidade do professor fora do alcance dele (`OUT_OF_REACH`) ou professor que também faz gestão (`MANAGEMENT`).
+        `endsManagement` diz se o acesso de Administrador acaba junto. Administrador sem alcance sobre o professor: 404.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -3949,8 +3929,8 @@ paths:
         sem ele, ficam com `teacher` nulo, como as substituições e os Eventos do tipo Aula do inativado. O professor sai das turmas em que era auxiliar. Tudo na
         mesma transação. `reason` ausente ou fora da lista: 400 em `reason`; `reasonText` fora de 3 a 200 com OTHER: 400 em `reasonText`; `teacherId` inválido: 400 em `replacements`; `classId` que não é
         turma ativa dele como titular (ou é de outra organização): 400 em `replacements`, sem revelar a existência. O Coordenador inativa qualquer
-        professor; o Administrador só quem tem todas as unidades entre as dele e não faz gestão (senão 403). Professor já inativo: 409. Unidade que
-        ficaria sem Administrador: 409 `LAST_UNIT_ADMINISTRATOR`. Grava `teacher.deactivated`
+        professor; o Administrador só quem tem todas as unidades entre as dele e não faz gestão (senão 403). Professor já inativo: 409.
+        Grava `teacher.deactivated`
         (com o motivo e as turmas afetadas) e `class.updated` por turma trocada, sem e-mail nem telefone. Encerra a geração da remuneração
         (RN-PRO-10); as contas já criadas ficam.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -3991,8 +3971,8 @@ paths:
     post:
       summary: Convida um Administrador (RF-ACE-06, RN-ACE-05). Só o Coordenador.
       description: |
-        O perfil nunca vem do corpo (um `role` enviado é ignorado; o convite é sempre de Administrador). Unidade de
-        outra organização ou inativa responde 400. E-mail já ligado a esta organização no mesmo perfil, com vínculo `PENDING` ou `ACTIVE`,
+        O perfil nunca vem do corpo (um `role` enviado é ignorado; o convite é sempre de Administrador), nem a unidade: o servidor usa a da
+        academia da sessão (um `unitIds` enviado é ignorado). E-mail já ligado a esta organização no mesmo perfil, com vínculo `PENDING` ou `ACTIVE`,
         responde 409 `ALREADY_LINKED`; conta desativada, 403. Acima de 200 usuários da gestão, 409 `STAFF_LIMIT_REACHED` (RN-ORG-05).
         Grava `invite.created` na auditoria, sem o e-mail nem o código.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4007,24 +3987,6 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
-  /users/coordinator-appointment:
-    post:
-      summary: O Coordenador se nomeia Administrador de unidades (RN-ORG-07). Só o Coordenador.
-      description: |
-        Cria, ou reativa, para a própria conta um vínculo `ACTIVE` de Administrador nas unidades ativas indicadas, para destravar o
-        409 `LAST_UNIT_ADMINISTRATOR`. Idempotente (um vínculo só; as unidades se somam). Sem unidade, ou com unidade inativa ou de outra
-        organização, 400. Grava `link.coordinator_appointed`.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/StaffUnits' } } }
-      responses:
-        '200':
-          description: O vínculo de Administrador do Coordenador.
-          content: { application/json: { schema: { $ref: '#/components/schemas/StaffUser' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
   /users/{linkId}/resend:
     post:
       summary: Reenvia o convite de um vínculo pendente (RF-ACE-06, RN-ACE-13).
@@ -4042,28 +4004,6 @@ paths:
         '429':
           description: Limite de reenvios do dia (TOO_MANY_REQUESTS).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-  /users/{linkId}/units:
-    put:
-      summary: Troca as unidades de um vínculo pendente ou ativo (RF-ACE-06).
-      description: |
-        O Coordenador define a lista inteira de um Administrador. Lista vazia: 400; unidade de outra organização ou inativa: 400. Tirar a unidade
-        do último Administrador ativo de uma unidade ativa responde 409 `LAST_UNIT_ADMINISTRATOR`
-        (`fields`, campo `unitIds`, traz os ids separados por vírgula). Vínculo fora do alcance ou do perfil gerido: 404. Grava `link.units_changed`.
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: linkId, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/StaffUnits' } } }
-      responses:
-        '200':
-          description: A linha atualizada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/StaffUser' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
   /users/{linkId}/permissions:
     put:
       summary: Define o que está liberado a um Administrador (RN-ACE-32).
@@ -4091,7 +4031,7 @@ paths:
       description: |
         Vínculo `ACTIVE` vira `ENDED` (as sessões acabam se era o último vínculo de gestão); `PENDING` tem o convite cancelado. Ninguém desativa
         a si mesmo (409 `CONFLICT`) nem o Coordenador (403). O Administrador chamador recebe 403 (#611).
-        Desativar o último Administrador ativo de uma unidade ativa responde 409 `LAST_UNIT_ADMINISTRATOR`. Alvo de outra organização ou perfil: 404.
+        Vale também para o único Administrador. Alvo de outra organização ou perfil: 404.
         Grava `link.ended` ou `invite.canceled`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -7979,11 +7919,9 @@ components:
             - SUPPORT_TICKET_LIMIT_REACHED
             - ANONYMIZATION_BLOCKED
             - STUDENT_ANONYMIZED
-            - LAST_UNIT_ADMINISTRATOR
             - MODALITY_IN_USE
             - UNIT_MODALITY_IN_USE
             - TEACHER_MODALITY_IN_USE
-            - TEACHER_UNIT_IN_USE
             - MODALITY_NOT_ACTIVE
             - REQUEST_ALREADY_OPEN
             - REQUEST_NOT_OPEN
@@ -10084,20 +10022,12 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED] }
         management:
           type: object
-          description: RN-ACE-27. A chave "Também faz gestão nesta unidade", uma entrada por unidade do professor ao alcance de quem lê (o Administrador só as dele). `canChange` é verdadeiro só para o Coordenador.
-          required: [canChange, units]
+          description: RN-ACE-27. A chave "Também faz gestão". `canChange` é verdadeiro só para o Coordenador.
+          required: [canChange, enabled, invitePending]
           properties:
             canChange: { type: boolean }
-            units:
-              type: array
-              items:
-                type: object
-                required: [unitId, name, enabled, invitePending]
-                properties:
-                  unitId: { type: string, format: uuid }
-                  name: { type: string }
-                  enabled: { type: boolean, description: 'Vínculo de Administrador da mesma conta, ativo ou pendente, com a unidade.' }
-                  invitePending: { type: boolean, description: 'O vínculo de Administrador ainda é convite não aceito.' }
+            enabled: { type: boolean, description: 'Vínculo de Administrador da mesma conta, ativo ou pendente.' }
+            invitePending: { type: boolean, description: 'O vínculo de Administrador ainda é convite não aceito.' }
         remuneration:
           allOf: [{ $ref: '#/components/schemas/TeacherRemuneration' }]
           nullable: true
@@ -10113,7 +10043,7 @@ components:
         unitId: { type: string, format: uuid, nullable: true, description: Unidade do professor que paga. }
     TeacherDeactivationPreview:
       type: object
-      required: [headClasses, assistantClasses, canDeactivate, blockedBy, managementUnits, managementName, unitsWithoutAdministrator, coordinator]
+      required: [headClasses, assistantClasses, canDeactivate, blockedBy, endsManagement, managementName, coordinator]
       properties:
         headClasses:
           type: array
@@ -10147,30 +10077,13 @@ components:
               role: { type: string, enum: [ASSISTANT] }
               unitName: { type: string }
         canDeactivate: { type: boolean }
-        blockedBy: { type: string, nullable: true, enum: [INACTIVE, OUT_OF_REACH, MANAGEMENT, LAST_ADMINISTRATOR, null], description: O que impede; nulo quando dá para inativar. }
-        managementUnits:
-          type: array
-          description: Unidades em que ele deixa de administrar. Vazia para o Administrador.
-          items:
-            type: object
-            required: [id, name]
-            properties:
-              id: { type: string, format: uuid }
-              name: { type: string }
+        blockedBy: { type: string, nullable: true, enum: [INACTIVE, OUT_OF_REACH, MANAGEMENT, null], description: O que impede; nulo quando dá para inativar. }
+        endsManagement: { type: boolean, description: O acesso de Administrador dele acaba junto. Falso para o Administrador. }
         managementName: { type: string, nullable: true, description: "De quem é o acesso de gestão que acaba, só quando ele foi achado pelo e-mail do cadastro, sem conta ligada. Só para o Coordenador." }
-        unitsWithoutAdministrator:
-          type: array
-          description: Unidades que ficariam sem Administrador. Vazia para o Administrador.
-          items:
-            type: object
-            required: [id, name]
-            properties:
-              id: { type: string, format: uuid }
-              name: { type: string }
         coordinator: { type: boolean, description: Ele também é Coordenador e continua sendo. }
     TeacherInput:
       type: object
-      required: [name, unitIds]
+      required: [name]
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
         email: { type: string, nullable: true, maxLength: 254 }
@@ -10178,7 +10091,6 @@ components:
         bio: { type: string, nullable: true, maxLength: 300 }
         directoryConsent: { type: boolean }
         consentDeclaredByManagement: { type: boolean }
-        unitIds: { type: array, items: { type: string, format: uuid }, description: 'Ao menos uma; vazia só no caso descrito em `PUT /teachers/{id}`.' }
         cpf: { type: string, nullable: true, description: "Opcional; CPF com dígitos verificadores, guardado só com dígitos." }
         postalCode: { type: string, nullable: true, description: "Endereço opcional, mas todo ou nada (só o complemento é opcional): CEP de 8 dígitos." }
         street: { type: string, nullable: true, maxLength: 120 }
@@ -10251,16 +10163,10 @@ components:
         permissions: { $ref: '#/components/schemas/StaffPermissions' }
     StaffInvite:
       type: object
-      required: [email, name, unitIds]
+      required: [email, name]
       properties:
         email: { type: string, format: email }
         name: { type: string, minLength: 1 }
-        unitIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
-    StaffUnits:
-      type: object
-      required: [unitIds]
-      properties:
-        unitIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
     ReachableUnits:
       type: object
       required: [allUnits, units]

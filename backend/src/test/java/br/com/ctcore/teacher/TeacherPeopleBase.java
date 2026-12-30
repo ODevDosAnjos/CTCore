@@ -152,7 +152,7 @@ abstract class TeacherPeopleBase extends OrganizationBase {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);
         m.put("email", email);
-        m.put("unitIds", List.of(units));
+        m.put("unitIds", List.of(units)); // vai de propósito: o servidor escolhe a unidade e ignora (issue 1268)
         m.put("modalities", List.of());
         return m;
     }

@@ -61,12 +61,8 @@ public class TeacherAccess {
         return new TreeSet<>(ids).stream().map(UUID::toString).toList();
     }
 
-    public Teachers.Detail grant(AccountPrincipal who, UUID id, List<UUID> unitIds, String ip) {
+    public Teachers.Detail grant(AccountPrincipal who, UUID id, String ip) {
         teachers.requireAccess(who);
-        Set<UUID> asked = new LinkedHashSet<>(unitIds == null ? List.of() : unitIds);
-        asked.remove(null);
-        boolean admin = who.role() == Role.ADMINISTRATOR;
-        if (admin && !who.units().containsAll(asked)) throw new AccessDeniedException("Unit out of reach");
         return transactions.execute(() -> {
             jdbc.sql("select id from organization where id = :org for update").param("org", who.organizationId()).query(UUID.class).single();
             Teachers.Basic t = teachers.find(who, id);
@@ -74,7 +70,7 @@ public class TeacherAccess {
             if (t.status().equals("INACTIVE") || t.access().equals("PENDING") || t.access().equals("ACTIVE")) {
                 throw new ApiStatusException(ErrorCode.CONFLICT);
             }
-            Set<UUID> units = units(who, id, asked, admin);
+            Set<UUID> units = units(who, id);
             // Conta do e-mail já ligada como Professor (por #37) ou a outro cadastro: não se liga sozinha (D4).
             UUID known = jdbc.sql("select id from account where lower(btrim(email)) = lower(btrim(:e))").param("e", t.email())
                     .query(UUID.class).optional().orElse(null);
@@ -103,20 +99,13 @@ public class TeacherAccess {
         });
     }
 
-    /** Unidades pedidas, ou as do professor que quem chama alcança; sempre do professor e ativas. */
-    private Set<UUID> units(AccountPrincipal who, UUID id, Set<UUID> asked, boolean admin) {
-        Set<UUID> mine = new LinkedHashSet<>(jdbc.sql("select tu.unit_id from teacher_unit tu join unit u on u.id = tu.unit_id "
+    /** As unidades ativas do professor que quem chama alcança: o cliente não escolhe (issue 1268). */
+    private Set<UUID> units(AccountPrincipal who, UUID id) {
+        Set<UUID> units = new LinkedHashSet<>(jdbc.sql("select tu.unit_id from teacher_unit tu join unit u on u.id = tu.unit_id "
                 + "where tu.organization_id = :org and tu.teacher_id = :id and u.active").param("org", who.organizationId())
                 .param("id", id).query(UUID.class).list());
-        Set<UUID> units;
-        if (asked.isEmpty()) {
-            units = mine;
-            if (admin) units.retainAll(who.units());
-        } else {
-            units = asked;
-            if (!mine.containsAll(units)) throw new ApiValidationException("unitIds", "escolha unidades ativas do professor");
-        }
-        if (units.isEmpty()) throw new ApiValidationException("unitIds", "escolha ao menos uma unidade");
+        if (who.role() == Role.ADMINISTRATOR) units.retainAll(who.units());
+        if (units.isEmpty()) throw new ApiStatusException(ErrorCode.CONFLICT);
         return units;
     }
 
@@ -190,7 +179,7 @@ public class TeacherAccess {
      */
     void emailChanged(AccountPrincipal who, Teachers.Basic t) {
         List<Open> open = open(who, t);
-        if (open.stream().anyMatch(l -> l.role() == Role.TEACHER && !l.pending())) return; // o de agora: a mesma gravação pode ter encerrado o acesso
+        if (open.stream().anyMatch(l -> l.role() == Role.TEACHER && !l.pending())) return;
         boolean pending = open.stream().anyMatch(l -> l.role() == Role.TEACHER && l.pending());
         if (pending && who.role() == Role.ADMINISTRATOR && open.stream().anyMatch(l -> l.role() == Role.ADMINISTRATOR)) {
             throw new AccessDeniedException("Management access is for the coordinator");
@@ -198,33 +187,6 @@ public class TeacherAccess {
         List<Open> canceled = pending ? open.stream().filter(l -> l.pending() && l.role() != Role.COORDINATOR).toList() : List.of();
         end(who, canceled);
         if (canceled.size() == open.size()) jdbc.sql("update teacher set account_id = null where id = :id").param("id", t.id()).update();
-    }
-
-    /**
-     * RN-PRO-02: o vínculo de Professor aberto acompanha o cadastro. Só as diferenças: o acesso pode ter sido dado em parte das unidades e não
-     * cresce sozinho para as outras. Sem unidade, o vínculo acaba (a devolução é a de {@link #end}).
-     */
-    LinkService.Before syncUnits(AccountPrincipal who, Teachers.Basic t, Set<UUID> lost, Set<UUID> gained) {
-        Open link = lost.isEmpty() && gained.isEmpty() ? null
-                : open(who, t).stream().filter(l -> l.role() == Role.TEACHER).findFirst().orElse(null);
-        if (link == null) return null;
-        Set<UUID> next = new LinkedHashSet<>(link.units());
-        next.removeAll(lost);
-        next.addAll(gained);
-        if (next.equals(link.units())) return null;
-        if (next.isEmpty()) return end(who, List.of(link));
-        Set<UUID> removed = new LinkedHashSet<>(link.units());
-        removed.removeAll(next);
-        boolean losesReach = !removed.isEmpty() && jdbc.sql("select count(*) from unit where active and id in (:u)").param("u", removed).query(Integer.class).single() > 0;
-        if (!removed.isEmpty()) jdbc.sql("delete from account_link_unit where link_id = :l and unit_id in (:u)").param("l", link.id()).param("u", removed).update();
-        for (UUID unit : next) {
-            jdbc.sql("insert into account_link_unit (link_id, organization_id, unit_id) values (:l, :o, :u) on conflict do nothing")
-                    .param("l", link.id()).param("o", who.organizationId()).param("u", unit).update();
-        }
-        audit.record(new AuditEntry(actor(who), "link.units_changed", "account_link", link.id().toString(), null,
-                Map.of("unitIds", sorted(link.units())), Map.of("unitIds", sorted(next)), null, null));
-        if (losesReach) links.dropSessions(link.id());
-        return null;
     }
 
     public Removal removalPreview(AccountPrincipal who, UUID id) {

@@ -66,9 +66,4 @@ public class LinkService {
             accountAudit.record(before.accountId(), actor, null, "account.sessions_ended");
         }
     }
-
-    /** RN-PRO-02: the link lost a unit; the sessions opened on it end, those on other links of the account stay. */
-    public void dropSessions(UUID linkId) {
-        jdbc.sql("delete from account_session where active_link_id = :id").param("id", linkId).update();
-    }
 }

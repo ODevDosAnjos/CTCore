@@ -18,7 +18,7 @@ function Line({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * Cartão "Acessos" da ficha do professor (issue 954): duas linhas, "Portal do professor" (o convite e a situação, com a ação certa dentro do cartão)
- * e "Gestão da unidade" (a chave por unidade, que torna o professor Administrador dela). Ação sem permissão ou fora do estado não aparece (RNF-57).
+ * e "Gestão" (a chave que torna o professor Administrador). Ação sem permissão ou fora do estado não aparece (RNF-57).
  */
 export function TeacherAccessCard({
   teacher,
@@ -67,29 +67,20 @@ export function TeacherAccessCard({
             </span>
           </div>
         </Line>
-        {management.units.length > 0 && (
-          <Line title={t("teachers.panel.access.management.title")}>
-            <p className="text-sm text-muted-foreground">{t("teachers.panel.access.management.hint")}</p>
-            {!hasAccess && management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.needsAccess")}</p>}
-            {hasAccess && !management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.readOnly")}</p>}
-            <ul className="flex flex-col gap-3">
-              {management.units.map((u) => (
-                <li key={u.unitId} className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="break-words">{u.name}</span>
-                    {u.invitePending && <StatusBadge status="PENDING" label={t("teachers.panel.management.invitePending")} />}
-                  </span>
-                  <Switch
-                    checked={u.enabled}
-                    label={t("teachers.panel.management.unitLabel", { unit: u.name })}
-                    disabled={!management.canChange || (!u.enabled && (!hasAccess || teacher.status !== "ACTIVE"))}
-                    onCheckedChange={() => onSwitch({ unitId: u.unitId, name: u.name, enabled: u.enabled })}
-                  />
-                </li>
-              ))}
-            </ul>
-          </Line>
-        )}
+        <Line title={t("teachers.panel.access.management.title")}>
+          <p className="text-sm text-muted-foreground">{t("teachers.panel.access.management.hint")}</p>
+          {!hasAccess && management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.needsAccess")}</p>}
+          {hasAccess && !management.canChange && <p className="text-sm text-muted-foreground">{t("teachers.panel.management.readOnly")}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <Switch
+              checked={management.enabled}
+              label={t("teachers.panel.management.label")}
+              disabled={!management.canChange || (!management.enabled && (!hasAccess || teacher.status !== "ACTIVE"))}
+              onCheckedChange={() => onSwitch({ enabled: management.enabled })}
+            />
+            {management.invitePending && <StatusBadge status="PENDING" label={t("teachers.panel.management.invitePending")} />}
+          </div>
+        </Line>
       </div>
     </RecordSection>
   );

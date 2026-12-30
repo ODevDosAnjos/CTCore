@@ -36,7 +36,7 @@ function Where() {
 }
 
 // Telas da ficha e da edição do Administrador (issue 902): o `get` devolve a lista pedida (com ENDED) e `calls` guarda as escritas.
-export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser[]; read?: () => Response | Promise<Response>; lastAdmin?: boolean }) {
+export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser[]; read?: () => Response | Promise<Response> }) {
   const role = opts.role ?? "COORDINATOR";
   const rows = opts.rows ?? [user()];
   const calls: { method: string; path: string; body?: unknown }[] = [];
@@ -49,11 +49,6 @@ export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser
     http.post("/api/v1/users/:id/resend", () => {
       calls.push({ method: "POST", path: "resend" });
       return new HttpResponse(null, { status: 204 });
-    }),
-    http.put("/api/v1/users/:id/units", async ({ request }) => {
-      calls.push({ method: "PUT", path: "units", body: await request.json() });
-      if (opts.lastAdmin) return HttpResponse.json({ code: "LAST_UNIT_ADMINISTRATOR", fields: [{ field: "unitIds", message: CENTRO.id }] }, { status: 409 });
-      return HttpResponse.json(user());
     }),
     http.put("/api/v1/users/:id/permissions", async ({ request }) => {
       calls.push({ method: "PUT", path: "permissions", body: await request.json() });

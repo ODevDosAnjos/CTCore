@@ -52,7 +52,7 @@ test("@critical Coordenador dá acesso a um professor", async ({ page }) => {
   await expect(page.getByTestId("toast-live").getByText("Convite enviado.")).toBeVisible(); // o aviso fica no canto, dentro da moldura
 });
 
-// RF-PRO-03: o Coordenador abre Pessoas › Professores, cadastra um professor com unidade e modalidade e vê o painel do professor novo.
+// RF-PRO-03: o Coordenador abre Pessoas › Professores, cadastra um professor com modalidade e vê o painel do professor novo.
 test("@critical Coordenador cadastra um professor", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
@@ -74,7 +74,6 @@ test("@critical Coordenador cadastra um professor", async ({ page }) => {
   await dialog.getByLabel("Nome Completo *").fill("Paula Nogueira");
   await dialog.getByLabel("E-mail *").fill("paula@exemplo.test");
   await dialog.getByLabel("Celular *").fill("11999990000");
-  await dialog.getByText("Unidade Centro", { exact: true }).click(); // chip: a caixa fica oculta
   await dialog.getByText("Judô", { exact: true }).click();
   await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
 
@@ -136,12 +135,12 @@ async function signIn(page: Page) {
 test("@critical Coordenador inativa um professor que também faz gestão", async ({ page }) => {
   await signIn(page);
   await open(page, `/professores/${ANA_SOUZA}`);
-  await page.getByRole("switch", { name: "Unidade Centro: também faz gestão nesta unidade" }).click();
+  await page.getByRole("switch", { name: "Também faz gestão" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Ligar" }).click();
   await expect(page.getByTestId("toast-live").getByText("Gestão atualizada.")).toBeVisible();
   await pick(page, "Inativar");
   const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
-  await expect(dialog.getByText(/também deixa de administrar: Unidade Centro/)).toBeVisible();
+  await expect(dialog.getByText(/também deixa de ser Administrador/)).toBeVisible();
   await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
   await dialog.getByRole("button", { name: "Inativar professor" }).click();
   await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();
@@ -158,7 +157,6 @@ test("@critical E-mail repetido no cadastro do professor é corrigido no campo",
   await form.getByLabel("Nome Completo *").fill("Paula Nogueira");
   await form.getByLabel("E-mail *").fill("ana.souza@alfa.test");
   await form.getByLabel("Celular *").fill("11999990000");
-  await form.getByText("Unidade Centro", { exact: true }).click();
   await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
   await expect(form.getByText("Este e-mail já é de Ana Souza. Edite o cadastro que já existe.")).toBeVisible();
   await form.getByLabel("E-mail *").fill("paula@exemplo.test");
@@ -248,7 +246,7 @@ test("@critical Coordenador edita um professor", async ({ page }) => {
   const trail = page.getByRole("navigation", { name: "Você Está em" });
   await expect(trail.getByRole("link", { name: "Ana Souza" })).toBeVisible();
   await expect(trail.getByText("Editar Professor")).toHaveAttribute("aria-current", "page");
-  for (const name of ["Dados", "Modalidades e Graduação", "Unidades", "Acesso"]) await expect(page.getByRole("region", { name })).toBeVisible();
+  for (const name of ["Dados", "Modalidades e Graduação", "Acesso"]) await expect(page.getByRole("region", { name })).toBeVisible();
 
   const modalities = page.getByRole("region", { name: "Modalidades e Graduação" });
   await page.getByLabel("Nível em Jiu-Jitsu").selectOption({ label: "Roxa" });
@@ -320,7 +318,6 @@ test("@critical Coordenador informa a remuneração do professor", async ({ page
   await open(page, "/professores/00000000-0000-0000-0000-000000000501/editar");
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await page.getByRole("radio", { name: "Valor Fixo Mensal" }).check();
-  await page.getByLabel("Unidade que Paga *").selectOption({ label: "Unidade Centro" });
   await page.getByLabel("Dia do Vencimento *").fill("15");
   await page.getByLabel("Valor Mensal *").fill("180000");
   await page.setViewportSize({ width: 360, height: 800 });
@@ -328,22 +325,3 @@ test("@critical Coordenador informa a remuneração do professor", async ({ page
   await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
 });
-
-// Issue 1200 (CA2): sem unidade escolhida, salvar leva à primeira opção de Unidades, à vista acima do rodapé fixo.
-for (const width of [1440, 390]) {
-  test(`Novo professor sem unidade mostra o erro à vista (${width} px)`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 800 });
-    await page.goto("/entrar");
-    await page.getByLabel("E-mail").fill("ana@exemplo.com");
-    await page.getByLabel("Senha").fill("segredo123");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-    await open(page, "/professores/novo");
-    await page.getByLabel("Nome Completo").fill("Pessoa Fictícia");
-    await page.getByLabel("E-mail").fill("pessoa.ficticia@alfa.test");
-    await page.getByLabel("Celular").fill("11900000000");
-    await page.getByRole("button", { name: "Salvar e Enviar Convite" }).click();
-    await expect(page.getByText("Escolha ao menos uma unidade.")).toBeInViewport();
-    await expect(page.getByRole("group", { name: "Unidades" }).getByRole("checkbox").first()).toBeFocused();
-  });
-}

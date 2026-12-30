@@ -85,15 +85,24 @@ abstract class CoordinationTransferBase extends OrganizationBase {
         }
     }
 
-    static MockHttpServletRequestBuilder transfer(String email, String confirmation, String token, UUID... keep) {
-        String units = keep.length == 0 ? "" : ",\"keepUnitIds\":[" + java.util.Arrays.stream(keep).map(u -> "\"" + u + "\"").collect(java.util.stream.Collectors.joining(",")) + "]";
+    static MockHttpServletRequestBuilder transfer(String email, String confirmation, String token) {
+        return transfer(email, confirmation, token, "");
+    }
+
+    /** {@code extra}: campos a mais no corpo, já em JSON e começando por vírgula. */
+    static MockHttpServletRequestBuilder transfer(String email, String confirmation, String token, String extra) {
         var request = MockMvcRequestBuilders.post("/api/v1/organization/coordination-transfer").contentType("application/json")
-                .content("{\"email\":\"" + email + "\",\"confirmation\":\"" + confirmation + "\"" + units + "}");
+                .content("{\"email\":\"" + email + "\",\"confirmation\":\"" + confirmation + "\"" + extra + "}");
         return token == null ? request : request.header("X-Reauth-Token", token);
     }
 
-    MockHttpServletResponse send(Member from, String email, String confirmation, String token, UUID... keep) throws Exception {
-        return call(transfer(email, confirmation, token, keep), from.principal()).getResponse();
+    MockHttpServletResponse send(Member from, String email, String confirmation, String token) throws Exception {
+        return call(transfer(email, confirmation, token), from.principal()).getResponse();
+    }
+
+    /** Com a caixa marcada: quem sai continua como Administrador da academia (issue 1268, D8). */
+    MockHttpServletResponse sendKeeping(Member from, String email, String confirmation, String token) throws Exception {
+        return call(transfer(email, confirmation, token, ",\"keepAsAdministrator\":true"), from.principal()).getResponse();
     }
 
     int emails(String to) {

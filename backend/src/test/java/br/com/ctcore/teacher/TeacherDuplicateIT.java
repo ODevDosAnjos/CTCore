@@ -173,19 +173,6 @@ class TeacherDuplicateIT extends TeacherPeopleBase {
     }
 
     @Test
-    @DisplayName("CA20: trocar o contato na mesma gravação que encerra o acesso também libera o próximo convite")
-    void emailChangeThatEndsAccess() throws Exception {
-        var t = tenant();
-        var c = coordinator(t);
-        UUID b = unit(t, "B");
-        var ana = person(t, "Ana", t.unitId(), b);
-        UUID link = link(t, ana.account(), Role.TEACHER, "ACTIVE", b);
-        body(put(ana.teacher(), input("Ana", email(), t.unitId()), c), 200);
-        assertThat(status(link)).isEqualTo("ENDED");
-        assertThat(body(send(HttpMethod.POST, "/teachers/" + ana.teacher() + "/access", Map.of(), c), 200).get("access").asText()).isEqualTo("PENDING");
-    }
-
-    @Test
     @DisplayName("CA21: CPF e e-mail de professor que também atua fora do alcance só o Coordenador muda; nome e celular, o Administrador também")
     void identityOfSharedTeacher() throws Exception {
         var t = tenant();
@@ -228,13 +215,12 @@ class TeacherDuplicateIT extends TeacherPeopleBase {
     void permissionsAndIsolation() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID b = unit(t, "B");
         String email = email();
         UUID ana = teacher(t, "Ana Lima", email, t.unitId());
         cpf(ana, CPF);
         record Case(AccountPrincipal who, int create, int grant) {}
         for (Case k : List.of(new Case(null, 401, 401), new Case(who(t, Role.TEACHER), 403, 403), new Case(who(t, Role.STUDENT), 403, 403), new Case(who(t, Role.GUARDIAN), 403, 403),
-                new Case(administrator(t, b), 403, 404), new Case(coordinator(other), 400, 404))) {
+                new Case(administrator(t), 403, 404), new Case(coordinator(other), 201, 404))) {
             assertThat(create(input("Caio", email(), t.unitId()), k.who()).getStatus()).isEqualTo(k.create());
             assertThat(send(HttpMethod.POST, "/teachers/" + ana + "/access", Map.of(), k.who()).getStatus()).isEqualTo(k.grant());
         }

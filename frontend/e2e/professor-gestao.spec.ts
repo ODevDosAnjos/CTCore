@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// RN-ACE-27 (issue 790): a chave "Também faz gestão nesta unidade" no painel do professor, e a troca entre Professor e Administrador pelo avatar.
+// RN-ACE-27 (issue 790): a chave "Também faz gestão" no painel do professor, e a troca entre Professor e Administrador pelo avatar.
 async function login(page: Page, email: string) {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill(email);
@@ -20,11 +20,11 @@ for (const width of [360, 1440]) {
     await expect(page.getByRole("heading", { name: "Ana Souza", level: 1 })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Acessos", level: 2 })).toBeVisible();
 
-    const chave = page.getByRole("switch", { name: "Unidade Centro: também faz gestão nesta unidade" });
+    const chave = page.getByRole("switch", { name: "Também faz gestão" });
     await expect(chave).toHaveAttribute("aria-checked", "false");
     await chave.click();
-    const dialog = page.getByRole("dialog", { name: "Também faz gestão em Unidade Centro" });
-    await expect(dialog.getByText(/poderá fazer nesta unidade tudo o que um Administrador faz\./)).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Também faz gestão" });
+    await expect(dialog.getByText(/poderá fazer tudo o que um Administrador faz\./)).toBeVisible();
     await expect(dialog.getByText("O professor terá de ativar a verificação em duas etapas.")).toBeVisible();
     await expect(dialog.getByText(/R\$|devol/)).toHaveCount(0);
     await dialog.getByRole("button", { name: "Ligar" }).click();
