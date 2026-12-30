@@ -104,7 +104,7 @@ class LoginCodeIT extends AuthBase {
 
         assertThat(status(r)).isEqualTo(200);
         assertThat(body(r).path("account").path("email").asText()).isEqualTo(EMAIL);
-        assertThat(r.getResponse().getHeader("Set-Cookie")).startsWith("SESSION=").contains("Max-Age=2592000", "HttpOnly", "Secure", "SameSite=Lax");
+        assertThat(r.getResponse().getHeaders("Set-Cookie")).filteredOn(c -> c.startsWith("SESSION=")).singleElement().asString().contains("Max-Age=2592000", "HttpOnly", "Secure", "SameSite=Lax");
         Cookie session = r.getResponse().getCookie("SESSION");
         assertThat(status(get("/api/v1/auth/session", session).andReturn())).isEqualTo(200);
         assertThat(count("select count(*) from account_session where account_id = ? and area = 'PORTAL'", ana)).isEqualTo(1);
@@ -402,7 +402,9 @@ class LoginCodeIT extends AuthBase {
     @Test
     @DisplayName("RN-ACE-25: o código errado aparece na atividade recente da conta")
     void wrongCodeInTheActivity() throws Exception {
-        student(EMAIL);
+        UUID ana = student(EMAIL);
+        // A atividade só conta depois da criação da conta, que o banco grava com o relógio dele.
+        admin.update("update account set created_at = '2026-01-01T00:00:00Z' where id = ?", ana);
         String code = askCode(EMAIL);
         enter(EMAIL, wrong(code));
         Cookie session = enter(EMAIL, code).getResponse().getCookie("SESSION");

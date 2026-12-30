@@ -165,6 +165,7 @@ const accountActivity = [
   { at: "2026-10-15T22:10:00Z", result: "LOCKED", device: "Firefox em Linux", city: null as string | null, ip: "2001:db8:abcd::/48" as string | null },
   { at: "2026-10-15T22:05:00Z", result: "WRONG_PASSWORD", device: "Firefox em Linux", city: null as string | null, ip: "2001:db8:abcd::/48" as string | null },
   { at: "2026-10-14T07:30:00Z", result: "WRONG_CODE", device: "Aparelho desconhecido", city: null as string | null, ip: null as string | null },
+  { at: "2026-10-13T07:30:00Z", result: "WRONG_EMAIL_CODE", device: "Chrome em Android", city: null as string | null, ip: "203.0.113" as string | null },
 ];
 let announcementEmail = true;
 

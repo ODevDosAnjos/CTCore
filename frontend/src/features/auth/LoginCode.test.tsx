@@ -119,7 +119,7 @@ describe("entrar com um código", () => {
     open();
     await user.type(await screen.findByLabelText("E-mail"), "limite@exemplo.com");
     await send(user);
-    expect(await screen.findByRole("alert")).toHaveTextContent(/Muitas tentativas\. Tente de novo às \d{2}:\d{2}/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Muitas tentativas\. Tente de novo às \d{2}h\d{2}/);
     expect(screen.getByRole("button", { name: "Enviar Código" })).toBeDisabled();
     expect(screen.getByRole("link", { name: "Criar Nova Senha" })).toHaveAttribute("href", "/esqueci-senha");
   });
