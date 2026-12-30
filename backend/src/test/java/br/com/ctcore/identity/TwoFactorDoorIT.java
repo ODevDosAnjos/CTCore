@@ -267,6 +267,32 @@ class TwoFactorDoorIT extends AuthBase {
     }
 
     @Test
+    @DisplayName("RN-ACE-17, RN-ACE-31: CA14: a única dispensa do código é a do computador confiável, no login e no convite, e nunca depois da senha nova")
+    void onlyTheTrustedComputerSkipsTheCode() throws Exception {
+        setUpAccount();
+        MvcResult first = step2Trusting(ticketOf(login(EMAIL, PASSWORD)));
+        Cookie computer = first.getResponse().getCookie(TrustedComputerCookie.name(id));
+        assertThat(computer).isNotNull();
+
+        MvcResult again = withCookie("/api/v1/auth/login", Map.of("email", EMAIL, "password", PASSWORD, "challengeToken", "t"), computer);
+        assertThat(again.getResponse().getCookie("SESSION")).isNotNull();
+        String code = invite(EMAIL, org("Beta")).code();
+        MvcResult invited = withCookie("/api/v1/auth/invitations/" + code + "/accept", Map.of("password", PASSWORD), computer);
+        assertThat(invited.getResponse().getCookie("SESSION")).isNotNull();
+
+        ticketOf(withCookie("/api/v1/auth/password-reset/" + resetLink(EMAIL), Map.of("password", NEW_PASSWORD), computer));
+        ticketOf(withCookie("/api/v1/auth/login", Map.of("email", EMAIL, "password", NEW_PASSWORD, "challengeToken", "t"), computer));
+    }
+
+    MvcResult step2Trusting(String ticket) throws Exception {
+        return send("/api/v1/auth/login/two-factor", Map.of("ticket", ticket, "code", nextCode(secret), "trustComputer", true), NewAccessIT.CHROME);
+    }
+
+    MvcResult withCookie(String url, Object body, Cookie cookie) throws Exception {
+        return send(MockMvcRequestBuilders.post(url).header("User-Agent", NewAccessIT.CHROME).cookie(cookie), body, null).andReturn();
+    }
+
+    @Test
     @DisplayName("RN-ACE-17: CA14: a criação direta de sessão recusa conta com as duas etapas e não grava nada")
     void directCreationIsRefused() {
         setUpAccount();

@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,6 +39,7 @@ public class AuthService {
     private final AccountAudit audit;
     private final MessageSource messages;
     private final TwoFactorService twoFactor;
+    private final TrustedComputers trusted;
     private final Clock clock;
     /** Hash of nothing: the login runs Argon2 against it when the account does not exist, so time does not tell. */
     private final String fakeHash;
@@ -45,7 +47,8 @@ public class AuthService {
     public AuthService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, LoginAttempts attempts,
             ChallengeVerifier challenge, PasswordEncoder encoder, PasswordPolicy policy, SessionService sessions,
             InviteService invites, AccountMailer mailer, AccountAudit audit, MessageSource messages, TwoFactorService twoFactor,
-            Clock clock) {
+            TrustedComputers trusted, Clock clock) {
+        this.trusted = trusted;
         this.twoFactor = twoFactor;
         this.jdbc = jdbc;
         this.accountTx = accountTx;
@@ -88,7 +91,8 @@ public class AuthService {
     }
 
     /** One answer for every failure: wrong password, unknown e-mail, pending invite, deactivated account. */
-    public LoginOutcome login(String email, String password, String challengeToken, String ip, String device) {
+    public LoginOutcome login(String email, String password, String challengeToken, Function<UUID, String> trustedCode, String ip,
+            String device) {
         requireChallenge(email, ip, challengeToken);
         var status = attempts.check(email, ip);
         if (status != LoginAttempts.Status.OPEN) {
@@ -103,17 +107,33 @@ public class AuthService {
             attempts.record(email, ip, device, Result.WRONG_PASSWORD);
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
-        return open(account.id(), email, account.hash(), ip, device);
+        return open(account.id(), email, account.hash(), trustedCode, ip, device);
     }
 
     /**
-     * RN-ACE-17: the one door to a session once the password or the link was right. With two-step on it opens nothing: only the
-     * ticket of the second step, and no SUCCESS (it would reset the failure streak the code attempts feed).
-     * {@code provenHash}: the hash the password matched; null when the caller has just set or checked it.
+     * RN-ACE-17: the one door to a session once the password or the link was right. With two-step on it opens a session only on a trusted
+     * computer (RN-ACE-31); otherwise only the ticket of the second step, and no SUCCESS (it would reset the failure streak the code
+     * attempts feed). {@code provenHash}: the hash the password matched; null when the caller has just set or checked it.
+     * {@code trustedCode}: how to read this browser's code for the account; null when no password was proved now, and then the code is
+     * always asked: after a new password by the link, and for any way in without a password (the e-mail code of issue 1286 passes null).
      */
-    private LoginOutcome open(UUID accountId, String email, String provenHash, String ip, String device) {
+    private LoginOutcome open(UUID accountId, String email, String provenHash, Function<UUID, String> trustedCode, String ip, String device) {
         if (twoFactor.enabled(accountId)) {
-            return new LoginOutcome(null, newTicket(accountId), twoFactor.backupCodesRemaining(accountId));
+            String code = trustedCode == null ? null : trustedCode.apply(accountId);
+            if (code != null) {
+                SessionService.Created session = sessions.createAfterCode(accountId, provenHash, ip, device, () -> {
+                    if (!trusted.use(accountId, code)) {
+                        return false;
+                    }
+                    attempts.record(email, ip, Result.SUCCESS);
+                    return true;
+                });
+                if (session != null) {
+                    audit.record(accountId, new AuditActor(AuditActor.Type.ACCOUNT, accountId, null), ip, "account.trusted_computer_used");
+                    return new LoginOutcome(session, null, 0, false);
+                }
+            }
+            return new LoginOutcome(null, newTicket(accountId, provenHash), twoFactor.backupCodesRemaining(accountId), trusted.allowed(accountId));
         }
         // The two-step may have been turned off, and the password with it, while this one was being checked (RN-ACE-18): create() has the last word.
         if (provenHash != null && jdbc.sql("select count(*) from account where id = :a and password_hash = :h").param("a", accountId).param("h", provenHash)
@@ -122,31 +142,45 @@ public class AuthService {
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
         attempts.record(email, ip, Result.SUCCESS);
-        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device), null, 0);
+        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device), null, 0, false);
     }
 
     /** Accepts the invite (RN-ACE-07) and enters through the same door as the login. */
-    public LoginOutcome acceptInvite(String code, String password, String ip, String device) {
+    public LoginOutcome acceptInvite(String code, String password, Function<UUID, String> trustedCode, String ip, String device) {
         var accepted = invites.accept(code, password, ip);
-        return open(accepted.accountId(), accepted.email(), null, ip, device);
+        // No hash to check again: whatever replaces a password also ends the trust, so a trusted computer no longer counts.
+        return open(accepted.accountId(), accepted.email(), null, trustedCode, ip, device);
     }
 
-    /** Either a session or, when the account has two-step on, a ticket for the second step (RN-ACE-17). */
-    public record LoginOutcome(SessionService.Created session, String ticket, int backupCodesRemaining) {}
+    /**
+     * Either a session or, when the account has two-step on, a ticket for the second step (RN-ACE-17). {@code canTrustComputer}: whether
+     * the code screen may offer to trust this computer (RN-ACE-31).
+     */
+    public record LoginOutcome(SessionService.Created session, String ticket, int backupCodesRemaining, boolean canTrustComputer) {}
 
-    private String newTicket(UUID accountId) {
+    private String newTicket(UUID accountId, String provenHash) {
         String ticket = Codes.random();
-        accountTx.forAccount(accountId, () -> jdbc.sql(
-                "insert into login_ticket (account_id, token_hash, expires_at, created_at) values (:a, :h, :exp, :now)")
-                .param("a", accountId).param("h", Codes.hash(ticket)).param("exp", now().plus(TICKET_VALIDITY)).param("now", now())
-                .update());
+        accountTx.forAccount(accountId, () -> {
+            // The password may have been replaced while this one was being checked: no ticket is left behind the event that burnt the others.
+            if (provenHash != null && jdbc.sql("select id from account where id = :a and password_hash = :h for no key update").param("a", accountId)
+                    .param("h", provenHash).query(UUID.class).optional().isEmpty()) {
+                throw new IdentityException(Code.INVALID_CREDENTIALS, null);
+            }
+            return jdbc.sql("insert into login_ticket (account_id, token_hash, expires_at, created_at) values (:a, :h, :exp, :now)")
+                    .param("a", accountId).param("h", Codes.hash(ticket)).param("exp", now().plus(TICKET_VALIDITY)).param("now", now())
+                    .update();
+        });
         return ticket;
     }
+
+    /** The session of the second step and, when the person asked to trust the computer, the new code of this browser. */
+    public record SecondFactor(SessionService.Created session, String trustedCode) {}
 
     private record Ticket(UUID id, UUID accountId, String email, boolean usable, int failed) {}
 
     /** Second step: the ticket plus a TOTP or backup code. One answer for wrong, used or expired code (R6). */
-    public SessionService.Created loginSecondFactor(String ticketValue, String code, String ip, String device) {
+    public SecondFactor loginSecondFactor(String ticketValue, String code, boolean trustComputer, Function<UUID, String> trustedCode, String ip,
+            String device) {
         String hash = Codes.hash(ticketValue);
         Ticket ticket = accountTx.forInvite(hash, () -> jdbc.sql(
                 "select t.id, t.account_id, a.email, (t.used_at is null and t.expires_at > :now and a.status = 'ACTIVE'), t.failed_attempts "
@@ -178,14 +212,24 @@ public class AuthService {
                     .param("max", TICKET_MAX_FAILURES).param("now", now()).param("id", ticket.id()).update());
             throw new IdentityException(Code.INVALID_TWO_FACTOR_CODE, null);
         }
-        int consumed = accountTx.forAccount(ticket.accountId(), () -> jdbc.sql(
-                "update login_ticket set used_at = :now where id = :id and used_at is null and expires_at > :now")
-                .param("now", now()).param("id", ticket.id()).update());
-        if (consumed == 0) {
-            throw new IdentityException(Code.TWO_FACTOR_TICKET_INVALID, null);
+        String[] trustedNow = {null};
+        // The ticket is spent, the session saved and the computer trusted in one transaction, with the account locked: a change of
+        // password or of the two-step either burnt the ticket before, or finds the session and the trust and ends them.
+        SessionService.Created session = sessions.createAfterCode(ticket.accountId(), null, ip, device, () -> {
+            if (jdbc.sql("update login_ticket set used_at = :now where id = :id and used_at is null and expires_at > :now")
+                    .param("now", now()).param("id", ticket.id()).update() == 0) {
+                throw new IdentityException(Code.TWO_FACTOR_TICKET_INVALID, null);
+            }
+            attempts.record(email, ip, Result.SUCCESS);
+            if (trustComputer) {
+                trustedNow[0] = trusted.trust(ticket.accountId(), trustedCode.apply(ticket.accountId()), device).orElse(null);
+            }
+            return true;
+        });
+        if (trustedNow[0] != null) {
+            audit.record(ticket.accountId(), new AuditActor(AuditActor.Type.ACCOUNT, ticket.accountId(), null), ip, "account.computer_trusted");
         }
-        attempts.record(email, ip, Result.SUCCESS);
-        return sessions.createAfterCode(ticket.accountId(), null, ip, device);
+        return new SecondFactor(session, trustedNow[0]);
     }
 
     /** Same silent outcome for any e-mail (RN-ACE-11); only the work behind differs. */
@@ -230,6 +274,7 @@ public class AuthService {
         requireStrong(policy, password);
         String hash = encoder.encode(password);
         accountTx.forAccount(accountId, () -> {
+            trusted.lock(accountId); // RN-ACE-31: the account is always the first lock
             if (jdbc.sql("update password_reset set used_at = :now where id = :id and used_at is null and canceled_at is null and expires_at > :now")
                     .param("now", now()).param("id", id).update() == 0) {
                 throw new IdentityException(Code.RESET_INVALID, null);
@@ -244,7 +289,8 @@ public class AuthService {
                 "account.password_reset", "account.sessions_ended");
         String email = (String) row[2];
         mailer.passwordChanged(email);
-        LoginOutcome outcome = open(accountId, email, null, ip, device);
+        // null: the new password just ended every trusted computer, and the code is asked (the screen may trust again from here).
+        LoginOutcome outcome = open(accountId, email, null, null, ip, device);
         if (outcome.ticket() != null) {
             attempts.passwordReplaced(email, ip);
         }

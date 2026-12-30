@@ -47,6 +47,7 @@ paths:
         5 senhas erradas seguidas travam o e-mail por 15 minutos e há limite por IP (TOO_MANY_REQUESTS, 429).
         Desafio recusado: CHALLENGE_FAILED (400), sem contar como senha errada.
         Conta com duas etapas ligadas e senha certa não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e conclui em `POST /auth/login/two-factor` (RN-ACE-17).
+        A única dispensa é a do computador confiável (RN-ACE-31): com o cookie dele, válido e desta conta, a sessão começa só com a senha.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/LoginRequest' } } }
@@ -255,12 +256,15 @@ paths:
         Recebe o bilhete devolvido pelo login, pela nova senha ou pelo aceite de convite e um código TOTP de 6 dígitos ou um código de reserva. O bilhete vale 5 minutos, é de uso único e
         morre depois de 5 erros. A resposta de erro é a mesma para código errado, usado ou vencido (INVALID_TWO_FACTOR_CODE).
         Os erros contam na trava de 15 minutos do e-mail e no limite por IP (TOO_MANY_REQUESTS, 429).
+        Com `trustComputer: true`, fora da equipe da plataforma, a resposta traz também o cookie do computador confiável (RN-ACE-31):
+        `TRUSTED_<16 caracteres da conta>`, um código aleatório novo (no servidor, só o hash), `HttpOnly; Secure; SameSite=Strict;
+        Path=/api/v1/auth; Max-Age=604800`. Nos 7 dias seguintes o login daquela conta naquele navegador pede só e-mail e senha.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/TwoFactorLoginRequest' } } }
       responses:
         '200':
-          description: Sessão iniciada; cookie SESSION na resposta.
+          description: Sessão iniciada; cookie SESSION na resposta e, com trustComputer, o do computador confiável.
           content: { application/json: { schema: { $ref: '#/components/schemas/SessionView' } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { description: "Código inválido (INVALID_TWO_FACTOR_CODE) ou bilhete vencido, usado ou desconhecido (TWO_FACTOR_TICKET_INVALID).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -7396,17 +7400,19 @@ components:
         studentNames: { type: array, items: { type: string }, description: "Só no vínculo de Responsável: nomes dos alunos ligados à própria conta, em ordem alfabética; vazia nos demais papéis." }
     TwoFactorRequired:
       type: object
-      required: [twoFactorRequired, ticket, backupCodesRemaining]
+      required: [twoFactorRequired, ticket, backupCodesRemaining, canTrustComputer]
       properties:
         twoFactorRequired: { type: boolean, enum: [true] }
         ticket: { type: string, description: "Bilhete de uso único, 5 minutos, para POST /auth/login/two-factor." }
         backupCodesRemaining: { type: integer, minimum: 0, description: "Códigos de reserva ainda não usados da conta (a senha ou o link já foi conferido)." }
+        canTrustComputer: { type: boolean, description: "Se a tela do código oferece confiar neste computador por 7 dias (RN-ACE-31); falso para a equipe da plataforma." }
     TwoFactorLoginRequest:
       type: object
       required: [ticket, code]
       properties:
         ticket: { type: string }
         code: { type: string, description: Código TOTP de 6 dígitos ou código de reserva. }
+        trustComputer: { type: boolean, default: false, description: "Confiar neste computador por 7 dias (RN-ACE-31)." }
     TwoFactorSetup:
       type: object
       required: [secret, otpauthUri]

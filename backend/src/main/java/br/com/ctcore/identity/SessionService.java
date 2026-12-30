@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -109,24 +110,29 @@ public class SessionService {
         return create(accountId, null, ip, device);
     }
 
-    /**
-     * {@code provenHash}: the hash the password matched (null when there is nothing to check). The account row stays locked until the session is
-     * saved, so whoever replaces the password (RN-ACE-18) either is seen here or finds the session and ends it.
-     */
+    /** {@code provenHash}: the hash the password matched (null when there is nothing to check). */
     Created create(UUID accountId, String provenHash, String ip, String device) {
         if (twoFactor.enabled(accountId)) {
             throw new IllegalStateException("Two-step is on: a session only opens after the code");
         }
-        return createAfterCode(accountId, provenHash, ip, device);
+        return createAfterCode(accountId, provenHash, ip, device, () -> true);
     }
 
-    /** Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after the right code. */
-    Created createAfterCode(UUID accountId, String provenHash, String ip, String device) {
+    /**
+     * Starts a session; a single active link becomes the active one (RN-ACE-03), several leave it empty. Outside {@link #create}, only after
+     * the right code or on a trusted computer (RN-ACE-31). The account row stays locked until the session is saved, so whoever replaces the
+     * password (RN-ACE-18) or ends a trust either is seen here or finds the session and ends it. {@code proof} runs in this same transaction,
+     * after the lock; false opens nothing and returns null.
+     */
+    Created createAfterCode(UUID accountId, String provenHash, String ip, String device, BooleanSupplier proof) {
         int[] replaced = {0};
         Created created = accountTx.forAccount(accountId, () -> {
-            if (provenHash != null && jdbc.sql("select id from account where id = :a and password_hash = :h for no key update").param("a", accountId)
-                    .param("h", provenHash).query(UUID.class).optional().isEmpty()) {
+            if (jdbc.sql("select id from account where id = :a and status = 'ACTIVE' and (cast(:h as text) is null or password_hash = :h) for no key update")
+                    .param("a", accountId).param("h", provenHash, java.sql.Types.VARCHAR).query(UUID.class).optional().isEmpty()) {
                 throw new IdentityException(IdentityException.Code.INVALID_CREDENTIALS, null);
+            }
+            if (!proof.getAsBoolean()) {
+                return null;
             }
             List<Link> links = activeLinks(accountId);
             String token = Codes.random();
@@ -147,6 +153,9 @@ public class SessionService {
             }
             return new Created(accountId, token, active);
         });
+        if (created == null) {
+            return null;
+        }
         auditReplaced(accountId, replaced[0], ip);
         newAccess.loggedIn(accountId, ip, device);
         return created;
