@@ -35,6 +35,8 @@ class SubscriptionGuardIT extends SubscriptionBase {
             "POST /api/v1/auth/email-change/{code}/confirm",
             "POST /api/v1/auth/invitations/{code}/accept",
             "POST /api/v1/auth/login",
+            "POST /api/v1/auth/login/code",
+            "POST /api/v1/auth/login/code/request",
             "POST /api/v1/auth/login/two-factor",
             "POST /api/v1/auth/logout",
             "POST /api/v1/auth/password",
