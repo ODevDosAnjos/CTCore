@@ -166,6 +166,7 @@
       "dueToday": "Vencimentos de hoje",
       "proofs": "Comprovantes em conferência",
       "blocking": "Bloqueios nos próximos 5 dias",
+      "unpaid": "Alunos com 2 mensalidades sem pagar",
       "requests": "Pedidos do portal",
       "termPending": "Termos pendentes",
       "incomplete": "Cadastros incompletos",
@@ -799,8 +800,10 @@
       "online": "Usar pagamento online",
       "onlineHelp": "O aluno paga pelo link e pelo portal, na conta conectada.",
       "offlineHelp": "Sem pagamento online. O bloqueio por atraso continua valendo.",
+      "offlineHelpNoBlock": "Sem pagamento online.",
       "offTitle": "Desligar o Pagamento Online",
       "offSummary": "Não é criado pagamento online novo. O bloqueio por atraso continua. O que já foi pago ou está em andamento não muda.",
+      "offSummaryNoBlock": "Não é criado pagamento online novo. O que já foi pago ou está em andamento não muda.",
       "offConfirm": "Sim, Desligar",
       "offDone": "Pagamento online desligado.",
       "onTitle": "Ligar o Pagamento Online",
@@ -1733,6 +1736,7 @@
       "emptyTitle": "Nenhum Aluno Ativo",
       "emptyText": "Esta turma ainda não tem alunos com modalidade ativa.",
       "blocked": "Bloqueado",
+      "reception": "Peça para falar com a recepção",
       "noRecord": "A ficha do aluno não abre sem a permissão.",
       "noBelt": "Sem graduação",
       "active": "Ativo",
@@ -3155,6 +3159,7 @@
     "remindersHour": "Horário de Envio",
     "hourOption": "{{hour}}h",
     "remindersOff": "Lembretes automáticos desligados. O aviso de bloqueio e o envio manual de lembretes continuam funcionando.",
+    "remindersOffNoBlock": "Lembretes automáticos desligados. O envio manual de lembretes continua funcionando.",
     "reminderBefore_one": "{{count}} dia antes do vencimento",
     "reminderBefore_other": "{{count}} dias antes do vencimento",
     "reminderOnDue": "No Dia do Vencimento",
@@ -3177,7 +3182,7 @@
       "before": "Com o link de pagamento",
       "due": "Com o link de pagamento",
       "afterFirst": "Tom cordial, sem ameaça",
-      "afterSecond": "Informa a data de bloqueio"
+      "afterSecond": "Tom mais direto"
     },
     "channelEmail": "E-mail",
     "blockNoticeTitle": "5 Dias Antes do Bloqueio",
@@ -5274,6 +5279,7 @@
       "open": "Atrasos",
       "title": "Atrasos",
       "blockingSoon": "Bloqueiam nos próximos 5 dias",
+      "twoUnpaid": "2 mensalidades sem pagar",
       "notice": "Os lembretes por e-mail são automáticos.",
       "configure": "Configurar",
       "emptyTitle": "Nenhuma Cobrança em Atraso",
@@ -5317,7 +5323,10 @@
         "register": "Registrar",
         "registerFor": "Registrar pagamento de {{student}}",
         "renegotiate": "Renegociar",
-        "renegotiateFor": "Renegociar cobrança de {{student}}"
+        "renegotiateFor": "Renegociar cobrança de {{student}}",
+        "remind": "Enviar Lembrete",
+        "inactivate": "Inativar",
+        "end": "Encerrar Modalidade"
       }
     },
     "daily": {

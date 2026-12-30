@@ -487,6 +487,8 @@ const POSTAL_CODES: Record<string, { street: string; district: string; city: str
   "80010000": { street: "Rua XV de Novembro", district: "Centro", city: "Curitiba", state: "PR" },
   "90010000": { street: "Rua dos Andradas", district: "Centro Histórico", city: "Porto Alegre", state: "RS" },
 };
+// RN-INA-03 e 12 (#1275): quem bloqueia vê os próximos bloqueios; quem não bloqueia, os alunos com 2 mensalidades sem pagar.
+const blockCounts = () => (mockFunctions()["overdue-block"] ? { blockingSoonCount: 2, unpaidStudentsCount: 0 } : { blockingSoonCount: 0, unpaidStudentsCount: 3 });
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
 // RN-ACE-32 (issue 1287): o que o Dono liberou ao vínculo ativo; só o Administrador depende disto.
@@ -1926,7 +1928,7 @@ const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
 // RF-COB-02 (#73): cancelar e renegociar acrescentam as situações CANCELED e RENEGOTIATED, a parcela (INSTALLMENT) e os campos do painel.
-export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
+export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; blocked?: boolean; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
 export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
@@ -4685,9 +4687,9 @@ export const routes: Route[] = [
       const denied = unitsAccess();
       if (denied) return denied;
       const chosen = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
-      const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
+      const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, unpaidStudentsCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
       const fixed: Record<string, typeof zero> = {
-        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
+        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, ...blockCounts(), openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
       };
       const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero), classesWithoutHeadCount: classesWithoutHeadCount(u.id) }));
       const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
@@ -4740,7 +4742,7 @@ export const routes: Route[] = [
       ]);
       const n = (value: number) => (chosen.length ? value : 0);
       const pendings = {
-        overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1,
+        overdueCount: 17, pendingProofs: 3, ...blockCounts(), openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1,
       };
       return HttpResponse.json({
         receivedTodayCents: n(54000),
@@ -6784,24 +6786,27 @@ export const routes: Route[] = [
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["daysLate", "amount", "student"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
       const faixa = p.get("faixa");
-      if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
+      if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON", "TWO_UNPAID"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const today = isoDay(new Date());
       const days = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
       const q = teacherKey((p.get("q") ?? "").trim());
-      const found = mockCharges
-        .filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT))
+      const blockOn = mockFunctions()["overdue-block"];
+      const overdue = mockCharges.filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT));
+      // RN-INA-12 (#1275): sem bloqueio, a modalidade com 2 mensalidades ou parcelas em atraso entra no alerta.
+      const unpaid = (row: string | null) => !blockOn && row !== null && overdue.filter((o) => o.modalityRowId === row && (o.type === "MONTHLY" || o.type === "INSTALLMENT")).length >= 2;
+      const found = overdue
         .map((c) => {
           const v = chargeRowView(c, today);
           const payer = payerOf(c.studentId);
           const last = mockReminders.filter((r) => r.chargeId === c.id && r.kind !== "CHARGE_CREATED").pop();
           return {
             id: c.id, student: v.student, unit: v.unit, modality: v.modality, type: c.type, referenceMonth: c.referenceMonth, description: c.description, amountCents: c.amountCents, dueOn: c.dueOn,
-            daysLate: days(today, c.dueOn), daysToBlock: c.daysToBlock ?? null, lastReminder: last ? { at: last.createdAt, channel: last.channel, status: last.status, reason: last.reason } : null, payer: { name: payer.name, phone: payer.phone },
+            daysLate: days(today, c.dueOn), daysToBlock: blockOn ? (c.daysToBlock ?? null) : null, blocked: !!c.blocked, modalityRowId: c.modalityRowId, lastReminder: last ? { at: last.createdAt, channel: last.channel, status: last.status, reason: last.reason } : null, payer: { name: payer.name, phone: payer.phone },
           };
         })
         .filter((r) => teacherKey(r.student.name).includes(q))
-        .filter((r) => !faixa || (faixa === "BLOCKING_SOON" ? r.daysToBlock !== null && r.daysToBlock <= 5 : faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
+        .filter((r) => !faixa || (faixa === "TWO_UNPAID" ? unpaid(r.modalityRowId) : faixa === "BLOCKING_SOON" ? r.daysToBlock !== null && r.daysToBlock <= 5 : faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
         .sort((a, b) => {
           const by = sortField === "amount" ? a.amountCents - b.amountCents : sortField === "student" ? teacherKey(a.student.name).localeCompare(teacherKey(b.student.name)) : a.daysLate - b.daysLate;
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);

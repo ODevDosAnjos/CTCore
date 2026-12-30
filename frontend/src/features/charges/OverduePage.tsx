@@ -13,6 +13,7 @@ import { TotalsCards } from "@/components/query/TotalsCards";
 import { type Page } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { SupportLink } from "@/features/auth/SupportContact";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference } from "./OverdueRows";
@@ -24,6 +25,11 @@ function Content() {
   const { t } = useTranslation();
   const reference = useOverdueReference();
   const { get, set } = useQueryParams();
+  const blockOn = useBlockOn();
+  // RN-INA-12 (#1275): o recorte que vem do alerta, com as ações de quem decide o que fazer com o aluno.
+  const faixa = get("faixa");
+  const alert = faixa === "TWO_UNPAID";
+  const chips: Record<string, string> = { BLOCKING_SOON: t("charges.overdue.blockingSoon"), TWO_UNPAID: t("charges.overdue.twoUnpaid") };
   // "Configurar" abre a aba Regras da academia, onde ficam os lembretes.
   const configHref = `${hrefOf("academySettings")}?aba=regras`;
   // A seleção fica na tela e vale entre páginas; enviar a zera.
@@ -38,14 +44,14 @@ function Content() {
     { key: "daysLate", label: t("charges.overdue.columns.daysLate"), sortable: true, render: (r) => <LateCell row={r} /> },
     { key: "amount", label: t("charges.overdue.columns.amount"), sortable: true, align: "end", render: (r) => <span className="whitespace-nowrap tabular-nums">{formatCurrency(r.amountCents)}</span> },
     { key: "lastReminder", label: t("charges.overdue.columns.lastReminder"), render: (r) => <LastReminder row={r} /> },
-    { key: "block", label: t("charges.overdue.columns.block"), render: (r) => <BlockCell row={r} /> },
+    ...(blockOn ? [{ key: "block", label: t("charges.overdue.columns.block"), render: (r: OverdueCharge) => <BlockCell row={r} /> }] : []),
     {
       key: "actions",
       label: t("charges.overdue.columns.actions"),
       hideLabel: true,
       render: (r) => (
         <span className="flex justify-end">
-          <RowActions row={r} onDone={reload} />
+          <RowActions row={r} alert={alert} onDone={reload} />
         </span>
       ),
     },
@@ -91,7 +97,7 @@ function Content() {
         </Link>
       </Banner>
       {/* issue 923: o recorte que vem do Início não tem cartão; a etiqueta o mostra e o remove. */}
-      {get("faixa") === "BLOCKING_SOON" && <FilterChips chips={[{ id: "faixa", text: t("charges.overdue.blockingSoon"), onRemove: () => set({ faixa: "" }) }]} onClear={() => set({ faixa: "" })} />}
+      {faixa in chips && <FilterChips chips={[{ id: "faixa", text: chips[faixa], onRemove: () => set({ faixa: "" }) }]} onClear={() => set({ faixa: "" })} />}
     </>
   );
   // R9: a barra de envio em lote só existe com linha marcada.
@@ -122,7 +128,7 @@ function Content() {
         errorSecondary={<SupportLink />}
         texts={{ emptyTitle: t("charges.overdue.emptyTitle"), emptyText: t("charges.overdue.emptyText") }}
         columns={columns}
-        cards={(r) => <OverdueCard row={r} checked={selection.has(r.id)} onToggle={selection.toggle} onDone={reload} />}
+        cards={(r) => <OverdueCard row={r} checked={selection.has(r.id)} alert={alert} onToggle={selection.toggle} onDone={reload} />}
         fetchPage={fetchOverdue}
         rowKey={(r) => r.id}
       />

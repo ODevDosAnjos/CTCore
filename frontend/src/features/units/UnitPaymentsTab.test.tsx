@@ -46,6 +46,13 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(effects).toHaveTextContent("Ninguém da academia é bloqueado por atraso.");
   });
 
+  it("#1275: sem bloqueio por atraso, a conta desconectada não fala em bloqueio", () => {
+    renderTab(tab(false), unitFixture(), {}, {}, false);
+    const effects = screen.getByRole("heading", { name: "Enquanto Estiver Desconectado" }).closest("section")!;
+    expect(effects.querySelectorAll("li")).toHaveLength(3);
+    expect(document.body).not.toHaveTextContent(/bloque/i);
+  });
+
   it("CA9: conectado mostra Conectado e nenhum cartão de consequências", () => {
     renderTab(tab(true));
     expect(screen.getByText("Conectado")).toBeInTheDocument();

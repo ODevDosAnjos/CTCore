@@ -14,7 +14,7 @@ import type { CoordinatorHomeData } from "./CoordinatorHomePage";
 
 // RF-INI-01: Início do Coordenador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
+const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, unpaidStudentsCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
   receivedCents: 2757000,

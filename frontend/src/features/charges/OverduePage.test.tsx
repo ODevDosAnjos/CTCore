@@ -29,6 +29,8 @@ const line = (over: Partial<OverdueCharge> = {}): OverdueCharge => ({
   dueOn: "2026-03-05",
   daysLate: 12,
   daysToBlock: 18,
+  blocked: false,
+  modalityRowId: "r1",
   lastReminder: null,
   payer: { name: "Carla Souza", phone: "21900000011" },
   ...over,
@@ -41,6 +43,8 @@ const two = [
 // 3 atrasadas de um aluno (10 dias, R$ 100,00) e 1 de outro (40 dias, R$ 50,00): CA7.
 const TOTALS = { count: 4, amountCents: 35000, students: 2, upTo30: { count: 3, amountCents: 30000 }, over30: { count: 1, amountCents: 5000 } };
 
+// RN-INA-01 (#1275): os casos daqui são de academia que bloqueia, fora os do bloco "sem bloqueio".
+let blockOn = true;
 let calls: URLSearchParams[];
 let posts: unknown[];
 
@@ -50,7 +54,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   window.history.replaceState(null, "", path);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR"), functions: { "overdue-block": blockOn } })),
     http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
@@ -314,5 +318,34 @@ describe("OverduePage (RF-COB-06)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBe("BLOCKING_SOON"));
     await user.click(chip);
     await waitFor(() => expect(calls.at(-1)!.has("faixa")).toBe(false));
+  });
+});
+
+describe("OverduePage sem bloqueio por atraso (RN-INA-12, #1275)", () => {
+  beforeEach(() => {
+    blockOn = false;
+  });
+  afterEach(() => {
+    blockOn = true;
+  });
+
+  it("não há coluna Bloqueio nem data; quem já está bloqueado leva o selo", async () => {
+    setup(() => HttpResponse.json({ items: [line({ daysToBlock: null, blocked: true }), two[1]], page: 1, size: 25, total: 2, totalCents: 21000, totals: TOTALS }));
+    await ready();
+    await screen.findAllByText("Ana Souza");
+    expect(screen.queryByRole("columnheader", { name: "Bloqueio" })).not.toBeInTheDocument();
+    expect(within(tableRow("Ana Souza")).getByText("Bloqueada")).toBeInTheDocument();
+    expect(within(tableRow("João Pereira")).queryByText("Bloqueada")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Bloqueia em/)).not.toBeInTheDocument();
+  });
+
+  it("faixa=TWO_UNPAID mostra a etiqueta e a linha oferece lembrete, inativar e encerrar", async () => {
+    const user = userEvent.setup();
+    setup(() => HttpResponse.json({ items: [line({ daysToBlock: null })], page: 1, size: 25, total: 1, totalCents: 12000, totals: TOTALS }), "/cobrancas/atrasados?faixa=TWO_UNPAID");
+    await screen.findByRole("button", { name: "Remover filtro 2 mensalidades sem pagar" });
+    await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBe("TWO_UNPAID"));
+    await screen.findAllByText("Ana Souza");
+    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
+    for (const name of ["Registrar", "Enviar Lembrete", "Inativar", "Encerrar Modalidade"]) expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
   });
 });

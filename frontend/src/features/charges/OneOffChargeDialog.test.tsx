@@ -8,6 +8,7 @@ import { gate } from "@/test/gate";
 import { setDevicePrefersDark } from "@/test/device";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { BlockFunction } from "@/test/BlockFunction";
 import { OneOffChargeDialog } from "./OneOffChargeDialog";
 
 const onDone = vi.fn();
@@ -32,7 +33,9 @@ function setup(opts: { post?: () => Response | Promise<Response>; modalities?: R
   return render(
     <ThemeProvider>
 <ToastProvider>
-      <OneOffChargeDialog onClose={onClose} onDone={onDone} />
+      <BlockFunction>
+        <OneOffChargeDialog onClose={onClose} onDone={onDone} />
+      </BlockFunction>
     </ToastProvider>
 </ThemeProvider>,
   );
@@ -71,13 +74,29 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     expect(sent[0].body.requestId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("#1275: sem bloqueio por atraso, a avulsa não fala em bloqueio", () => {
+    render(
+      <ThemeProvider>
+        <ToastProvider>
+          <BlockFunction on={false}>
+            <OneOffChargeDialog student={{ id: "s1", name: "Maria Lima" }} onClose={onClose} onDone={onDone} />
+          </BlockFunction>
+        </ToastProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.getByText("Maria Lima")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/bloque/i);
+  });
+
   it("CA16: aberta pela ficha o aluno já vem confirmado, sem busca, e a nota do canvas aparece", async () => {
     setup();
     cleanup();
     render(
       <ThemeProvider>
 <ToastProvider>
-        <OneOffChargeDialog student={{ id: "s1", name: "Maria Lima" }} onClose={onClose} onDone={onDone} />
+        <BlockFunction>
+          <OneOffChargeDialog student={{ id: "s1", name: "Maria Lima" }} onClose={onClose} onDone={onDone} />
+        </BlockFunction>
       </ToastProvider>
 </ThemeProvider>,
     );
