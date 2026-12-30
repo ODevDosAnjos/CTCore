@@ -301,7 +301,7 @@ describe("AdministratorsPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "Convidar Administrador" });
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Centro" }));
     await u.click(within(dialog).getByRole("checkbox", { name: "Unidade Norte" }));
-    expect(within(dialog).queryByText(/R\$|fatura|cobrad/)).toBeNull();
+    expect(within(dialog).queryByText(/R\$|\bfaturas?\b|cobrad/)).toBeNull();
     expect(within(dialog).queryByRole("radio")).toBeNull();
     expect(within(dialog).getByText(/O convite vale 7 dias/)).toBeInTheDocument();
     expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.")).toBeInTheDocument();

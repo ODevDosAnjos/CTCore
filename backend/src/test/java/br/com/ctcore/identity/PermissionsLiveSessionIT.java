@@ -6,8 +6,10 @@ import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.Import;
 
 /** RN-ACE-32 (issue 1287): o que o Dono libera ou tira vale no pedido seguinte, com a sessão já aberta, sem sair e entrar de novo. */
+@Import({AuthBase.Config.class, AuthBase.OrgProbe.class})
 class PermissionsLiveSessionIT extends PlatformActionsBase {
     private String level(Cookie session, String permission) throws Exception {
         return body(get("/api/v1/permissions", session).andReturn()).at("/permissions/" + permission).asText();

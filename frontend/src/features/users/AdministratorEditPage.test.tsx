@@ -17,7 +17,7 @@ describe("AdministratorEditPage", () => {
     expect(await box("Unidade Centro")).toBeChecked();
     await u.click(await box("Unidade Norte"));
     await u.click(await box("Unidade Centro"));
-    expect(screen.queryByText(/R\$|devolução|fatura/)).toBeNull();
+    expect(screen.queryByText(/R\$|devolução|\bfaturas?\b/)).toBeNull();
     await u.click(save());
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/administradores/k1?q=br"));
     expect(calls).toEqual([{ method: "PUT", path: "units", body: { unitIds: ["u2"] } }]);
