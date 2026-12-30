@@ -51,7 +51,7 @@ class PaymentBatchIT extends PaymentBatchBase {
         UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2018-01-01");
         UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
         Item a = open(t, "Maria Souza", 15000), b = open(t, "Caio Costa", 9000), c = new Item(charge(t, t.unitId(), minor, 100, "OPEN"), 100);
-        OffsetDateTime past = OffsetDateTime.now().minusDays(2).withNano(0);
+        OffsetDateTime past = OffsetDateTime.parse("2026-01-15T12:00:00Z");
 
         var r = ok(post(body(UUID.randomUUID(), ",\"observation\":\" na recepção \",\"paidAt\":\"" + past + "\"", a, b, c), admin), 201);
 
@@ -136,7 +136,7 @@ class PaymentBatchIT extends PaymentBatchBase {
                 {"requestId", body(null, "", a)},
                 {"method", body(UUID.randomUUID(), "", a).replace("CASH", "BOLETO")},
                 {"method", "{\"requestId\":\"" + UUID.randomUUID() + "\",\"items\":[" + one + "]}"},
-                {"paidAt", body(UUID.randomUUID(), ",\"paidAt\":\"" + OffsetDateTime.now().plusDays(1) + "\"", a)},
+                {"paidAt", body(UUID.randomUUID(), ",\"paidAt\":\"2099-01-01T12:00:00Z\"", a)},
                 {"observation", body(UUID.randomUUID(), ",\"observation\":\"" + "x".repeat(201) + "\"", a)},
                 {"items", head + "null}"},
                 {"items", head + "[]}"},
