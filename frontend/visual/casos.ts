@@ -40,6 +40,7 @@ export type Caso = {
   modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
   unidadeUnica?: boolean; // issue 793: antes de abrir a tela, a Coordenação enxerga só a Unidade Centro (em Todas as unidades a tela só consulta)
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
+  precoDoSite?: "vigente" | "falha"; // issue 1146: o site não usa MSW; a rota do preço é simulada no navegador (preço de lançamento, ou 503)
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -492,7 +493,8 @@ export const casos: Caso[] = [
   // Item 168: site pré-renderizado (sem MSW nem app), servido em /site/<página> só no desenvolvimento.
   { nome: "site-inicio", rota: "/site/inicio", fullPage: true },
   { nome: "site-funcionalidades", rota: "/site/funcionalidades", fullPage: true },
-  { nome: "site-precos", rota: "/site/precos", fullPage: true },
+  { nome: "site-precos", rota: "/site/precos", fullPage: true, precoDoSite: "vigente", aguardar: "[data-estado='pronto']" },
+  { nome: "site-precos-falha", rota: "/site/precos", fullPage: true, precoDoSite: "falha", aguardar: "#precos-falha" },
   { nome: "site-contato", rota: "/site/contato", fullPage: true },
   { nome: "site-termos", rota: "/site/termos", fullPage: true },
   { nome: "site-privacidade", rota: "/site/privacidade", fullPage: true },
