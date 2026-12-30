@@ -368,7 +368,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     await user.click(screen.getByRole("button", { name: "Registrar Pagamento" }));
     const first = await screen.findByRole("dialog", { name: "Registrar Pagamentos" });
     expect(within(first).getByText("2 cobranças · R$ 240,00")).toBeInTheDocument();
-    await user.click(within(first).getByRole("button", { name: "Confirmar pagamentos" }));
+    await user.click(within(first).getByRole("button", { name: "Registrar pagamentos" }));
     expect(await within(first).findByText("Ana Souza: a cobrança não está mais em aberto")).toBeInTheDocument();
     expect(body).toMatchObject({ items: [{ chargeId: "c1", amountCents: 12000 }, { chargeId: "c3", amountCents: 12000 }] });
     const before = calls.length;
@@ -381,7 +381,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     await user.click(within(tableRow("Maria Lima")).getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Registrar Pagamento" }));
     const second = await screen.findByRole("dialog", { name: "Registrar Pagamentos" });
-    await user.click(within(second).getByRole("button", { name: "Confirmar pagamentos" }));
+    await user.click(within(second).getByRole("button", { name: "Registrar pagamentos" }));
     expect(await screen.findByText("2 pagamentos registrados. 2 recibos serão enviados por e-mail.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("2 selecionados")).toBeNull());
   });
@@ -396,7 +396,8 @@ describe("ChargesPage (RF-COB-01)", () => {
     setup();
     await screen.findAllByText("Ana Souza");
     await user.click(within(tableRow("Ana Souza")).getByRole("checkbox"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Cancelar" })).toHaveAttribute("aria-disabled", "true"));
+    // Travado, o botão leva o motivo junto no nome acessível.
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Cancelar/ })).toHaveAttribute("aria-disabled", "true"));
     expect(screen.getByRole("button", { name: "Registrar Pagamento" })).not.toHaveAttribute("aria-disabled");
   });
 

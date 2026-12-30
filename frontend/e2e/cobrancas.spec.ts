@@ -275,7 +275,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(pay.getByRole("region", { name: "Cobranças marcadas" })).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
     expect(await violations(page)).toEqual([]);
-    await pay.getByRole("button", { name: "Confirmar pagamentos" }).click();
+    await pay.getByRole("button", { name: "Registrar pagamentos" }).click();
     await expect(page.getByText(new RegExp(`^${marcadas.length} pagamentos registrados\\.`)).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Registrar Pagamento", exact: true })).toHaveCount(0); // a seleção foi limpa
   });

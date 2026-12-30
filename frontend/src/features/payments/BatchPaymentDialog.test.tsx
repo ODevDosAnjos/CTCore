@@ -52,7 +52,7 @@ function setup(post: () => Response | Promise<Response> = () => HttpResponse.jso
 }
 
 const open = async () => within(await screen.findByRole("dialog", { name: "Registrar Pagamentos" }));
-const confirm = () => screen.getByRole("button", { name: "Confirmar pagamentos" });
+const confirm = () => screen.getByRole("button", { name: "Registrar pagamentos" });
 
 describe("Pagamento em grupo (issue 1279, RF-COB-04)", () => {
   it("mostra as cobranças e o total, envia o valor conferido de cada uma e conta os recibos", async () => {
