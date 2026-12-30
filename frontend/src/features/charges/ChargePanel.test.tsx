@@ -553,6 +553,27 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete/i })).toBeNull();
   });
 
+  it("#1291: o aviso antigo por SMS continua legível em Avisos Enviados, enviado ou não", async () => {
+    setup({
+      detail: () =>
+        HttpResponse.json(
+          detail({
+            reminders: [
+              { kind: "BLOCK_WARNING", channel: "SMS", status: "SKIPPED", reason: "SMS_LIMIT", createdAt: "2026-03-03T12:00:00Z", sentBy: null },
+              { kind: "BLOCK_WARNING", channel: "SMS", status: "SKIPPED", reason: "NO_PHONE", createdAt: "2026-03-02T12:00:00Z", sentBy: null },
+              { kind: "BLOCK_WARNING", channel: "SMS", status: "SENT", reason: null, createdAt: "2026-03-01T12:00:00Z", sentBy: null },
+            ],
+          }),
+        ),
+    });
+    const panel = await openPanel();
+    const items = (await within(panel).findAllByText(/ · SMS/)).map((e) => e.textContent);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatch(/ · SMS · Limite de SMS do Mês$/);
+    expect(items[1]).toMatch(/ · SMS · Sem Telefone$/);
+    expect(items[2]).toMatch(/ · SMS$/);
+  });
+
   it("913 CA1: a avulsa mostra o item cobrado com o valor, sem benefício nem travessão; sem descrição usa o tipo", async () => {
     for (const [description, label] of [["Kimono da equipe", "Kimono da equipe"], [null, "Avulsa"]] as const) {
       const d = detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 10000 } });

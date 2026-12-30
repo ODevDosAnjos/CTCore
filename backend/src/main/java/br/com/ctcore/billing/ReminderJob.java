@@ -20,8 +20,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * RN-COB-17 (D1 a D4): lembretes automáticos por e-mail no dia exato {@code vencimento + dia} de cada lembrete ligado em
- * {@code unit_settings} (antes, no dia e os dois de depois), depois da hora da unidade, uma vez por cobrança e dia; e o aviso fixo 5 dias antes do bloqueio (só mensalidade, parcela e diferença de reajuste, em unidade com conta
- * conectada), que ainda manda SMS. Uma transação por cobrança, com a linha travada: pagamento confirmado antes impede o envio (RN-COB-19). Sem auditoria
+ * {@code unit_settings} (antes, no dia e os dois de depois), depois da hora da unidade, uma vez por cobrança e dia; e o aviso fixo 5 dias antes do bloqueio (só mensalidade e parcela, em unidade com conta
+ * conectada). Uma transação por cobrança, com a linha travada: pagamento confirmado antes impede o envio (RN-COB-19). Sem auditoria
  * própria (D9); o erro de uma cobrança vai ao log só com a classe da exceção e não impede as outras.
  * ponytail: dia perdido (sistema parado o dia inteiro) não é recuperado (D2); periodicidade fixa em 15 minutos.
  */
@@ -30,7 +30,7 @@ public class ReminderJob {
     private static final Logger LOG = LoggerFactory.getLogger(ReminderJob.class);
     static final int BLOCK_WARNING_DAYS = 5;
 
-    private record Candidate(UUID id, String kind, Integer offset, String zone) {}
+    private record Candidate(UUID id, String kind, Integer offset) {}
 
     private static final String BASE = "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
             + "join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
@@ -47,15 +47,13 @@ public class ReminderJob {
     private final JdbcClient jdbc;
     private final OrganizationsInService organizations;
     private final ReminderSender sender;
-    private final BlockWarningSms sms;
     private final Clock clock;
 
-    public ReminderJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, ReminderSender sender, BlockWarningSms sms, Clock clock) {
+    public ReminderJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, ReminderSender sender, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
         this.sender = sender;
-        this.sms = sms;
         this.clock = clock;
     }
 
@@ -65,7 +63,7 @@ public class ReminderJob {
         runOnce();
     }
 
-    /** Quantidade de e-mails enviados (SMS não conta). */
+    /** Quantidade de e-mails enviados. */
     public int runOnce() {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int done = 0;
@@ -90,14 +88,14 @@ public class ReminderJob {
 
     private List<Candidate> candidates(UUID org, OffsetDateTime now) {
         String day = Charges.today("u") + " - c.due_on";
-        List<Candidate> list = new ArrayList<>(jdbc.sql("select c.id, " + day + ", u.timezone " + BASE + "and us.reminders_enabled and (" + day
+        List<Candidate> list = new ArrayList<>(jdbc.sql("select c.id, " + day + " " + BASE + "and us.reminders_enabled and (" + day
                 + ") = any(" + ENABLED_OFFSETS + ") order by c.id").param("org", org).param("now", now)
-                .query((rs, n) -> new Candidate(rs.getObject(1, UUID.class), "SCHEDULED", rs.getInt(2), rs.getString(3))).list());
+                .query((rs, n) -> new Candidate(rs.getObject(1, UUID.class), "SCHEDULED", rs.getInt(2))).list());
         // R3: o aviso de bloqueio é fixo; não depende das chaves dos lembretes nem de reminders_enabled.
-        list.addAll(jdbc.sql("select c.id, u.timezone " + BASE
+        list.addAll(jdbc.sql("select c.id " + BASE
                 + "and " + Charges.BLOCKING_TYPE + " and " + Charges.MODALITY_ACTIVE + " and " + Charges.canBlock("us") + " "
                 + "and " + Charges.BLOCK_DATE + " - " + BLOCK_WARNING_DAYS + " = " + Charges.today("u") + " order by c.id").param("org", org).param("now", now)
-                .query((rs, n) -> new Candidate(rs.getObject(1, UUID.class), "BLOCK_WARNING", null, rs.getString(2))).list());
+                .query((rs, n) -> new Candidate(rs.getObject(1, UUID.class), "BLOCK_WARNING", null)).list());
         return list;
     }
 
@@ -110,7 +108,6 @@ public class ReminderJob {
         EmailTemplate template = block ? EmailTemplate.BLOCK_WARNING : ReminderSender.template(due.plusDays(c.offset()), due);
         var result = sender.send(org, c.id(), c.kind(), c.offset(), template, null, block ? BLOCK_WARNING_DAYS : null);
         if (result == null) return 0;
-        if (block) sms.send(org, c.id(), c.zone(), BLOCK_WARNING_DAYS);
         return result == ReminderSender.Result.SENT ? 1 : 0;
     }
 }

@@ -11,7 +11,7 @@ public class Outbox {
 
     public static final int LIMIT = 1000;
 
-    public enum Type { EMAIL, SMS, PUSH }
+    public enum Type { EMAIL, PUSH }
 
     public record Message(UUID id, Type type, String recipient, String subject, String content, Instant at) {}
 
