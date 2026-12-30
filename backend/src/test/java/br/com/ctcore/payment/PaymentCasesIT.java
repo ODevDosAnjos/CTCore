@@ -190,6 +190,7 @@ class PaymentCasesIT extends PaymentOnlineBase {
     @DisplayName("CA5: cobrança vencida com caso sem baixa aberto não conta como atraso nem recebe lembrete ou aviso de bloqueio; fechado o caso, volta")
     void notOverdueWhileOpen() throws Exception {
         var t = connected();
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         adminJdbc().update("update unit_settings set reminders_enabled = true, reminders_hour = 0, reminder_after_first_enabled = true, "
                 + "reminder_after_first_days = 10, reminder_after_second_days = 30 where unit_id = ?", t.unitId());
         UUID c = charge(t, "Maria Souza", 10000, "OPEN");

@@ -116,6 +116,7 @@ class ModalitySituationIT extends SituationBase {
         var coord = coordinator(t);
         String path = "/students/" + s + "/enrollment";
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-teste");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
 
         charge(t, s, a.row(), TODAY.plusDays(3));
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, description, due_on, plan_cents, amount_cents, status) "

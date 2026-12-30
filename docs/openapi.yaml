@@ -7422,7 +7422,7 @@ components:
     AcademyFunctionKey:
       type: string
       description: Função que a academia liga e desliga (RN-ORG-18). Cada função nova acrescenta a sua.
-      enum: [payables]
+      enum: [overdue-block, payables]
     AcademyFunctionList:
       type: object
       required: [functions, lastChange]

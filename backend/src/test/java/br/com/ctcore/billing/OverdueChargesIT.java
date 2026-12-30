@@ -112,6 +112,7 @@ class OverdueChargesIT extends ChargeActionsBase {
     @DisplayName("RF-INI-01 (923): CA4, CA5: faixa BLOCKING_SOON traz só mensalidade com bloqueio entre hoje e hoje + 5, de unidade com conta")
     void blockingSoon() throws Exception {
         Tenant t = tenant();
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         var coordinator = account(t, Role.COORDINATOR);
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
         UUID s = named(t, "bloqueio");
@@ -138,6 +139,7 @@ class OverdueChargesIT extends ChargeActionsBase {
     @DisplayName("CA14: dias até o bloqueio: 5 aos 25 dias, 0 aos 40, nulo para avulsa e para unidade sem conta conectada")
     void daysToBlock() throws Exception {
         Tenant t = tenant();
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         var admin = account(t, Role.ADMINISTRATOR);
         UUID s = named(t, "bloqueio");
         UUID near = overdue(t, s, 25, 100), far = overdue(t, s, 40, 200), oneOff = overdue(t, s, 30, 300);
@@ -238,6 +240,7 @@ class OverdueChargesIT extends ChargeActionsBase {
     @DisplayName("#1186 CA4: parcela de avulsa e de taxa renegociadas não têm dias para bloquear nem entram em BLOCKING_SOON; a de mensalidade tem")
     void installmentsOfLooseCharges() throws Exception {
         Tenant t = tenant();
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         var admin = account(t, Role.ADMINISTRATOR);
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
         UUID s = named(t, "parcelas");

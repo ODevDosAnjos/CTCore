@@ -22,6 +22,7 @@ class BlockWarningIT extends ReminderBase {
     /** Mensalidade vencida em 2026-09-10 (bloqueio em 2026-10-10) de unidade com conta conectada. */
     private UUID monthly(Tenant t, UUID student) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID c = charge(t, student, "2026-09-10", "OPEN");
         BillingFixtures.monthly(adminJdbc(), c);
         return c;
@@ -84,6 +85,7 @@ class BlockWarningIT extends ReminderBase {
     @DisplayName("CA9: avulsa, taxa de matrícula e unidade sem conta conectada não recebem")
     void notCovered() {
         var t = tenant();
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID s = adult(t, "rem-fora@example.com");
         UUID oneOff = charge(t, s, "2026-09-10", "OPEN"), fee = charge(t, s, "2026-09-10", "OPEN");
         adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);

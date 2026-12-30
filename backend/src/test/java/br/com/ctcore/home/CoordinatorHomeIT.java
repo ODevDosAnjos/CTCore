@@ -161,6 +161,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         var t = tenant();
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID s = student(t, t.unitId(), "Ana");
         UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0);
         charge(t, t.unitId(), s, "2026-10-15", 100, "OPEN", null);
@@ -184,6 +185,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     void missingAddressIsNotIncomplete() throws Exception {
         var t = tenant();
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia");
         adminJdbc().update("update student set cpf = '52998224725', email = 'bia@ficticia.example', postal_code = null, street = null, number = null, district = null, "
                 + "city = null, state = null where id = ?", bia);

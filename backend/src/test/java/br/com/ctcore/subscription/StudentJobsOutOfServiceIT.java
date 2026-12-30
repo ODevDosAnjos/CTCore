@@ -131,6 +131,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
         Tenant t = academy(situation);
         LocalDate today = LocalDate.parse(TODAY);
         AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID unannounced = charge(t, adult(t), null, today.plusDays(5), false);
         charge(t, adult(t), null, today.plusDays(3), true); // lembrete de 3 dias antes
         UUID warned = adult(t), blocked = adult(t);

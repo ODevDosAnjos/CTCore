@@ -31,7 +31,7 @@ class AcademyFunctionsIT extends OrganizationBase {
     void initialAndOwnChoice() {
         var a = tenant();
         var b = tenant();
-        assertThat(functions.all(a.orgId())).isEqualTo(Map.of("payables", true));
+        assertThat(functions.all(a.orgId())).isEqualTo(Map.of("payables", true, "overdue-block", false));
         assertThat(onInSql()).contains(a.orgId(), b.orgId());
 
         own(a.orgId(), false);
