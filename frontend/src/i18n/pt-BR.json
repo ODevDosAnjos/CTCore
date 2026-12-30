@@ -1105,6 +1105,8 @@
       "selectOne": "Selecionar {{name}}",
       "announce": "Enviar Comunicado",
       "noCommonUnit": "Para enviar comunicado, marque alunos de uma mesma unidade",
+      "charge": "Nova Cobrança",
+      "noChargeUnit": "Para criar cobrança, marque alunos de uma mesma unidade",
       "graduate": "Graduar",
       "changeClass": "Trocar de Turma",
       "inactivate": "Inativar",
@@ -5193,6 +5195,30 @@
       "dueOn": "Vencimento",
       "submit": "Criar",
       "submitLabel": "Criar cobrança",
+      "group": {
+        "target": "Para quem",
+        "one": "Um aluno",
+        "ofClass": "Uma turma",
+        "class": "Turma",
+        "noClasses": "Nenhuma turma ativa nesta unidade.",
+        "emptyClass": "Esta turma não tem alunos ativos.",
+        "students": "Alunos",
+        "total_zero": "{{count}} cobranças · {{total}}",
+        "total_one": "{{count}} cobrança · {{total}}",
+        "total_other": "{{count}} cobranças · {{total}}",
+        "tooMany_one": "{{count}} aluno marcado. Desmarque até ficar com {{max}} ou menos.",
+        "tooMany_other": "{{count}} alunos marcados. Desmarque até ficar com {{max}} ou menos.",
+        "blockedNote": "Alunos bloqueados não entram. Para cobrá-los, marque em Alunos.",
+        "submitLabel": "Criar cobranças",
+        "done_one": "{{count}} cobrança criada.",
+        "done_other": "{{count}} cobranças criadas.",
+        "errors": {
+          "403": "Você não tem permissão para criar cobranças nesta unidade. Nada foi salvo.",
+          "404": "Algum aluno, turma ou unidade está fora do seu alcance. Nada foi salvo.",
+          "409": "Este pedido já tinha sido enviado com outros dados. Confira a lista de cobranças antes de criar de novo.",
+          "422": "Cada aluno precisa de matrícula na unidade e, se menor, de um responsável financeiro. Nada foi salvo."
+        }
+      },
       "errors": {
         "403": "Você não tem permissão para criar cobranças nesta unidade. Nada foi salvo.",
         "404": "Aluno ou unidade fora do seu alcance. Nada foi salvo.",
@@ -5555,6 +5581,9 @@
       "summary_other": "{{count}} cobranças · {{total}}",
       "blocked_one": "{{count}} das marcadas não pode ser cancelada",
       "blocked_other": "{{count}} das marcadas não podem ser canceladas",
+      "pay": "Registrar Pagamento",
+      "payBlocked_one": "{{count}} das marcadas não pode ser paga",
+      "payBlocked_other": "{{count}} das marcadas não podem ser pagas",
       "done_one": "{{count}} cobrança cancelada.",
       "done_other": "{{count}} cobranças canceladas.",
       "already_one": "{{count}} já estava cancelada.",
@@ -6007,6 +6036,25 @@
       "CARD_MACHINE": "Maquininha de Cartão",
       "TRANSFER": "Transferência",
       "MP_BALANCE": "Saldo do Mercado Pago"
+    },
+    "batch": {
+      "title": "Registrar Pagamentos",
+      "charges": "Cobranças marcadas",
+      "total_one": "{{count}} cobrança · {{total}}",
+      "total_other": "{{count}} cobranças · {{total}}",
+      "submitLabel": "Registrar pagamentos",
+      "sendReceipt": "Enviar o recibo por e-mail a cada pagador",
+      "done_one": "{{count}} pagamento registrado.",
+      "done_other": "{{count}} pagamentos registrados.",
+      "queued_one": "{{count}} recibo será enviado por e-mail.",
+      "queued_other": "{{count}} recibos serão enviados por e-mail.",
+      "withoutAddress_one": "{{count}} ficou sem envio, porque o pagador não tem e-mail válido.",
+      "withoutAddress_other": "{{count}} ficaram sem envio, porque o pagador não tem e-mail válido.",
+      "errors": {
+        "403": "Você não tem permissão para registrar pagamentos. Nada foi salvo.",
+        "404": "Alguma cobrança não existe mais ou não está ao seu alcance. Nada foi salvo.",
+        "409": "Este pedido já tinha sido enviado com outros dados. Feche e confira a lista antes de registrar de novo."
+      }
     },
     "dialog": {
       "title": "Registrar Pagamento",

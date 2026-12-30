@@ -20,10 +20,11 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 class SubscriptionGuardIT extends SubscriptionBase {
     /**
      * Todas as escritas da aplicação que um perfil de gestão faz em Somente leitura. A lista é literal de propósito: rota nova que passe
-     * sem estar aqui reprova. As três primeiras são as da RN-ASS-28; o resto é a assinatura, a sessão, o público e o provedor.
+     * sem estar aqui reprova. As quatro primeiras são as da RN-ASS-28; o resto é a assinatura, a sessão, o público e o provedor.
      */
     private static final Set<String> WRITES_IN_READ_ONLY = Set.of(
             "POST /api/v1/charges/{id}/payments",
+            "POST /api/v1/charges/payments",
             "POST /api/v1/payment-proofs/{id}/confirm",
             "POST /api/v1/payment-proofs/{id}/refuse",
             "POST /api/v1/public/charges/{code}/payments",

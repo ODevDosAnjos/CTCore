@@ -139,6 +139,35 @@ class ReadOnlyPaymentsIT extends PortalRequestBaseAccess {
         }
     }
 
+    private MockHttpServletResponse registerBatch(AccountPrincipal who, UUID charge) throws Exception {
+        return post("/charges/payments", who, "{\"requestId\":\"" + UUID.randomUUID() + "\",\"method\":\"CASH\",\"items\":[{\"chargeId\":\"" + charge
+                + "\",\"amountCents\":15000}]}");
+    }
+
+    @Test
+    @DisplayName("RN-ASS-28, RNF-63 (issue 1279): o pagamento em grupo passa em Somente leitura; a cobrança em grupo, não; Suspensa recusa os dois")
+    void batchPaymentInReadOnly() throws Exception {
+        Fx f = fixture("lote@portal.example");
+        var who = staff(f.t(), Role.COORDINATOR, f.t().unitId());
+        var created = post("/charges/one-off", who, "{\"requestId\":\"" + UUID.randomUUID() + "\",\"unitId\":\"" + f.t().unitId() + "\",\"studentIds\":[\""
+                + adminJdbc().queryForObject("select student_id from charge where id = ?", UUID.class, f.open())
+                + "\"],\"description\":\"Kimono\",\"amountCents\":100,\"dueOn\":\"2100-01-10\"}");
+        assertThat(created.getStatus()).isEqualTo(403);
+        assertThat(json(created).get("code").asText()).isEqualTo("SUBSCRIPTION_READ_ONLY");
+
+        status(f.t(), "SUSPENDED");
+        var suspended = registerBatch(who, f.open());
+        assertThat(suspended.getStatus()).isEqualTo(403);
+        assertThat(json(suspended).get("code").asText()).isEqualTo("SUBSCRIPTION_SUSPENDED");
+        untouched(f);
+
+        status(f.t(), "READ_ONLY");
+        assertThat(registerBatch(who, f.open()).getStatus()).isEqualTo(201);
+        assertThat(chargeStatus(f.open())).isEqualTo("PAID");
+        assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'payment.registered' and actor_id = ?", f.t().orgId(), who.accountId()))
+                .isEqualTo(1);
+    }
+
     @Test
     @DisplayName("RN-ASS-28: cancelar e estornar continuam recusados com SUBSCRIPTION_READ_ONLY e nada muda no banco")
     void cancelAndRefundStayBlocked() throws Exception {

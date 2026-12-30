@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
+import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { hrefOf } from "@/routes";
@@ -15,7 +16,7 @@ import { InactivateDialog } from "./InactivateDialog";
 import { classLabel, fitsAge } from "./modalityDialogSummary";
 import { ModalityDialog, PickSelect, useClassChoices } from "./ModalityPickers";
 import { ageRangeLabel } from "./ageRange";
-import { commonClasses, commonModalities, commonUnits, hasActive, type CommonModality } from "./studentBatch";
+import { chargeUnits, commonClasses, commonModalities, commonUnits, hasActive, type CommonModality } from "./studentBatch";
 import type { StudentRow } from "./types";
 import { changeClassBatch } from "./useStudentRecord";
 
@@ -28,10 +29,12 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
   const { permissions } = usePermissions();
   const [changing, setChanging] = useState(false);
   const [inactivating, setInactivating] = useState(false);
+  const [charging, setCharging] = useState(false);
   const active = hasActive(rows);
   const modalities = commonModalities(rows);
   const classes = commonClasses(rows);
   const units = commonUnits(rows);
+  const billable = chargeUnits(rows);
   const marked = rows.map((r) => ({ id: r.id, name: r.name }));
   const graduate = (classId: string) => void navigate(`${hrefOf("graduationBatch")}?turma=${classId}`, { state: { classId, marked } });
   const graduateButton = (props: object) => (
@@ -43,7 +46,8 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
   const announce = () => void navigate(hrefOf("newAnnouncement"), { state: { students: marked, units } });
   const manage = permissions?.STUDENT_MANAGE === "FULL";
   const graduates = permissions?.GRADUATION === "FULL";
-  const hints = [announces && units.length === 0 && t(`${k}noCommonUnit`), graduates && classes.length === 0 && t(`${k}noCommonClass`), manage && modalities.length === 0 && t(`${k}noCommonModality`), manage && !active && t(`${k}noActive`)].filter(Boolean) as string[];
+  const collects = permissions?.COLLECTIONS === "FULL";
+  const hints = [announces && units.length === 0 && t(`${k}noCommonUnit`), graduates && classes.length === 0 && t(`${k}noCommonClass`), manage && modalities.length === 0 && t(`${k}noCommonModality`), manage && !active && t(`${k}noActive`), collects && billable.length === 0 && t(`${k}noChargeUnit`)].filter(Boolean) as string[];
   return (
     <>
       <SelectionBar count={rows.length} tooMany={tooMany ? t("query.tooMany") : undefined} onClear={onClear}>
@@ -74,6 +78,11 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
             {t(`${k}changeClass`)}
           </Button>
         )}
+        {collects && (
+          <Button writes type="button" variant="secondary" className="min-h-11" disabled={tooMany || billable.length === 0} onClick={() => setCharging(true)}>
+            {t(`${k}charge`)}
+          </Button>
+        )}
         {manage && (
           <Button writes type="button" variant="danger" className="min-h-11" disabled={tooMany || !active} onClick={() => setInactivating(true)}>
             {t(`${k}inactivate`)}
@@ -83,6 +92,7 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
           <span key={h} className="text-sm text-muted-foreground">{h}</span>
         ))}
       </SelectionBar>
+      {charging && <OneOffChargeDialog marked={{ people: marked, units: billable }} onClose={() => setCharging(false)} onDone={onDone} />}
       {inactivating && <InactivateDialog students={rows} onClose={() => setInactivating(false)} onDone={onDone} />}
       {changing && <BatchClassDialog students={rows} modalities={modalities} onClose={() => setChanging(false)} onDone={onDone} />}
     </>

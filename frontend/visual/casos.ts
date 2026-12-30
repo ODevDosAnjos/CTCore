@@ -242,6 +242,8 @@ export const casos: Caso[] = [
   { nome: "cobrancas", rota: "/cobrancas", perfil: ana },
   { nome: "cobrancas-totais", rota: "/cobrancas", perfil: ana, matricula: true }, // #892: com cobranças, os totais do filtro ficam acima da tabela
   { nome: "cobrancas-selecao", rota: "/cobrancas", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799
+  // issue 1279: a janela do pagamento em grupo, com as atrasadas marcadas (a tabela marca todas; no cartão, uma a uma)
+  { nome: "cobrancas-selecao-pagar", rota: "/cobrancas?status=OVERDUE", perfil: ana, passos: [{ clicar: "Selecionar Todas", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Gabriela", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Heitor", papel: "checkbox", seExistir: true }, { clicar: "Registrar Pagamento$" }] },
   { nome: "cobrancas-totais-filtro", rota: "/cobrancas?status=PENDING,DUE_TODAY,OVERDUE,IN_REVIEW", perfil: ana, matricula: true }, // issue 912: o cartão Em aberto marcado e a lista filtrada
   { nome: "cobrancas-atrasados-faixa", rota: "/cobrancas/atrasados?faixa=OVER_30", perfil: ana }, // issue 912: o cartão Mais de 30 dias marcado
   { nome: "cobrancas-somente-leitura", rota: "/cobrancas", perfil: ana, assinatura: "READ_ONLY" }, // issue 132 (RF-ASS-05): Nova cobrança desabilitada com o motivo
@@ -457,6 +459,10 @@ export const casos: Caso[] = [
   // Cobranças, comunicação, notificações e pedidos (#422). Janelas abrem pelos passos.
   // Sem caso: recusar pedido e recusar comprovante (o MSW não tem pedido nem comprovante em aberto), recibo público (o MSW começa sem recibo, o código nasce no pagamento), painel da cobrança, registrar pagamento, cancelar, alterar vencimento e renegociar (id gerado ou fluxo longo), lembrete (seleção em lote) e imagem do comprovante; GM* são as mesmas telas a 390 px (D1).
   { nome: "cobranca-avulsa", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }] },
+  // issue 1279: cobrança em grupo pela turma (lista para conferir, contagem e total) e pelos marcados em Alunos
+  // (na tabela, "Selecionar Todas"; no cartão do celular, o segundo da lista antes do primeiro: com a barra de seleção na tela ele desce para trás da barra de baixo)
+  { nome: "cobranca-avulsa-turma", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Nova cobrança" }, { clicar: "Uma turma", papel: "radio" }, { escolher: ["Unidade *", "Unidade Centro"] }, { escolher: ["Turma *", "Jiu-Jitsu Adulto"] }, { preencher: ["Descrição *", "Exame de faixa"] }, { preencher: ["Valor *", "12000"] }], aguardar: "fieldset li" },
+  { nome: "cobranca-avulsa-varios", rota: "/alunos?classId=00000000-0000-0000-0000-000000000601", perfil: ana, passos: [{ clicar: "Selecionar Todas", papel: "checkbox", seExistir: true }, { clicar: "Selecionar João", papel: "checkbox", seExistir: true }, { clicar: "Selecionar Lucas", papel: "checkbox", seExistir: true }, { clicar: "Nova Cobrança$" }, { preencher: ["Descrição *", "Exame de faixa"] }, { preencher: ["Valor *", "12000"] }], aguardar: "fieldset li" },
   { nome: "notificacoes", rota: "/alunos", perfil: ana, passos: [{ clicar: "Notificações" }] },
   // Janelas de ação com os blocos Resumo, Motivo e cartões de escolha (#461). Bruno (cenário do MSW) tem cobrança em aberto ligada à modalidade.
   { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Cancelar cobrança")] },
