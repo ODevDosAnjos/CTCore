@@ -90,7 +90,8 @@ class PublicTrialIT extends PostgresIT {
         admin.update("insert into organization (id, name) values (?, ?)", id, name);
         admin.update("insert into unit (id, organization_id, name, short_name, address, city, phone) values (?, ?, 'Unidade Centro', ?, 'Rua Fictícia, 100', 'Rio de Janeiro', '21900000000')",
                 unitId, id, shortName);
-        admin.update("insert into unit_settings (organization_id, unit_id) values (?, ?)", id, unitId);
+        // A aula experimental nasce desligada (RN-ORG-18): estas unidades a ligaram.
+        admin.update("insert into unit_settings (organization_id, unit_id, trial_link_enabled) values (?, ?, true)", id, unitId);
     }
 
     private Map<String, Object> body() {
@@ -250,6 +251,20 @@ class PublicTrialIT extends PostgresIT {
         admin.update("update subscription set status = 'READ_ONLY' where organization_id = ?", org);
         nextHour();
         assertThat(status(body())).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("RN-ORG-18: a academia que não ligou nasce desligada: a página mostra o contato, o pedido é recusado e nada é gravado")
+    void offFromTheStart() throws Exception {
+        admin.update("update unit_settings set trial_link_enabled = default where unit_id = ?", unit);
+        assertClosed();
+        JsonNode page = read(get("centro", null));
+        assertThat(page.path("organizationName").asText()).isEqualTo("Academia Fictícia");
+        assertThat(page.path("unitName").asText()).isEqualTo("Unidade Centro");
+        assertThat(page.path("address").asText()).isEqualTo("Rua Fictícia, 100, Rio de Janeiro");
+        assertThat(page.path("phone").asText()).isEqualTo("21900000000");
+        assertThat(count("notification")).isZero();
+        assertThat(admin.queryForObject("select count(*) from audit_log where organization_id = ? and action = 'trial_request.created'", Long.class, org)).isZero();
     }
 
     private void assertClosed() throws Exception {

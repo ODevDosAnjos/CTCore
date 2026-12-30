@@ -1142,7 +1142,7 @@ const defaultUnitSettings = () => ({
   trialLimit: 2,
   teacherPermissions: { agendaEdit: true, studentContacts: true, trialClasses: true, studentRecord: false },
   directoryEnabled: false,
-  trialLinkEnabled: true,
+  trialLinkEnabled: false,
   selfRegistrationLinkEnabled: true,
   portalRequests: { classChange: true, newModality: true, planChange: true },
   onlineMethods: { pix: true, creditCard: true, debitCard: true, bankSlip: true },

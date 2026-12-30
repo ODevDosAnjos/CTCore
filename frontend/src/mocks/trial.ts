@@ -1,5 +1,6 @@
 // Aula experimental pública (RF-AEX-01), sem sessão: "unidade-centro" recebe pedidos, "centro-antigo" é o nome curto anterior dela e
-// "unidade-fechada" está com o link desligado; qualquer outro é 404. Nada fica guardado.
+// "unidade-fechada" está com o link desligado, que é como toda academia nasce (RN-ORG-18); "unidade-centro" é uma que o ligou. Qualquer
+// outro é 404. Nada fica guardado.
 type Out = { status: number; body?: object };
 const fail = (status: number, code: string, fields: { field: string; message: string }[] = []): Out => ({
   status,

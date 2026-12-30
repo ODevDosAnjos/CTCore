@@ -131,6 +131,19 @@ class TrialRetentionJobIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RN-ORG-18: com a página de aula experimental desligada, o pedido antigo fica guardado até o prazo e a limpeza continua rodando")
+    void runsWithThePageOff() {
+        var t = tenant();
+        assertThat(db.queryForObject("select trial_link_enabled from unit_settings where unit_id = ?", Boolean.class, t.unitId())).isFalse();
+        UUID id = request(t);
+        String before = row(id);
+        assertThat(run(EVE)).isZero();
+        assertThat(row(id)).isEqualTo(before);
+        assertThat(run(DUE)).isEqualTo(1);
+        assertThat(anonymized(id)).isTrue();
+    }
+
+    @Test
     @DisplayName("CA2: meses de calendário: o pedido de 31/08 com 6 meses vence em 28/02")
     void calendarMonths() {
         var t = tenant();

@@ -71,6 +71,8 @@ class UnitCreateIT extends UnitBase {
         assertThat(adminJdbc().queryForObject("select organization_id from unit where id = ?", UUID.class, id)).isEqualTo(a.orgId());
         assertThat(unitCount(b)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from unit_settings where unit_id = ? and organization_id = ?", Integer.class, id, a.orgId())).isEqualTo(1);
+        // RN-ORG-18: a aula experimental pelo site nasce desligada.
+        assertThat(adminJdbc().queryForObject("select trial_link_enabled from unit_settings where unit_id = ?", Boolean.class, id)).isFalse();
         assertThat(adminJdbc().queryForObject("select timezone from unit where id = ?", String.class, id)).isEqualTo("America/Sao_Paulo");
         assertThat(adminJdbc().queryForObject("select created_at from unit where id = ?", OffsetDateTime.class, id).toInstant()).isEqualTo(FixedClock.NOW);
         var listed = body(call(list(), coordinator(a)).getResponse());

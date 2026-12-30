@@ -10507,7 +10507,7 @@ components:
         reminders: { $ref: '#/components/schemas/UnitReminders' }
         teacherPermissions: { $ref: '#/components/schemas/TeacherPermissions' }
         directoryEnabled: { type: boolean }
-        trialLinkEnabled: { type: boolean }
+        trialLinkEnabled: { type: boolean, description: 'RN-ORG-18: aula experimental pelo site (padrão desligada).' }
         selfRegistrationLinkEnabled: { type: boolean }
         remindersEnabled: { type: boolean }
         remindersHour: { type: integer, minimum: 0, maximum: 23, description: Hora cheia de envio dos lembretes (hora da unidade). }

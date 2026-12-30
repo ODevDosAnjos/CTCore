@@ -60,7 +60,7 @@ class OrganizationsIT extends PostgresIT {
         assertThat(unit).containsEntry("enrollment_fee_enabled", false).containsEntry("enrollment_fee_cents", 0L)
                 .containsEntry("pix_key", null).containsEntry("trial_limit", 2)
                 .containsEntry("payment_account_id", null).containsEntry("payment_online_disabled", false).containsEntry("directory_enabled", false)
-                .containsEntry("trial_link_enabled", true).containsEntry("self_registration_link_enabled", true);
+                .containsEntry("trial_link_enabled", false).containsEntry("self_registration_link_enabled", true);
         // issue 919 CA1: nenhuma coluna de taxa de meio de pagamento sobra no banco; a taxa de matrícula continua.
         assertThat(jdbc.queryForList("select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' "
                 + "and table_name in ('unit_settings', 'payment', 'payment_attempt') and column_name like '%fee%' order by 1", String.class))
