@@ -79,7 +79,7 @@ class CoordinationTransferKeepAccessIT extends CoordinationTransferBase {
         assertThat(adminJdbc().queryForList("select lu.unit_id from account_link_unit lu join account_link l on l.id = lu.link_id "
                 + "where l.account_id = ? and l.status = 'ACTIVE'", UUID.class, a.account)).containsExactly(t.unitId());
         assertThat(sessions(a)).isEqualTo(1);
-        var reachable = withSession(MockMvcRequestBuilders.get("/api/v1/units/reachable"), a);
+        var reachable = withSession(MockMvcRequestBuilders.get("/api/v1/units/current"), a);
         assertThat(reachable.getStatus()).isEqualTo(200);
         assertThat(reachable.getContentAsString()).contains(t.unitId().toString());
         String trail = audit(t).get(0).toString();

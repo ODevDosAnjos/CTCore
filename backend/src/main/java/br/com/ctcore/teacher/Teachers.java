@@ -95,27 +95,21 @@ public class Teachers {
         this.storage = storage;
     }
 
-    public TeacherList list(AccountPrincipal who, String q, List<UUID> modalityIds, List<UUID> unitIds, String status, PageRequest page) {
+    public TeacherList list(AccountPrincipal who, String q, List<UUID> modalityIds, String status, PageRequest page) {
         requireAccess(who);
-        List<UUID> modalityId = MultiFilter.of("modalityId", modalityIds), unitId = MultiFilter.of("unitId", unitIds);
+        List<UUID> modalityId = MultiFilter.of("modalityId", modalityIds);
         String st = status == null || status.isBlank() ? null : status.strip().toUpperCase(Locale.ROOT);
         if (st != null && !STATUSES.contains(st)) throw new ApiValidationException("status", "valor inválido");
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-        if (admin) unitId = MultiFilter.within(unitId, reach);
-        if (admin && (reach.isEmpty() || unitId != null && unitId.isEmpty())) {
+        if (admin && reach.isEmpty()) {
             return new TeacherList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
         }
 
-        // Alcance e unidade valem também para as contagens; os demais filtros, não.
+        // O alcance vale também para as contagens; os filtros, não.
         StringBuilder scope = new StringBuilder("t.organization_id = :org");
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
-        if (unitId != null) {
-            scope.append(" and exists (select 1 from teacher_unit tu where tu.teacher_id = t.id and tu.unit_id in (:unit))");
-            params.put("unit", unitId);
-        }
         if (admin) {
             scope.append(" and exists (select 1 from teacher_unit tr where tr.teacher_id = t.id and tr.unit_id in (:reach))");
             params.put("reach", reach);

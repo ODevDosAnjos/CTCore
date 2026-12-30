@@ -48,7 +48,6 @@ const columns = (t: TFunction, search: string): Column<PlatformOrganizationRow>[
   },
   { key: "coordinator", label: t("platform.organizations.columns.coordinator"), render: (r) => r.coordinatorName ?? empty(t) },
   { key: "city", label: t("platform.organizations.columns.city"), render: (r) => r.city ?? empty(t) },
-  { key: "units", label: t("platform.organizations.columns.units"), numeric: true, render: (r) => r.units },
   { key: "administrators", label: t("platform.organizations.columns.administrators"), sortable: true, numeric: true, render: (r) => r.administrators },
   {
     key: "discount",

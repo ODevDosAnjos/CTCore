@@ -66,11 +66,11 @@ class PortalStudentController {
     }
 
     @GetMapping("/shell")
-    PortalShell.View shell(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
+    PortalShell.View shell(@AuthenticationPrincipal AccountPrincipal who) {
         // Professor usa a moldura do portal (#789), sem termo de portal.
         if (who.role() == br.com.ctcore.identity.Role.TEACHER) return shell.teacherView(who);
         terms.requireAccepted(who);
-        return shell.view(who, unitId);
+        return shell.view(who);
     }
 
     @GetMapping("/home")

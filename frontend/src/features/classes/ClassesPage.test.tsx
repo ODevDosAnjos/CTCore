@@ -59,12 +59,12 @@ const all = [
 
 let calls: URLSearchParams[];
 
-function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, units = [{ id: "u1", name: "Tijuca", coverUrl: null }], entry = "/turmas") {
+function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, entry = "/turmas") {
   calls = [];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () =>
       HttpResponse.json([
         { id: "m1", name: "Jiu-Jitsu", active: true, canManage: false, graduationEnabled: true },
@@ -121,16 +121,17 @@ describe("ClassesPage", () => {
     await waitFor(() => expect(calls.at(-1)!.get("withoutActiveHead")).toBe("true"));
     expect(currentLocation().search).toContain("withoutActiveHead=true");
     unmount();
-    setup("COORDINATOR", undefined, undefined, "/turmas?withoutActiveHead=true");
+    setup("COORDINATOR", undefined, "/turmas?withoutActiveHead=true");
     await ready();
     await waitFor(() => expect(calls.at(-1)?.get("withoutActiveHead")).toBe("true"));
   });
 
   it("#801 CA6: a ficha abre como tela (sem gaveta) com o filtro no endereço; \"Turmas\" na trilha e voltar levam à lista com o filtro", async () => {
     const user = userEvent.setup();
-    setup("COORDINATOR", undefined, undefined, "/turmas?status=INACTIVE&pagina=1");
+    setup("COORDINATOR", undefined, "/turmas?status=INACTIVE&pagina=1");
     await screen.findByRole("link", { name: /^Boxe Antigo$/i });
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     server.use(http.get("/api/v1/classes/c3", () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 })));
     await user.click(await screen.findByRole("link", { name: /^Boxe Antigo$/i }));
     expect(await screen.findByText("Turma Não Encontrada")).toBeInTheDocument();
@@ -156,7 +157,8 @@ describe("ClassesPage", () => {
     expect(novo.querySelector("svg")).not.toBeNull();
     expect(screen.queryByText(/Turmas das suas unidades/)).toBeNull();
     expect(within(screen.getByRole("search")).queryByRole("button", { name: /^Unidade/ })).toBeNull();
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
   });
 
   it("CA3: nome em negrito sem sublinhado nem Unidade:, ponto da modalidade, dias, professor com auxiliar, 31 / 30 e selo âmbar na mesma linha; a linha abre o painel", async () => {

@@ -194,14 +194,16 @@ class GraduationListIT extends OrganizationBase {
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(get("", admin))).containsExactly("Minha");
         assertThat(summary(get("", admin))).containsExactly(1, 0, 0);
-        assertThat(get("?unitId=" + second, admin).get("items")).isEmpty();
+        assertThat(names(get("?unitId=" + second, admin))).containsExactly("Minha"); // a outra unidade na URL não entra
         assertThat(get("?classId=" + otherClass, admin).get("items")).isEmpty();
         assertThat(get("/options", admin).get("classes").findValuesAsText("id")).containsExactly(mineClass.toString());
-        assertThat(get("/options?unitId=" + second, admin).get("classes")).isEmpty();
+        assertThat(get("/options?unitId=" + second, admin).get("classes").findValuesAsText("id")).containsExactly(mineClass.toString());
         var coord = who(t, Role.COORDINATOR);
         assertThat(names(get("", coord))).containsExactly("Alheia", "Minha");
         assertThat(get("/options", coord).get("classes")).hasSize(2);
-        assertThat(get("/options?unitId=" + second, coord).get("classes").findValuesAsText("id")).containsExactly(otherClass.toString());
+        var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, Set.of()).withKeys(admin.keys());
+        assertThat(get("", nobody).get("items")).isEmpty();
+        assertThat(get("/options", nobody).get("classes")).isEmpty();
 
         for (String path : new String[] {"", "/options"}) {
             for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {

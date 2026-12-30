@@ -35,12 +35,12 @@ class TrainingClassController {
     TrainingClasses.ClassList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> teacherId,
             @RequestParam(required = false) List<UUID> ageRangeId, @RequestParam(required = false) List<Integer> weekday,
-            @RequestParam(required = false) List<UUID> unitId, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String status,
             @RequestParam(required = false) Boolean withoutActiveHead,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;
-        return classes.list(who, new TrainingClasses.Filter(q, modalityId, teacherId, ageRangeId, weekday, unitId, status, withoutActiveHead),
+        return classes.list(who, new TrainingClasses.Filter(q, modalityId, teacherId, ageRangeId, weekday, status, withoutActiveHead),
                 PageRequest.of(page, size, field, TrainingClasses.SORT));
     }
 

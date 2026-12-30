@@ -75,7 +75,7 @@ public class Students {
     public record Counts(long active, long former, long overdue, long blocked) {}
 
     /** R19: filtros da lista; {@code status} é ACTIVE ou FORMER (filtro rápido). */
-    public record Filter(String q, List<UUID> unitId, List<UUID> ageRangeId, String seal, List<UUID> modalityId, List<UUID> classId, UUID levelId, String status,
+    public record Filter(String q, List<UUID> ageRangeId, String seal, List<UUID> modalityId, List<UUID> classId, UUID levelId, String status,
             String financial, String from, String to) {}
 
     public record StudentList(List<Row> items, int page, int size, long total, Counts counts) {}
@@ -110,15 +110,14 @@ public class Students {
     public StudentList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireAccess(who);
         String q = f.q(), seal = f.seal();
-        List<UUID> unitIds = MultiFilter.of("unitId", f.unitId()), ageRangeIds = MultiFilter.of("ageRangeId", f.ageRangeId());
+        List<UUID> ageRangeIds = MultiFilter.of("ageRangeId", f.ageRangeId());
         List<UUID> modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         StudentSeal wanted = seal == null ? null : StudentSeal.parse(seal).orElseThrow(() -> new ApiValidationException("seal", "inválido"));
         if (f.status() != null && !f.status().equals("ACTIVE") && !f.status().equals("FORMER") && !f.status().equals("BLOCKED")) throw new ApiValidationException("status", "inválido");
         if (f.financial() != null && !f.financial().equals("OVERDUE")) throw new ApiValidationException("financial", "inválido");
         return transactions.execute(() -> {
-            // R19: unidade ou turma que não existe na organização é 404, como a faixa etária.
-            if (unitIds != null) unitIds.forEach(id -> exists("unit", who.organizationId(), id));
+            // R19: turma que não existe na organização é 404, como a faixa etária.
             if (classIds != null) classIds.forEach(id -> exists("training_class", who.organizationId(), id));
             // Várias faixas: a pessoa cabe se estiver em qualquer uma (OU).
             List<Integer[]> limits = new java.util.ArrayList<>();
@@ -131,9 +130,7 @@ public class Students {
             }
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-            List<UUID> units = admin ? MultiFilter.within(unitIds, reach) : unitIds;
-            if (admin && (reach.isEmpty() || units != null && units.isEmpty())) {
+            if (admin && reach.isEmpty()) {
                 return new StudentList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0));
             }
 
@@ -153,10 +150,6 @@ public class Students {
                 }
                 where.append(")");
                 params.put("q", "%" + Modalities.normalize(q).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
-            }
-            if (units != null) {
-                where.append(" and ").append(inUnits(":unit"));
-                params.put("unit", units);
             }
             if (!limits.isEmpty()) {
                 List<String> ors = new java.util.ArrayList<>();
@@ -182,8 +175,8 @@ public class Students {
             }
             where.append(reachPredicate(admin));
             if (admin) params.put("reach", reach);
-            // R20: as contagens dos filtros rápidos valem só para o alcance e a unidade.
-            Counts counts = counts("s.organization_id = :org" + (units != null ? " and " + inUnits(":unit") : "") + reachPredicate(admin), params);
+            // R20: as contagens dos filtros rápidos valem só para o alcance.
+            Counts counts = counts("s.organization_id = :org" + reachPredicate(admin), params);
             if (wanted != null) where.append(" and ").append(sealPredicate(wanted, age));
             // Modalidade e turma valem na mesma linha da matrícula (a turma é principal ou outro horário dela).
             // "exists" evita repetir o aluno que tem duas das modalidades escolhidas.

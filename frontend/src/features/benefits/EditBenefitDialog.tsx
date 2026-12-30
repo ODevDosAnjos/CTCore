@@ -49,7 +49,6 @@ export function EditBenefitDialog({ benefit, onClose, onDone }: { benefit: Benef
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <ReadOnlyField label={t(`${k}student`)} value={benefit.student.name} />
-            <ReadOnlyField label={t(`${k}unit`)} value={benefit.unit.name} />
             <ReadOnlyField label={t(`${k}modality`)} value={benefit.modality.name} />
             <ReadOnlyField label={t(`${k}plan`)} value={t(`${k}planValue`, { plan: benefit.plan.name, value: formatMoney(planCents) })} />
           </div>

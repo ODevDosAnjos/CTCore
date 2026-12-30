@@ -81,7 +81,7 @@ class PayableListIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA19: filtros por categoria (várias), unidade, período de vencimento e período de pagamento")
+    @DisplayName("CA19: filtros por categoria (várias), período de vencimento e período de pagamento")
     void filters() throws Exception {
         var f = data();
         assertThat(ids(list(f, "?category=ENERGY,WATER", 200))).containsExactly(f.later(), f.overdue());
@@ -90,9 +90,6 @@ class PayableListIT extends PayableBase {
         assertThat(ids(list(f, "?dueFrom=2026-12-25", 200))).containsExactly(f.otherUnit(), f.variable());
         assertThat(ids(list(f, "?paidFrom=2026-12-01&paidTo=2026-12-31", 200))).containsExactly(f.paidNow());
         assertThat(ids(list(f, "?paidTo=2026-11-30", 200))).containsExactly(f.paidBefore());
-        JsonNode unit = list(f, "?unitId=" + f.second().unitId(), 200);
-        assertThat(ids(unit)).containsExactly(f.otherUnit());
-        assertThat(unit.get("counts").get("all").asInt()).isEqualTo(1);
     }
 
     @Test
@@ -115,17 +112,19 @@ class PayableListIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA2, CA19: o Administrador vê só as unidades do alcance dele; unidade de fora devolve lista vazia e a conta de fora dá 404")
+    @DisplayName("CA2, CA19: o Administrador vê só as unidades do alcance dele; unidade de fora na URL não entra e a conta de fora dá 404")
     void administratorReach() throws Exception {
         var f = data();
         var admin = staff(f.t(), Role.ADMINISTRATOR);
         JsonNode mine = ok(send(HttpMethod.GET, "", null, admin), 200);
         assertThat(mine.get("total").asInt()).isEqualTo(7);
         assertThat(ids(mine)).doesNotContain(f.otherUnit());
-        JsonNode outside = ok(send(HttpMethod.GET, "?unitId=" + f.second().unitId(), null, admin), 200);
-        assertThat(outside.get("items")).isEmpty();
-        assertThat(outside.get("totalCents").asLong()).isZero();
-        assertThat(ok(send(HttpMethod.GET, "?unitId=" + f.t().unitId(), null, admin), 200).get("total").asInt()).isEqualTo(7);
+        JsonNode crafted = ok(send(HttpMethod.GET, "?unitId=" + f.second().unitId(), null, admin), 200);
+        assertThat(crafted.get("total").asInt()).isEqualTo(7);
+        assertThat(ids(crafted)).doesNotContain(f.otherUnit());
+        var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), f.t().orgId(), Role.ADMINISTRATOR,
+                java.util.Set.of()).withKeys(admin.keys());
+        assertThat(ok(send(HttpMethod.GET, "", null, nobody), 200).get("items")).isEmpty();
         assertThat(send(HttpMethod.GET, "/" + f.otherUnit(), null, admin).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.GET, "/" + f.today(), null, admin).getStatus()).isEqualTo(200);
         assertThat(send(HttpMethod.GET, "/" + UUID.randomUUID(), null, admin).getStatus()).isEqualTo(404);

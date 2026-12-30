@@ -226,14 +226,14 @@ class ReceivedMoneyIT extends OrganizationBase {
         DailyReceipts.Day toDate, today;
         CoordinatorHome.View coordinatorView;
         try (var ignored = OrganizationContext.open(coordinator)) {
-            month = summaries.summary(coordinator, t.unitId(), "2026-10").current();
-            coordinatorView = aggregates.read(coordinator, t.unitId());
+            month = summaries.summary(coordinator, "2026-10").current();
+            coordinatorView = aggregates.read(coordinator);
         }
         AdministratorHome.View administratorView;
         try (var ignored = OrganizationContext.open(administrator)) {
             toDate = receipts.period(administrator, t.unitId(), "2026-10-01", "2026-10-20");
             today = receipts.period(administrator, t.unitId(), "2026-10-20", null);
-            administratorView = administratorHome.read(administrator, t.unitId());
+            administratorView = administratorHome.read(administrator);
         }
 
         // Entrou em outubro: 100 + 80 + 70; devolvido: 20 (de setembro) + 100 + 10 + 70.

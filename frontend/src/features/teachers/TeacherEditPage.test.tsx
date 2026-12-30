@@ -112,8 +112,8 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     await screen.findByLabelText("Nome Completo *");
     await user.click(screen.getByRole("checkbox", { name: /^Jiu-Jitsu$/i }));
     expect(screen.getByText("O Jiu-Jitsu não pode sair do Ana")).toBeInTheDocument();
-    expect(screen.getByText("Titular: Jiu-Jitsu Adulto · Manhã e Jiu-Jitsu Kids (Centro)")).toBeInTheDocument();
-    expect(screen.getByText("Auxiliar: Jiu-Jitsu Adulto · Noite (Norte)")).toBeInTheDocument();
+    expect(screen.getByText("Titular: Jiu-Jitsu Adulto · Manhã e Jiu-Jitsu Kids")).toBeInTheDocument();
+    expect(screen.getByText("Auxiliar: Jiu-Jitsu Adulto · Noite")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
     expect(sent).toEqual([]);
     await user.click(screen.getByRole("checkbox", { name: /^Jiu-Jitsu$/i }));
@@ -266,11 +266,11 @@ describe("TeacherEditPage, acesso e cadastro (issue 1184)", () => {
     expect(screen.getByText("O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.")).toBeInTheDocument();
   });
 
-  it("CA21: e-mail e CPF só de leitura quando ele também dá aula fora do alcance, e o resto salva mesmo sem e-mail", async () => {
+  it("CA21: e-mail e CPF só de leitura quando o servidor não deixa trocar, e o resto salva mesmo sem e-mail", async () => {
     const user = await editing({ canChangeIdentity: false, email: null }, "ADMINISTRATOR");
     expect(screen.getByLabelText("E-mail *")).toHaveAttribute("readonly");
     expect(screen.getByLabelText("CPF (Opcional)")).toHaveAttribute("readonly");
-    expect(screen.getByText("Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.")).toBeInTheDocument();
+    expect(screen.getByText("Peça ao Coordenador para mudar o e-mail ou o CPF.")).toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ method: "PUT", body: { email: null, cpf: null } });

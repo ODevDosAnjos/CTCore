@@ -66,7 +66,7 @@ class ChargeReminderIsolationIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA23: ids e unidade de outra organização dão 404 e nada muda; a lista não traz linhas da outra; a RLS esconde e protege charge_reminder e sms_log")
+    @DisplayName("CA23: ids de outra organização dão 404 e nada muda; a lista não traz linhas da outra; a RLS esconde e protege charge_reminder e sms_log")
     void organizations() throws Exception {
         Tenant a = tenant(), b = tenant();
         UUID sb = student(b, "iso-outra");
@@ -74,8 +74,7 @@ class ChargeReminderIsolationIT extends ChargeActionsBase {
         var coordinatorA = account(a, Role.COORDINATOR);
         assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inB) + "}", coordinatorA).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.POST, "/charges/reminders", "{\"chargeIds\":" + ids(inA, inB) + "}", coordinatorA).getStatus()).isEqualTo(404);
-        assertThat(send(HttpMethod.GET, "/charges/overdue?unitId=" + b.unitId(), null, coordinatorA).getStatus()).isEqualTo(404);
-        var list = ok(send(HttpMethod.GET, "/charges/overdue", null, coordinatorA), 200);
+        var list = ok(send(HttpMethod.GET, "/charges/overdue?unitId=" + b.unitId(), null, coordinatorA), 200); // unidade alheia na URL não muda nada
         assertThat(list.get("total").asInt()).isEqualTo(1);
         assertThat(list.get("items").get(0).get("id").asText()).isEqualTo(inA.toString());
         assertThat(mails()).isZero();

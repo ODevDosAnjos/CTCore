@@ -37,7 +37,7 @@ function BrandedLayout({ banners, ...rest }: Omit<ComponentProps<typeof AppLayou
   return (
     <AppLayout
       {...rest}
-      orgImage={scope.units[0]?.coverUrl ?? null}
+      orgImage={scope.unit?.coverUrl ?? null}
       banners={
         <>
           {scope.status === "error" && (

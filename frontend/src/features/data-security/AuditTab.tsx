@@ -30,7 +30,7 @@ export type AuditItem = {
   unit: { id: string; name: string } | null;
   area: string;
 };
-type Options = { people: { id: string; name: string }[]; units: { id: string; name: string }[] };
+type Options = { people: { id: string; name: string }[] };
 
 const AREAS = ["STUDENTS", "FINANCIAL", "AGENDA", "COMMUNICATION", "SETTINGS", "ACCESS"];
 
@@ -55,7 +55,7 @@ export function auditWho(t: Translate, exists: (key: string) => boolean, e: Audi
   return role ? `${name} (${role})` : name;
 }
 
-const FILTERS = ["from", "to", "actorId", "unitId", "area"];
+const FILTERS = ["from", "to", "actorId", "area"];
 
 const fetchAudit = async (q: Query): Promise<Page<AuditItem>> => {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
@@ -64,7 +64,7 @@ const fetchAudit = async (q: Query): Promise<Page<AuditItem>> => {
   return { rows: data.items, total: data.total };
 };
 
-/** RF-AUD-01: quem fez o quê, quando e onde. RF-AUD-03: o filtro atual em CSV. */
+/** RF-AUD-01: quem fez o quê e quando. RF-AUD-03: o filtro atual em CSV. */
 export function AuditTab() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
@@ -82,7 +82,6 @@ export function AuditTab() {
     </Link>
   );
   const who = (e: AuditItem) => auditWho(t, i18n.exists, e);
-  const unit = (e: AuditItem) => e.unit?.name ?? t("audit.allUnits");
   const area = (e: AuditItem) => t(`audit.areas.${e.area}`);
 
   const columns: Column<AuditItem>[] = [
@@ -90,7 +89,6 @@ export function AuditTab() {
     { key: "time", label: t("audit.columns.time"), render: (e) => formatTime(e.at) },
     { key: "who", label: t("audit.columns.who"), render: who },
     { key: "what", label: t("audit.columns.what"), render: (e) => what(e, "font-semibold") },
-    { key: "unit", label: t("audit.columns.unit"), render: unit },
     { key: "area", label: t("audit.columns.area"), render: area },
   ];
   // RN-EXP-01: as colunas e os textos do arquivo são os da tela.
@@ -103,7 +101,7 @@ export function AuditTab() {
       downloadCsv(
         `auditoria-${todayIso()}.csv`,
         columns.map((c) => c.label),
-        items.map((e) => [formatDate(e.at), formatTime(e.at), who(e), auditWhat(t, i18n.exists, e), unit(e), area(e)]),
+        items.map((e) => [formatDate(e.at), formatTime(e.at), who(e), auditWhat(t, i18n.exists, e), area(e)]),
       );
     } catch (e) {
       setFailure(e);
@@ -132,16 +130,15 @@ export function AuditTab() {
           </Button>
         }
         period
-        filterKeys={["actorId", "unitId", "area"]}
+        filterKeys={["actorId", "area"]}
         sections={[
           { key: "actorId", label: t("audit.filters.person"), single: true, options: options?.people ?? [] },
-          { key: "unitId", label: t("audit.filters.unit"), single: true, options: options?.units ?? [] },
           { key: "area", label: t("audit.filters.area"), single: true, options: AREAS.map((id) => ({ id, name: t(`audit.areas.${id}`) })) },
         ]}
         texts={{ emptyTitle: t("audit.emptyTitle"), emptyText: t("audit.emptyText"), noResultTitle: t("audit.noResultTitle"), noResultText: t("audit.noResultText") }}
         onRowClick={(e) => void navigate(to(e))}
         cards={(e) => (
-          <RowCard title={what(e)} meta={<span className="break-words">{[formatDateTime(e.at), who(e), unit(e), area(e)].join(" · ")}</span>} />
+          <RowCard title={what(e)} meta={<span className="break-words">{[formatDateTime(e.at), who(e), area(e)].join(" · ")}</span>} />
         )}
       />
       <ConfirmDialog

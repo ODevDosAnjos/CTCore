@@ -81,7 +81,7 @@ function setup(opts: { role?: string; width?: number; view?: AgendaData; classes
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/agenda", () => HttpResponse.json(opts.view ?? agenda())),
     http.get("/api/v1/agenda/lessons/:id", () => HttpResponse.json(opts.lesson ?? panel())),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Evento", body: "Teremos um evento de {turma} no dia {data}, às {horario}." } } })),

@@ -53,7 +53,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: withUnit ? [TIJUCA] : [] })),
+    http.get("/api/v1/units/current", () => (withUnit ? HttpResponse.json({ id: TIJUCA.id, name: TIJUCA.name, coverUrl: null, paymentAccount: null }) : new HttpResponse(null, { status: 404 }))),
     http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ used, limit: 20 })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Jiu-Jitsu", active: true }])),
@@ -106,7 +106,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(within(sent).getByText("12")).toBeInTheDocument();
     expect(within(sent).getByText("5 (42%)")).toBeInTheDocument();
     const scheduled = tableRow("Recesso de Fim de Ano");
-    expect(within(scheduled).getByText(/^todas as unidades$/i)).toBeInTheDocument();
+    expect(within(scheduled).getByText(/^academia inteira$/i)).toBeInTheDocument();
     expect(within(scheduled).getByText(/^Agendado$/i)).toBeInTheDocument();
     expect(within(scheduled).getByText("02/11")).toBeInTheDocument();
     expect(within(scheduled).getByText("09h00")).toBeInTheDocument();
@@ -290,7 +290,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     expect(within(dialog).getByText("O comunicado agendado é apagado e não será enviado. A vaga do limite diário volta.")).toBeInTheDocument();
     expect(within(dialog).getByText("Resumo")).toBeInTheDocument();
     expect(within(dialog).getByText(/“Recesso de fim de ano” · agendado para 02\/11 às 09h00/i)).toBeInTheDocument();
-    expect(within(dialog).getByText(/^todas as unidades$/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^academia inteira$/i)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar comunicado$/i }));
     await waitFor(() => expect(deletes).toEqual(["a2"]));
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));

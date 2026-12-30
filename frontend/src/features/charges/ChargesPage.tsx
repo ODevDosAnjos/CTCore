@@ -1,10 +1,10 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { ListPage } from "@/components/query/ListPage";
-import { type Page, type Query } from "@/components/query/QueryPage";
+import { type Page } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { TotalsCards } from "@/components/query/TotalsCards";
 import { listSearch } from "@/components/query/useListTo";
@@ -15,7 +15,6 @@ import { BatchPaymentDialog } from "@/features/payments/BatchPaymentDialog";
 import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { ChargeRow } from "./types";
 import { BatchCancelDialog } from "./BatchCancelDialog";
@@ -50,10 +49,7 @@ function Content() {
   const canCreate = permissions?.COLLECTIONS === "FULL";
   // Cancelar é a única ação em lote: sem a liberação (RN-ACE-32), não há o que selecionar.
   const canSelect = canCreate && permissions?.CHARGE_CANCEL !== "NONE";
-  // A unidade vem da barra: "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
-  const { unitId } = useSelectedUnit();
-  const fetchPage = useCallback((q: Query) => fetchCharges(q, unitId), [unitId]);
-  const selection = useRowSelection<ChargeRow>(unitId);
+  const selection = useRowSelection<ChargeRow>();
   const [canceling, setCanceling] = useState(false);
   const [paying, setPaying] = useState(false);
   const unpayable = selection.rows.filter((r) => !PAYABLE.includes(r.status)).length;
@@ -160,7 +156,7 @@ function Content() {
         selected={selection.keys}
         onSelectionChange={selection.select}
         selectionBar={selectionBar}
-        fetchPage={fetchPage}
+        fetchPage={fetchCharges}
         rowKey={(r) => r.id}
         onRowClick={(r) => open(r.id)}
         filterKeys={FILTER_KEYS}

@@ -428,7 +428,7 @@ class TrainingClassWriteIT extends OrganizationBase {
         var found = body(call(MockMvcRequestBuilders.get("/api/v1/classes?q=No-Gi"), who).getResponse());
         assertThat(found.get("items")).hasSize(1);
         assertThat(found.get("items").get(0).get("name").asText()).isEqualTo("Judô · No-Gi · Seg e Qua 19h");
-        var agenda = body(call(MockMvcRequestBuilders.get("/api/v1/agenda?from=" + today + "&to=" + today.plusDays(6) + "&unitId=" + t.unitId()), who).getResponse());
+        var agenda = body(call(MockMvcRequestBuilders.get("/api/v1/agenda?from=" + today + "&to=" + today.plusDays(6)), who).getResponse());
         assertThat(agenda.get("lessons")).isNotEmpty();
         agenda.get("lessons").forEach(l -> assertThat(l.get("class").get("name").asText()).isEqualTo("Judô · No-Gi · Seg e Qua 19h"));
     }

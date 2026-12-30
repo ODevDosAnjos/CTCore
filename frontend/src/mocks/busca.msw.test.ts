@@ -39,11 +39,9 @@ describe("search x OpenAPI (RF-BUS-01)", () => {
     expect(keys((await (await search("?q=jiu")).json()).classes[0])).toEqual(keys(schemas.SearchClass.properties));
   });
 
-  it("ignora acento e caixa; menos de 2 caracteres devolve tudo vazio; a unidade escolhida vem primeiro", async () => {
+  it("ignora acento e caixa; menos de 2 caracteres devolve tudo vazio", async () => {
     await login("ana@exemplo.com");
     expect((await (await search("?q=JOAO")).json()).people).toHaveLength(2);
     expect((await (await search("?q=j")).json()).peopleTotal).toBe(0);
-    const norte = "00000000-0000-0000-0000-000000000022";
-    expect((await (await search(`?q=joao&unitId=${norte}`)).json()).people[0].unitName).toBe("Unidade Norte");
   });
 });

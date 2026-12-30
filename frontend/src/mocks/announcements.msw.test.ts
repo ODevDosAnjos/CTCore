@@ -45,7 +45,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     expect(openapi.components.schemas.Error.properties.code.enum).toContain("ANNOUNCEMENT_ALREADY_SENT");
   });
 
-  it("sem sessão 401; Aluno 403 nas duas rotas; filtros inválidos 400; unidade desconhecida 404", async () => {
+  it("sem sessão 401; Aluno 403 nas duas rotas; filtros inválidos 400", async () => {
     expect((await send("GET", "/announcements")).status).toBe(401);
     expect((await send("DELETE", `/announcements/${SCHEDULED_UNIT}`)).status).toBe(401);
     await login("varios@exemplo.com", STUDENT_LINK);
@@ -55,7 +55,6 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
     for (const bad of ["?type=NOPE", "?from=2026-10-11&to=2026-10-10", "?from=ontem", "?sort=body,asc", "?size=10", "?classId=x"]) {
       expect((await send("GET", `/announcements${bad}`)).status, bad).toBe(400);
     }
-    expect((await send("GET", `/announcements?unitId=${MISSING}`)).status).toBe(404);
   });
 
   it("o Coordenador vê tudo, do mais recente ao mais antigo, com recipients nulo e reads 0 no agendado", async () => {

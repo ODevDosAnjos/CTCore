@@ -70,7 +70,7 @@ test("@critical Coordenador cadastra um professor", async ({ page }) => {
   await expect(page).toHaveURL(/\/professores\/novo$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Menu Principal", includeHidden: true })).toBeAttached();
-  const dialog = page.locator("#teacher-form"); // a tela inteira tem outros textos iguais (seletor de unidade do topo)
+  const dialog = page.locator("#teacher-form"); // a tela inteira tem outros textos iguais
   await dialog.getByLabel("Nome Completo *").fill("Paula Nogueira");
   await dialog.getByLabel("E-mail *").fill("paula@exemplo.test");
   await dialog.getByLabel("Celular *").fill("11999990000");
@@ -210,7 +210,7 @@ test("@critical Coordenador remove o acesso de um professor", async ({ page }) =
 
   await page.getByRole("button", { name: "Remover Acesso" }).click();
   const dialog = page.getByRole("dialog", { name: "Remover o Acesso de Ana Souza" });
-  await expect(dialog.getByText(/Perde o acesso em:/)).toBeVisible();
+  await expect(dialog.getByText("O cadastro, as turmas e a agenda continuam como estão.")).toBeVisible();
   await dialog.getByRole("button", { name: "Sim, remover o acesso" }).click();
   await expect(page.getByTestId("toast-live").getByText("Acesso removido. O cadastro continua ativo.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Dar Acesso" })).toBeVisible();

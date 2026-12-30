@@ -68,7 +68,6 @@ export function PlanInspectDrawer({
         plan && (
           <p className="text-sm text-muted-foreground">
             {t(`${k}subtitle`, {
-              unit: plan.unit.name,
               value: formatMoney(plan.valueCents),
               frequency,
             })}

@@ -60,7 +60,7 @@ function setup(opts: { role?: string; list?: () => Response | Promise<Response>;
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Tijuca", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ ...jiu, active: true }, { ...muay, active: true }])),
     http.get("/api/v1/benefits", ({ request }) => {
       const q = new URL(request.url).searchParams;
@@ -90,7 +90,8 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     expect(screen.queryByText(/no máximo um benefício ativo/)).toBeNull();
     const grant = screen.getByRole("button", { name: /^Conceder benefício$/i });
     expect(grant.querySelector("svg")).not.toBeNull();
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
   });
 
   it("issue 954 CA14: o padrão Ativos não vira etiqueta nem conta em Filtros; Todos tira a situação; outra escolha vira etiqueta e Limpar volta ao padrão", async () => {

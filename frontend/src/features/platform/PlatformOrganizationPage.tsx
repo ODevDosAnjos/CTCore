@@ -63,7 +63,6 @@ const personColumns = (t: TFunction): Column<Person>[] => [
   { key: "role", label: t("platform.organization.people.columns.role"), render: (p) => t(`platform.organization.people.roles.${p.role}`) },
   { key: "status", label: t("platform.organization.people.columns.status"), render: (p) => <Badge tone={p.status === "ACTIVE" ? "ok" : "neutral"}>{t(`platform.organization.people.statuses.${p.status}`)}</Badge> },
   { key: "lastAccess", label: t("platform.organization.people.columns.lastAccess"), render: (p) => lastAccess(p.lastAccessAt, t) },
-  { key: "units", label: t("platform.organization.people.columns.units"), render: (p) => (p.units.length ? p.units.join(", ") : dash(t)) },
 ];
 
 const invoiceColumns = (t: TFunction): Column<Invoice>[] => [

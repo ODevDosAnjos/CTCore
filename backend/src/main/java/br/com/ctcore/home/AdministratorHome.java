@@ -1,8 +1,6 @@
 package br.com.ctcore.home;
 
 import br.com.ctcore.agenda.Agenda;
-import br.com.ctcore.api.error.ApiStatusException;
-import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -67,11 +65,10 @@ public class AdministratorHome {
         this.clock = clock;
     }
 
-    public View read(AccountPrincipal who, UUID unitId) {
+    public View read(AccountPrincipal who) {
         // D1: só o Administrador (o Coordenador tem a rota dele).
         if (who == null || who.role() != Role.ADMINISTRATOR) throw new AccessDeniedException("Permission denied");
-        List<UnitScope.Reachable> units = scope.reachable(who).units().stream().filter(u -> unitId == null || u.id().equals(unitId)).toList();
-        if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        List<UnitScope.Reachable> units = scope.reachable(who);
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
         CoordinatorHome.PerUnit per = aggregates.perUnit(who, units);
         List<UnitPendings> pendings = per.units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),

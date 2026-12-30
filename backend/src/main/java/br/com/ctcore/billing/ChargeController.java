@@ -39,21 +39,21 @@ class ChargeController {
 
     /** RF-COB-01: a lista de cobranças; só leitura. */
     @GetMapping("/api/v1/charges")
-    Charges.ChargeList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q, @RequestParam(required = false) java.util.List<UUID> unitId,
+    Charges.ChargeList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) String quick, @RequestParam(required = false) String from, @RequestParam(required = false) String to,
             @RequestParam(required = false) java.util.List<String> status, @RequestParam(required = false) java.util.List<String> type,
             @RequestParam(required = false) java.util.List<UUID> modalityId, @RequestParam(required = false) java.util.List<UUID> classId, @RequestParam(required = false) UUID studentId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort) {
-        return charges.list(who, new Charges.Filter(q, unitId, quick, from, to, status, type, modalityId, classId, studentId),
+        return charges.list(who, new Charges.Filter(q, quick, from, to, status, type, modalityId, classId, studentId),
                 PageRequest.of(page, size, sort, Charges.SORT_FIELDS));
     }
 
     /** RF-COB-06: cobranças em atraso, com dias de atraso, último lembrete e dias até o bloqueio. Antes de {@code /charges/{id}}. */
     @GetMapping("/api/v1/charges/overdue")
     OverdueCharges.OverdueList overdue(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) java.util.List<UUID> unitId, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String sort, @RequestParam(required = false) String faixa) {
-        return overdue.list(who, new OverdueCharges.Filter(q, unitId, faixa), PageRequest.of(page, size, sort, OverdueCharges.SORT_FIELDS));
+        return overdue.list(who, new OverdueCharges.Filter(q, faixa), PageRequest.of(page, size, sort, OverdueCharges.SORT_FIELDS));
     }
 
     /** RF-COB-06: lembrete manual por e-mail de uma ou mais cobranças; o resultado vem por cobrança. */
@@ -95,8 +95,8 @@ class ChargeController {
     }
 
     @GetMapping("/api/v1/billing/generation-preview")
-    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return generation.preview(who, unitId);
+    MonthlyGeneration.Preview preview(@AuthenticationPrincipal AccountPrincipal who) {
+        return generation.preview(who);
     }
 
     /** RN-COB-11: cobrança avulsa; 201 ao criar, 200 na repetição do mesmo requestId. */

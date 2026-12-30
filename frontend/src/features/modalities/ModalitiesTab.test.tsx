@@ -39,7 +39,7 @@ const modality = (
   extra: Partial<Modality> = {},
 ): Modality => ({ id, name, active, canManage, graduationEnabled: false, levelCount: 0, activeClasses: 0, activeStudents: 0, ...extra });
 
-const THREE = ["Boxe Adulto · Noite (Tijuca)", "Boxe Iniciante (Barra)", "Boxe Avançado (Barra)"];
+const THREE = ["Boxe Adulto · Noite", "Boxe Iniciante", "Boxe Avançado"];
 let items: Modality[];
 let posts: unknown[];
 let blockers: string[];
@@ -64,9 +64,7 @@ function setup(
     http.get("/api/v1/permissions", () =>
       HttpResponse.json({ permissions: mockPermissions(role) }),
     ),
-    http.get("/api/v1/units/reachable", () =>
-      HttpResponse.json({ allUnits: false, units: [] }),
-    ),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get(
       "/api/v1/modalities",
       over.list ?? (() => HttpResponse.json(items)),
@@ -261,7 +259,7 @@ describe("ModalitiesTab", () => {
     await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog", { name: /^Desativar Modalidade$/i });
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Não dá para desativar o Boxe agora");
-    expect(dialog).toHaveTextContent("3 turmas ativas: Boxe Adulto · Noite (Tijuca), Boxe Iniciante e Boxe Avançado (Barra)");
+    expect(dialog).toHaveTextContent("3 turmas ativas: Boxe Adulto · Noite, Boxe Iniciante e Boxe Avançado");
     expect(dialog).toHaveTextContent("63 alunos com Boxe ativo");
     expect(dialog).toHaveTextContent("Desative as turmas e encerre ou transfira as matrículas de Boxe antes.");
     expect(dialog.textContent).not.toMatch(/\(s\)/);
@@ -273,12 +271,12 @@ describe("ModalitiesTab", () => {
   it("CA5: com uma turma e um aluno o texto fica no singular", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
-    blockers = ["Boxe Adulto (Tijuca)"];
+    blockers = ["Boxe Adulto"];
     blockedStudents = 1;
     await ready();
     await rowAction(user, block("Suas Modalidades"), "Ações de Boxe", "Desativar");
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("1 turma ativa: Boxe Adulto (Tijuca)");
+    expect(dialog).toHaveTextContent("1 turma ativa: Boxe Adulto");
     expect(dialog).toHaveTextContent("1 aluno com Boxe ativo");
   });
 

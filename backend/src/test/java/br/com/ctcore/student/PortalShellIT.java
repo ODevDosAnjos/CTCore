@@ -248,7 +248,7 @@ class PortalShellIT extends PortalTermBase {
     }
 
     @Test
-    @DisplayName("issue 954 CA17: units traz as unidades da pessoa (id, nome e capa); unitId escolhe a do rodapé, id alheio é ignorado; Professor recebe as unidades em que dá aula")
+    @DisplayName("issue 954 CA17: units traz as unidades da pessoa (id, nome e capa); a do rodapé é a primeira por nome, id alheio na URL é ignorado; Professor recebe as unidades em que dá aula")
     void units() throws Exception {
         Tenant t = tenant(), other = tenant();
         UUID acc = account("aluno@portal.example");
@@ -272,7 +272,7 @@ class PortalShellIT extends PortalTermBase {
         assertThat(stranger.get("units")).hasSize(1);
         assertThat(stranger.get("unit").get("name").asText()).isEqualTo(shell.get("unit").get("name").asText());
 
-        // Responsável com um filho em cada unidade: ordem pelo nome da unidade (não pelo do aluno) e unitId escolhe entre as duas.
+        // Responsável com um filho em cada unidade: ordem pelo nome da unidade (não pelo do aluno).
         UUID annex = unit(t, "AAA Anexo");
         UUID parent = account("pai-unidades@portal.example");
         UUID first = student(t, "Filho A", "2015-01-01", null), last = student(t, "Filho B", "2016-01-01", null);
@@ -284,8 +284,6 @@ class PortalShellIT extends PortalTermBase {
         assertThat(both.get("units").get(0).get("id").asText()).isEqualTo(annex.toString());
         assertThat(both.get("units").get(1).get("id").asText()).isEqualTo(t.unitId().toString());
         assertThat(both.get("unit").get("name").asText()).isEqualTo("AAA Anexo");
-        var picked = body(get(portal(t, parent, Role.GUARDIAN), "/shell?unitId=" + t.unitId()));
-        assertThat(picked.get("unit").get("name").asText()).isEqualTo(shell.get("unit").get("name").asText());
 
         // Portal reduzido: a unidade de cadastro, mesmo com a modalidade encerrada em outra.
         UUID former = account("ex-unidades@portal.example");

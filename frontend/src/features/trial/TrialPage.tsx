@@ -45,7 +45,7 @@ export function TrialPage() {
     if (unit && unit.shortName !== unidade) void navigate(`/aula/${unit.shortName}`, { replace: true });
   }, [unit, unidade, navigate]);
   useEffect(() => {
-    if (unit) document.title = t("trial.documentTitle", { organization: unit.organizationName, unit: unit.unitName });
+    if (unit) document.title = t("trial.documentTitle", { organization: unit.organizationName });
   }, [unit, t]);
 
   function body() {
@@ -82,7 +82,7 @@ export function TrialPage() {
             <OrgMark name={unit.organizationName} logoUrl={unit.logoUrl} />
             <div className="min-w-0">
               <p className="break-words font-semibold">{unit.organizationName}</p>
-              <p className="break-words text-sm text-muted-foreground">{[unit.unitName, unit.address].filter(Boolean).join(" · ")}</p>
+              <p className="break-words text-sm text-muted-foreground">{unit.address}</p>
             </div>
           </div>
         ) : (

@@ -11,9 +11,8 @@ const login = async (email: string, linkId?: string) => {
   await send("POST", "/auth/login", { email, password: "segredo123" });
   if (linkId) await send("PUT", "/auth/session/link", { linkId });
 };
-const home = (unitId?: string) => send("GET", `/home/coordinator${unitId ? `?unitId=${unitId}` : ""}`);
+const home = () => send("GET", "/home/coordinator");
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
 const STUDENT_LINK = "00000000-0000-0000-0000-000000000012";
 
 describe("Início do Coordenador x OpenAPI (RF-INI-01)", () => {
@@ -40,14 +39,6 @@ describe("Início do Coordenador x OpenAPI (RF-INI-01)", () => {
     expect(view.deletionRequests).toHaveLength(1);
     expect(Object.keys(view.deletionRequests[0]).sort()).toEqual(required("CoordinatorHomeDeletionRequest"));
     expect(Object.keys(view.deletionRequests[0].students[0]).sort()).toEqual(["id", "name"]);
-  });
-
-  it("com unitId, só a unidade; unidade desativada ou inexistente 404", async () => {
-    await login("ana@exemplo.com");
-    const view = await (await home(CENTRO)).json();
-    expect(view.units.map((u: { id: string }) => u.id)).toEqual([CENTRO]);
-    expect((await home(NORTE)).status).toBe(404);
-    expect((await home("00000000-0000-0000-0000-000000000999")).status).toBe(404);
   });
 
   it("issue 923: /charges/overdue aceita faixa=BLOCKING_SOON, só com quem bloqueia em até 5 dias", async () => {

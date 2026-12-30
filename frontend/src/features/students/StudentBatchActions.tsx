@@ -105,7 +105,7 @@ function BatchClassDialog({ students, modalities, onClose, onDone }: { students:
   const toast = useToast();
   const [combo, setCombo] = useState(modalities.length === 1 ? modalities[0].id : "");
   const picked = modalities.find((m) => m.id === combo);
-  const classes = useClassChoices(picked?.unitId ?? null, picked?.modalityId ?? "");
+  const classes = useClassChoices(picked?.modalityId ?? "");
   const [classId, setClass] = useState("");
   const [reason, setReason] = useState(EMPTY_REASON);
   const state = classes.status === "forbidden" ? "forbidden" : classes.status === "error" || classes.status === "notFound" ? "error" : "ready";

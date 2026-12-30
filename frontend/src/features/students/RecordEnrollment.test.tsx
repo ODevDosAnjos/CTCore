@@ -28,7 +28,7 @@ const show = (enrollment: Result, canGrant = false, path = "/", overdue: ChargeR
     </ThemeProvider>,
   );
 
-const menuName = /^Ações de Jiu-Jitsu, /;
+const menuName = /^Ações de Jiu-Jitsu$/;
 const openMenu = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: menuName }));
 
 describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
@@ -144,7 +144,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
 
     await user.click(screen.getByRole("button", { name: "Reativar" }));
     dialog = await screen.findByRole("dialog", { name: "Reativar Aluno" });
-    expect(within(dialog).getByRole("checkbox", { name: /Judô · Centro \(a partir de 02\/01\)/ })).toBeDisabled();
+    expect(within(dialog).getByRole("checkbox", { name: /^Judô \(a partir de 02\/01\)$/ })).toBeDisabled();
     expect(within(dialog).getByText(/Há 1 cobrança vencida/)).toBeInTheDocument();
     await pickReason(user, within(dialog), "AGREEMENT", undefined, /^Motivo/);
     expect(await axeViolations(dialog)).toEqual([]);
@@ -183,19 +183,19 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     const user = userEvent.setup();
     show(result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m2", canEdit: false })])), true);
     expect(screen.getAllByRole("button", { name: menuName })).toHaveLength(1);
-    expect(screen.getByText("Modalidade de outra unidade: só leitura.")).toBeInTheDocument();
+    expect(screen.getByText("Só leitura.")).toBeInTheDocument();
     await openMenu(user);
     const items = screen.getAllByRole("menuitem");
     expect(items.map((b) => b.textContent)).toEqual(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Encerrar"]);
-    expect(items[4].className).toMatch(/danger/);
-    await user.click(items[4]);
+    expect(items[3].className).toMatch(/danger/);
+    await user.click(items[3]);
     expect(await screen.findByRole("dialog", { name: /^Encerrar Jiu-Jitsu$/i })).toBeInTheDocument();
   });
 
   it("901 CA7: tabela com as colunas, sem texto de limite; no celular vira cartões com o mesmo ⋯", () => {
     const data = enrollmentOf([modalityRow({ nextPlan: { id: "p2", name: "Plano Trimestral" } })]);
     const wide = show(result("ready", data));
-    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Modalidade", "Unidade", "Turma", "Plano", "Vencimento", "Situação", expect.any(String)]);
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Modalidade", "Turma", "Plano", "Vencimento", "Situação", expect.any(String)]);
     expect(screen.queryByText(/até 10 modalidades/)).toBeNull();
     expect(screen.getByRole("link", { name: /^Adicionar Modalidade$/i })).toHaveAttribute("href", "/alunos/nova-matricula?aluno=s1");
     wide.unmount();

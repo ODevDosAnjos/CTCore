@@ -10,7 +10,6 @@ import { Stat } from "@/components/ui/stat";
 import { useSession } from "@/features/auth/SessionProvider";
 import { BirthdaysLine } from "@/features/students/BirthdaysCard";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { AttentionList, attentionGroups } from "@/features/home/AttentionList";
 import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
@@ -67,14 +66,11 @@ export function AdministratorHomePage({ now = () => new Date() }: { now?: () => 
   const { t } = useTranslation();
   const { state } = useSession();
   const firstName = (state.status === "ready" ? (state.session.account.name ?? "") : "").trim().split(" ")[0];
-  const { unitId } = useSelectedUnit();
-  const scope = useUnitScope();
-  const { status, data, reload } = useResource<AdministratorHomeData>(scope.status === "ready" ? `/home/administrator${unitId ? `?unitId=${unitId}` : ""}` : null);
+  const { status, data, reload } = useResource<AdministratorHomeData>("/home/administrator");
   const date = now().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: DEFAULT_TZ });
 
   let body;
-  if (scope.status === "forbidden" || status === "forbidden") body = <ForbiddenState variant="card" />;
-  else if (scope.status === "error") body = <ErrorState variant="card" onRetry={scope.retry} />;
+  if (status === "forbidden") body = <ForbiddenState variant="card" />;
   else if (status === "idle" || status === "loading") body = <LoadingState variant="card" />;
   else if (status !== "ready" || !data) body = <ErrorState variant="card" onRetry={reload} />;
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.administrator.empty")} text={t("home.administrator.emptyText")} />;

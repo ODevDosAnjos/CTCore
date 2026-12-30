@@ -31,12 +31,11 @@ describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
     expect(names(await (await list("?sort=name,desc")).json())[0]).toBe("Marcos Lima");
   });
 
-  it("filtros q (sem acento), modalidade, unidade e situação combinam; valor inválido dá 400", async () => {
+  it("filtros q (sem acento), modalidade e situação combinam; valor inválido dá 400", async () => {
     await login("ana@exemplo.com");
     expect(names(await (await list("?q=JOAO")).json())).toEqual(["João Pereira"]);
     expect(names(await (await list("?status=INACTIVE")).json())).toEqual(["Marcos Lima"]);
-    expect(names(await (await list("?sort=name&unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual(["João Pereira", "Marcos Lima"]);
-    expect(names(await (await list("?modalityId=00000000-0000-0000-0000-000000000103&unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual(["João Pereira"]);
+    expect(names(await (await list("?sort=name&modalityId=00000000-0000-0000-0000-000000000103")).json())).toEqual(["Ana Souza", "João Pereira"]);
     expect((await list("?status=XYZ")).status).toBe(400);
     expect((await list("?size=10")).status).toBe(400);
     expect((await list("?page=0")).status).toBe(400);
@@ -47,7 +46,6 @@ describe("professores x OpenAPI (RF-PRO-01, CA10)", () => {
   it("Administrador só vê os da unidade dele; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect(names(await (await list("?sort=name")).json())).toEqual(["Ana Souza", "João Pereira"]);
-    expect(names(await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual([]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");

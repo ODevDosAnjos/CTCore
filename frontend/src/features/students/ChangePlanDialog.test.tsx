@@ -35,7 +35,7 @@ function setup(row: EnrollmentModality = modalityRow(), put?: () => Response) {
 }
 
 describe("janela Trocar plano (R10, R25, CA34)", () => {
-  it("informa que vale a partir da próxima cobrança, pede os planos da unidade e da modalidade e envia o novo", async () => {
+  it("informa que vale a partir da próxima cobrança, pede os planos da modalidade e envia o novo", async () => {
     const user = userEvent.setup();
     setup();
     expect(await screen.findByRole("radio", { name: /Plano Mensal/ })).toBeChecked();
@@ -43,7 +43,7 @@ describe("janela Trocar plano (R10, R25, CA34)", () => {
     expect(screen.getByText("Livre")).toBeInTheDocument();
     expect(screen.getByText("R$ 220,00")).toBeInTheDocument();
     expect(screen.getByText("Modalidade").nextElementSibling).toHaveTextContent("Jiu-Jitsu");
-    expect(queries[0]).toContain("unitId=u1");
+    expect(queries[0]).not.toContain("unitId");
     expect(queries[0]).toContain("modalityId=mod1");
     const submit = screen.getByRole("button", { name: /^Trocar plano$/i });
     expect(submit).toBeDisabled();

@@ -59,7 +59,7 @@ public class Agenda {
     public record View(List<Ref> units, Ref unit, List<Ref> teachers, List<Ref> modalities, List<Lesson> lessons, List<NoClassDay> noClassDays,
             List<AgendaEvents.Event> events) {}
 
-    public record Filter(String from, String to, UUID unitId, List<UUID> teacherId, List<UUID> modalityId) {}
+    public record Filter(String from, String to, List<UUID> teacherId, List<UUID> modalityId) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -121,14 +121,8 @@ public class Agenda {
             List<Ref> units = jdbc.sql("select id, name from unit where organization_id = :org and active order by name, id")
                     .param("org", org).query((rs, n) -> new Ref(rs.getObject(1, UUID.class), rs.getString(2))).list().stream()
                     .filter(u -> coordinator || reach.contains(u.id())).toList();
-            Ref unit;
-            if (f.unitId() != null) {
-                unit = units.stream().filter(u -> u.id().equals(f.unitId())).findFirst().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            } else if (units.isEmpty()) {
-                return new View(units, null, List.of(), List.of(), List.of(), List.of(), List.of());
-            } else {
-                unit = units.get(0);
-            }
+            if (units.isEmpty()) return new View(units, null, List.of(), List.of(), List.of(), List.of(), List.of());
+            Ref unit = units.get(0);
             ZoneId zone = ZoneId.of(jdbc.sql("select timezone from unit where id = :id and organization_id = :org")
                     .param("id", unit.id()).param("org", org).query(String.class).single());
             LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), zone);

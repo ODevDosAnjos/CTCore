@@ -4,7 +4,6 @@ import { ChooseLinkTrigger } from "@/features/auth/ChooseLinkTrigger";
 import { useSession } from "@/features/auth/SessionProvider";
 import { formatDate } from "@/lib/format";
 
-const WITH_UNITS = ["ADMINISTRATOR", "TEACHER"];
 const list = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
 
 function Info({ label, value }: { label: string; value: string }) {
@@ -30,7 +29,6 @@ export function MyLinks({ portal }: { portal: boolean }) {
             <p className="break-words font-semibold">{l.organizationName}</p>
             <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <Info label={t("account.profile.role")} value={t(`chooseLink.roles.${l.role}`)} />
-              {WITH_UNITS.includes(l.role) && !!l.unitNames?.length && <Info label={t("account.profile.units")} value={list.format(l.unitNames)} />}
               {l.role === "GUARDIAN" && !!l.studentNames?.length && <Info label={t("account.profile.students")} value={list.format(l.studentNames)} />}
               {l.startsOn && <Info label={t("account.profile.since")} value={formatDate(l.startsOn)} />}
             </dl>

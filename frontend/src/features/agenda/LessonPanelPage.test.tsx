@@ -86,12 +86,7 @@ function setup(opts: Opts = {}) {
     http.get("/api/v1/permissions", () =>
       HttpResponse.json({ permissions: mockPermissions(role) }),
     ),
-    http.get("/api/v1/units/reachable", () =>
-      HttpResponse.json({
-        allUnits: true,
-        units: [{ id: "u1", name: "Centro", shortName: "c" }],
-      }),
-    ),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates: { CANCELED_CLASS: { title: "Aula Cancelada", body: "A aula de {turma} foi cancelada." }, TEACHER_CHANGE: { title: "Troca de Professor", body: "Novo professor." }, SCHEDULE_CHANGE: { title: "Mudança de Horário", body: "Novo horário." }, NO_CLASS_DAY: { title: "Recesso", body: "Sem aula." }, GENERAL: { title: "Aviso Geral", body: "" }, EXTRA_CLASS: { title: "Aula Avulsa", body: "Aula extra em {data}." } } })),
     http.post("/api/v1/announcements/preview", () => HttpResponse.json({ recipients: 5, portal: 5, email: 4, channels: ["PORTAL"] })),
     http.get("/api/v1/students/simple", ({ request }) => {
@@ -133,7 +128,7 @@ describe("LessonPanelPage", () => {
     setup();
     await ready();
     const drawer = screen.getByRole("dialog");
-    expect(within(drawer).getByText("Terça, 10/03/2026 · 19h–20h · Centro")).toBeInTheDocument();
+    expect(within(drawer).getByText("Terça, 10/03/2026 · 19h–20h")).toBeInTheDocument();
     expect(within(drawer).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(drawer).getByText("Professor da Aula").nextElementSibling).toHaveTextContent("Ana Souza");
     expect(within(drawer).getByText("Alunos da Turma").nextElementSibling).toHaveTextContent("0 Ativos");
@@ -398,7 +393,7 @@ describe("LessonPanelPage", () => {
       expect(sent).toEqual([
         { scope: "FOLLOWING", date: "2026-03-10", startsAt: "18:30", endsAt: "20:00", teacherId: "t2" },
       ]);
-      expect(screen.getByText("Terça, 10/03/2026 · 18h30–20h · Centro")).toBeInTheDocument();
+      expect(screen.getByText("Terça, 10/03/2026 · 18h30–20h")).toBeInTheDocument();
     });
 
     it("CA10: editar trocando o professor com Avisar a turma ligado abre o comunicado Troca de professor; desligado, só salva", async () => {
@@ -457,7 +452,7 @@ describe("LessonPanelPage", () => {
       await screen.findByRole("option", { name: /^João Pereira$/i });
       fireEvent.change(within(dialog).getByLabelText("Início"), { target: { value: "18:30" } });
       await user.click(within(dialog).getByRole("button", { name: /^Salvar aula$/i }));
-      await screen.findByText("Terça, 10/03/2026 · 18h30–20h · Centro");
+      await screen.findByText("Terça, 10/03/2026 · 18h30–20h");
       expect(screen.queryByRole("dialog", { name: /^Avisar Turma$/i })).toBeNull();
     });
 

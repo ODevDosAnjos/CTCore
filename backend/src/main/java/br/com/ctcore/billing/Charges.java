@@ -67,11 +67,11 @@ public class Charges {
     public record ChargeList(List<Row> items, int page, int size, long total, Counts counts, Totals totals, @JsonInclude(JsonInclude.Include.NON_NULL) StudentSummary studentSummary) {}
 
     /** R5: filtros; {@code from} e {@code to} chegam como texto para a data inválida virar 400 com o nome do campo. */
-    public record Filter(String q, List<UUID> unitId, String quick, String from, String to, List<String> status, List<String> type, List<UUID> modalityId,
+    public record Filter(String q, String quick, String from, String to, List<String> status, List<String> type, List<UUID> modalityId,
             List<UUID> classId, UUID studentId) {
         /** Um valor por filtro (uso interno e testes). */
-        public Filter(String q, UUID unitId, String quick, String from, String to, String status, String type, UUID modalityId, UUID classId) {
-            this(q, one(unitId), quick, from, to, one(status), one(type), one(modalityId), one(classId), null);
+        public Filter(String q, String quick, String from, String to, String status, String type, UUID modalityId, UUID classId) {
+            this(q, quick, from, to, one(status), one(type), one(modalityId), one(classId), null);
         }
 
         private static <T> List<T> one(T v) {
@@ -219,14 +219,13 @@ public class Charges {
         boolean hidden = f.studentId() == null && granted.get(Permission.REVENUE) == Access.NONE;
         if (f.quick() != null && !QUICK.contains(f.quick())) throw new ApiValidationException("quick", "inválido");
         List<String> statuses = MultiFilter.of("status", f.status()), types = MultiFilter.of("type", f.type());
-        List<UUID> unitIds = MultiFilter.of("unitId", f.unitId()), modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
+        List<UUID> modalityIds = MultiFilter.of("modalityId", f.modalityId()), classIds = MultiFilter.of("classId", f.classId());
         if (statuses != null && !STATUSES.containsAll(statuses)) throw new ApiValidationException("status", "inválido");
         if (types != null && !TYPES.containsAll(types)) throw new ApiValidationException("type", "inválido");
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         LocalDate from = period[0], to = period[1];
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (unitIds != null) unitIds.forEach(id -> exists("unit", org, id));
             if (modalityIds != null) {
                 modalityIds.forEach(id -> jdbc.sql("select 1 from organization_modality where organization_id = :org and modality_id = :id").param("org", org).param("id", id)
                         .query(Integer.class).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND)));
@@ -235,7 +234,7 @@ public class Charges {
             if (f.studentId() != null) exists("student", org, f.studentId());
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            if (admin && (reach.isEmpty() || unitIds != null && !reach.containsAll(unitIds))) {
+            if (admin && reach.isEmpty()) {
                 return new ChargeList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0),
                         new Totals(0, hidden ? null : 0L, hidden ? null : 0L, 0, 0), null);
             }
@@ -247,11 +246,7 @@ public class Charges {
                 scope.append(" and c.unit_id in (:reach)");
                 params.put("reach", reach);
             }
-            if (unitIds != null) {
-                scope.append(" and c.unit_id in (:unit)");
-                params.put("unit", unitIds);
-            }
-            // D4: as contagens dos atalhos valem só para o alcance e a unidade.
+            // D4: as contagens dos atalhos valem só para o alcance.
             Counts counts = jdbc.sql("select count(*) filter (where " + SITUATION + " = 'OVERDUE'), count(*) filter (where " + SITUATION + " = 'DUE_TODAY'), "
                     + "count(*) filter (where c.status = 'IN_REVIEW'), count(*) filter (where " + PAID_MONTH + "), count(*)" + FROM + "where " + scope).params(params)
                     .query((rs, n) -> new Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5))).single();

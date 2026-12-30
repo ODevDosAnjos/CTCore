@@ -15,7 +15,6 @@ import type { AdministratorHomeData, AdministratorHomeLesson } from "./Administr
 
 // RF-INI-02: Início do Administrador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const reachable = [{ id: A, name: "Barra", coverUrl: null }];
 const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson => ({
   id: "l1",
   date: "2026-11-11",
@@ -77,7 +76,7 @@ function setup(role = "ADMINISTRATOR", home: (url: URL) => Response | Promise<Re
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: reachable })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: A, name: "Barra", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/home/administrator", ({ request }) => {
       const url = new URL(request.url);
       calls.push(url.search);
@@ -238,10 +237,10 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(screen.queryByRole("heading", { name: /^Aulas de hoje$/i })).toBeNull();
   });
 
-  it("a chamada leva a unidade da academia e a aula não traz o nome da unidade", async () => {
+  it("a chamada não leva unidade e a aula não traz o nome da unidade", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [unit(A, "Barra")], lessonsToday: [lesson({})] })));
     await ready();
-    expect(calls).toEqual([`?unitId=${A}`]);
+    expect(calls).toEqual([""]);
     expect(within(row("Judô Adulto")).queryByText("Barra")).toBeNull();
   });
 

@@ -64,24 +64,22 @@ describe("agenda x OpenAPI (RF-AGE-01, CA17)", () => {
     expect((await (await get(`${week()}&teacherId=00000000-0000-0000-0000-0000000009ff`)).json()).lessons).toEqual([]);
   });
 
-  it("issue 655 CA6: o filtro de modalidade traz só as modalidades que a unidade escolhida oferece", async () => {
+  it("issue 655 CA6: o filtro de modalidade traz só as modalidades que a unidade oferece", async () => {
     await login("ana@exemplo.com");
-    const names = async (unitId: string) => (await (await get(`${week()}&unitId=${unitId}`)).json()).modalities.map((m: { name: string }) => m.name);
+    const names = async () => (await (await get(week())).json()).modalities.map((m: { name: string }) => m.name);
     // Boxe é modalidade da organização, mas a Unidade Centro não a oferece (a turma de Boxe é da Norte): fica de fora.
-    expect(await names("00000000-0000-0000-0000-000000000021")).toEqual(["Jiu-Jitsu", "Judô"]);
+    expect(await names()).toEqual(["Jiu-Jitsu", "Judô"]);
   });
 
-  it("parâmetros inválidos dão 400 com o campo; unidade fora do alcance 404; Administrador e Professor veem; portal 403", async () => {
+  it("parâmetros inválidos dão 400 com o campo; Administrador e Professor veem; portal 403", async () => {
     await login("ana@exemplo.com");
     for (const [query, field] of [["from=2026-13-01&to=2026-12-01", "from"], [`from=2026-03-10&to=2026-03-09`, "to"], [`from=2026-03-01&to=2026-04-01`, "to"], ["to=2026-03-01", "from"]]) {
       const res = await get(query);
       expect(res.status).toBe(400);
       expect((await res.json()).fields[0].field).toBe(field);
     }
-    expect((await get(`${week()}&unitId=00000000-0000-0000-0000-0000000009ff`)).status).toBe(404);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await get(week())).status).toBe(200);
-    expect((await get(`${week()}&unitId=00000000-0000-0000-0000-000000000022`)).status).toBe(404);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await get(week())).status).toBe(200);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
@@ -288,7 +286,7 @@ describe("aula avulsa x OpenAPI (RF-AGE-04)", () => {
     const detail = await res.json();
     expect(Object.keys(detail).sort()).toEqual([...openapi.components.schemas.LessonDetail.required].sort());
     expect(detail).toMatchObject({ class: null, title: titled(s.modalityName, date), visibilityClass: null, head: null, substitute: false, status: "SCHEDULED", canViewClass: false });
-    const listed = (await (await get(`from=${sundayOf(date)}&to=${addDays(sundayOf(date), 6)}&unitId=${s.unitId}&modalityId=${s.modalityId}`)).json()).lessons.find((l: { id: string }) => l.id === detail.id);
+    const listed = (await (await get(`from=${sundayOf(date)}&to=${addDays(sundayOf(date), 6)}&modalityId=${s.modalityId}`)).json()).lessons.find((l: { id: string }) => l.id === detail.id);
     expect(Object.keys(listed).sort()).toEqual([...openapi.components.schemas.AgendaLesson.required].sort());
     expect(listed).toMatchObject({ class: null, title: titled(s.modalityName, date) });
     expect((await fetch(`/api/v1/agenda/lessons/${detail.id}`)).status).toBe(200);

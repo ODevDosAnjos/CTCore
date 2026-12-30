@@ -14,7 +14,7 @@ import { PortalHeading } from "./PortalHeading";
 import { usePortalSchedule, type PortalScheduleData, type ScheduleLesson, type ScheduleScope } from "./usePortalSchedule";
 
 // RN-AGE-04, RN-AGE-05: a aula com seus avisos, sempre em texto. O motivo e o resumo são texto, nunca HTML.
-function lessonItem(l: ScheduleLesson, showUnit: boolean, t: TFunction): BoardItem {
+function lessonItem(l: ScheduleLesson, t: TFunction): BoardItem {
   const cancelled = l.status === "CANCELLED";
   const reason =
     l.cancelReasonCode === "OTHER" || !l.cancelReasonCode
@@ -32,7 +32,6 @@ function lessonItem(l: ScheduleLesson, showUnit: boolean, t: TFunction): BoardIt
     endsAt: l.endsAt,
     name: l.title,
     teacher: l.teacherName ?? t("agenda.teacherPending"),
-    unit: showUnit ? l.unit.name : undefined,
     color: modalityColor(l.modality.id),
     cancelled,
     badges: [kind, ...(l.changed && !cancelled ? [{ label: t("portalAgenda.changed"), tone: "warn" as const }] : [])],
@@ -51,8 +50,7 @@ function lessonItem(l: ScheduleLesson, showUnit: boolean, t: TFunction): BoardIt
 
 function toBoard(data: PortalScheduleData, modality: string, t: TFunction) {
   const chosen = csv(modality);
-  const showUnit = new Set([...data.lessons, ...(data.events ?? [])].map((i) => i.unit.id)).size > 1;
-  const lessons = data.lessons.filter((l) => !chosen.length || chosen.includes(l.modality.id)).map((l) => lessonItem(l, showUnit, t));
+  const lessons = data.lessons.filter((l) => !chosen.length || chosen.includes(l.modality.id)).map((l) => lessonItem(l, t));
   // Issue 909: Seminário ou Outro da unidade.
   const events = (data.events ?? []).map((e): BoardItem => ({
     id: e.id,
@@ -60,7 +58,6 @@ function toBoard(data: PortalScheduleData, modality: string, t: TFunction) {
     startsAt: e.startsAt,
     endsAt: e.endsAt,
     name: e.title,
-    unit: showUnit ? e.unit.name : undefined,
     color: "var(--muted-foreground)",
     badges: [{ label: t(`portalAgenda.event.${e.kind}`), tone: "neutral" }],
     lines: [e.notes],

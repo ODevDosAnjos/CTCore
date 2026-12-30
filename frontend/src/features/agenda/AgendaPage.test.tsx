@@ -74,7 +74,7 @@ function setup(opts: { role?: string; width?: number; body?: () => Response | Pr
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/agenda", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
       return opts.body ? opts.body() : HttpResponse.json(opts.view ?? data());
@@ -229,10 +229,11 @@ describe("AgendaPage", () => {
     expect(screen.getByRole("button", { name: "Filtros 2" })).toBeInTheDocument();
   });
 
-  it("RNF-58: a consulta leva a unidade da academia e não há seletor de unidade", async () => {
+  it("RNF-58: a consulta não leva unidade e não há seletor de unidade", async () => {
     setup();
     await ready();
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(screen.queryByLabelText("Unidade")).toBeNull();
   });
 

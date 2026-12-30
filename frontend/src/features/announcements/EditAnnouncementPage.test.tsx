@@ -44,7 +44,7 @@ function setup({ current, get, put }: Options = {}) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/announcements/targets", () => HttpResponse.json(targets)),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates })),
     http.get("/api/v1/announcements/:id", () => get?.() ?? HttpResponse.json({ ...saved, ...current })),

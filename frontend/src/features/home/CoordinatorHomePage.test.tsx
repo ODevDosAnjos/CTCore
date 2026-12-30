@@ -14,7 +14,6 @@ import type { CoordinatorHomeData } from "./CoordinatorHomePage";
 
 // RF-INI-01: Início do Coordenador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const reachable = [{ id: A, name: "Barra", coverUrl: null }];
 const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
@@ -58,7 +57,7 @@ function setup(role = "COORDINATOR", home: (url: URL) => Response | Promise<Resp
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: reachable })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: A, name: "Barra", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/billing/generation-preview", ({ request }) => {
       previewCalls.push(new URL(request.url).search);
       return preview();
@@ -101,8 +100,8 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
     expect(screen.getByText("quarta-feira, 11 de novembro")).toBeInTheDocument();
-    expect(calls).toEqual([`?unitId=${A}`]);
-    expect(previewCalls).toEqual([`?unitId=${A}`]);
+    expect(calls).toEqual([""]);
+    expect(previewCalls).toEqual([""]);
     expect(within(stat("Recebido no Mês")).getByText("10% a mais que outubro até o dia 11")).toBeInTheDocument();
     expect(stat("Em Atraso")).toHaveTextContent("23 cobranças · 13% do previsto no mês");
     expect(within(stat("Alunos Ativos")).getByText("9 entradas · 1 saída no mês")).toBeInTheDocument();

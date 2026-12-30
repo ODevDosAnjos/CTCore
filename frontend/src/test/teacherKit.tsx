@@ -95,7 +95,7 @@ export function setup(opts: { role?: string; path?: string; optionsResponse?: ()
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/teachers", () => (opts.listResponse ? opts.listResponse() : HttpResponse.json({ items: [], page: 1, size: 25, total: 0 }))),
     http.get("/api/v1/teachers/options", () => (opts.optionsResponse ? opts.optionsResponse() : HttpResponse.json(options))),

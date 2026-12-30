@@ -45,15 +45,13 @@ describe("turmas x OpenAPI (RF-TUR-01, CA11)", () => {
     expect((await list("?status=XYZ")).status).toBe(400);
     expect((await list("?size=10")).status).toBe(400);
     expect((await (await list("?page=2")).json()).items).toEqual([]);
-    // counts.active ignora os demais filtros e segue a unidade escolhida.
+    // counts.active ignora os filtros.
     expect((await (await list("?status=INACTIVE&q=boxe")).json()).counts).toEqual({ active: 2, inactive: 1 });
-    expect((await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json()).counts).toEqual({ active: 0, inactive: 1 });
   });
 
   it("Administrador só vê as turmas da unidade dele; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect(names(await (await list("?sort=name")).json())).toEqual(["Jiu-Jitsu Adulto", "Judô Infantil"]);
-    expect(names(await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json())).toEqual([]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");

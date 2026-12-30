@@ -106,7 +106,7 @@ class AuditLogIT extends PortalRequestBaseAccess {
     }
 
     @Test
-    @DisplayName("CA3: período, pessoa, unidade e área, juntos, com as pontas no fuso de São Paulo")
+    @DisplayName("CA3: período, pessoa e área, juntos, com as pontas no fuso de São Paulo")
     void filters() throws Exception {
         log("2026-03-10T02:59:00Z", "student.created", t.unitId()); // 09/03 23:59 em São Paulo
         log("2026-03-10T03:00:00Z", "charge.created", t.unitId());
@@ -117,7 +117,6 @@ class AuditLogIT extends PortalRequestBaseAccess {
         log("2026-03-11T06:00:00Z", "account.password_changed", null);
 
         assertThat(actions(coordinator, "?from=2026-03-10&to=2026-03-10")).containsExactly("lesson.created", "charge.created");
-        assertThat(actions(coordinator, "?unitId=" + unitB)).containsExactly("lesson.created");
         assertThat(actions(coordinator, "?actorId=" + administrator.accountId())).containsExactly("teacher.access_granted");
         assertThat(actions(coordinator, "?area=STUDENTS")).containsExactly("student.created");
         assertThat(actions(coordinator, "?area=FINANCIAL")).containsExactly("charge.created");
@@ -125,7 +124,7 @@ class AuditLogIT extends PortalRequestBaseAccess {
         assertThat(actions(coordinator, "?area=COMMUNICATION")).containsExactly("announcement.create");
         assertThat(actions(coordinator, "?area=SETTINGS")).containsExactly("teacher.updated");
         assertThat(actions(coordinator, "?area=ACCESS")).containsExactly("account.password_changed", "teacher.access_granted");
-        assertThat(actions(coordinator, "?from=2026-03-10&to=2026-03-10&unitId=" + t.unitId() + "&area=FINANCIAL&actorId=" + coordinator.accountId()))
+        assertThat(actions(coordinator, "?from=2026-03-10&to=2026-03-10&area=FINANCIAL&actorId=" + coordinator.accountId()))
                 .containsExactly("charge.created");
         assertThat(get(coordinator, "?area=ACCESS", 200).path("total").asLong()).isEqualTo(2);
         assertThat(values(get(coordinator, "/filters", 200).path("people"), "id"))
@@ -149,9 +148,9 @@ class AuditLogIT extends PortalRequestBaseAccess {
         log("2026-03-03T12:00:00Z", "organization.update", null);
 
         assertThat(actions(administrator, "")).containsExactly("lesson.created");
-        assertThat(get(administrator, "?unitId=" + unitB, 200).path("total").asLong()).isZero();
+        assertThat(actions(administrator, "?unitId=" + unitB)).containsExactly("lesson.created"); // a unidade de fora na URL não entra
+        assertThat(actions(coordinator, "")).containsExactly("organization.update", "lesson.updated", "lesson.created"); // o Dono vê as da academia inteira
         JsonNode options = get(administrator, "/filters", 200);
-        assertThat(values(options.path("units"), "id")).containsExactly(t.unitId().toString());
         assertThat(values(options.path("people"), "id")).containsExactly(coordinator.accountId().toString());
         assertThat(actions(manager(t, Role.ADMINISTRATOR), "")).isEmpty();
     }
@@ -179,16 +178,16 @@ class AuditLogIT extends PortalRequestBaseAccess {
         for (int i = 10; i < 40; i++) log("2026-03-01T12:" + i + ":00Z", "lesson.created", t.unitId());
         log("2026-03-02T12:00:00Z", "charge.created", t.unitId());
 
-        JsonNode items = get(coordinator, "/export?area=AGENDA&from=2026-03-01&unitId=" + t.unitId(), 200).path("items");
+        JsonNode items = get(coordinator, "/export?area=AGENDA&from=2026-03-01", 200).path("items");
 
         assertThat(values(items, "action")).hasSize(30).containsOnly("lesson.created");
         assertThat(values(items, "at")).isSortedAccordingTo(java.util.Comparator.<String>reverseOrder());
         assertThat(items.toString()).doesNotContain("motivo-secreto").doesNotContain("203.0.113.9");
         var row = adminJdbc().queryForMap("select organization_id, unit_id, actor_id, actor_profile, entity_type, ip, after_data ->> 'rows' as n, "
-                + "after_data ->> 'area' as area, after_data ->> 'from' as since, after_data ->> 'unitId' as unit from audit_log where action = 'audit.exported'");
-        assertThat(row).containsEntry("organization_id", t.orgId()).containsEntry("unit_id", t.unitId()).containsEntry("actor_id", coordinator.accountId())
+                + "after_data ->> 'area' as area, after_data ->> 'from' as since from audit_log where action = 'audit.exported'");
+        assertThat(row).containsEntry("organization_id", t.orgId()).containsEntry("unit_id", null).containsEntry("actor_id", coordinator.accountId())
                 .containsEntry("actor_profile", "COORDINATOR").containsEntry("entity_type", "audit").containsEntry("n", "30").containsEntry("area", "AGENDA")
-                .containsEntry("since", "2026-03-01").containsEntry("unit", t.unitId().toString());
+                .containsEntry("since", "2026-03-01");
         assertThat(row.get("ip")).isNotNull();
         assertThat(actions(coordinator, "?area=SETTINGS")).containsExactly("audit.exported");
     }
@@ -204,10 +203,12 @@ class AuditLogIT extends PortalRequestBaseAccess {
         log(other, "2026-03-01T12:00:00Z", "ACCOUNT", stranger.accountId(), "organization.update", "organization", other.orgId(), other.unitId());
 
         assertThat(values(get(administrator, "/export", 200).path("items"), "action")).containsExactly("lesson.created");
-        assertThat(get(administrator, "/export?unitId=" + unitB, 200).path("items")).isEmpty();
+        assertThat(values(get(administrator, "/export?unitId=" + unitB, 200).path("items"), "action")).containsExactly("lesson.created");
         assertThat(get(coordinator, "/export?actorId=" + stranger.accountId(), 200).path("items")).isEmpty();
-        assertThat(get(coordinator, "/export?unitId=" + other.unitId(), 200).path("items")).isEmpty();
-        // D6: fora do alcance, vale a única unidade do Administrador; a de outra organização nunca é gravada.
+        JsonNode all = get(coordinator, "/export?unitId=" + other.unitId(), 200).path("items");
+        assertThat(values(all, "action")).containsSubsequence("organization.update", "lesson.updated", "lesson.created");
+        assertThat(all.toString()).doesNotContain(other.unitId().toString());
+        // D6: vale a única unidade do Administrador; a de outra organização nunca é gravada.
         assertThat(exportUnits(administrator)).containsExactly(t.unitId(), t.unitId());
         assertThat(exportUnits(coordinator)).containsExactly(null, null);
     }
@@ -233,7 +234,7 @@ class AuditLogIT extends PortalRequestBaseAccess {
     }
 
     @Test
-    @DisplayName("CA7: nada de outra organização, nem com actorId ou unitId dela")
+    @DisplayName("CA7: nada de outra organização, nem com actorId ou unidade dela na URL")
     void isolation() throws Exception {
         Tenant other = tenant();
         AccountPrincipal stranger = coordinator(other);
@@ -244,7 +245,6 @@ class AuditLogIT extends PortalRequestBaseAccess {
         assertThat(actions(coordinator, "?unitId=" + other.unitId())).isEmpty();
         JsonNode options = get(coordinator, "/filters", 200);
         assertThat(options.path("people")).isEmpty();
-        assertThat(values(options.path("units"), "id")).doesNotContain(other.unitId().toString());
     }
 
     UUID change(Tenant tenant, String action, String entityType, Object entityId, UUID unit, String before, String after, String reason, String code) {

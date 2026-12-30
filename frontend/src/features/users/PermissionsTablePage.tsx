@@ -40,14 +40,14 @@ export function PermissionsTablePage() {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   const scope = useUnitScope();
-  const unit = useUnitDetail(scope.selected);
+  const unit = useUnitDetail(scope.unit?.id);
   const teacherTab = `${hrefOf("academySettings")}?aba=regras`;
   const roleName = (p: Profile) => t(`layout.roles.${p}`);
   const label = (r: MatrixRow) => t(`permissionsTable.rows.${r.id}.label`);
   const groups = AREAS.map((area) => ({ area, rows: MATRIX.filter((r) => r.area === area) }));
 
   const body = () => {
-    if (scope.status === "forbidden" || (scope.status === "ready" && !scope.selected)) return <ForbiddenState />;
+    if (scope.status === "forbidden" || (scope.status === "ready" && !scope.unit)) return <ForbiddenState />;
     if (scope.status === "error") return <ErrorState onRetry={scope.retry} />;
     if (unit.status === "loading") return <LoadingState />;
     if (unit.status === "forbidden") return <ForbiddenState />;

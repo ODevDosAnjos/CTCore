@@ -45,7 +45,7 @@ function Waiting({ of }: { of: Resource }) {
 export function ClassTarget({ classId, onClass, roster, empty }: { classId: string; onClass: (id: string) => void; roster: Resource; empty: boolean }) {
   const { t } = useTranslation();
   const { unitId } = useSelectedUnit();
-  const classes = useResource<{ items: ClassChoice[] }>(unitId ? `/classes?unitId=${unitId}&status=ACTIVE&size=100` : null);
+  const classes = useResource<{ items: ClassChoice[] }>(unitId ? "/classes?status=ACTIVE&size=100" : null);
   const options = (classes.data?.items ?? []).map((c) => ({ id: c.id, name: classLabel(t, c) }));
   return (
     <>

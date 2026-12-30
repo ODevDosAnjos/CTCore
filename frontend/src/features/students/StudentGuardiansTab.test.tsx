@@ -38,7 +38,7 @@ function setup(path = "/alunos/s1") {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session())),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/students", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0 })),
     http.get("/api/v1/students/:id/record", () => HttpResponse.json(record)),
@@ -363,7 +363,7 @@ describe("issue 1178: corrigir os dados e tirar o acesso do responsável (RN-RSP
     expect(within(dialog).getByLabelText("E-mail")).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText("Nome")).not.toHaveAttribute("readonly");
     expect(within(dialog).getByText("Este responsável tem mais 1 aluno. A mudança vale para todos.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Este responsável tem aluno em outra unidade. Peça ao Coordenador.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Este responsável tem aluno fora do seu alcance. Peça ao Coordenador.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Tirar Acesso" })).toBeNull();
   });
 

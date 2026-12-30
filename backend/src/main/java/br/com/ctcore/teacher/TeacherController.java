@@ -46,11 +46,11 @@ class TeacherController {
 
     @GetMapping
     Teachers.TeacherList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
-            @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> unitId,
+            @RequestParam(required = false) List<UUID> modalityId,
             @RequestParam(required = false) String status, @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size, @RequestParam(required = false) String sort) {
         String field = "name".equals(sort) ? "name,asc" : sort;
-        return teachers.list(who, q, modalityId, unitId, status, PageRequest.of(page, size, field, Teachers.SORT));
+        return teachers.list(who, q, modalityId, status, PageRequest.of(page, size, field, Teachers.SORT));
     }
 
     @GetMapping("/options")

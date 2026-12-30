@@ -74,7 +74,7 @@ function Body({ klass, onClose, onDone }: { klass: ClassDetail; onClose: () => v
       }
     >
       <div className="flex flex-col gap-3" aria-busy={busy}>
-        <p className="text-sm text-muted-foreground">{t(`${k}.subtitle`, { name: klass.name, unit: klass.unit.name })}</p>
+        <p className="text-sm text-muted-foreground">{klass.name}</p>
         <p className="text-sm">{t(`${k}.explain`)}</p>
         {blocked.count > 0 && (
           <Banner tone="danger">

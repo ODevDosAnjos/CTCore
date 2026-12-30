@@ -1,11 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { useCallback } from "react";
 import { Plus } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { ListPage } from "@/components/query/ListPage";
-import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -13,7 +11,6 @@ import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { teacherQuick, useTeacherSections } from "./TeacherFilters";
 import { fetchTeachers, type Teacher } from "./useTeachers";
 import { PageHeader } from "@/components/ui/page-header";
@@ -76,7 +73,6 @@ const columns = (t: TFunction, search: string): Column<Teacher>[] => [
       </ul>
     ),
   },
-  { key: "units", label: t("teachers.columns.units"), render: (r) => r.units.map((u) => u.name).join(", ") },
   { key: "graduation", label: t("teachers.columns.graduation"), render: (r) => belts(t, r) },
   { key: "classes", label: t("teachers.columns.classes"), render: (r) => r.classCount },
   { key: "status", label: t("teachers.columns.status"), render: (r) => statusBadge(t, r) },
@@ -96,7 +92,6 @@ const card = (t: TFunction, search: string) => (r: Teacher) => (
           ))}
         </ul>
         {belts(t, r)}
-        <span>{r.units.map((u) => u.name).join(", ")}</span>
         <span>{t("teachers.classCount", { count: r.classCount })}</span>
       </>
     }
@@ -115,9 +110,6 @@ function Content() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { search } = useLocation();
-  // A unidade é a da academia (RNF-58); a identidade de fetchPage muda só quando ela muda.
-  const { unitId } = useSelectedUnit();
-  const fetchPage = useCallback((q: Query) => fetchTeachers(q, unitId), [unitId]);
   const sections = useTeacherSections();
   const { permissions } = usePermissions();
   const canWrite = !!permissions && permissions.TEACHERS !== "NONE";
@@ -140,7 +132,7 @@ function Content() {
         searchPlaceholder={t("teachers.search")}
         columns={columns(t, search)}
         cards={card(t, search)}
-        fetchPage={fetchPage}
+        fetchPage={fetchTeachers}
         rowKey={(r) => r.id}
         filterKeys={["modalityId", "status"]}
         sections={sections}

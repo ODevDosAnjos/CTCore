@@ -5,8 +5,6 @@ const loginAs = async (email: string) => {
 };
 const get = (path: string) => fetch(`/api/v1${path}`);
 const items = async (path: string) => ((await (await get(path)).json()) as { items: { id: string; name?: string; title?: string }[] }).items;
-const UNIT_A = "00000000-0000-0000-0000-000000000021";
-const UNIT_B = "00000000-0000-0000-0000-000000000022";
 const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`).join(",");
 
 // RNF-51 (R3, D3): as listas aceitam vários valores por filtro (OU), recusam mais de 50 e mostram o mais recente primeiro.
@@ -15,7 +13,7 @@ describe("listas com filtros múltiplos x OpenAPI (RNF-51)", () => {
     await loginAs("ana@exemplo.com");
   });
 
-  it.each(["/teachers?modalityId=", "/teachers?unitId=", "/classes?unitId=", "/classes?teacherId=", "/classes?modalityId=", "/plans?unitId=", "/plans?modalityId=", "/benefits?unitId=", "/benefits?modalityId=", "/announcements?unitId=", "/announcements?classId=", "/charges/overdue?unitId=", "/payment-proofs?unitId=", "/portal-requests?unitId="])(
+  it.each(["/teachers?modalityId=", "/classes?teacherId=", "/classes?modalityId=", "/plans?modalityId=", "/benefits?modalityId=", "/announcements?classId="])(
     "%s com mais de 50 valores dá 400",
     async (prefix) => {
       expect((await get(`${prefix}${many}`)).status).toBe(400);
@@ -29,16 +27,6 @@ describe("listas com filtros múltiplos x OpenAPI (RNF-51)", () => {
     expect(byName).toEqual([...byName].sort((a, b) => a.localeCompare(b)));
     const classes = await items("/classes");
     expect((await items("/classes?sort=createdAt,asc")).map((c) => c.id)).toEqual([...classes].reverse().map((c) => c.id));
-  });
-
-  it("unidade em lista: a união das unidades, sem repetir", async () => {
-    const both = await items(`/teachers?unitId=${UNIT_A},${UNIT_B}`);
-    expect(new Set(both.map((t) => t.id)).size).toBe(both.length);
-    expect(both.length).toBeGreaterThanOrEqual((await items(`/teachers?unitId=${UNIT_A}`)).length);
-    expect(both.length).toBeGreaterThanOrEqual((await items(`/teachers?unitId=${UNIT_B}`)).length);
-    const classes = await items(`/classes?unitId=${UNIT_A},${UNIT_B}`);
-    expect(classes.length).toBe((await items("/classes")).length);
-    expect((await items(`/plans?unitId=${UNIT_A},${UNIT_B}`)).length).toBe((await items("/plans")).length);
   });
 
   it("dias da semana em lista nas turmas; dia fora de 1 a 7 dá 400", async () => {

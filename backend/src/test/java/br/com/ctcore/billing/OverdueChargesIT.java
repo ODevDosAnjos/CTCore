@@ -183,7 +183,7 @@ class OverdueChargesIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("CA16: filtros por unidade e nome sem acento nem caixa; unidade de outra organização dá 404; ordem e página; sort inválido dá 400")
+    @DisplayName("CA16: filtro por nome sem acento nem caixa; ordem e página; sort inválido dá 400")
     void filtersAndOrder() throws Exception {
         Tenant t = tenant(), other = tenant();
         var coordinator = account(t, Role.COORDINATOR);
@@ -195,8 +195,6 @@ class OverdueChargesIT extends ChargeActionsBase {
         UUID c = charge(t, second, bruno, today().minusDays(15), 200, "OPEN");
 
         assertThat(items("?q=ANÁ", coordinator)).hasSize(1).first().satisfies(i -> assertThat(i.get("id").asText()).isEqualTo(a.toString()));
-        assertThat(items("?unitId=" + second, coordinator)).hasSize(1).first().satisfies(i -> assertThat(i.get("id").asText()).isEqualTo(c.toString()));
-        assertThat(send(HttpMethod.GET, "/charges/overdue?unitId=" + other.unitId(), null, coordinator).getStatus()).isEqualTo(404);
         assertThat(items("?sort=amount,asc", coordinator)).extracting(i -> i.get("id").asText()).containsExactly(b.toString(), c.toString(), a.toString());
         assertThat(items("?sort=student,asc", coordinator).get(0).get("id").asText()).isEqualTo(a.toString());
         assertThat(items("?sort=daysLate,asc", coordinator).get(0).get("id").asText()).isEqualTo(a.toString());
@@ -218,12 +216,9 @@ class OverdueChargesIT extends ChargeActionsBase {
         UUID mine = overdue(t, s, 5, 100);
         charge(t, second, s, today().minusDays(6), 200, "OPEN");
         assertThat(items("", admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
-        assertThat(items("?unitId=" + second, admin)).isEmpty();
-        // RNF-51: várias unidades; a de fora do alcance some do resultado, sem erro
-        assertThat(items("?unitId=" + second + "," + t.unitId(), admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
-        assertThat(items("?unitId=" + second + "," + t.unitId(), account(t, Role.COORDINATOR))).hasSize(2);
-        String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
-        assertThat(send(HttpMethod.GET, "/charges/overdue?unitId=" + many, null, admin).getStatus()).isEqualTo(400);
+        // A unidade de fora do alcance não aparece, mesmo pedida na URL
+        assertThat(items("?unitId=" + second, admin)).extracting(i -> i.get("id").asText()).containsExactly(mine.toString());
+        assertThat(items("", account(t, Role.COORDINATOR))).hasSize(2);
         var nobody = new br.com.ctcore.identity.AccountPrincipal(admin.accountId(), admin.sessionId(), admin.activeLinkId(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
         assertThat(items("", nobody)).isEmpty();
     }

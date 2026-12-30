@@ -65,7 +65,7 @@ export function AuditRecordPage() {
       onOpenChange={(o) => !o && void navigate(list)}
       title={record ? auditWhat(t, i18n.exists, record) : t("audit.record.title")}
       eyebrow={record && t(`audit.areas.${record.area}`)}
-      subtitle={record && <p className="break-words text-sm text-muted-foreground">{[formatDateTime(record.at), auditWho(t, i18n.exists, record), record.unit?.name ?? t("audit.allUnits")].join(" · ")}</p>}
+      subtitle={record && <p className="break-words text-sm text-muted-foreground">{[formatDateTime(record.at), auditWho(t, i18n.exists, record)].join(" · ")}</p>}
       action={open && { label: t("audit.record.open"), onClick: open }}
     >
       {q.status === "forbidden" ? (

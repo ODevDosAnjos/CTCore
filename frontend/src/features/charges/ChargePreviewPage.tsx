@@ -11,7 +11,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SupportLink } from "@/features/auth/SupportContact";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { useReadOnly } from "@/features/subscription/ReadOnlyContext";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { DayLink, LineActions, StudentLink, useSigned } from "./ChargePreviewRows";
 import type { PreviewDay, PreviewLine, PreviewSkipped } from "./types";
@@ -26,7 +25,6 @@ const plain = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").t
 function Content() {
   const { t, i18n } = useTranslation();
   const signed = useSigned();
-  const { unitId } = useSelectedUnit();
   const { permissions } = usePermissions();
   const readOnly = useReadOnly();
   const canAdjust = permissions?.COLLECTIONS === "FULL" && !readOnly;
@@ -41,7 +39,7 @@ function Content() {
   const fetchPage = useCallback(
     async (q: Query): Promise<Page<Row>> => {
       void version;
-      const data = await fetchChargePreview(unitId ?? null);
+      const data = await fetchChargePreview();
       const skippedOnly = view === "days" && data.count === 0 && data.skipped.length > 0;
       // Sem nada a gerar e com alguém fora: a lista dos não cobrados é o que há para ver, e o cartão continua à mão.
       if (skippedOnly) set({ lista: SKIPPED }, true);
@@ -61,7 +59,7 @@ function Content() {
         },
       };
     },
-    [unitId, view, dia, version, set],
+    [view, dia, version, set],
   );
 
   const student: Column<Row> = {

@@ -38,7 +38,7 @@ describe("DeactivateClassDialog (CA8)", () => {
     server.use(http.post("/api/v1/classes/c1/deactivate", () => { calls += 1; return HttpResponse.json({}); }));
     const { dialog, onDone, onClose } = open(klass());
     expect(within(dialog).getByRole("heading", { name: /^Desativar Turma$/i })).toHaveClass("uppercase");
-    expect(within(dialog).getByText("Judô Infantil · Tijuca")).toBeInTheDocument();
+    expect(within(dialog).getByText("Judô Infantil")).toBeInTheDocument();
     expect(within(dialog).getByText(/Não dá para reativar/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/Os alunos que ainda têm aula nela recebem um e-mail/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Desativar turma$/i }));

@@ -43,10 +43,9 @@ export interface GraduationOptions {
 }
 
 // Query da tela (RNF-27) -> GET /graduations; a unidade vem da barra e o resumo do filtro inteiro vai em `counts`. Erro sobe com o status (403 vira "sem permissão").
-export async function fetchGraduations(q: Query, unitId?: string): Promise<Page<GraduationRow>> {
+export async function fetchGraduations(q: Query): Promise<Page<GraduationRow>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho), ...q.filtros });
   if (q.q) p.set("q", q.q);
-  if (unitId) p.set("unitId", unitId);
   const data = await api<{ items: GraduationRow[]; total: number; summary: Record<string, number> }>(`/graduations?${p}`);
   return { rows: data.items, total: data.total, counts: data.summary };
 }

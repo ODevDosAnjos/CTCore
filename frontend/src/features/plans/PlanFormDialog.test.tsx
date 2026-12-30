@@ -55,7 +55,7 @@ function setup(opts: { optionsResponse?: () => Response | Promise<Response>; pos
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
 
     http.get("/api/v1/plans", () => {

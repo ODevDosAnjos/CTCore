@@ -70,7 +70,7 @@ export function RecordSummary({
                       <ModalityDot name={m.modality.name} />
                     </td>
                     <td className="break-words py-2 pr-2">
-                      {m.primaryClass.name} · {m.unit.name}
+                      {m.primaryClass.name}
                     </td>
                     <td className="py-2">
                       <span className="flex flex-col items-start gap-1">

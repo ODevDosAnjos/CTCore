@@ -1,9 +1,8 @@
 package br.com.ctcore.home;
 
-import br.com.ctcore.api.error.ApiStatusException;
-import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.UnitScope;
 import br.com.ctcore.payment.ReceivedMoney;
@@ -90,12 +89,10 @@ public class CoordinatorHome {
         this.clock = clock;
     }
 
-    public View read(AccountPrincipal who, UUID unitId) {
-        UnitScope.Result reach = scope.reachable(who);
-        // D1: só quem tem a visão consolidada (Coordenador).
-        if (!reach.allUnits()) throw new AccessDeniedException("Permission denied");
-        List<UnitScope.Reachable> units = unitId == null ? reach.units() : reach.units().stream().filter(u -> u.id().equals(unitId)).toList();
-        if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+    public View read(AccountPrincipal who) {
+        // D1: só o Coordenador.
+        if (who == null || who.role() != Role.COORDINATOR) throw new AccessDeniedException("Permission denied");
+        List<UnitScope.Reachable> units = scope.reachable(who);
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
         Map<String, Object> params = params(who, units);
         PerUnit per = perUnit(who, units);

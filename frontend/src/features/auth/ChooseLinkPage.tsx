@@ -33,7 +33,6 @@ function remember(id: string | null) {
   }
 }
 
-const units = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" });
 
 // RF-ACE-05 / RN-ACE-03: página (não janela) que só sai com a escolha ou com "Sair". A área vem do papel do vínculo.
 // `onClose`: aberta pelo gatilho da casca, quando a pessoa já tem vínculo ativo (sai também por "Voltar" ou Esc).
@@ -125,10 +124,7 @@ export function ChooseLinkPage({ onClose, onChosen }: { onClose?: () => void; on
               const detail = [
                 t(PORTAL.includes(l.role) ? "chooseLink.areas.portal" : "chooseLink.areas.management"),
                 t(`chooseLink.roles.${l.role}`),
-                l.unitNames?.length ? units.format(l.unitNames) : null,
-              ]
-                .filter(Boolean)
-                .join(" · ");
+              ].join(" · ");
               return (
                 <li key={l.id}>
                   <button

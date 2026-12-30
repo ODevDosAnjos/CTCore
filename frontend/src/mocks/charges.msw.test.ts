@@ -11,7 +11,6 @@ const login = async (email: string, linkId?: string) => {
 const send = (method: string, path: string, body?: unknown) => fetch(`/api/v1${path}`, { method, headers: json, body: body === undefined ? undefined : JSON.stringify(body) });
 const ADULT = "00000000-0000-0000-0000-000000000701"; // RN-MAT-23 (#659): o adulto cabe na turma Jiu-Jitsu Adulto
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const NORTE = "00000000-0000-0000-0000-000000000022";
 const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 };
 const conclude = async () => {
   const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
@@ -29,16 +28,13 @@ describe("lista de cobranças x OpenAPI (RF-COB-01, #72, CA21)", () => {
     expect(Object.keys(openapi.components.schemas.ChargeRow.properties).join()).not.toMatch(/interest|fine|penalty|juros|multa/i);
   });
 
-  it("sem sessão 401; Professor 403; filtros inválidos 400; ids desconhecidos 404; Administrador fora da unidade recebe lista vazia", async () => {
+  it("sem sessão 401; Professor 403; filtros inválidos 400; ids desconhecidos 404", async () => {
     expect((await send("GET", "/charges")).status).toBe(401);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await send("GET", "/charges")).status).toBe(403);
     await login("ana@exemplo.com");
     for (const bad of ["size=30", "sort=x,asc", "quick=X", "status=X", "type=X", "from=2026-13-01", "from=2026-05-02&to=2026-05-01"]) expect((await send("GET", `/charges?${bad}`)).status).toBe(400);
-    for (const missing of ["modalityId", "classId", "unitId"]) expect((await send("GET", `/charges?${missing}=00000000-0000-0000-0000-0000000000de`)).status).toBe(404);
-    await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
-    const other = await (await send("GET", `/charges?unitId=${NORTE}`)).json();
-    expect(other).toMatchObject({ items: [], total: 0, totals: { count: 0, amountCents: 0 } });
+    for (const missing of ["modalityId", "classId"]) expect((await send("GET", `/charges?${missing}=00000000-0000-0000-0000-0000000000de`)).status).toBe(404);
   });
 
   it("devolve o formato do contrato, a situação calculada, os totais do filtrado e passa a Paga com o pagamento", async () => {

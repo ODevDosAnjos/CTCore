@@ -81,7 +81,7 @@ function setup(get: () => Response | Promise<Response> = () => HttpResponse.json
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }, { id: "u2", name: "Norte", shortName: "n" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/teachers/t1", () => get()),
     http.post("/api/v1/teachers/t1/access", async ({ request }) => {
       granted = await request.text();
@@ -108,7 +108,7 @@ const ready = () => screen.findByRole("heading", { name: "Ana Souza", level: 1 }
 const TURMAS = "/professores/t1?aba=turmas";
 
 describe("TeacherPanel (RF-PRO-02)", () => {
-  it("CA9: mostra cabeçalho, contato, graduação, unidades, vazios de turmas e aulas e a situação do acesso", async () => {
+  it("CA9: mostra cabeçalho sem unidade, contato, graduação, vazios de turmas e aulas e a situação do acesso", async () => {
     setup();
     await ready();
     expect(screen.queryByText(/Diretório/)).toBeNull();
@@ -117,7 +117,7 @@ describe("TeacherPanel (RF-PRO-02)", () => {
     expect(screen.getByText("ana@alfa.test")).toBeInTheDocument();
     expect(screen.getByText("(11) 91234-5678")).toBeInTheDocument();
     expect(screen.getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
-    expect(screen.getByText(/Professor · Centro, Norte/)).toBeInTheDocument();
+    expect(screen.queryByText(/Centro, Norte/)).toBeNull();
     expect(screen.queryByText(/sem acesso$/)).toBeNull();
     expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
   });
@@ -368,7 +368,7 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     const again = await screen.findByRole("dialog");
     expect(await within(again).findByText("2 turmas ficam sem titular")).toBeInTheDocument();
     for (const h of ["Turma", "Papel", "Novo Titular"]) expect(within(again).getByRole("columnheader", { name: h })).toBeInTheDocument();
-    expect(within(again).getByText("Jiu-Jitsu Noite (Centro)")).toBeInTheDocument();
+    expect(within(again).getByText("Jiu-Jitsu Noite")).toBeInTheDocument();
     expect(within(again).getByText("sai da turma")).toBeInTheDocument();
     expect(within(again).getByText(/O acesso dele como professor é desligado agora/)).toBeInTheDocument();
     // sem motivo o botão não chama a API; com motivo e um novo titular a chamada leva reason e replacements só das turmas escolhidas
@@ -501,7 +501,7 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     const user = userEvent.setup();
     const dialog = await open(user);
     await loaded(dialog);
-    expect(within(dialog).getByText("Perde o acesso em: Centro, Norte.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Centro|Norte/)).toBeNull();
     expect(within(dialog).getByText(/As sessões abertas dele saem agora/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Sim, remover o acesso" }));
     expect(await screen.findByText("Acesso removido. O cadastro continua ativo.")).toBeInTheDocument();
@@ -511,14 +511,15 @@ describe("RemoveTeacherAccessDialog (RN-PRO-02)", () => {
     expect(screen.getByText("Ativo")).toBeInTheDocument(); // o cadastro segue ativo
   });
 
-  it("CA11: remoção parcial mostra as unidades que ficam e não fala em sessões", async () => {
+  it("CA11: remoção parcial não fala em unidades nem em sessões", async () => {
     const user = userEvent.setup();
     const dialog = await open(user, detail({ access: "PENDING" }), "ADMINISTRATOR");
     summary = () => HttpResponse.json({ removed: [{ id: "u1", name: "Centro" }], kept: [{ id: "u2", name: "Norte" }], endsAccess: false });
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Remover Acesso");
     const again = await screen.findByRole("dialog");
-    expect(await within(again).findByText("Continua com acesso em: Norte.")).toBeInTheDocument();
+    await loaded(again);
+    expect(within(again).queryByText(/Centro|Norte/)).toBeNull();
     expect(within(again).queryByText(/As sessões abertas/)).toBeNull();
   });
 

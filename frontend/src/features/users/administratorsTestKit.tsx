@@ -10,7 +10,6 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { StaffUser } from "./useUsers";
 
 export const CENTRO = { id: "u1", name: "Unidade Centro" };
-export const NORTE = { id: "u2", name: "Unidade Norte" };
 export const user = (over: Partial<StaffUser> = {}): StaffUser => ({
   linkId: "k1",
   name: "Bruno",
@@ -44,7 +43,7 @@ export function setupAdmin(opts: { path: string; role?: string; rows?: StaffUser
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [CENTRO, NORTE].map((u) => ({ ...u, shortName: u.id })) })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ ...CENTRO, coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/users", opts.read ?? (() => HttpResponse.json(rows))),
     http.post("/api/v1/users/:id/resend", () => {
       calls.push({ method: "POST", path: "resend" });

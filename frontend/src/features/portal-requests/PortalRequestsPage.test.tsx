@@ -78,7 +78,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/portal-requests", ({ request: req }) => {
       calls.push(new URL(req.url).searchParams);
       return list ? list() : HttpResponse.json({ items: all, page: 1, size: 25, total: all.length, counts });
@@ -99,10 +99,11 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>) 
 const ready = () => screen.findByRole("heading", { name: /^Pedidos$/i, level: 1 });
 
 describe("PortalRequestsPage (RF-MAT-04)", () => {
-  it("RNF-58 CA2: a consulta leva a unidade da academia e não há filtro Unidade", async () => {
+  it("RNF-58 CA2: a consulta não leva unidade e não há filtro Unidade", async () => {
     setup();
     await screen.findAllByText("Aluno Adulto Fictício");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
   });
 
@@ -136,7 +137,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
 
   it("CA8: aniversário e pedido de nova modalidade não repetem \"Unidade\" no nome da unidade", () => {
     const r = request({ kind: "NEW_MODALITY", targetUnit: "Unidade Norte" });
-    for (const text of [requestSummary(i18n.t, r), requestDetail(i18n.t, r)]) expect(text).toBe("Judô na unidade Norte");
+    for (const text of [requestSummary(i18n.t, r), requestDetail(i18n.t, r)]) expect(text).toBe("Judô");
     for (const key of ["birthdays.messageStudent", "birthdays.messageGuardian"]) expect(i18n.t(key, { unit: "Unidade Norte", name: "Ana", contact: "Bia" })).toContain("A equipe da unidade Norte ");
     expect(i18n.t("announcements.targetList.UNIT", { name: "Unidade Norte" })).toBe("Unidade · Norte");
   });

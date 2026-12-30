@@ -67,7 +67,6 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const known = embedded ? { id: embedded.studentId, name: embedded.studentName, photoUrl: null } : preset.data;
   const student: WizardStudent | undefined = chosen ?? (known ? { id: known.id, name: known.name, photoUrl: known.photoUrl } : undefined);
   const enrollment = useEnrollment(student?.id ?? "", Boolean(student));
-  const reachable = useResource<{ units: { id: string; name: string }[] }>("/units/reachable");
   // Ficha do aluno que já existe: CPF do rascunho, idade e os dados do Resumo; quem não a lê (403, ou 404 do aluno de outra unidade) só perde isso.
   const detail = useResource<StudentDetail>(student ? `/students/${student.id}` : null);
   const cpf = student ? detail.data?.cpf || draft.cpf || undefined : draft.cpf || undefined;
@@ -160,17 +159,14 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     if (!known || !loaded) return <LoadingState />;
   }
   if (step > 0) {
-    if ((student && (enrollment.status === "loading" || enrollment.status === "idle")) || reachable.status === "loading") return <LoadingState />;
-    if (enrollment.status === "forbidden" || reachable.status === "forbidden") return <ForbiddenState />;
+    if (student && (enrollment.status === "loading" || enrollment.status === "idle")) return <LoadingState />;
+    if (enrollment.status === "forbidden") return <ForbiddenState />;
     // RN-ALU-06: 404 é o aluno que treina em outra unidade; a matrícula segue, e o servidor recusa na conclusão a modalidade repetida e o limite de 10.
-    if (enrollment.status === "error" || reachable.status === "error") {
-      return <ErrorState onRetry={() => { enrollment.reload(); reachable.reload(); }} />;
-    }
+    if (enrollment.status === "error") return <ErrorState onRetry={enrollment.reload} />;
   }
 
   const active = (enrollment.data?.modalities ?? []).filter(isOpen);
   const unitIds = [...new Set(modalities.map((m) => m.unitId).filter(Boolean))];
-  const unitName = (id: string) => reachable.data?.units.find((u) => u.id === id)?.name ?? "";
   const full: Record<string, UnitDraft> = Object.fromEntries(unitIds.map((id) => [id, { ...emptyUnit(), ...drafts[id] }]));
   const request = buildRequest(modalities, full);
 
@@ -304,7 +300,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
             detail={person}
             request={student ? request : { ...request, birthDate: draft.birthDate }}
             modalities={modalities}
-            units={unitIds.map((id) => ({ id, name: unitName(id) }))}
+            unitIds={unitIds}
             drafts={full}
             ready={valid[2]}
             errors={errors}

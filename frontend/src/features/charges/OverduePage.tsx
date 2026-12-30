@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Banner } from "@/components/ui/banner";
@@ -10,10 +10,9 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { ListPage } from "@/components/query/ListPage";
 import { TotalsCards } from "@/components/query/TotalsCards";
-import { type Page, type Query } from "@/components/query/QueryPage";
+import { type Page } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { SupportLink } from "@/features/auth/SupportContact";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference } from "./OverdueRows";
@@ -25,18 +24,12 @@ function Content() {
   const { t } = useTranslation();
   const reference = useOverdueReference();
   const { get, set } = useQueryParams();
-  // A identidade de fetchPage muda só quando a unidade da academia muda.
-  const { unitId } = useSelectedUnit();
   // "Configurar" abre a aba Regras da academia, onde ficam os lembretes.
   const configHref = `${hrefOf("academySettings")}?aba=regras`;
-  // A seleção fica na tela e vale entre páginas; trocar de unidade e enviar a zeram.
-  const selection = useRowSelection<OverdueCharge>(unitId);
+  // A seleção fica na tela e vale entre páginas; enviar a zera.
+  const selection = useRowSelection<OverdueCharge>();
   const [version, setVersion] = useState(0);
   const [sending, setSending] = useState(false);
-  const fetchPage = useCallback(
-    (q: Query): Promise<Page<OverdueCharge>> => fetchOverdue({ ...q, filtros: unitId ? { ...q.filtros, unitId } : q.filtros }),
-    [unitId],
-  );
   const reload = () => setVersion((v) => v + 1);
   const targets = selection.rows.map((r) => ({ id: r.id, label: `${r.student.name} · ${reference(r)}` }));
 
@@ -130,7 +123,7 @@ function Content() {
         texts={{ emptyTitle: t("charges.overdue.emptyTitle"), emptyText: t("charges.overdue.emptyText") }}
         columns={columns}
         cards={(r) => <OverdueCard row={r} checked={selection.has(r.id)} onToggle={selection.toggle} onDone={reload} />}
-        fetchPage={fetchPage}
+        fetchPage={fetchOverdue}
         rowKey={(r) => r.id}
       />
       {sending && (

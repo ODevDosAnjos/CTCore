@@ -5,13 +5,11 @@ export const MAX_SELECTED = 100;
 
 /**
  * Seleção das listas (issue 799): id -> linha, para as ações citarem quem foi marcado. Vale entre páginas e filtros;
- * zera quando `scope` (a unidade escolhida) muda e com `clear` (depois de uma ação concluída).
+ * zera com `clear` (depois de uma ação concluída).
  */
-export function useRowSelection<T extends { id: string }>(scope?: string) {
-  const [state, setState] = useState({ scope, map: new Map<string, T>() });
-  if (state.scope !== scope) setState({ scope, map: new Map() });
-  const map = state.map;
-  const update = (fn: (m: Map<string, T>) => Map<string, T>) => setState((s) => ({ ...s, map: fn(s.map) }));
+export function useRowSelection<T extends { id: string }>() {
+  const [map, setMap] = useState(() => new Map<string, T>());
+  const update = (fn: (m: Map<string, T>) => Map<string, T>) => setMap(fn);
   return {
     rows: [...map.values()],
     keys: [...map.keys()],

@@ -26,7 +26,7 @@ function setup(role = "COORDINATOR") {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/agenda", () =>
       HttpResponse.json({ units: [{ id: "u1", name: "Centro" }], unit: { id: "u1", name: "Centro" }, teachers: [{ id: "t1", name: "Ana" }], modalities: [{ id: "m1", name: "Judô" }], lessons: [], noClassDays: [], events: [] }),
     ),

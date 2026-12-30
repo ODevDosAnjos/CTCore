@@ -117,7 +117,6 @@ class StudentListEnrollmentIT extends OrganizationBase {
         assertThat(names(body("?classId=" + k0, c))).containsExactly("Ana", "Bia");
         assertThat(names(body("?classId=" + k0b, c))).containsExactly("Ana");
         assertThat(names(body("?classId=" + k1, c))).containsExactly("Bia");
-        assertThat(names(body("?modalityId=" + m1 + "&unitId=" + b2, c))).containsExactly("Caio");
         assertThat(names(body("?modalityId=" + m0 + "&classId=" + k1, c))).isEmpty();
         assertThat(names(body("?modalityId=" + m0 + "&q=an", c))).containsExactly("Ana");
         assertThat(body("?modalityId=" + m1, c).get("total").asLong()).isEqualTo(2);
@@ -128,7 +127,7 @@ class StudentListEnrollmentIT extends OrganizationBase {
                 EnrollmentFixtures.teacher(adminJdbc(), other.orgId(), null));
         assertThat(get("?classId=" + foreignClass, c).getStatus()).isEqualTo(404);
         assertThat(get("?classId=" + UUID.randomUUID(), c).getStatus()).isEqualTo(404);
-        assertThat(get("?unitId=" + other.unitId(), c).getStatus()).isEqualTo(404);
+        assertThat(names(body("?modalityId=" + m0 + "&unitId=" + other.unitId(), c))).containsExactly("Ana", "Bia"); // unidade alheia na URL não muda nada
         assertThat(get("?status=OUTRO", c).getStatus()).isEqualTo(400);
     }
 
@@ -242,15 +241,15 @@ class StudentListEnrollmentIT extends OrganizationBase {
         JsonNode former = body("?status=FORMER", c);
         assertThat(names(former)).containsExactly("Ex A1");
         assertThat(former.get("counts").get("active").asLong()).isEqualTo(3);
-        // A unidade entra na conta; a busca por nome, não.
-        JsonNode inUnitB = body("?unitId=" + b2 + "&q=zzz", c);
-        assertThat(inUnitB.get("counts").get("active").asLong()).isEqualTo(1);
-        assertThat(inUnitB.get("counts").get("former").asLong()).isZero();
+        // A busca por nome não entra na conta.
+        JsonNode searched = body("?q=zzz", c);
+        assertThat(searched.get("counts").get("active").asLong()).isEqualTo(3);
+        assertThat(searched.get("counts").get("former").asLong()).isEqualTo(1);
         // Administrador da A conta só o seu alcance.
         JsonNode adminA = body("", admin(t, t.unitId()));
         assertThat(adminA.get("counts").get("active").asLong()).isEqualTo(2);
         assertThat(adminA.get("counts").get("former").asLong()).isEqualTo(1);
-        assertThat(body("?unitId=" + b2, admin(t, t.unitId())).get("counts").get("active").asLong()).isZero();
+        assertThat(body("?unitId=" + b2, admin(t, t.unitId())).get("counts").get("active").asLong()).isEqualTo(2); // a outra unidade não soma
         // Professor e Aluno continuam sem a lista.
         assertThat(get("", who(t, Role.TEACHER)).getStatus()).isEqualTo(403);
         assertThat(get("", who(t, Role.STUDENT)).getStatus()).isEqualTo(403);

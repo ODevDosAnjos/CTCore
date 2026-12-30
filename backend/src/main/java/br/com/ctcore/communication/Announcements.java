@@ -52,7 +52,7 @@ public class Announcements {
 
     public record AnnouncementList(List<Item> items, int page, int size, long total) {}
 
-    public record Filter(String from, String to, List<UUID> classId, List<String> type, List<UUID> unitId, List<UUID> authorId, List<UUID> modalityId) {}
+    public record Filter(String from, String to, List<UUID> classId, List<String> type, List<UUID> authorId, List<UUID> modalityId) {}
 
     public record Author(UUID id, String name) {}
 
@@ -109,28 +109,16 @@ public class Announcements {
         if (who == null || who.role() != Role.TEACHER) requireAnnouncements(who);
         LocalDate[] period = MultiFilter.period(f.from(), f.to());
         LocalDate from = period[0], to = period[1];
-        List<UUID> classIds = MultiFilter.of("classId", f.classId()), unitIds = MultiFilter.of("unitId", f.unitId());
+        List<UUID> classIds = MultiFilter.of("classId", f.classId());
         List<UUID> authorIds = MultiFilter.of("authorId", f.authorId()), modalityIds = MultiFilter.of("modalityId", f.modalityId());
         List<String> types = MultiFilter.of("type", f.type());
         if (types != null && !TYPES.containsAll(types)) throw new ApiValidationException("type", "tipo de comunicado inválido");
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (unitIds != null) {
-                for (UUID id : unitIds) {
-                    jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", id).query(Integer.class).optional()
-                            .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                }
-            }
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
             StringBuilder where = new StringBuilder("a.organization_id = :org");
-            List<UUID> units = unitIds;
             if (!reach(who, where, params)) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
-            if (who.role() == Role.ADMINISTRATOR) {
-                // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-                units = MultiFilter.within(unitIds, who.units());
-                if (units != null && units.isEmpty()) return new AnnouncementList(List.of(), page.page(), page.size(), 0);
-            }
             if (authorIds != null) {
                 where.append(" and a.author_account_id in (:author)");
                 params.put("author", authorIds);
@@ -141,10 +129,6 @@ public class Announcements {
                         + "or exists (select 1 from announcement_class ac join training_class k on k.organization_id = ac.organization_id and k.id = ac.class_id "
                         + "where ac.organization_id = a.organization_id and ac.announcement_id = a.id and k.modality_id in (:mod)))");
                 params.put("mod", modalityIds);
-            }
-            if (units != null) {
-                where.append(" and a.unit_id in (:unit)");
-                params.put("unit", units);
             }
             if (classIds != null) {
                 where.append(" and (a.class_id in (:class) or exists (select 1 from announcement_class ac where ac.organization_id = a.organization_id and ac.announcement_id = a.id and ac.class_id in (:class)))");

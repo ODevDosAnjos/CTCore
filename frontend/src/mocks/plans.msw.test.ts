@@ -25,16 +25,11 @@ describe("resumo de planos x OpenAPI (RF-PLA-01, CA10)", () => {
     expect(Object.keys(data.benefits).sort()).toEqual([...schema.properties.benefits.required].sort());
     expect(data.plans).toEqual({ active: 3, inactive: 1, studentsUsing: 0, minValueCents: 15000, maxValueCents: 30000 });
     expect(data.benefits).toEqual({ active: 3 });
-    const other = await (await summary("?unitId=00000000-0000-0000-0000-000000000022")).json();
-    expect(other.plans).toMatchObject({ active: 1, inactive: 0, minValueCents: 30000, maxValueCents: 30000 });
-    const none = await (await summary("?unitId=00000000-0000-0000-0000-0000000000ff")).json();
-    expect(none.plans).toMatchObject({ active: 0, minValueCents: null, maxValueCents: null });
   });
 
-  it("Administrador só vê a unidade dele (fora do alcance, zerado); Professor e portal recebem 403", async () => {
+  it("Administrador só vê a unidade dele; Professor e portal recebem 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await summary()).json()).plans).toMatchObject({ active: 2, inactive: 1 });
-    expect((await (await summary("?unitId=00000000-0000-0000-0000-000000000022")).json()).plans).toMatchObject({ active: 0, minValueCents: null });
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await summary()).status).toBe(403);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000012");
@@ -79,7 +74,6 @@ describe("tabela de planos x OpenAPI (RF-PLA-02, CA8)", () => {
   it("Administrador só vê a unidade dele; Professor 403", async () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await (await list()).json()).total).toBe(3);
-    expect((await (await list("?unitId=00000000-0000-0000-0000-000000000022")).json()).items).toEqual([]);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await list()).status).toBe(403);
   });

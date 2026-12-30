@@ -73,7 +73,7 @@ function setup(
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: A, name: "Barra", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: A, name: "Barra", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/students/birthdays", birthdays),
     http.get("/api/v1/home/teacher", () => {
       calls.push("teacher");
@@ -106,7 +106,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("TeacherHomePage (RF-INI-03)", () => {
-  it("CA1: saudação, data e a próxima aula com dia, hora, turma sem horário, unidade, alunos e faixa", async () => {
+  it("CA1: saudação, data e a próxima aula com dia, hora, turma sem horário, alunos e faixa, sem o nome da unidade", async () => {
     setup();
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
@@ -114,7 +114,7 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     const next = within(region("Sua Próxima Aula"));
     expect(next.getByText("Hoje · 19:00")).toBeInTheDocument();
     expect(next.getByText("Judô Adulto")).toBeInTheDocument();
-    expect(next.getByText("Barra")).toBeInTheDocument();
+    expect(next.queryByText("Barra")).not.toBeInTheDocument();
     expect(next.getByText("2 alunos")).toBeInTheDocument();
     expect(next.getByText("Ana Souza")).toBeInTheDocument();
     expect(next.getByText("Azul")).toBeInTheDocument();
@@ -158,12 +158,6 @@ describe("TeacherHomePage (RF-INI-03)", () => {
     expect(within(rows[1]).getByText("Você substitui João Titular")).toBeInTheDocument();
     expect(within(rows[1]).queryByRole("link")).not.toBeInTheDocument();
     expect(within(rows[0]).queryByText("Barra")).not.toBeInTheDocument();
-  });
-
-  it("CA7: com mais de uma unidade a linha diz a unidade", async () => {
-    setup("TEACHER", home({ unitCount: 2 }));
-    await ready();
-    expect(within(region("Sua Semana")).getAllByText("Barra")).toHaveLength(3);
   });
 
   it("CA5: substituto em aula que não é de hoje não abre a aula e não vê alunos", async () => {

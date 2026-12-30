@@ -1,7 +1,5 @@
 package br.com.ctcore.home;
 
-import br.com.ctcore.api.error.ApiStatusException;
-import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -62,11 +60,10 @@ public class GettingStarted {
         this.scope = scope;
     }
 
-    public View read(AccountPrincipal who, UUID unitId) {
+    public View read(AccountPrincipal who) {
         // R6: só Coordenador e Administrador.
         if (who == null || who.role() != Role.COORDINATOR && who.role() != Role.ADMINISTRATOR) throw new AccessDeniedException("Permission denied");
-        List<UUID> units = scope.reachable(who).units().stream().map(UnitScope.Reachable::id).filter(id -> unitId == null || id.equals(unitId)).toList();
-        if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+        List<UUID> units = scope.reachable(who).stream().map(UnitScope.Reachable::id).toList();
         if (units.isEmpty()) return new View(List.of());
         List<Id> ids = Arrays.stream(Id.values()).filter(id -> who.role() == Role.COORDINATOR || id.administrator).toList();
         return new View(transactions.execute(() -> steps(who.organizationId(), units, ids)));

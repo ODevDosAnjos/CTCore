@@ -67,7 +67,7 @@ describe("NotificationsTab (CA10)", () => {
     setup("ADMINISTRATOR");
     const toggle = await screen.findByRole("switch", { name: "Receber Tudo" });
     expect(toggle).toBeDisabled();
-    expect(screen.getByText("Só o Coordenador muda. Recebe também o que é das unidades.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Coordenador muda. Recebe também o que é da unidade.")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: "Notificações da Minha Unidade" })).toBeDisabled();
     expect(screen.queryByText(/Resumo diário|boas-vindas|Precisa de atenção|Dicas dos primeiros dias/)).not.toBeInTheDocument();
     expect(screen.getByText("Sempre enviamos: avisos de segurança da conta e da assinatura")).toBeInTheDocument();

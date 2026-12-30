@@ -1,5 +1,5 @@
 import { ChartColumn, Plus } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -7,7 +7,7 @@ import { formatMoney } from "@/components/fields/masks";
 import type { Column } from "@/components/query/DataTable";
 import { ListPage } from "@/components/query/ListPage";
 import { ListSummary } from "@/components/query/ListSummary";
-import { type Page, type Query } from "@/components/query/QueryPage";
+import { type Page } from "@/components/query/QueryPage";
 import { listSearch } from "@/components/query/useListTo";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
@@ -49,7 +49,6 @@ function Content() {
   const [creating, setCreating] = useState(false);
   const [version, setVersion] = useState(0);
   const sections = usePayableSections();
-  const fetchPage = useCallback((q: Query) => fetchPayables(q, unitId), [unitId]);
   const reload = () => setVersion((n) => n + 1);
   const close = () => setDialog(undefined);
 
@@ -162,7 +161,7 @@ function Content() {
         search={false}
         columns={columns}
         cards={card}
-        fetchPage={fetchPage}
+        fetchPage={fetchPayables}
         rowKey={(p) => p.id}
         filterKeys={["view", "category"]}
         sections={sections}

@@ -66,13 +66,13 @@ class SupportModeIT extends SupportBase {
     void isolation() throws Exception {
         UUID alfa = subscribed("Alfa");
         UUID beta = subscribed("Beta");
-        UUID inAlfa = unit(alfa);
-        UUID inBeta = unit(beta);
+        UUID inAlfa = academyUnit(alfa);
+        UUID inBeta = academyUnit(beta);
         Cookie session = staff("SUPPORT");
         assertThat(status(HttpMethod.GET, "/api/v1/units/current", session)).isEqualTo(403);
         call(HttpMethod.POST, ENTER, Map.of("organizationId", alfa), session);
 
-        var list = call(HttpMethod.GET, "/api/v1/units/reachable", null, session);
+        var list = call(HttpMethod.GET, "/api/v1/units/current", null, session);
         assertThat(list.getResponse().getStatus()).isEqualTo(200);
         assertThat(list.getResponse().getContentAsString()).contains(inAlfa.toString()).doesNotContain(inBeta.toString());
         assertThat(status(HttpMethod.GET, "/api/v1/units/" + inBeta, session)).isEqualTo(404);
@@ -87,6 +87,7 @@ class SupportModeIT extends SupportBase {
     @DisplayName("RN-PNL-02, issue 133 CA4: assinatura suspensa ou cancelada e termos pendentes não impedem a consulta")
     void readsAnySituation() throws Exception {
         UUID org = subscribed("Alfa");
+        academyUnit(org);
         Cookie session = supporting(org);
         for (String situation : List.of("SUSPENDED", "CANCELED")) {
             admin.update("update subscription set status = ? where organization_id = ?", situation, org);
@@ -125,6 +126,7 @@ class SupportModeIT extends SupportBase {
     @DisplayName("RN-PNL-02, issue 133 CA10: cada caminho consultado é registrado uma vez por entrada, sem a consulta digitada")
     void viewedOncePerEntry() throws Exception {
         UUID org = subscribed("Alfa");
+        academyUnit(org);
         Cookie session = supporting(org);
         get("/api/v1/units/current", session);
         get("/api/v1/units/current?q=nome", session);
@@ -136,5 +138,12 @@ class SupportModeIT extends SupportBase {
         get("/api/v1/units/current", session);
         assertThat(count("select count(*) from audit_log where action = 'support.viewed' and entity_id = '/api/v1/units/current'")).isEqualTo(2);
         assertThat(count("select count(*) from audit_log where action = 'support.viewed' and (after_data::text like '%nome%')")).isZero();
+    }
+
+    /** GET /units/current só acha a unidade que tem as configurações, como toda unidade criada pelo sistema. */
+    private UUID academyUnit(UUID org) {
+        UUID id = unit(org);
+        admin.update("insert into unit_settings (organization_id, unit_id) values (?, ?)", org, id);
+        return id;
     }
 }

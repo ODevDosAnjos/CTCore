@@ -27,7 +27,6 @@ const session: SessionView = {
 const jiu = { id: "m1", name: "Jiu-Jitsu" };
 const judo = { id: "m2", name: "Judô" };
 const centro = { id: "u1", name: "Centro" };
-const norte = { id: "u2", name: "Norte" };
 const card = (over: Partial<PortalCardData> = {}): PortalCardData => ({
   organization: { name: "Academia Alfa", logoUrl: null },
   student: { id: "s1", name: "Ana Souza", photoUrl: null },
@@ -48,7 +47,7 @@ const card = (over: Partial<PortalCardData> = {}): PortalCardData => ({
         degree: 2,
       },
     },
-    { modality: judo, unit: norte, belt: null },
+    { modality: judo, unit: centro, belt: null },
   ],
   ...over,
 });
@@ -89,7 +88,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(within(article).getByRole("heading", { name: "Ana Souza" })).toBeInTheDocument();
     expect(within(article).getByText("Ativo")).toBeInTheDocument();
     expect(within(article).getByText("Academia Alfa")).toBeInTheDocument();
-    expect(within(article).getByText("Aluno desde 03/2022 · Centro, Norte")).toBeInTheDocument();
+    expect(within(article).getByText("Aluno desde 03/2022")).toBeInTheDocument();
     expect(within(article).getByText("Válida em 27/10/2026")).toBeInTheDocument();
     expect(within(article).getByText("feito com ctcore")).toBeInTheDocument();
     expect(within(article).getByText("Jiu-Jitsu")).toBeInTheDocument();
@@ -130,7 +129,7 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(container).toBeTruthy();
   });
 
-  it("CA3, CA8: aluno sem modalidade ativa mostra o selo Inativo e o texto de sem modalidades; sem memberSince a linha traz só a unidade", async () => {
+  it("CA3, CA8: aluno sem modalidade ativa mostra o selo Inativo e o texto de sem modalidades; sem memberSince não há linha de "Aluno desde"", async () => {
     serve(card({ status: "INACTIVE", modalities: [], memberSince: null }));
     setup();
     const article = await screen.findByRole("article");

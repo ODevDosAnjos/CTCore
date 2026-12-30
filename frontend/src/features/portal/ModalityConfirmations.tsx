@@ -87,7 +87,7 @@ export function ModalityConfirmations() {
         </thead>
         <tbody>
           <tr className="border-t">
-            <td className="py-2 break-words">{item.modality} · {item.unit}</td>
+            <td className="py-2 break-words">{item.modality}</td>
             <td className="py-2 break-words">{item.plan}</td>
             <td className="py-2 text-right">{formatCurrency(item.planValueCents)}</td>
           </tr>

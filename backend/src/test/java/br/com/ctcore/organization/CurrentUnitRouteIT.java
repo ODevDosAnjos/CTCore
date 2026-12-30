@@ -4,14 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
+import br.com.ctcore.isolation.Scopes;
+import br.com.ctcore.storage.S3FileStorage;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Issue 1268: GET /units/current por perfil e entre academias, com o banco real. */
 class CurrentUnitRouteIT extends UnitBase {
+    @Autowired S3FileStorage storage;
+
     private AccountPrincipal as(Tenant t, Role role, UUID... units) {
         return new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), role, Set.of(units));
     }
@@ -74,5 +79,39 @@ class CurrentUnitRouteIT extends UnitBase {
         var foreign = call(current(), as(a, Role.ADMINISTRATOR, b.unitId())).getResponse();
         assertThat(foreign.getStatus()).isEqualTo(404);
         assertThat(foreign.getContentAsString()).doesNotContain(b.unitId().toString());
+    }
+
+    @Test
+    @DisplayName("Unidade desativada nunca é devolvida: passa para a ativa do vínculo, e só com a desativada é 404")
+    void inactiveUnit() throws Exception {
+        var a = tenant();
+        UUID off = addUnit(a, "Inativa", "inativa-" + a.orgId(), null);
+        adminJdbc().update("update unit set active = false where id = ?", off);
+
+        for (AccountPrincipal who : new AccountPrincipal[] {as(a, Role.COORDINATOR), as(a, Role.TEACHER, off, a.unitId())}) {
+            assertThat(read(who).path("id").asText()).isEqualTo(a.unitId().toString());
+        }
+        var response = call(current(), as(a, Role.ADMINISTRATOR, off)).getResponse();
+        assertThat(response.getStatus()).isEqualTo(404);
+        assertThat(response.getContentAsString()).doesNotContain(off.toString());
+    }
+
+    @Test
+    @DisplayName("#891 CA6: coverUrl assinada com capa; nula sem capa e com o arquivo ausente (200); só a própria organização")
+    void coverUrl() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        String file = "cover-" + UUID.randomUUID() + ".png";
+        try (var ignored = Scopes.open(a.orgId(), null)) {
+            storage.put(file, new byte[] {1, 2, 3}, "image/png");
+        }
+        adminJdbc().update("update unit set cover_photo = ? where id = ?", file, a.unitId());
+
+        assertThat(read(as(a, Role.COORDINATOR)).path("coverUrl").asText()).startsWith("http").contains(file);
+        var other = read(as(b, Role.COORDINATOR));
+        assertThat(other.path("coverUrl").isNull()).isTrue();
+        assertThat(other.toString()).doesNotContain(file);
+        adminJdbc().update("update unit set cover_photo = ? where id = ?", "cover-ausente.png", b.unitId());
+        assertThat(read(as(b, Role.COORDINATOR)).path("coverUrl").isNull()).isTrue();
     }
 }

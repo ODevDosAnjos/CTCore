@@ -107,7 +107,6 @@ export function EventFormDialog({
           if (!busy) void submit();
         }}
       >
-        <p className="text-sm text-muted-foreground">{item?.unit.name ?? unit.name}</p>
         <Field label={t("agenda.event.name")} error={errors.title} required>
           {(c) => <Input {...c} className="min-h-11" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />}
         </Field>

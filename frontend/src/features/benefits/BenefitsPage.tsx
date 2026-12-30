@@ -1,10 +1,9 @@
 import { Plus } from "lucide-react";
 import { reasonLabel } from "@/features/reasons/reasonLabel";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ListPage } from "@/components/query/ListPage";
-import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
@@ -12,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { benefitQuick, useBenefitSections } from "./BenefitFilters";
 import { untilMonth, valueText } from "./benefitFormat";
@@ -33,11 +31,9 @@ function Content() {
   const { t } = useTranslation();
   const { permissions } = usePermissions();
   const canGrant = !!permissions && permissions.BENEFITS !== "NONE";
-  const { unitId } = useSelectedUnit();
   const [granting, setGranting] = useState(false);
   const [editing, setEditing] = useState<BenefitRow>();
   const [version, setVersion] = useState(0);
-  const fetchPage = useCallback((q: Query) => fetchBenefits(q, unitId), [unitId]);
   const reload = () => setVersion((n) => n + 1);
   const sections = useBenefitSections();
 
@@ -99,7 +95,7 @@ function Content() {
         searchPlaceholder={t("benefits.search")}
         columns={columns}
         cards={card}
-        fetchPage={fetchPage}
+        fetchPage={fetchBenefits}
         rowKey={(r) => r.id}
         onRowClick={(r) => canGrant && r.status !== "ENDED" && setEditing(r)}
         filterKeys={["view", "type", "modalityId"]}

@@ -60,7 +60,6 @@ function Panel({ teacher, onRefresh }: { teacher: TeacherDetail; onRefresh: () =
   const [aba, setAba] = useTabParam(["resumo", "turmas"]);
   const subtitle = [
     t("teachers.panel.role"),
-    teacher.units.map((u) => u.name).join(", ") || null,
     teacher.lastAccessAt ? t("teachers.panel.lastAccess", { when: formatDateTime(teacher.lastAccessAt) }) : null,
   ]
     .filter(Boolean)

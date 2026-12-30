@@ -33,7 +33,7 @@ function setup(opts: { post?: Handler; classes?: Handler; roster?: Handler; mark
   onClose.mockClear();
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/classes", ({ request }) => {
       asked.push(new URL(request.url).search);
       return opts.classes ? opts.classes() : HttpResponse.json({ items: [klass("k1", "Turma Noite"), klass("k2", "Turma Manhã")], page: 1, size: 100, total: 2 });
@@ -77,7 +77,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     expect(create()).toBeDisabled();
     expect(asked).toEqual([]);
     await pickClass(user);
-    expect(asked).toEqual(["?unitId=u1&status=ACTIVE&size=100"]);
+    expect(asked).toEqual(["?status=ACTIVE&size=100"]);
     expect(await screen.findByRole("checkbox", { name: "Maria Lima" })).toBeChecked();
     await fill(user);
     expect(screen.getByText("2 cobranças · R$ 240,00")).toBeInTheDocument();

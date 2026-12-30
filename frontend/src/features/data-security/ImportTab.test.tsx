@@ -106,7 +106,7 @@ describe("Dados e segurança › Importar e exportar (#152)", () => {
   });
 
   it("CA11: sem unidade ao alcance, sem permissão e sem modelo para baixar", async () => {
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })));
+    server.use(http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })));
     open();
     await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveTextContent("Você Não Tem Acesso"));
     expect(screen.queryByRole("button", { name: /^Baixar modelo/ })).not.toBeInTheDocument();

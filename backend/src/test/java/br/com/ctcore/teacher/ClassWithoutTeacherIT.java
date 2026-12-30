@@ -99,7 +99,6 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         var admin = administrator(s.t(), s.y());
         assertThat(home("administrator", admin)).isEqualTo(Map.of(s.y().toString(), 1L));
         assertThat(ids(get(LIST, admin))).containsExactly(s.y1().toString());
-        assertThat(ids(get(LIST + "&unitId=" + s.t().unitId(), admin))).isEmpty();
         assertThat(home("coordinator", coordinator(other))).isEqualTo(Map.of(other.unitId().toString(), 0L));
         assertThat(ids(get(LIST, coordinator(other)))).isEmpty();
         assertThat(send(HttpMethod.GET, LIST, null, who(s.t(), Role.TEACHER)).getStatus()).isEqualTo(403);

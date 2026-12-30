@@ -86,7 +86,6 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Área / ação | Coordenador | Administrador | Professor |
 | --- | --- | --- | --- |
 | Início da unidade | ● | U | T |
-| "Todas as unidades" (consolidado) | ○ | — | — |
 | Alunos: lista simples (nome e ativo ou bloqueado na modalidade) | ● | U | T (sempre, sem chave) |
 | Alunos: abrir a ficha | ● | U | T* (ver ficha do aluno; sem valores, plano, benefício, CPF, endereço nem situação financeira) |
 | Alunos: contatos e emergência | ● | U | T* (ver contatos) |
@@ -101,18 +100,17 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Turmas: ver lista e painel, criar, editar e desativar | ● | U | — |
 | Agenda: ver | ● | U | T |
 | Agenda: editar e cancelar aula | ● | U | T* |
-| Eventos da agenda (criar, editar e cancelar, inclusive Recesso; no tipo Aula, o Professor segue a RN-AGE-07) | ● (Recesso em várias unidades de uma vez) | U | — |
+| Eventos da agenda (criar, editar e cancelar, inclusive Recesso; no tipo Aula, o Professor segue a RN-AGE-07) | ● | U | — |
 | Graduação: registrar | ● | U | — (consulta T) |
-| Comunicados (enviar) | ● (todas as unidades) | U | — |
+| Comunicados (enviar) | ● | U | — |
 | Aulas experimentais | ● | U | T* (ver) |
 | Professores | ● | U | — |
 | Administradores (Pessoas › Administradores) | ● | — | — |
 | Configurações da unidade | ● | U | — |
 | Configurações da organização | ● | ○ | — |
-| Unidades | ● | — | — |
 | Assinatura e faturas | ● | faixa de aviso | — |
 | Auditoria | ● | U | — |
-| Relatórios | ● (consolidado) | U | o próprio resumo |
+| Relatórios | ● | U | o próprio resumo |
 | Exportar listas | ● | U | — |
 | Exportação completa | ● | — | — |
 | Importar | ● | U | — |
@@ -121,7 +119,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 
 `(se liberado)`: o Administrador só faz se o Coordenador liberar no vínculo dele (RN-ACE-32). Sem a liberação o botão não aparece e o servidor recusa. (Issue 1287.)
 
-**Linhas que entram com a issue de cada mudança** (decisão do dono de 29/12/2026; a tabela acima é conferida com o código por teste, então só muda junto com ele): **Estorno e cancelar cobrança**, com o Administrador só se liberado, e **Renegociação** em linha própria; **Faturamento** (Resumo do mês, relatórios financeiros e recebido no mês), com o Administrador só se liberado (RN-ACE-32); **Check-in**, com o Professor nas turmas dele (`24`); **Funções**, que só o Coordenador muda e o Administrador consulta (RN-ORG-18). As linhas "Todas as unidades" (consolidado) e "Unidades" saem junto com o código (issue #1268).
+**Linhas que entram com a issue de cada mudança** (decisão do dono de 29/12/2026; a tabela acima é conferida com o código por teste, então só muda junto com ele): **Estorno e cancelar cobrança**, com o Administrador só se liberado, e **Renegociação** em linha própria; **Faturamento** (Resumo do mês, relatórios financeiros e recebido no mês), com o Administrador só se liberado (RN-ACE-32); **Check-in**, com o Professor nas turmas dele (`24`); **Funções**, que só o Coordenador muda e o Administrador consulta (RN-ORG-18). As linhas "Todas as unidades" (consolidado) e "Unidades" saíram da tabela junto com o código (issue #1268).
 
 Conta de recebimento e a chave "Usar pagamento online" (RN-PAG-01 e 01a, em Configurações › Academia › Recebimento): só o Coordenador; o Administrador vê apenas a situação da conta, em texto.
 

@@ -91,8 +91,7 @@ export function payableRoutes(deps: Deps): Route[] {
         if ([dueFrom, dueTo, paidFrom, paidTo].includes(false) || ![25, 50, 100].includes(size) || !(page >= 1) || (cats && cats.some((c) => !CATEGORIES.includes(c))) || (status && !["PAYABLE", "OVERDUE", "PAID", "CANCELED"].includes(status))) {
           return error(400, "VALIDATION_ERROR", [{ field: "query", message: "parâmetro inválido" }]);
         }
-        const unit = q.get("unitId");
-        const scoped = rows.filter(reach).map(shown).filter((p) => (!unit || p.unitId === unit) && (!cats || cats.includes(p.category))
+        const scoped = rows.filter(reach).map(shown).filter((p) => (!cats || cats.includes(p.category))
           && (!dueFrom || p.dueOn >= dueFrom) && (!dueTo || p.dueOn <= dueTo) && (!paidFrom || (p.paidOn ?? "") >= paidFrom) && (!paidTo || (!!p.paidOn && p.paidOn <= paidTo)));
         const count = (s: string) => scoped.filter((p) => p.status === s).length;
         const month = day(0).slice(0, 7);
@@ -130,9 +129,6 @@ export function payableRoutes(deps: Deps): Route[] {
         const denied = access();
         if (denied) return denied;
         const q = new URL(request.url).searchParams;
-        const unit = q.get("unitId");
-        if (unit && !unitNames[unit]) return error(404, "NOT_FOUND");
-        if (unit && role() !== "COORDINATOR" && unit !== centro) return error(403, "FORBIDDEN");
         if (!deps.revenue()) return error(403, "FORBIDDEN"); // RN-ACE-32
         const current = day(0).slice(0, 7);
         const shift = (m: string, by: number) => { const [y, n] = m.split("-").map(Number); const d = new Date(y, n - 1 + by, 1); return iso(d).slice(0, 7); };
@@ -141,7 +137,7 @@ export function payableRoutes(deps: Deps): Route[] {
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(wanted)) return bad("month", "use AAAA-MM");
         if (wanted > current) return bad("month", "não pode ser futuro");
         if (wanted < since) return bad("month", "anterior à criação da unidade");
-        const scoped = rows.filter((p) => reach(p) && (!unit || p.unitId === unit));
+        const scoped = rows.filter(reach);
         const totals = (month: string) => {
           const last = iso(new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0));
           const paid = scoped.filter((p) => p.status === "PAID" && p.paidOn?.startsWith(month));
@@ -150,7 +146,7 @@ export function payableRoutes(deps: Deps): Route[] {
             return { category, totalCents: of.reduce((s, p) => s + (p.amountCents ?? 0), 0), count: of.length };
           }).filter((c) => c.count > 0).sort((a, b) => b.totalCents - a.totalCents);
           const open = scoped.filter((p) => p.dueOn <= last && (p.status !== "PAID" || (p.paidOn ?? "") > last) && (p.status !== "CANCELED" || (p.canceledAt ?? "").slice(0, 10) > last));
-          const [receivedCents, receivedCount] = unit && unit !== centro ? [0, 0] : month === current ? [480000, 12] : month === shift(current, -1) ? [450000, 11] : [0, 0];
+          const [receivedCents, receivedCount] = month === current ? [480000, 12] : month === shift(current, -1) ? [450000, 11] : [0, 0];
           const paidCents = byCategory.reduce((s, c) => s + c.totalCents, 0);
           return {
             month, receivedCents, refundedCents: 0, receivedCount, paidCents, paidCount: paid.length, paidByCategory: byCategory, resultCents: receivedCents - paidCents,
@@ -158,7 +154,7 @@ export function payableRoutes(deps: Deps): Route[] {
           };
         };
         const before = shift(wanted, -1);
-        return HttpResponse.json({ month: wanted, currentMonth: current, since, unitId: unit, current: totals(wanted), previous: before < since ? null : totals(before) });
+        return HttpResponse.json({ month: wanted, currentMonth: current, since, current: totals(wanted), previous: before < since ? null : totals(before) });
       },
     },
     {

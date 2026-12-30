@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse } from "msw";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
-import { CENTRO, NORTE, setupAdmin, user } from "./administratorsTestKit";
+import { setupAdmin, user } from "./administratorsTestKit";
 
 const heading = (name = "Bruno") => screen.findByRole("heading", { name, level: 1 });
 const menuItems = async (u: ReturnType<typeof userEvent.setup>) => {
@@ -16,12 +16,13 @@ const menuItems = async (u: ReturnType<typeof userEvent.setup>) => {
 describe("AdministratorPanel", () => {
   it("CA4: vínculo ativo mostra nome, selo, cartões, Editar e Desativar por último, sem valor em reais", async () => {
     const u = userEvent.setup();
-    setupAdmin({ path: "/administradores/k1?q=br", rows: [user({ units: [CENTRO, NORTE] })] });
+    setupAdmin({ path: "/administradores/k1?q=br", rows: [user()] });
     await heading();
+    expect(screen.queryByRole("heading", { level: 2, name: "Unidades" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Ativo").length).toBeGreaterThan(0);
     expect(screen.getByText("bruno@alfa.test")).toBeInTheDocument();
-    expect(screen.getByText("Unidade Centro e Unidade Norte")).toBeInTheDocument();
-    for (const t of ["E-mail", "Unidades", "Acesso"]) expect(screen.getByRole("heading", { level: 2, name: t })).toBeInTheDocument();
+    expect(screen.queryByText("Unidade Centro")).not.toBeInTheDocument();
+    for (const t of ["E-mail", "Acesso"]) expect(screen.getByRole("heading", { level: 2, name: t })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar" })).toBeInTheDocument();
     expect(await menuItems(u)).toEqual(["Desativar"]);
     expect(document.body.textContent).not.toMatch(/R\$/);

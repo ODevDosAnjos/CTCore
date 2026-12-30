@@ -99,7 +99,7 @@ class PlanListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA2: filtros por modalidade, unidade, situação e nome, sozinhos e combinados; status inválido 400")
+    @DisplayName("CA2: filtros por modalidade, situação e nome, sozinhos e combinados; status inválido 400")
     void filters() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -108,10 +108,9 @@ class PlanListIT extends OrganizationBase {
         plan(t, t.unitId(), "Boxe", "Boxe Mensal", 30000, null, "ACTIVE");
         var c = who(t, Role.COORDINATOR);
         assertThat(names(body(get("?modalityId=" + modality("Judô"), c)))).containsExactly("Judô Anual", "Judô Mensal");
-        assertThat(names(body(get("?unitId=" + second, c)))).containsExactly("Judô Anual");
         assertThat(names(body(get("?status=ACTIVE", c)))).containsExactly("Boxe Mensal", "Judô Mensal");
         assertThat(names(body(get("?q=JUDO", c)))).containsExactly("Judô Anual", "Judô Mensal");
-        assertThat(names(body(get("?q=judo&status=ACTIVE&unitId=" + t.unitId() + "&modalityId=" + modality("Judô"), c)))).containsExactly("Judô Mensal");
+        assertThat(names(body(get("?q=judo&status=ACTIVE&modalityId=" + modality("Judô"), c)))).containsExactly("Judô Mensal");
         assertThat(names(body(get("?q=judo&modalityId=" + modality("Boxe"), c)))).isEmpty();
         assertThat(names(body(get("?q=%25", c)))).isEmpty();
         assertThat(get("?status=XYZ", c).getStatus()).isEqualTo(400);
@@ -149,7 +148,7 @@ class PlanListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RNF-51: filtros múltiplos por modalidade e unidade (OU no filtro, E entre filtros), 50 valores e fora do alcance")
+    @DisplayName("RNF-51: filtro múltiplo por modalidade (OU no filtro), 50 valores e fora do alcance")
     void multiFilters() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -159,14 +158,11 @@ class PlanListIT extends OrganizationBase {
         var c = who(t, Role.COORDINATOR);
         String both = modality("Judô") + "," + modality("Boxe");
         assertThat(names(body(get("?modalityId=" + both, c)))).containsExactly("Boxe Mensal", "Boxe Anual", "Judô Mensal");
-        assertThat(names(body(get("?modalityId=" + both + "&unitId=" + t.unitId() + "," + second, c)))).containsExactly("Boxe Mensal", "Boxe Anual", "Judô Mensal");
-        assertThat(names(body(get("?modalityId=" + both + "&unitId=" + second, c)))).containsExactly("Boxe Anual");
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
-        assertThat(get("?unitId=" + many, c).getStatus()).isEqualTo(400);
+        assertThat(get("?modalityId=" + many, c).getStatus()).isEqualTo(400);
         var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)))).containsExactly("Boxe Mensal", "Judô Mensal");
-        assertThat(names(body(get("?unitId=" + second, admin)))).isEmpty();
-        assertThat(names(body(get("?unitId=" + UUID.randomUUID() + "," + t.unitId(), who(tenant(), Role.COORDINATOR))))).isEmpty();
+        assertThat(names(body(get("", admin)))).containsExactly("Boxe Mensal", "Judô Mensal");
+        assertThat(names(body(get("", who(tenant(), Role.COORDINATOR))))).isEmpty();
     }
 
     @Test
@@ -178,8 +174,10 @@ class PlanListIT extends OrganizationBase {
         plan(t, second, "Judô", "Alheia", 20000, 2, "ACTIVE");
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(body(get("", admin)))).containsExactly("Minha");
-        assertThat(names(body(get("?unitId=" + second, admin)))).isEmpty();
-        assertThat(body(get("?unitId=" + second, admin)).get("total").asLong()).isZero();
+        assertThat(names(body(get("?unitId=" + second, admin)))).containsExactly("Minha");
+        assertThat(body(get("", admin)).get("total").asLong()).isEqualTo(1);
+        var noUnits = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.ADMINISTRATOR, java.util.Set.of());
+        assertThat(names(body(get("", noUnits)))).isEmpty();
         assertThat(names(body(get("", who(t, Role.COORDINATOR))))).containsExactly("Alheia", "Minha");
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
@@ -195,7 +193,7 @@ class PlanListIT extends OrganizationBase {
         plan(a, a.unitId(), "Judô", "Meu", 10000, 2, "ACTIVE");
         plan(b, b.unitId(), "Judô", "Dele", 99000, 2, "ACTIVE");
         assertThat(names(body(get("", who(a, Role.COORDINATOR))))).containsExactly("Meu");
-        assertThat(names(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))))).isEmpty();
+        assertThat(names(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))))).containsExactly("Meu");
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);

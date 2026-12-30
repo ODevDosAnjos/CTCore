@@ -60,7 +60,7 @@ function setup(role: string, over: { list?: (info: { request: Request }) => Resp
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/notifications/unread-count", over.count ?? (() => HttpResponse.json({ count: data.unreadCount }))),
     http.get("/api/v1/notifications", over.list ?? (() => HttpResponse.json(data))),
     http.post("/api/v1/notifications/read-all", () => {

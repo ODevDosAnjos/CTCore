@@ -14,6 +14,7 @@ import { ApiError } from "@/lib/api";
 import { AgeRangeConfirm } from "../AgeRangeConfirm";
 import { ageWarnings, pendingAge } from "../ageRange";
 import { classLabel, fitsAge } from "../modalityDialogSummary";
+import type { CurrentUnit } from "@/features/units/useUnitSettings";
 import { OtherClasses, PickSelect, useClassChoices, usePlanChoices, type Choice } from "../ModalityPickers";
 import { useResource } from "../useStudentRecord";
 import { uploadOriginProof } from "./api";
@@ -142,7 +143,7 @@ function ModalityCard({
   studentId,
   index,
   draft,
-  units,
+  unitId,
   taken,
   errors,
   showProof,
@@ -156,7 +157,7 @@ function ModalityCard({
   studentId?: string;
   index: number;
   draft: ModalityDraft;
-  units: Choice[];
+  unitId: string;
   taken: Set<string>;
   errors: Record<string, string>;
   showProof: boolean;
@@ -171,8 +172,8 @@ function ModalityCard({
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
   const offered = useResource<{ items: (Choice & { offered: boolean })[] }>(draft.unitId ? `/units/${draft.unitId}/modalities` : null);
-  const classes = useClassChoices(draft.unitId || null, draft.modalityId);
-  const plans = usePlanChoices(draft.unitId || null, draft.modalityId);
+  const classes = useClassChoices(draft.modalityId);
+  const plans = usePlanChoices(draft.modalityId);
   const graduation = useResource<Graduation>(draft.modalityId ? `/modalities/${draft.modalityId}/graduation` : null);
   const options = (offered.data?.items ?? []).filter((m) => m.offered && (!taken.has(m.id) || m.id === draft.modalityId));
   const choiceState = draft.modalityId ? [classes, plans] : [];
@@ -195,11 +196,10 @@ function ModalityCard({
   useEffect(() => onAgeBlock(blocked), [blocked]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = ready && Boolean(draft.primaryClassId);
   // RF-MAT-01: a modalidade é sempre da unidade da academia.
-  const only = units[0]?.id ?? "";
   useEffect(() => {
-    if (only && !draft.unitId) set({ unitId: only });
+    if (!draft.unitId) set({ unitId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [only, draft.unitId]);
+  }, [unitId, draft.unitId]);
   return (
     <li className="flex flex-col gap-4 rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
@@ -281,8 +281,8 @@ function AddedCard({
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
   const offered = useResource<{ items: Choice[] }>(`/units/${draft.unitId}/modalities`);
-  const classes = useClassChoices(draft.unitId, draft.modalityId);
-  const plans = usePlanChoices(draft.unitId, draft.modalityId);
+  const classes = useClassChoices(draft.modalityId);
+  const plans = usePlanChoices(draft.modalityId);
   const name = offered.data?.items.find((m) => m.id === draft.modalityId)?.name;
   const chosen = (classes.data?.items ?? []).filter((c) => c.id === draft.primaryClassId || draft.otherClassIds.includes(c.id));
   const plan = plans.data?.items.find((p) => p.id === draft.planId);
@@ -347,7 +347,7 @@ export function StepModalities({
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.modalities.";
-  const units = useResource<{ units: Choice[] }>("/units/reachable");
+  const unit = useResource<CurrentUnit>("/units/current");
   // Uma edição aberta por vez; o que está incompleto (novo ou rascunho) abre sozinho.
   const [editKey, setEditKey] = useState(() => modalities.find((m) => !modalityFilled(m))?.key);
   const [changing, setChanging] = useState(false);
@@ -373,10 +373,11 @@ export function StepModalities({
     edit(next.key);
     onChange([next]);
   };
-  if (units.status === "loading" || units.status === "idle") return <LoadingState />;
-  if (units.status === "forbidden") return <ForbiddenState />;
-  if (units.status === "error" || units.status === "notFound") return <ErrorState onRetry={units.reload} />;
-  if ((units.data?.units.length ?? 0) === 0) return <EmptyState title={t(`${k}emptyTitle`)} text={t(`${k}emptyText`)} />;
+  if (unit.status === "loading" || unit.status === "idle") return <LoadingState />;
+  if (unit.status === "forbidden") return <ForbiddenState />;
+  // 404: o vínculo não alcança a unidade da academia.
+  if (unit.status === "notFound") return <EmptyState title={t(`${k}emptyTitle`)} text={t(`${k}emptyText`)} />;
+  if (unit.status === "error") return <ErrorState onRetry={unit.reload} />;
   const full = activeCount + modalities.length >= MAX_ACTIVE;
   const taken = new Set([...takenModalityIds, ...modalities.map((m) => m.modalityId).filter(Boolean)]);
   // A recusa do servidor não diz de qual modalidade é: com os cartões fechados, todas as mensagens vão para o aviso da etapa.
@@ -393,7 +394,7 @@ export function StepModalities({
               studentId={studentId}
               index={i}
               draft={m}
-              units={units.data!.units}
+              unitId={unit.data!.id}
               taken={new Set([...taken].filter((id) => id !== m.modalityId))}
               errors={errors}
               showProof={tried}

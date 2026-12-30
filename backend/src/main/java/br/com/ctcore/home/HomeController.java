@@ -1,10 +1,8 @@
 package br.com.ctcore.home;
 
 import br.com.ctcore.identity.AccountPrincipal;
-import java.util.UUID;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,14 +21,14 @@ class HomeController {
 
     // RF-INI-01
     @GetMapping("/api/v1/home/coordinator")
-    CoordinatorHome.View coordinator(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return coordinator.read(who, unitId);
+    CoordinatorHome.View coordinator(@AuthenticationPrincipal AccountPrincipal who) {
+        return coordinator.read(who);
     }
 
     // RF-INI-02
     @GetMapping("/api/v1/home/administrator")
-    AdministratorHome.View administrator(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return administrator.read(who, unitId);
+    AdministratorHome.View administrator(@AuthenticationPrincipal AccountPrincipal who) {
+        return administrator.read(who);
     }
 
     // RF-INI-03
@@ -41,7 +39,7 @@ class HomeController {
 
     // RF-CAD-05
     @GetMapping("/api/v1/home/getting-started")
-    GettingStarted.View gettingStarted(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return gettingStarted.read(who, unitId);
+    GettingStarted.View gettingStarted(@AuthenticationPrincipal AccountPrincipal who) {
+        return gettingStarted.read(who);
     }
 }

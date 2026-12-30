@@ -25,7 +25,7 @@ interface Choice {
 // `header` traz a escolha do tipo do Novo evento (issue 909).
 export function NewLessonDialog({ unit, modalities, teachers, header, onClose, onSaved }: { unit: Choice; modalities: Choice[]; teachers: Choice[]; header?: ReactNode; onClose: () => void; onSaved: (created: LessonDetail, notify: boolean) => void }) {
   const { t } = useTranslation();
-  const classes = useActiveClasses(unit.id);
+  const classes = useActiveClasses();
   const [modalityId, setModality] = useState("");
   const [date, setDate] = useState(todayIso);
   const [from, setFrom] = useState("");
@@ -104,7 +104,6 @@ export function NewLessonDialog({ unit, modalities, teachers, header, onClose, o
       }
     >
       {header && <div className="mb-4">{header}</div>}
-      <p className="mb-4 text-sm text-muted-foreground">{unit.name}</p>
       {empty && <EmptyState title={t("agenda.new.emptyTitle")} text={t("agenda.new.emptyText")} />}
       {!empty && classes.status === "loading" && <LoadingState />}
       {!empty && classes.status === "error" && <ErrorState onRetry={classes.retry} />}

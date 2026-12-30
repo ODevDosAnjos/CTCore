@@ -1,9 +1,9 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { Plus, Users } from "lucide-react";
 import { ListPage } from "@/components/query/ListPage";
-import type { Page, Query } from "@/components/query/QueryPage";
+import type { Page } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { csv, type FilterSection } from "@/components/query/FilterMenu";
 import { ListSummary } from "@/components/query/ListSummary";
@@ -13,7 +13,6 @@ import { GraduationBelt } from "@/components/ui/graduation-belt";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { useApiQuery } from "@/lib/useApiQuery";
 import { hrefOf } from "@/routes";
@@ -24,9 +23,7 @@ import { fetchGraduations, type Belt, type GraduationOptions, type GraduationRow
 export function GraduationsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { unitId } = useSelectedUnit();
-  const options = useApiQuery<GraduationOptions>(`/graduations/options${unitId ? `?unitId=${unitId}` : ""}`).data;
-  const fetchPage = useCallback((q: Query) => fetchGraduations(q, unitId), [unitId]);
+  const options = useApiQuery<GraduationOptions>("/graduations/options").data;
   const record = (r: GraduationRow) => hrefOf("studentRecord", { id: r.student.id });
   const open = (r: GraduationRow) => void navigate(record(r));
   const { permissions } = usePermissions();
@@ -117,7 +114,7 @@ export function GraduationsPage() {
       searchPlaceholder={t("graduationList.search")}
       columns={columns}
       cards={card}
-      fetchPage={fetchPage}
+      fetchPage={fetchGraduations}
       rowKey={(r) => r.id}
       onRowClick={open}
       filterKeys={["modalityId", "classId", "levelId"]}

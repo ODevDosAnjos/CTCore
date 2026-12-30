@@ -140,7 +140,7 @@ class BenefitListIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA2: filtros type, modalityId, unitId, q (sem acento), combinados; valores inválidos dão 400")
+    @DisplayName("CA2: filtros type, modalityId, q (sem acento), combinados; valores inválidos dão 400")
     void filters() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -151,24 +151,21 @@ class BenefitListIT extends OrganizationBase {
         var coord = who(t, Role.COORDINATOR);
         assertThat(names(list("?type=AMOUNT", coord))).containsExactly("Pedro", "Maria");
         assertThat(names(list("?modalityId=" + jiu, coord))).containsExactly("Pedro", "João");
-        assertThat(names(list("?unitId=" + second, coord))).containsExactly("Pedro");
         assertThat(names(list("?q=joao", coord))).containsExactly("João");
         assertThat(names(list("?type=AMOUNT&modalityId=" + jiu, coord))).containsExactly("Pedro");
-        assertThat(names(list("?type=AMOUNT&modalityId=" + jiu + "&unitId=" + t.unitId(), coord))).isEmpty();
         assertThat(status("?type=X", coord)).isEqualTo(400);
         // #1180 (RNF-51): os dois tipos juntos, também nas contagens das abas; vazio é "sem filtro".
         var both = list("?type=PERCENT,AMOUNT", coord);
         assertThat(names(both)).containsExactly("Pedro", "Maria", "João");
         assertThat(both.get("total").asInt()).isEqualTo(3);
         assertThat(both.get("counts").get("active").asInt()).isEqualTo(3);
-        assertThat(names(list("?type=PERCENT,AMOUNT&unitId=" + second, coord))).containsExactly("Pedro");
         assertThat(names(list("?type=", coord))).hasSize(3);
         assertThat(status("?type=PERCENT,X", coord)).isEqualTo(400);
         assertThat(status("?status=XYZ", coord)).isEqualTo(400);
     }
 
     @Test
-    @DisplayName("RNF-51: filtros múltiplos por modalidade e unidade, período pelo início, ordem pela criação e fora do alcance")
+    @DisplayName("RNF-51: filtro múltiplo por modalidade, período pelo início, ordem pela criação e fora do alcance")
     void multiFilters() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -181,8 +178,6 @@ class BenefitListIT extends OrganizationBase {
         // D3: sem ordem, o último concedido vem primeiro
         assertThat(names(list("", coord))).containsExactly("Pedro", "Maria", "João");
         assertThat(names(list("?modalityId=" + jiu + "," + other, coord))).containsExactly("Pedro", "Maria", "João");
-        assertThat(names(list("?modalityId=" + jiu + "," + other + "&unitId=" + second + "," + t.unitId(), coord))).containsExactly("Pedro", "Maria", "João");
-        assertThat(names(list("?modalityId=" + jiu + "," + other + "&unitId=" + second, coord))).containsExactly("Pedro");
         // R4: período pelo início, no fuso da unidade
         String today = adminJdbc().queryForObject("select (now() at time zone 'America/Sao_Paulo')::date", String.class);
         assertThat(names(list("?from=" + today + "&to=" + today, coord))).hasSize(3);
@@ -191,13 +186,12 @@ class BenefitListIT extends OrganizationBase {
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
         assertThat(status("?modalityId=" + many, coord)).isEqualTo(400);
         var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(names(list("?unitId=" + second + "," + t.unitId(), admin))).containsExactly("Maria", "João");
-        assertThat(list("?unitId=" + second, admin).get("items")).isEmpty();
-        assertThat(list("?unitId=" + UUID.randomUUID() + "," + t.unitId(), who(tenant(), Role.COORDINATOR)).get("items")).isEmpty();
+        assertThat(names(list("", admin))).containsExactly("Maria", "João");
+        assertThat(list("", who(tenant(), Role.COORDINATOR)).get("items")).isEmpty();
     }
 
     @Test
-    @DisplayName("CA7: Administrador só vê a unidade dele; unitId fora do alcance é vazio; Professor, Aluno e Responsável 403; anônimo 401")
+    @DisplayName("CA7: Administrador só vê a unidade dele, mesmo com outra na URL; Professor, Aluno e Responsável 403; anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
         UUID other = unit(t, "Zona Sul");
@@ -205,7 +199,7 @@ class BenefitListIT extends OrganizationBase {
         benefit(t, enrolled(t, other, "Alheia", 0, 10000), "PERCENT", 10);
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(list("", admin))).containsExactly("Minha");
-        assertThat(list("?unitId=" + other, admin).get("items")).isEmpty();
+        assertThat(names(list("?unitId=" + other, admin))).containsExactly("Minha");
         assertThat(names(list("", who(t, Role.COORDINATOR)))).containsExactly("Alheia", "Minha");
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(status("", who(t, role))).as(role.name()).isEqualTo(403);
@@ -223,7 +217,7 @@ class BenefitListIT extends OrganizationBase {
         benefit(a, rowA, "PERCENT", 10);
         benefit(b, enrolled(b, b.unitId(), "Beto", 0, 10000), "PERCENT", 10);
         assertThat(names(list("", who(a, Role.COORDINATOR)))).containsExactly("Ana");
-        assertThat(list("?unitId=" + b.unitId(), who(a, Role.COORDINATOR)).get("total").asInt()).isZero();
+        assertThat(names(list("?unitId=" + b.unitId(), who(a, Role.COORDINATOR)))).containsExactly("Ana");
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);
@@ -256,8 +250,6 @@ class BenefitListIT extends OrganizationBase {
         var counts = list("?status=CLOSED", coord).get("counts");
         assertThat(List.of(counts.get("active").asInt(), counts.get("closed").asInt())).containsExactly(3, 2);
         assertThat(counts.has("high")).isFalse();
-        var unitCounts = list("?unitId=" + t.unitId(), coord).get("counts");
-        assertThat(List.of(unitCounts.get("active").asInt(), unitCounts.get("closed").asInt())).containsExactly(2, 2);
         var searched = list("?q=ana", coord).get("counts");
         assertThat(List.of(searched.get("active").asInt(), searched.get("closed").asInt())).containsExactly(1, 0);
         var admin = list("", who(t, Role.ADMINISTRATOR)).get("counts");
@@ -265,7 +257,7 @@ class BenefitListIT extends OrganizationBase {
         var row = list("", coord).get("items").get(0);
         assertThat(row.get("planValueCents").asLong()).isEqualTo(10000);
         assertThat(row.get("nextChargeMonth").asText()).matches("\\d{4}-\\d{2}");
-        assertThat(list("?unitId=" + other.unitId(), coord).get("counts").get("closed").asInt()).isZero();
+        assertThat(list("?unitId=" + other.unitId(), coord).get("counts").get("closed").asInt()).isEqualTo(2); // o encerrado da outra academia não soma
     }
 
     @Test

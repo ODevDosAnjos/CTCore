@@ -92,13 +92,11 @@ class PlanSummaryIT extends OrganizationBase {
         plan(t, second, "Alheia 2", 30000, "ACTIVE");
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(body(get("", admin)).get("plans").get("active").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + t.unitId(), admin)).get("plans").get("active").asInt()).isEqualTo(1);
-        var other = body(get("?unitId=" + second, admin));
-        assertThat(other.get("plans").get("active").asInt()).isZero();
-        assertThat(other.get("plans").get("minValueCents").isNull()).isTrue();
+        var crafted = body(get("?unitId=" + second, admin)).get("plans");
+        assertThat(crafted.get("active").asInt()).isEqualTo(1);
+        assertThat(crafted.get("maxValueCents").asLong()).isEqualTo(10000);
         var coord = who(t, Role.COORDINATOR);
         assertThat(body(get("", coord)).get("plans").get("active").asInt()).isEqualTo(3);
-        assertThat(body(get("?unitId=" + second, coord)).get("plans").get("active").asInt()).isEqualTo(2);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
         }
@@ -151,7 +149,7 @@ class PlanSummaryIT extends OrganizationBase {
         var plans = body(get("", who(a, Role.COORDINATOR))).get("plans");
         assertThat(plans.get("active").asInt()).isEqualTo(1);
         assertThat(plans.get("maxValueCents").asLong()).isEqualTo(10000);
-        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("plans").get("active").asInt()).isZero();
+        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("plans").get("maxValueCents").asLong()).isEqualTo(10000);
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);

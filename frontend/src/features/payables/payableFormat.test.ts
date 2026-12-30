@@ -39,8 +39,8 @@ describe("payableFormat (RF-CPG-02)", () => {
         return HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { payable: 1, overdue: 2, paidThisMonth: 3, all: 6 }, totalCents: 777 });
       }),
     );
-    const page = await fetchPayables({ q: "", pagina: 2, ordem: "", tamanho: 50, filtros: { view: "PAID", from: "2026-12-01", to: "2026-12-07", category: "RENT,WATER" } }, "u1", () => new Date("2026-12-15T15:00:00Z"));
-    expect(Object.fromEntries(seen!)).toEqual({ page: "2", size: "50", status: "PAID", paidFrom: "2026-12-01", paidTo: "2026-12-31", dueFrom: "2026-12-01", dueTo: "2026-12-07", category: "RENT,WATER", unitId: "u1" });
+    const page = await fetchPayables({ q: "", pagina: 2, ordem: "", tamanho: 50, filtros: { view: "PAID", from: "2026-12-01", to: "2026-12-07", category: "RENT,WATER" } }, () => new Date("2026-12-15T15:00:00Z"));
+    expect(Object.fromEntries(seen!)).toEqual({ page: "2", size: "50", status: "PAID", paidFrom: "2026-12-01", paidTo: "2026-12-31", dueFrom: "2026-12-01", dueTo: "2026-12-07", category: "RENT,WATER" });
     expect(page.counts).toEqual({ payable: 1, overdue: 2, paidThisMonth: 3, all: 6, totalCents: 777 });
     await fetchPayables({ q: "", pagina: 1, ordem: "", tamanho: 25, filtros: { view: "ALL" } });
     expect(seen!.has("status")).toBe(false);

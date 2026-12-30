@@ -7,7 +7,6 @@ import { Stat } from "@/components/ui/stat";
 import { useSession } from "@/features/auth/SessionProvider";
 import type { GenerationPreview } from "@/features/charges/types";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { AttentionList, attentionGroups } from "@/features/home/AttentionList";
 import { GettingStartedCard } from "@/features/home/GettingStartedCard";
 import { PaymentCases } from "@/features/home/PaymentCases";
@@ -80,12 +79,9 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   const { t } = useTranslation();
   const { state } = useSession();
   const firstName = (state.status === "ready" ? (state.session.account.name ?? "") : "").trim().split(" ")[0];
-  const { unitId } = useSelectedUnit();
-  const scope = useUnitScope();
-  const query = unitId ? `?unitId=${unitId}` : "";
-  const home = useResource<CoordinatorHomeData>(scope.status === "ready" ? `/home/coordinator${query}` : null);
+  const home = useResource<CoordinatorHomeData>("/home/coordinator");
   // D8: o "Previsto" é a própria prévia da geração, para os números serem os da tela de destino.
-  const preview = useResource<GenerationPreview>(scope.status === "ready" ? `/billing/generation-preview${query}` : null);
+  const preview = useResource<GenerationPreview>("/billing/generation-preview");
   const { data } = home;
   const date = now().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: DEFAULT_TZ });
   const reload = () => {
@@ -95,8 +91,7 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
 
   let body;
   const statuses = [home.status, preview.status];
-  if (scope.status === "forbidden" || statuses.includes("forbidden")) body = <ForbiddenState variant="card" />;
-  else if (scope.status === "error") body = <ErrorState variant="card" onRetry={scope.retry} />;
+  if (statuses.includes("forbidden")) body = <ForbiddenState variant="card" />;
   else if (statuses.some((s) => s === "idle" || s === "loading")) body = <LoadingState variant="card" />;
   else if (!data || !preview.data || statuses.some((s) => s !== "ready")) body = <ErrorState variant="card" onRetry={reload} />;
   else if (data.units.length === 0) body = <EmptyState variant="card" title={t("home.coordinator.empty")} text={t("home.coordinator.emptyText")} />;

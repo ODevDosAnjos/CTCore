@@ -56,12 +56,10 @@ describe("cenário da agenda e das listas (#449)", () => {
     expect(a.items.some((x: { type: string }) => x.type === "CANCELED_CLASS")).toBe(true);
   });
 
-  it("CA17: 6 usuários da gestão (um com convite enviado) e a Unidade Sul do cenário ao alcance", async () => {
+  it("CA17: 6 usuários da gestão (um com convite enviado)", async () => {
     const u = await get("/users");
     expect(u).toHaveLength(6);
     expect(u.some((x: { status: string }) => x.status === "PENDING")).toBe(true);
-    const { units } = await get("/units/reachable");
-    expect(units.map((x: { name: string }) => x.name)).toEqual(["Unidade Centro", "Unidade Sul"]);
   });
 });
 

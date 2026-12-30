@@ -85,10 +85,10 @@ test("@critical Coordenador troca a turma pela ficha", async ({ page }) => {
   const panel = page.getByRole("main");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(panel.getByText("Ativo", { exact: true })).toBeVisible();
-  await expect(panel.getByText("Jiu-Jitsu Adulto · Unidade Centro")).toBeVisible();
+  await expect(panel.getByRole("cell", { name: "Jiu-Jitsu Adulto", exact: true })).toBeVisible();
 
   await panel.getByRole("tab", { name: "Matrícula" }).click();
-  await panel.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
+  await panel.getByRole("button", { name: "Ações de Jiu-Jitsu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Trocar Turma" }).click();
   const classDialog = page.getByRole("dialog", { name: "Trocar Turma" });
   await expect(classDialog.getByText(/A troca vale agora/)).toBeVisible();

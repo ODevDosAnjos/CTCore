@@ -55,7 +55,7 @@ public class OverdueCharges {
     public record OverdueList(List<Item> items, int page, int size, long total, long totalCents, Totals totals) {}
 
     /** {@code faixa}: UP_TO_30 (até 30 dias de atraso), OVER_30 (mais de 30) ou BLOCKING_SOON (bloqueia nos próximos 5 dias); outro valor é 400. */
-    public record Filter(String q, List<UUID> unitId, String faixa) {}
+    public record Filter(String q, String faixa) {}
 
     private static final Totals NO_TOTALS = new Totals(0, 0, 0, new Range(0, 0), new Range(0, 0));
 
@@ -101,20 +101,11 @@ public class OverdueCharges {
     public OverdueList list(AccountPrincipal who, Filter f, PageRequest page) {
         requireCollections(who);
         if (f.faixa() != null && !FAIXAS.containsKey(f.faixa())) throw new ApiValidationException("faixa", "inválido");
-        List<UUID> wanted = MultiFilter.of("unitId", f.unitId());
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            if (wanted != null) {
-                for (UUID id : wanted) {
-                    jdbc.sql("select 1 from unit where organization_id = :org and id = :id").param("org", org).param("id", id).query(Integer.class).optional()
-                            .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                }
-            }
             boolean admin = who.role() == Role.ADMINISTRATOR;
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-            // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-            List<UUID> units = admin ? MultiFilter.within(wanted, reach) : wanted;
-            if (admin && (reach.isEmpty() || units != null && units.isEmpty())) return new OverdueList(List.of(), page.page(), page.size(), 0, 0, NO_TOTALS);
+            if (admin && reach.isEmpty()) return new OverdueList(List.of(), page.page(), page.size(), 0, 0, NO_TOTALS);
             Map<String, Object> params = new HashMap<>();
             params.put("org", org);
             params.put("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
@@ -122,10 +113,6 @@ public class OverdueCharges {
             if (admin) {
                 where.append(" and c.unit_id in (:reach)");
                 params.put("reach", reach);
-            }
-            if (units != null) {
-                where.append(" and c.unit_id in (:unit)");
-                params.put("unit", units);
             }
             if (f.q() != null && !f.q().isBlank()) {
                 where.append(" and s.name_key like :q escape '\\'");

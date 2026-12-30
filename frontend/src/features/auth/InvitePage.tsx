@@ -135,9 +135,7 @@ export function InvitePage() {
   const current = state.status === "ready" ? state.session.account.email : "";
   const switches = current !== "" && current.toLowerCase() !== info.email.toLowerCase();
   const title = t(existing ? "invite.titleExisting" : "invite.title");
-  const units = new Intl.ListFormat("pt-BR", { style: "long", type: "conjunction" }).format(info.unitNames);
   const cardDetail = [
-    info.unitNames.length > 0 && t("invite.card.units", { count: info.unitNames.length, list: units }),
     info.invitedByName && t("invite.card.invitedBy", { name: info.invitedByName }),
     existing && t("invite.card.validUntil", { date: formatDate(info.expiresAt) }),
   ]

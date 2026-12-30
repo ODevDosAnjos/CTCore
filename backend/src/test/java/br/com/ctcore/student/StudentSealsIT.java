@@ -238,7 +238,7 @@ class StudentSealsIT extends OrganizationBase {
         JsonNode all = body("?seal=INCOMPLETE_REGISTRATION", c);
         assertThat(names(all)).containsExactly("Ana Sem Cpf", "Caio Sem Cpf");
         assertThat(all.get("total").asLong()).isEqualTo(2);
-        assertThat(names(body("?seal=INCOMPLETE_REGISTRATION&q=caio&unitId=" + second, c))).containsExactly("Caio Sem Cpf");
+        assertThat(names(body("?seal=INCOMPLETE_REGISTRATION&q=caio", c))).containsExactly("Caio Sem Cpf");
         UUID adultRange = adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Adulto'", UUID.class, t.orgId());
         assertThat(names(body("?seal=INCOMPLETE_REGISTRATION&ageRangeId=" + adultRange, c))).containsExactly("Ana Sem Cpf", "Caio Sem Cpf");
         assertThat(names(body("?seal=BIRTHDAY_TODAY", c))).isEmpty();

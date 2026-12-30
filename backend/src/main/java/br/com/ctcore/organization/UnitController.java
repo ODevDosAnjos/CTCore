@@ -41,12 +41,6 @@ class UnitController {
         return scope.current(who);
     }
 
-    // RF-ORG-05: /reachable antes de /{id}.
-    @GetMapping("/reachable")
-    UnitScope.Result reachable(@AuthenticationPrincipal AccountPrincipal who) {
-        return scope.reachableWithCovers(who);
-    }
-
     @GetMapping("/{id}")
     UnitSettings.UnitDetail read(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
         return settings.read(who, id);

@@ -51,7 +51,7 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
   it("Agenda traz o feriado automático com id e origem HOLIDAY (RN-AGE-09); ele não tem painel, não se edita nem se desfaz", async () => {
     await login("ana@exemplo.com");
     // Tiradentes (quarta, 21/04/2027) cancela a aula de turma com o código HOLIDAY e sombreia o dia.
-    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24&unitId=${UNIT}`)).json();
+    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24`)).json();
     const lesson = agenda.lessons.find((l: { date: string }) => l.date === "2027-04-21");
     expect(lesson).toMatchObject({ status: "CANCELLED", cancelReasonCode: "HOLIDAY", cancelReason: "Tiradentes" });
     const holiday = agenda.noClassDays.find((d: { startsOn: string }) => d.startsOn === "2027-04-21");
@@ -63,7 +63,7 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
 
   it("Dar Aula Mesmo Assim: a aula volta a Agendada; 409 na segunda vez; Professor 403", async () => {
     await login("ana@exemplo.com");
-    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24&unitId=${UNIT}`)).json();
+    const agenda = await (await fetch(`/api/v1/agenda?from=2027-04-18&to=2027-04-24`)).json();
     const { id } = agenda.lessons.find((l: { date: string }) => l.date === "2027-04-21");
     const teach = () => fetch(`/api/v1/agenda/lessons/${id}/teach-anyway`, { method: "POST" });
     const detail = await (await fetch(`/api/v1/agenda/lessons/${id}`)).json();
@@ -88,13 +88,13 @@ describe("no-class-days x OpenAPI (RF-AGE-05, CA18; issue 909)", () => {
     const lessons = preview.units[0].lessons;
     expect(lessons.length).toBeGreaterThan(0);
     expect(keys(lessons[0])).toEqual([...schemas.NoClassDayPreviewLesson.required].sort());
-    const before = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
+    const before = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}`)).json();
     expect(before.noClassDays.some((d: { origin: string }) => d.origin === "COORDINATOR")).toBe(false);
     const [created] = await (await send("POST", "", day({ startsOn: start, endsOn: end }))).json();
     expect(created.cancelledLessons).toBe(lessons.length);
     expect(created.origin).toBe("COORDINATOR");
     expect(created.notice.status).toBe("SENT");
-    const agenda = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}&unitId=${UNIT}`)).json();
+    const agenda = await (await fetch(`/api/v1/agenda?from=${start}&to=${end}`)).json();
     expect(agenda.noClassDays.some((d: { reason: string; id: string }) => d.reason === "Férias" && d.id === created.id)).toBe(true);
     expect(agenda.lessons.filter((l: { status: string }) => l.status === "CANCELLED")).toHaveLength(lessons.length);
     expect(JSON.stringify(created)).not.toMatch(/espera|presen|frequ/i);

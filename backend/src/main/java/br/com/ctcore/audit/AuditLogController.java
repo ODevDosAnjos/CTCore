@@ -21,9 +21,9 @@ class AuditLogController {
 
     @GetMapping("/api/v1/audit")
     PageResponse<AuditLog.Item> list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to, @RequestParam(required = false) UUID actorId, @RequestParam(required = false) UUID unitId,
+            @RequestParam(required = false) String to, @RequestParam(required = false) UUID actorId,
             @RequestParam(required = false) String area, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return log.list(who, new AuditLog.Filter(from, to, actorId, unitId, area, page, size));
+        return log.list(who, new AuditLog.Filter(from, to, actorId, area, page, size));
     }
 
     @GetMapping("/api/v1/audit/{id}")
@@ -33,9 +33,9 @@ class AuditLogController {
 
     @GetMapping("/api/v1/audit/export")
     AuditLog.Export export(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to, @RequestParam(required = false) UUID actorId, @RequestParam(required = false) UUID unitId,
+            @RequestParam(required = false) String to, @RequestParam(required = false) UUID actorId,
             @RequestParam(required = false) String area, HttpServletRequest request) {
-        return log.export(who, new AuditLog.Filter(from, to, actorId, unitId, area, null, null), request.getRemoteAddr());
+        return log.export(who, new AuditLog.Filter(from, to, actorId, area, null, null), request.getRemoteAddr());
     }
 
     @GetMapping("/api/v1/audit/filters")

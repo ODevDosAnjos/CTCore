@@ -302,7 +302,7 @@ describe("ChooseLink", () => {
 describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
   beforeEach(() => localStorage.clear());
 
-  it("CA12: saudação, avatar, unidades, último acesso e Sair", async () => {
+  it("CA12: saudação, avatar, papel sem unidade, último acesso e Sair", async () => {
     const user = userEvent.setup();
     setup({
       account: { id: "a", email: "x@x.com", name: "Carla Mendes" },
@@ -313,8 +313,8 @@ describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
     });
     await screen.findByRole("heading", { name: TITLE });
     expect(screen.getByText(/Olá, Carla\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Academia Leão Gestão · Administrador · Tijuca e Barra Último acesso em 02\/10\/2026/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Dojô Kaizen Gestão · Professor · Méier Nunca entrou/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Academia Leão Gestão · Administrador Último acesso em 02\/10\/2026/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Dojô Kaizen Gestão · Professor Nunca entrou/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sair" })).toBeInTheDocument();
     expect(screen.getByLabelText("Lembrar Esta Escolha Neste Aparelho")).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Sair" }));

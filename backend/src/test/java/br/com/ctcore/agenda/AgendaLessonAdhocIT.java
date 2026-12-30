@@ -125,7 +125,7 @@ class AgendaLessonAdhocIT extends AgendaBase {
         assertThat(created(post(b, coord)).get("visibilityClass").get("name").asText()).isEqualTo("Turma");
 
         // CA6: leitura na agenda, com filtros, e no painel
-        String q = "/api/v1/agenda?from=" + TODAY + "&to=" + TODAY.plusDays(6) + "&unitId=" + t.unitId();
+        String q = "/api/v1/agenda?from=" + TODAY + "&to=" + TODAY.plusDays(6);
         JsonNode lessons = json.readTree(get(q + "&modalityId=" + judo + "&teacherId=" + ana, coord).getContentAsString()).get("lessons");
         assertThat(lessons).hasSize(2);
         assertThat(lessons.get(0).get("class").isNull()).isTrue();

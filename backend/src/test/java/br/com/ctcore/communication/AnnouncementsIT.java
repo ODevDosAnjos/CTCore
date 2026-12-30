@@ -48,7 +48,7 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("RNF-51: tipo, turma e unidade em lista (OU, sem repetir), ordem pela criação, período e 50 valores; fora do alcance some")
+    @DisplayName("RNF-51: tipo e turma em lista (OU, sem repetir), ordem pela criação, período e 50 valores; fora do alcance some")
     void multiFilters() throws Exception {
         Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
@@ -61,8 +61,7 @@ class AnnouncementsIT extends AnnouncementBase {
         // D3: sem ordem, o último criado vem primeiro, qualquer que seja a data de envio
         assertThat(titles("", coordinator)).containsExactly("Terceiro", "Segundo", "Primeiro");
         assertThat(titles("?type=CANCELED_CLASS,GENERAL", coordinator)).containsExactly("Segundo", "Primeiro");
-        assertThat(titles("?type=CANCELED_CLASS,GENERAL&unitId=" + second + "," + t.unitId() + "&classId=" + klass + "," + UUID.randomUUID(), coordinator)).containsExactly("Primeiro");
-        assertThat(titles("?unitId=" + second + "," + t.unitId(), coordinator)).hasSize(3);
+        assertThat(titles("?type=CANCELED_CLASS,GENERAL&classId=" + klass + "," + UUID.randomUUID(), coordinator)).containsExactly("Primeiro");
         // R4: período pelo envio, até 366 dias
         assertThat(titles("?from=2026-10-02&to=2026-10-06", coordinator)).containsExactly("Terceiro");
         assertThat(send(HttpMethod.GET, "/announcements?from=2026-10-06&to=2026-10-02", coordinator).getStatus()).isEqualTo(400);
@@ -70,11 +69,9 @@ class AnnouncementsIT extends AnnouncementBase {
         assertThat(send(HttpMethod.GET, "/announcements?type=NOPE,GENERAL", coordinator).getStatus()).isEqualTo(400);
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
         assertThat(send(HttpMethod.GET, "/announcements?classId=" + many, coordinator).getStatus()).isEqualTo(400);
-        // R3, R17: unidade fora do alcance do Administrador some do resultado, sem erro; unidade de outra organização é 404
+        // R3, R17: unidade fora do alcance do Administrador não aparece, sem erro
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(titles("?unitId=" + second + "," + t.unitId() + "&sort=date,desc", admin)).containsExactly("Terceiro", "Primeiro");
-        assertThat(titles("?unitId=" + second, admin)).isEmpty();
-        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + tenant().unitId(), coordinator).getStatus()).isEqualTo(404);
+        assertThat(titles("?sort=date,desc", admin)).containsExactly("Terceiro", "Primeiro");
     }
 
     @Test
@@ -124,18 +121,17 @@ class AnnouncementsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA3: unitId de outra organização dá 404; Administrador com unidade fora do alcance recebe lista vazia; unitId filtra")
-    void unitFilter() throws Exception {
-        Tenant t = tenant(), other = tenant();
+    @DisplayName("CA3: o Administrador só recebe os da unidade dele, mesmo com outra na URL; sem unidade, lista vazia")
+    void unitReach() throws Exception {
+        Tenant t = tenant();
         AccountPrincipal coordinator = account(t, Role.COORDINATOR);
         UUID second = secondUnit(t);
         sentToUnit(t, coordinator, "Na primeira", "2026-10-05T15:00:00Z");
         announcement(t, coordinator, "UNIT", second, null, "GENERAL", "Na segunda", null, "2026-10-05T15:00:00Z");
-        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + other.unitId(), coordinator).getStatus()).isEqualTo(404);
-        assertThat(titles("?unitId=" + second, coordinator)).containsExactly("Na segunda");
+        assertThat(titles("", coordinator)).containsExactlyInAnyOrder("Na primeira", "Na segunda");
         AccountPrincipal admin = accountIn(t, Role.ADMINISTRATOR, t.unitId());
-        assertThat(titles("?unitId=" + second, admin)).isEmpty();
-        assertThat(titles("?unitId=" + t.unitId(), admin)).containsExactly("Na primeira");
+        assertThat(titles("", admin)).containsExactly("Na primeira");
+        assertThat(titles("?unitId=" + second, admin)).containsExactly("Na primeira");
         assertThat(titles("", accountIn(t, Role.ADMINISTRATOR))).isEmpty();
     }
 

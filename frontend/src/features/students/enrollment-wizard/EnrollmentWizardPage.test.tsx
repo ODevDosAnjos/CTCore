@@ -358,7 +358,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     server.use(
       http.get("/api/v1/units/:id", ({ params }) =>
-        params.id === "reachable" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
+        params.id === "current" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
       ),
     );
     await toSummary(user);

@@ -54,8 +54,8 @@ public class PaymentCases {
         if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
     }
 
-    /** Mais antigo primeiro; só as unidades do vínculo (ou a de {@code unitId}; fora do alcance, lista vazia). */
-    public Listing open(AccountPrincipal who, UUID unitId) {
+    /** Mais antigo primeiro; só as unidades do vínculo (sem unidade, lista vazia). */
+    public Listing open(AccountPrincipal who) {
         requireCollections(who);
         boolean coordinator = who.role() == Role.COORDINATOR;
         if (!coordinator && who.units().isEmpty()) return new Listing(List.of());
@@ -63,9 +63,9 @@ public class PaymentCases {
             // REFERENCE usa a modalidade trazida por PortalFinance.JOIN, sobre o alias c.
             var query = jdbc.sql("select d.id, d.kind, s.id, s.name, c.id, " + PortalFinance.REFERENCE + ", u.id, u.name, d.amount_cents - d.refunded_cents, d.method, d.detected_at, "
                     + "d.provider_id from payment_duplicate d join charge c on c.id = d.charge_id join student s on s.id = c.student_id join unit u on u.id = d.unit_id "
-                    + PortalFinance.JOIN + "where d.organization_id = :org and d.status = 'OPEN' and (cast(:unit as uuid) is null or d.unit_id = cast(:unit as uuid)) "
+                    + PortalFinance.JOIN + "where d.organization_id = :org and d.status = 'OPEN' "
                     + (coordinator ? "" : "and d.unit_id in (:reach) ") + "order by d.detected_at, d.id")
-                    .param("org", who.organizationId()).param("unit", unitId, java.sql.Types.OTHER);
+                    .param("org", who.organizationId());
             if (!coordinator) query = query.param("reach", who.units());
             return new Listing(query.query((rs, n) -> {
                 UUID unit = rs.getObject(7, UUID.class);

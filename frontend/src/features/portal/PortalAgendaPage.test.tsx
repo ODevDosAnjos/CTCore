@@ -191,7 +191,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     expect(asked).toHaveLength(1);
   });
 
-  it("computador: 7 colunas de domingo a sábado, com a faixa de dia sem aula, os avisos em cada dia e a unidade quando há mais de uma", async () => {
+  it("computador: 7 colunas de domingo a sábado, com a faixa de dia sem aula, os avisos em cada dia, sem nome de unidade", async () => {
     viewport(true);
     serve(schedule({ events: [{ id: "e1", kind: "SEMINAR", date: "2026-10-25", startsAt: "10:00", endsAt: "11:00", title: "Raspagens", notes: "Trazer kimono", unit: { id: "u2", name: "Norte" } }] }));
     setup();
@@ -201,7 +201,7 @@ describe("PortalAgendaPage (RF-POR-04)", () => {
     expect(within(wed).getByText("Feriado municipal")).toBeInTheDocument();
     const tue = screen.getByRole("region", { name: "Ter 27/10" });
     expect(within(tue).getByText("19h–20h")).toBeInTheDocument();
-    expect(within(tue).getByText("Centro")).toBeInTheDocument();
+    expect(within(tue).queryByText("Centro")).not.toBeInTheDocument();
     expect(within(tue).getByRole("link", { name: /^Ver aviso sobre Jiu-Jitsu Adulto$/i })).toBeInTheDocument();
     const sunday = screen.getByRole("region", { name: "Dom 25/10" });
     expect(within(sunday).getByText("Seminário")).toBeInTheDocument();

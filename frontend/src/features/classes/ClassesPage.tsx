@@ -1,18 +1,15 @@
-import { useCallback } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
 import type { TFunction } from "i18next";
 import { RowCard } from "@/components/query/RowCard";
 import { ListPage } from "@/components/query/ListPage";
-import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { Person } from "@/components/ui/avatar";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { scheduleText } from "./classText";
 import { classQuick, useClassSections } from "./ClassFilters";
 import { fetchClasses, type TrainingClass } from "./useClasses";
@@ -77,9 +74,6 @@ function Content() {
   const sections = useClassSections();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.CLASSES_MANAGE !== "NONE";
-  // A unidade vem da barra (D2): "todas" não filtra. A identidade de fetchPage muda só quando a unidade muda.
-  const { unitId } = useSelectedUnit();
-  const fetchPage = useCallback((q: Query) => fetchClasses(q, unitId), [unitId]);
   const header = () => <PageHeader title={t("classes.title")} />;
   const newClass = (
     <Button asChild className="min-h-11">
@@ -97,7 +91,7 @@ function Content() {
         searchPlaceholder={t("classes.search")}
         columns={columns(t, search)}
         cards={card(t, search)}
-        fetchPage={fetchPage}
+        fetchPage={fetchClasses}
         rowKey={(r) => r.id}
         onRowClick={(r) => void navigate({ pathname: `/turmas/${r.id}`, search })}
         rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}

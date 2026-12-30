@@ -180,12 +180,12 @@ class ModalityIT extends OrganizationBase {
         UUID judo = id("Judô");
         send(activate(judo, "{\"active\":true}"), coordinator);
         when(usage.activeClasses(judo)).thenReturn(2);
-        when(usage.activeClassNames(judo)).thenReturn(List.of("Judô Adulto (Unit)", "Judô Kids (Barra)"));
+        when(usage.activeClassNames(judo)).thenReturn(List.of("Judô Adulto", "Judô Kids"));
         var refused = body(send(activate(judo, "{\"active\":false}"), coordinator));
         assertThat(refused.get("code").asText()).isEqualTo("MODALITY_IN_USE");
         List<String> fields = new java.util.ArrayList<>();
         refused.get("fields").forEach(f -> fields.add(f.get("field").asText() + "=" + f.get("message").asText()));
-        assertThat(fields).containsExactly("activeClasses=2", "activeStudents=0", "class=Judô Adulto (Unit)", "class=Judô Kids (Barra)");
+        assertThat(fields).containsExactly("activeClasses=2", "activeStudents=0", "class=Judô Adulto", "class=Judô Kids");
     }
 
     @Test

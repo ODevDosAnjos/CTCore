@@ -5,7 +5,6 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { hrefOf } from "@/routes";
 
 // Espelha GettingStarted do OpenAPI (RF-CAD-05).
@@ -61,12 +60,8 @@ export function GettingStartedList({ title, steps, links = false }: { title: str
 // RF-CAD-05: o que falta para cobrar o primeiro aluno; com tudo feito (ou sem permissão), não aparece.
 export function GettingStartedCard() {
   const { t } = useTranslation();
-  const { unitId } = useSelectedUnit();
-  const scope = useUnitScope();
-  const { status, data, reload } = useResource<{ steps: GettingStartedStep[] }>(
-    scope.status === "ready" ? `/home/getting-started${unitId ? `?unitId=${unitId}` : ""}` : null,
-  );
-  if (status === "idle" || status === "forbidden") return null;
+  const { status, data, reload } = useResource<{ steps: GettingStartedStep[] }>("/home/getting-started");
+  if (status === "forbidden") return null;
   if (status === "loading") return <LoadingState variant="card" />;
   if (status !== "ready" || !data) return <ErrorState variant="card" onRetry={reload} />;
   if (data.steps.every((s) => s.done)) return null;

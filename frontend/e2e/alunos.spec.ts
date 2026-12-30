@@ -201,7 +201,7 @@ test("Encerrar modalidade a 360 px sem rolagem lateral", async ({ page }) => {
   await matricular(page);
   await open(page, `/alunos/${ADULTO}`);
   await page.getByRole("tab", { name: "Matrícula" }).click();
-  await page.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
+  await page.getByRole("button", { name: "Ações de Jiu-Jitsu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Encerrar" }).click();
   const dialog = page.getByRole("dialog", { name: /^Encerrar / });
   await dialog.getByLabel("Motivo *", { exact: true }).selectOption("SCHEDULE");

@@ -168,7 +168,7 @@ function Content() {
   const [bounds, setBounds] = useState<Bounds>();
   // RN-ACE-32 (D1): sem a liberação de faturamento, só o dia de hoje: não há filtro de período e as datas do endereço não valem.
   const todayOnly = useOptionalPermissions()?.permissions?.REVENUE === "NONE";
-  const unitId = scope.selected;
+  const unitId = scope.unit?.id ?? null;
   // R8: sem datas no endereço vale Hoje; o servidor responde com o hoje da unidade e os limites do calendário.
   const today = bounds?.today ?? todayInUnit();
   const asked = todayOnly ? { from: "", to: "" } : { from: dayOrNone(get("from")), to: dayOrNone(get("to")) };

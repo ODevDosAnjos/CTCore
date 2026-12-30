@@ -43,7 +43,7 @@ public class Plans {
 
     public record Ref(UUID id, String name) {}
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status) {}
+    public record Filter(String q, List<UUID> modalityId, String status) {}
 
     public record Row(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency,
             int studentsUsing, String status) {}
@@ -74,30 +74,17 @@ public class Plans {
         }
     }
 
-    public Summary summary(AccountPrincipal who, UUID unitId) {
+    public Summary summary(AccountPrincipal who) {
         requireAccess(who);
-        Scope scope = new Scope(who.organizationId(), reach(who, unitId));
+        Scope scope = new Scope(who.organizationId(), reach(who));
         PlanCounts plans = scope.unitIds() != null && scope.unitIds().isEmpty() ? new PlanCounts(0, 0, 0, null, null) : counts(scope);
         return new Summary(plans, benefits(scope));
     }
 
-    /** Alcance: nulo = todas as unidades; o Administrador fica nas dele (fora do alcance, vazio). */
-    public Set<UUID> reach(AccountPrincipal who, UUID unitId) {
-        if (who.role() == Role.ADMINISTRATOR) {
-            Set<UUID> own = who.units() == null ? Set.of() : who.units();
-            return unitId == null ? own : own.contains(unitId) ? Set.of(unitId) : Set.of();
-        }
-        return unitId == null ? null : Set.of(unitId);
-    }
-
-    /** Várias unidades (R3): as de fora do alcance do Administrador somem; nulo = todas as unidades. */
-    public Set<UUID> reach(AccountPrincipal who, List<UUID> unitIds) {
-        List<UUID> wanted = MultiFilter.of("unitId", unitIds);
-        if (who.role() == Role.ADMINISTRATOR) {
-            Set<UUID> own = who.units() == null ? Set.of() : who.units();
-            return wanted == null ? own : new java.util.HashSet<>(MultiFilter.within(wanted, own));
-        }
-        return wanted == null ? null : new java.util.HashSet<>(wanted);
+    /** Alcance: nulo = todas as unidades; o Administrador fica nas dele (sem unidade, vazio). */
+    public Set<UUID> reach(AccountPrincipal who) {
+        if (who.role() != Role.ADMINISTRATOR) return null;
+        return who.units() == null ? Set.of() : who.units();
     }
 
     /** RN-MOD-03 (issue 1198): o plano de modalidade desativada pela organização fica fora da lista e do resumo; reativada, ele volta. Alias {@code p}. */
@@ -127,7 +114,7 @@ public class Plans {
         requireAccess(who);
         String st = f.status() == null || f.status().isBlank() ? null : f.status().strip().toUpperCase(Locale.ROOT);
         if (st != null && !Set.of("ACTIVE", "INACTIVE").contains(st)) throw new ApiValidationException("status", "valor inválido");
-        Set<UUID> reach = reach(who, f.unitId());
+        Set<UUID> reach = reach(who);
         if (reach != null && reach.isEmpty()) return PageResponse.of(List.of(), page, 0);
 
         StringBuilder where = new StringBuilder("p.organization_id = :org").append(MODALITY_NOT_OFF);
@@ -164,8 +151,8 @@ public class Plans {
         return transactions.execute(() -> {
             Row r = jdbc.sql(ROW_SQL + "p.organization_id = :org and p.id = :id")
                     .param("org", who.organizationId()).param("id", id).query(this::row).optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            Set<UUID> reach = reach(who, r.unit().id());
-            if (reach != null && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            Set<UUID> reach = reach(who);
+            if (reach != null && !reach.contains(r.unit().id())) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             return r;
         });
     }

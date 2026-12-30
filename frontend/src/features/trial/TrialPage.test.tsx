@@ -35,18 +35,18 @@ const send = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.get
 describe("TrialPage (RF-AEX-01)", () => {
   beforeEach(() => server.use(http.get("/api/v1/auth/session", () => HttpResponse.json({}, { status: 401 }))));
 
-  it("CA1, CA13: organização, unidade, endereço, três passos, aula gratuita e formulário sem menu, sem violações no axe nos dois temas", async () => {
+  it("CA1, CA13: organização, endereço, três passos, aula gratuita e formulário sem menu, sem violações no axe nos dois temas", async () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
       const { unmount } = open("unidade-centro");
       expect(await screen.findByRole("heading", { name: "Aula Experimental Grátis" })).toBeInTheDocument();
       expect(screen.getByText("Academia Alfa")).toBeInTheDocument();
-      expect(screen.getByText("Unidade Centro · Rua Fictícia, 100, Centro, Rio de Janeiro")).toBeInTheDocument();
+      expect(screen.getByText("Rua Fictícia, 100, Centro, Rio de Janeiro")).toBeInTheDocument();
       expect(screen.getByText("A aula é gratuita, sem compromisso.")).toBeInTheDocument();
       expect(screen.getAllByRole("listitem")).toHaveLength(3);
       expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Ainda não sei", "Jiu-Jitsu", "Muay Thai"]);
       expect(screen.queryByRole("navigation")).toBeNull();
-      expect(document.title).toBe("Aula Experimental · Academia Alfa · Unidade Centro");
+      expect(document.title).toBe("Aula Experimental · Academia Alfa");
       expect(await axeViolations(document.body)).toEqual([]);
       unmount();
     }

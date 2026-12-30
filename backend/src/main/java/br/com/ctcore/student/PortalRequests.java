@@ -303,17 +303,14 @@ public class PortalRequests {
     // ---- gestão ----
 
     /** Lista da gestão: por padrão os abertos; do mais antigo ao mais novo; Administrador só vê as unidades do seu alcance (RN-ALU-07). */
-    public RequestList list(AccountPrincipal who, String status, List<String> kinds, List<UUID> unitIds, String from, String to, PageRequest page) {
+    public RequestList list(AccountPrincipal who, String status, List<String> kinds, String from, String to, PageRequest page) {
         students.requireAccess(who);
         List<String> kind = MultiFilter.of("kind", kinds);
-        List<UUID> wantedUnits = MultiFilter.of("unitId", unitIds);
         LocalDate[] period = MultiFilter.period(from, to);
         if (status != null && !status.equals("ALL") && !STATUSES.contains(status)) throw new ApiValidationException("status", "inválido");
         if (kind != null && !KINDS.containsAll(kind)) throw new ApiValidationException("kind", "inválido");
         Set<UUID> reach = reach(who);
-        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-        List<UUID> unitId = reach == null ? wantedUnits : MultiFilter.within(wantedUnits, reach);
-        if (reach != null && (reach.isEmpty() || unitId != null && unitId.isEmpty())) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
+        if (reach != null && reach.isEmpty()) return new RequestList(List.of(), page.page(), page.size(), 0, new Counts(0, 0, 0, 0, 0));
         return transactions.execute(() -> {
             StringBuilder where = new StringBuilder("where r.organization_id = :org");
             Map<String, Object> params = new HashMap<>();
@@ -325,10 +322,6 @@ public class PortalRequests {
             if (kind != null) {
                 where.append(" and r.kind in (:kind)");
                 params.put("kind", kind);
-            }
-            if (unitId != null) {
-                where.append(" and r.unit_id in (:unit)");
-                params.put("unit", unitId);
             }
             if (reach != null) {
                 where.append(" and r.unit_id in (:reach)");
@@ -346,19 +339,15 @@ public class PortalRequests {
             long total = jdbc.sql("select count(*) from portal_request r " + where).params(params).query(Long.class).single();
             List<Request> items = jdbc.sql(SELECT + where + " order by r.created_at" + (status == null || "OPEN".equals(status) ? "" : " desc") + ", r.id limit :limit offset :offset").params(params)
                     .param("limit", page.size()).param("offset", page.offset()).query((rs, n) -> map(rs)).list();
-            return new RequestList(items, page.page(), page.size(), total, counts(who, unitId, reach));
+            return new RequestList(items, page.page(), page.size(), total, counts(who, reach));
         });
     }
 
-    /** Dentro da transação: só abertos, com o alcance e a unidade da lista, sem {@code kind} nem {@code status}. */
-    private Counts counts(AccountPrincipal who, List<UUID> unitId, Set<UUID> reach) {
+    /** Dentro da transação: só abertos, com o alcance da lista, sem {@code kind} nem {@code status}. */
+    private Counts counts(AccountPrincipal who, Set<UUID> reach) {
         StringBuilder where = new StringBuilder("where organization_id = :org and status = 'OPEN'");
         Map<String, Object> params = new HashMap<>();
         params.put("org", who.organizationId());
-        if (unitId != null) {
-            where.append(" and unit_id in (:unit)");
-            params.put("unit", unitId);
-        }
         if (reach != null) {
             where.append(" and unit_id in (:reach)");
             params.put("reach", reach);

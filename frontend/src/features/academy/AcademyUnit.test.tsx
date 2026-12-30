@@ -72,7 +72,7 @@ const detail = (id: string, name: string): UnitDetail => ({
     portalRequests: { classChange: true, newModality: true, planChange: true },
   },
 });
-const reach = (d: UnitDetail) => ({ id: d.id, name: d.name, coverUrl: null });
+const currentOf = (d: UnitDetail) => ({ id: d.id, name: d.name, coverUrl: null, paymentAccount: null });
 
 type Sent = { settings: Record<string, unknown> } & Record<string, unknown>;
 // Os dados da organização aparecem junto, no topo das abas; a "Última alteração" deles é diferente da da unidade.
@@ -102,7 +102,7 @@ function Address() {
 
 function setup(
   role: string,
-  opts: { units?: UnitDetail[]; path?: string; read?: () => Response | Promise<Response>; reachable?: () => Response } = {},
+  opts: { units?: UnitDetail[]; path?: string; read?: () => Response | Promise<Response>; current?: () => Response } = {},
 ) {
   const units = opts.units ?? [detail(A, "Unidade A")];
   stored = Object.fromEntries(units.map((u) => [u.id, u]));
@@ -111,13 +111,13 @@ function setup(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", opts.reachable ?? (() => HttpResponse.json({ units: units.map(reach) }))),
+    // Antes de `/units/:id`, que também casaria com "current".
+    http.get("/api/v1/units/current", opts.current ?? (() => HttpResponse.json(currentOf(stored[units[0]!.id]!)))),
     http.get("/api/v1/organization", () => HttpResponse.json(organization)),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Judô", active: true, canManage: true, graduationEnabled: false, levelCount: 0, activeClasses: 1, activeStudents: 3 }])),
     http.get("/api/v1/modalities/requests", () => HttpResponse.json([])),
     http.get("/api/v1/payment-accounts", () => HttpResponse.json([])),
     http.get("/api/v1/payment-accounts/online-payment", () => HttpResponse.json({ enabled: true })),
-    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })), // a faixa de pagamentos da moldura (issue 97) lê as unidades; não é leitura da unidade aberta
     http.get("/api/v1/units/:id", opts.read ?? (({ params }) => HttpResponse.json(stored[String(params.id)]))),
     http.put("/api/v1/units/:id", async ({ request, params }) => {
       const body = (await request.json()) as Sent;
@@ -503,7 +503,7 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
   });
 
   it("CA18: Administrador sem alcance (403) mostra Você não tem acesso", async () => {
-    setup("ADMINISTRATOR", { reachable: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
+    setup("ADMINISTRATOR", { current: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: /^Você Não Tem Acesso$/i })).toBeInTheDocument();
   });
 

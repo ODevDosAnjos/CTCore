@@ -23,13 +23,12 @@ interface Choice {
 export const ALL_STATUS = "ALL";
 
 // Query da tela (RNF-27) -> GET /teachers. A ordem "name" ou "-name" vira sort=name,asc|desc; erro sobe com o status (403 vira "sem permissão").
-export async function fetchTeachers(q: Query, unitId?: string): Promise<Page<Teacher>> {
+export async function fetchTeachers(q: Query): Promise<Page<Teacher>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
   if (q.q) p.set("q", q.q);
   if (q.ordem) p.set("sort", q.ordem.startsWith("-") ? "name,desc" : "name,asc");
   // "ALL" é o "Todos" da situação (sem ele a tela abre em Ativos): não vai para a API.
   for (const [k, v] of Object.entries(q.filtros)) if (v !== ALL_STATUS) p.set(k, v);
-  if (unitId) p.set("unitId", unitId);
   const data = await api<{ items: Teacher[]; total: number; counts: { active: number; withAccess: number } }>(`/teachers?${p}`);
   return { rows: data.items, total: data.total, counts: data.counts };
 }
@@ -70,7 +69,7 @@ export interface TeacherDetail extends TeacherPersonal {
   substitutions: { classId: string; name: string; startsAt: string }[];
   lastAccessAt: string | null;
   access: Teacher["access"];
-  // Falso para quem não alcança todas as unidades dele: e-mail e CPF só de leitura.
+  // Falso para quem o servidor não deixa trocar: e-mail e CPF só de leitura.
   canChangeIdentity: boolean;
   management: TeacherManagement;
   // RN-PRO-10: nulo para quem não é Coordenador.

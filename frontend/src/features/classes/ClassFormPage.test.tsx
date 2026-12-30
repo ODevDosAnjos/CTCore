@@ -62,7 +62,7 @@ function setup(opts: { role?: string; path?: string; klass?: ClassDetail; option
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
     http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ items: [] })),
@@ -290,7 +290,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     const user = userEvent.setup();
     setup({ path: "/turmas/c1", klass: detail({ modality: { id: "m3", name: "Muay Thai" }, head: { id: "t1", name: "Ana Souza" } }) });
     const dialog = await openEdit(user);
-    expect(await within(dialog).findByText("Ana Souza não ensina Muay Thai na Centro. Escolha outro professor que a ensine.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Ana Souza não ensina Muay Thai. Escolha outro professor que a ensine.")).toBeInTheDocument();
   });
 
   it("CA10: auxiliares filtram por nome entre os professores da modalidade, sem o titular; chips removem", async () => {

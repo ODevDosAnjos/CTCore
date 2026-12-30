@@ -84,7 +84,7 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
   );
 
   const primary = klass.students.filter((s) => s.primary).length;
-  const subtitle = [klass.unit.name, klass.ageRange?.name, scheduleText(t, klass.schedule)].filter(Boolean).join(" · ");
+  const subtitle = [klass.ageRange?.name, scheduleText(t, klass.schedule)].filter(Boolean).join(" · ");
 
   const resumo = (
     <div className="flex flex-col gap-6">

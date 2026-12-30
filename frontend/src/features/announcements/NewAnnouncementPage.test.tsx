@@ -53,7 +53,7 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as never) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ used: daily ?? 0, limit: 20 })),
     http.get("/api/v1/announcements/targets", () => targetsResponse?.() ?? HttpResponse.json(targets)),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates })),

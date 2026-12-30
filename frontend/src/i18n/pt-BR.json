@@ -521,8 +521,6 @@
     "confirm": "Repita a Senha",
     "card": {
       "role": "{{role}} na {{organization}}",
-      "units_one": "Unidade {{list, unit}}",
-      "units_other": "Unidades {{list}}",
       "invitedBy": "convite de {{name}}",
       "validUntil": "vale até {{date}}"
     },
@@ -824,8 +822,6 @@
     "search": "Nome ou E-mail",
     "menuLabel": "Ações de {{name}}",
     "filter": {
-      "unit": "Unidade",
-      "allUnits": "Todas",
       "status": "Situação",
       "allStatuses": "Ativos e Convites"
     },
@@ -840,7 +836,6 @@
       "PENDING": "Convite Enviado"
     },
     "email": "E-mail",
-    "units": "Unidades",
     "lastAccess": "Último Acesso",
     "never": "Nunca Entrou",
     "status": "Situação",
@@ -934,7 +929,7 @@
     "seals": {
       "all": "Tudo",
       "read": "Só Consulta",
-      "units": "Nas Suas Unidades",
+      "units": "Na Sua Unidade",
       "classes": "Nas Turmas Dele",
       "none": "Não Acessa"
     },
@@ -943,9 +938,6 @@
     "rows": {
       "home": {
         "label": "Início da Unidade"
-      },
-      "consolidated": {
-        "label": "“Todas as Unidades”"
       },
       "studentsSimple": {
         "label": "Alunos: Lista Simples"
@@ -1013,9 +1005,6 @@
       "orgSettings": {
         "label": "Configurações da Organização"
       },
-      "units": {
-        "label": "Unidades"
-      },
       "subscription": {
         "label": "Assinatura e Faturas"
       },
@@ -1054,14 +1043,8 @@
       "classes": {
         "TEACHER": "vê as suas pela Agenda"
       },
-      "noClassDays": {
-        "COORDINATOR": "várias unidades de uma vez"
-      },
       "graduation": {
         "TEACHER": "nas turmas dele"
-      },
-      "announcements": {
-        "COORDINATOR": "todas as unidades"
       },
       "trial": {
         "TEACHER": "nas turmas dele"
@@ -1107,8 +1090,8 @@
         "staysActive": "{{student}} continua como aluno Ativo pelas outras modalidades.",
         "becomesInactive": "{{student}} fica como aluno Inativo.",
         "email": "O aluno ou o responsável financeiro recebe um e-mail.",
-        "batch_one": "Todas as modalidades ativas de {{count}} aluno, nas suas unidades.",
-        "batch_other": "Todas as modalidades ativas de {{count}} alunos, nas suas unidades.",
+        "batch_one": "Todas as modalidades ativas de {{count}} aluno.",
+        "batch_other": "Todas as modalidades ativas de {{count}} alunos.",
         "done": "Modalidade inativada.",
         "doneBatch_one": "{{count}} aluno inativado.",
         "doneBatch_other": "{{count}} alunos inativados.",
@@ -1130,16 +1113,16 @@
     "bulk": {
       "selectOne": "Selecionar {{name}}",
       "announce": "Enviar Comunicado",
-      "noCommonUnit": "Para enviar comunicado, marque alunos de uma mesma unidade",
+      "noCommonUnit": "Para enviar comunicado, marque só alunos com modalidade ativa",
       "charge": "Nova Cobrança",
-      "noChargeUnit": "Para criar cobrança, marque alunos de uma mesma unidade",
+      "noChargeUnit": "Para criar cobrança, marque só alunos com modalidade",
       "graduate": "Graduar",
       "changeClass": "Trocar de Turma",
       "inactivate": "Inativar",
       "noActive": "Nenhum marcado tem modalidade ativa",
       "pickClass": "Escolha a turma",
       "noCommonClass": "Marque alunos da mesma turma principal",
-      "noCommonModality": "Para trocar de turma, marque alunos da mesma unidade e modalidade",
+      "noCommonModality": "Para trocar de turma, marque alunos da mesma modalidade",
       "classTitle": "Trocar de Turma",
       "modality": "Modalidade",
       "classSummary_one": "Muda a turma principal de {{count}} aluno. Os outros horários continuam.",
@@ -1454,7 +1437,6 @@
         "blocked": "Bloqueada",
         "blocksOn": "Bloqueia em {{date}}",
         "named": "{{name}}: {{text}}",
-        "unit": "Unidade",
         "classLabel": "Turma",
         "planLabel": "Plano",
         "nextPlan": "A partir da próxima cobrança: {{plan}}",
@@ -1467,7 +1449,7 @@
           "end": "Encerrar"
         },
         "closureRequested": "Encerramento Solicitado",
-        "readOnly": "Modalidade de outra unidade: só leitura.",
+        "readOnly": "Só leitura.",
         "errors": {
           "403": "Você não tem permissão para alterar esta modalidade.",
           "404": "Esta modalidade não existe mais ou já foi encerrada.",
@@ -1643,7 +1625,7 @@
           "activeEmail": "Este e-mail é o login de {{name}}. Só a própria pessoa troca, em Minha conta.",
           "wrongPerson": "Se quem aceitou não é {{name}}, tire o acesso e depois corrija o e-mail.",
           "newEmail": "O convite anterior deixa de valer e um novo vai para este endereço.",
-          "outOfReach": "Este responsável tem aluno em outra unidade. Peça ao Coordenador.",
+          "outOfReach": "Este responsável tem aluno fora do seu alcance. Peça ao Coordenador.",
           "anotherPerson": "Para trocar de pessoa, vincule a nova e desligue esta.",
           "notFound": "Responsável Não Encontrado",
           "notFoundText": "Ele pode ter sido desligado deste aluno.",
@@ -1761,7 +1743,6 @@
       "active": "Ativo",
       "showAll": "Ver os {{count}}"
     },
-    "modalityLine": "{{modality}} · {{unit}} · {{class}}",
     "statuses": {
       "NONE": "Sem Matrícula",
       "ACTIVE": "Ativo",
@@ -1796,7 +1777,6 @@
     "columns": {
       "name": "Professor",
       "modalities": "Modalidades",
-      "units": "Unidades",
       "graduation": "Graduação",
       "classes": "Turmas",
       "status": "Situação"
@@ -1815,7 +1795,7 @@
       "name": "Nome Completo",
       "email": "E-mail",
       "emailHelp": "Recebe o convite de acesso (vale 7 dias)",
-      "identityLocked": "Este professor também dá aula em outra unidade. Peça ao Coordenador para mudar o e-mail ou o CPF.",
+      "identityLocked": "Peça ao Coordenador para mudar o e-mail ou o CPF.",
       "inviteDropped": "O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.",
       "phone": "Celular",
       "graduation": "Graduação · {{name}}",
@@ -1868,8 +1848,8 @@
       "inviteRetry": "Tentar de Novo",
       "inviteFix": "Corrigir o E-mail",
       "leaves": "O {{modality}} não pode sair do {{name}}",
-      "leavesHead": "Titular: {{classes}} ({{units}})",
-      "leavesAssistant": "Auxiliar: {{classes}} ({{units}})",
+      "leavesHead": "Titular: {{classes}}",
+      "leavesAssistant": "Auxiliar: {{classes}}",
       "leavesHelp": "Troque o professor dessas turmas antes.",
       "photo": "Foto (Opcional)",
       "photoHint": "Imagem quadrada de 512 x 512 pixels, recortada aqui.",
@@ -1957,8 +1937,6 @@
         "summary": "O professor deixa de entrar no sistema. O cadastro não é inativado.",
         "keeps": "O cadastro, as turmas e a agenda continuam como estão.",
         "sessions": "As sessões abertas dele saem agora; depois, ele só volta com um novo convite.",
-        "losing": "Perde o acesso em: {{units}}.",
-        "stillHas": "Continua com acesso em: {{units}}.",
         "confirmYes": "Sim, remover o acesso",
         "done": "Acesso removido. O cadastro continua ativo.",
         "errors": {
@@ -2053,7 +2031,6 @@
       "graduationColumn": "Graduação",
       "noGraduation": "Sem graduação",
       "lastAccess": "último acesso {{when}}",
-      "classWithUnit": "{{name}} ({{unit}})",
       "classColumn": "Turma",
       "roleColumn": "Papel",
       "scheduleColumn": "Horários",
@@ -2082,7 +2059,6 @@
       "open": "Novo Evento",
       "openLabel": "Novo evento",
       "title": "Novo Evento",
-      "unit": "Unidade: {{name}}",
       "modality": "Modalidade",
       "teacher": "Professor",
       "choose": "Escolha",
@@ -2144,7 +2120,6 @@
     },
     "recess": {
       "open": "Abrir o recesso: {{reason}}",
-      "line": "{{period}} · {{unit}}",
       "cancelled": "Aulas Canceladas",
       "started": "O recesso já começou: não dá mais para editar nem desfazer.",
       "notFoundTitle": "Recesso Não Encontrado",
@@ -2159,12 +2134,12 @@
     "edit": {
       "title": "Editar Aula",
       "cardLabel": "Aula",
-      "summary": "{{modality}} · {{name}} · {{day}} · {{from}}–{{to}} · {{unit}}",
+      "summary": "{{modality}} · {{name}} · {{day}} · {{from}}–{{to}}",
       "date": "Data",
       "startsAt": "Início",
       "endsAt": "Término",
       "teacher": "Professor da Aula",
-      "teacherHelp": "Pode ser de outra unidade, se ensina {{modality}}.",
+      "teacherHelp": "Só professores que ensinam {{modality}}.",
       "scope": "Vale para",
       "scopes": {
         "THIS": {
@@ -2290,7 +2265,7 @@
         "409": "A aula já terminou ou não está mais cancelada pelo feriado. Nada foi salvo.",
         "generic": "Não foi possível voltar a aula. Tente de novo. Nada foi salvo."
       },
-      "whenLine": "{{day}}, {{date}} · {{from}}–{{to}} · {{unit}}",
+      "whenLine": "{{day}}, {{date}} · {{from}}–{{to}}",
       "createdBy": "Criado por",
       "head": "Titular da Turma",
       "reason": "Motivo:",
@@ -2464,8 +2439,6 @@
       "frequencyOptions": {
         "free": "Livre"
       },
-      "yes": "Sim",
-      "no": "Não",
       "impact": {
         "loading": "Calculando o efeito…",
         "error": "Não foi possível calcular o efeito.",
@@ -2512,14 +2485,12 @@
       "title": "Plano",
       "notFoundTitle": "Plano Não Encontrado",
       "notFoundText": "Ele não existe ou não está ao seu alcance.",
-      "subtitle": "{{unit}} · {{value}} · {{frequency}}",
+      "subtitle": "{{value}} · {{frequency}}",
       "notice": "Plano desativado: só consulta. Reative para editar ou voltar a oferecer.",
       "students": "Alunos que Ainda Usam",
       "deactivated": "Desativado em {{date}} por {{person}}",
       "deactivatedLabel": "Desativação",
       "deactivatedNoPerson": "Desativado em {{date}}",
-      "yes": "Sim",
-      "no": "Não",
       "history": "Histórico de Valor",
       "since": "Desde",
       "value": "Valor",
@@ -2763,7 +2734,6 @@
       "notFoundText": "Ela não existe ou não está ao seu alcance.",
       "deactivateDialog": {
         "title": "Desativar Turma",
-        "subtitle": "{{name}} · {{unit}}",
         "explain": "A turma sai da matrícula e da agenda e fica só no histórico. Os alunos que ainda têm aula nela recebem um e-mail. Não dá para reativar.",
         "blockedHead": "Ainda há alunos com esta turma como principal",
         "more_one": "e mais {{count}} aluno",
@@ -2830,7 +2800,7 @@
       "head": "Professor Titular",
       "assistants": "Professores Auxiliares",
       "headGone": "{{name}} está inativo. Escolha outro titular.",
-      "headCannotTeach": "{{name}} não ensina {{modality}} na {{unit}}. Escolha outro professor que a ensine.",
+      "headCannotTeach": "{{name}} não ensina {{modality}}. Escolha outro professor que a ensine.",
       "teachersHelp": "Só aparecem professores ativos da unidade que ensinam a modalidade escolhida.",
       "modalityRequired": "Escolha a modalidade.",
       "headRequired": "Escolha o professor titular.",
@@ -3146,7 +3116,6 @@
     "lostDisconnected": "A conta foi desconectada em {{date}}.",
     "tokenExpired": "Acesso expirado",
     "lostTokenExpired": "O acesso à conta expirou em {{date}}. Reconecte para voltar a receber online.",
-    "connect": "Conectar",
     "reconnect": "Reconectar",
     "disconnect": "Desconectar",
     "connectDone": "Conta conectada.",
@@ -3918,7 +3887,6 @@
         "name": "Organização",
         "coordinator": "Coordenador",
         "city": "Cidade",
-        "units": "Unidades",
         "administrators": "Administradores",
         "discount": "Desconto",
         "invoice": "Fatura",
@@ -4005,8 +3973,7 @@
           "name": "Nome",
           "role": "Perfil",
           "status": "Situação",
-          "lastAccess": "Último Acesso",
-          "units": "Unidades"
+          "lastAccess": "Último Acesso"
         },
         "roles": {
           "COORDINATOR": "Coordenador",
@@ -4959,7 +4926,7 @@
       "canceled": "Cancelada por {{name}} em {{date}} · Motivo: {{reason}}",
       "noPayments": "Nenhum pagamento registrado.",
       "notFound": "Conta Não Encontrada",
-      "notFoundText": "Ela não existe ou está fora das suas unidades."
+      "notFoundText": "Ela não existe ou está fora do seu alcance."
     },
     "cancel": {
       "title": "Cancelar Conta",
@@ -5071,7 +5038,6 @@
     },
     "columns": {
       "student": "Aluno",
-      "unit": "Unidade",
       "type": "Tipo",
       "modality": "Modalidade",
       "month": "Mês",
@@ -5132,7 +5098,7 @@
       "openType": "Abrir cobrança de {{student}}: {{reference}}, {{type}}",
       "notFound": "Cobrança não encontrada.",
       "notFoundText": "Esta cobrança não existe ou não está ao seu alcance.",
-      "subtitle": "{{unit}} · responsável financeiro: {{payer}}",
+      "subtitle": "Responsável financeiro: {{payer}}",
       "payerSelf": "ele mesmo",
       "composition": "Composição",
       "item": "Item",
@@ -5245,7 +5211,6 @@
       "selected_other": "{{count}} selecionadas",
       "send": "Enviar Lembrete por E-mail",
       "tooMany": "Selecione no máximo 100 cobranças por envio.",
-      "studentLine": "{{modality}} · {{unit}}",
       "lastReminder": "{{when}} · {{what}}",
       "today": "hoje",
       "channel": {
@@ -5643,7 +5608,7 @@
       "CLASSES": "Turmas · {{name}}",
       "MODALITY": "Modalidade · {{name}}",
       "UNIT": "Unidade · {{name, unit}}",
-      "ORGANIZATION": "Todas as Unidades",
+      "ORGANIZATION": "Academia Inteira",
       "STUDENTS": "Alunos selecionados"
     },
     "target": {
@@ -5651,7 +5616,7 @@
       "CLASSES": "Turmas {{name}}",
       "MODALITY": "Modalidade {{name}}",
       "UNIT": "Unidade {{name, unit}}",
-      "ORGANIZATION": "Todas as Unidades",
+      "ORGANIZATION": "Academia Inteira",
       "STUDENTS": "Alunos selecionados"
     },
     "types": {
@@ -5745,7 +5710,7 @@
     "notFoundText": "Volte ao ctcore e toque em Pagar de novo."
   },
   "trial": {
-    "documentTitle": "Aula Experimental · {{organization}} · {{unit}}",
+    "documentTitle": "Aula Experimental · {{organization}}",
     "title": "Aula Experimental Grátis",
     "free": "A aula é gratuita, sem compromisso.",
     "step1": "Você envia o pedido.",
@@ -5923,7 +5888,7 @@
     "summary": {
       "CLASS_CHANGE": "{{modality}}: para a turma {{targetClass}}",
       "PLAN_CHANGE": "{{modality}}: para o plano {{targetPlan}}",
-      "NEW_MODALITY": "{{modality}} na unidade {{targetUnit, unit}}",
+      "NEW_MODALITY": "{{modality}}",
       "CLOSURE": "{{modality}}: encerrar ({{reason}})"
     },
     "filters": {
@@ -5984,7 +5949,7 @@
     "detail": {
       "CLASS_CHANGE": "{{modality}}: {{from}} → {{to}}",
       "PLAN_CHANGE": "{{modality}}: {{from}} → {{to}}",
-      "NEW_MODALITY": "{{modality}} na unidade {{targetUnit, unit}}",
+      "NEW_MODALITY": "{{modality}}",
       "CLOSURE": "{{modality}} · motivo: {{reason}} · encerra sozinho em {{date}} se ninguém agir"
     },
     "deadline": {
@@ -6389,7 +6354,6 @@
       "failed": "Não foi possível salvar. Tente de novo.",
       "links": "Meus Vínculos",
       "role": "Papel",
-      "units": "Unidades",
       "students": "Alunos Ligados",
       "since": "Desde"
     },
@@ -6431,8 +6395,6 @@
       "passwordNever": "nunca alterada",
       "on": "Ligada",
       "off": "Desligada",
-      "profile": "{{role}} · {{units}}",
-      "profileNoUnits": "{{role}}",
       "logout": "Sair"
     },
     "notifications": {
@@ -6441,8 +6403,8 @@
         "unit": "Notificações da Minha Unidade",
         "unitHint": "Pagamentos, comprovantes, pedidos, autocadastros, e-mails com problema",
         "receiveAll": "Receber Tudo",
-        "receiveAllHint": "Receba também o que é de todas as unidades.",
-        "receiveAllLocked": "Só o Coordenador muda. Recebe também o que é das unidades."
+        "receiveAllHint": "Receba também o que é da unidade.",
+        "receiveAllLocked": "Só o Coordenador muda. Recebe também o que é da unidade."
       },
       "discard": "Descartar",
       "save": "Salvar",
@@ -6695,7 +6657,6 @@
     },
     "featured": {
       "label": "Comprovante de {{student}} em destaque",
-      "line": "{{unit}} · {{reference}}",
       "amount": "Valor da Cobrança",
       "sentAt": "Enviado em",
       "sentValue": "{{date}} às {{time}} pelo portal",
@@ -6707,7 +6668,7 @@
     },
     "review": {
       "title": "Conferir Comprovante",
-      "sent": "{{unit}} · enviado pelo portal em {{date}} às {{time}}",
+      "sent": "Enviado pelo portal em {{date}} às {{time}}",
       "badge_one": "1 comprovante · {{count}} cobrança",
       "badge_other": "1 comprovante · {{count}} cobranças",
       "card": "Comprovante Pix · {{amount}}",
@@ -6798,7 +6759,7 @@
     "noKeyText": "Fale com a academia para pagar de outra forma.",
     "charges": "Cobranças Deste Pagamento",
     "badSelectionTitle": "Estas cobranças não podem ser pagas juntas",
-    "badSelectionText": "Escolha até 20 cobranças da mesma unidade, sem repetir.",
+    "badSelectionText": "Escolha até 20 cobranças, sem repetir.",
     "notPayableTitle": "Esta cobrança não está aberta",
     "notPayableText": "Ela já está em conferência ou foi paga.",
     "errors": {
@@ -6814,7 +6775,6 @@
     "title": "Pagar",
     "loading": "Carregando as opções de pagamento…",
     "charges": "Cobranças Deste Pagamento",
-    "unit": "Unidade {{unit}}",
     "total": "Total a pagar",
     "methods": {
       "PIX": "Pix",
@@ -6829,7 +6789,7 @@
     "notPayableTitle": "Esta Cobrança Não Está Mais em Aberto",
     "notPayableText": "Ela foi paga ou está em conferência. A lista do Financeiro foi atualizada.",
     "badSelectionTitle": "Estas Cobranças Não Podem Ser Pagas Juntas",
-    "badSelectionText": "Escolha até 20 cobranças da mesma unidade, sem repetir.",
+    "badSelectionText": "Escolha até 20 cobranças, sem repetir.",
     "notFound": "Cobrança não encontrada",
     "errors": {
       "403": "Você não tem permissão para pagar esta cobrança.",
@@ -6968,7 +6928,6 @@
     "detailClosure": "{{modality}} · motivo: {{reason}}",
     "dialog": {
       "modality": "Modalidade",
-      "modalityLine": "{{modality}} · {{unit}}",
       "note": "Mensagem para a Academia (Opcional)",
       "unavailable": "Fora da Faixa Etária",
       "submit": "Enviar Pedido",
@@ -6987,9 +6946,8 @@
       },
       "NEW_MODALITY": {
         "title": "Pedir Nova Modalidade",
-        "unit": "Unidade",
         "field": "Modalidade",
-        "help": "Só aparecem as modalidades oferecidas na unidade que você ainda não treina.",
+        "help": "Só aparecem as modalidades oferecidas que você ainda não treina.",
         "summary": {
           "choose": "A academia escolhe com você a turma e o plano.",
           "confirm": "Quando ela aprovar, você confirma o plano e o valor aqui no portal.",
@@ -7080,8 +7038,6 @@
       "select": "Selecionar {{what}}",
       "selected_one": "{{count}} selecionada · {{value}}",
       "selected_other": "{{count}} selecionadas · {{value}}",
-      "mixedUnits": "Escolha cobranças da mesma unidade para pagar juntas.",
-      "unit": "Unidade: {{unit}}",
       "situation": {
         "OVERDUE": "Vencida",
         "DUE_TODAY": "Vence Hoje",
@@ -7283,9 +7239,8 @@
       "seeFinance": "Ver Financeiro da Família"
     },
     "filter": {
-      "label": "Modalidade e Unidade",
-      "all": "Todas",
-      "option": "{{modality}} · {{unit}}"
+      "label": "Modalidade",
+      "all": "Todas"
     },
     "charges": {
       "title": "Financeiro",
@@ -8094,12 +8049,10 @@
       "time": "Hora",
       "who": "Quem",
       "what": "O que Aconteceu",
-      "unit": "Onde",
       "area": "Área"
     },
     "filters": {
       "person": "Pessoa",
-      "unit": "Unidade",
       "area": "Área"
     },
     "areas": {
@@ -8117,7 +8070,6 @@
       "PLATFORM_SUPPORT": "Suporte da Plataforma",
       "PLATFORM_OWNER": "Equipe da Plataforma"
     },
-    "allUnits": "Toda a Organização",
     "export": {
       "button": "Exportar CSV",
       "title": "Exportar a Auditoria em CSV?",

@@ -28,7 +28,7 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     await login("prof@exemplo.com");
     const res = await send("GET", "/portal/shell");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", coverUrl: null }, { id: "00000000-0000-0000-0000-000000000022", name: "Unidade Norte", coverUrl: null }] });
+    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Unidade Centro", coverUrl: null }] });
     for (const path of ["/portal/home", "/portal/students", "/portal/announcements"]) expect((await send("GET", path)).status).toBe(403);
   });
 

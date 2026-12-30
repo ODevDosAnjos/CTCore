@@ -63,14 +63,14 @@ class GraduationListController {
     @GetMapping
     Graduations.GraduationList list(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String q,
             @RequestParam(required = false) List<UUID> modalityId, @RequestParam(required = false) List<UUID> classId,
-            @RequestParam(required = false) List<UUID> levelId, @RequestParam(required = false) List<UUID> unitId,
+            @RequestParam(required = false) List<UUID> levelId,
             @RequestParam(required = false) String from, @RequestParam(required = false) String to,
             @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
-        return graduations.list(who, new Graduations.Filter(q, modalityId, classId, levelId, unitId, from, to), PageRequest.of(page, size, null, Set.of()));
+        return graduations.list(who, new Graduations.Filter(q, modalityId, classId, levelId, from, to), PageRequest.of(page, size, null, Set.of()));
     }
 
     @GetMapping("/options")
-    Graduations.Options options(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return graduations.options(who, unitId);
+    Graduations.Options options(@AuthenticationPrincipal AccountPrincipal who) {
+        return graduations.options(who);
     }
 }

@@ -50,13 +50,8 @@ describe("InvitePage", () => {
     expect(screen.getByLabelText("Nome")).toHaveValue("Nova Pessoa");
     expect(screen.getByText("Convite da Academia Alfa · vale até 31/12/2026")).toBeInTheDocument();
     expect(screen.getByText("Administrador na Academia Alfa")).toBeInTheDocument();
-    expect(screen.getByText("Unidade Centro · convite de Ana")).toBeInTheDocument();
-  });
-
-  it("unidade cujo nome já começa por Unidade não repete a palavra (#733)", async () => {
-    server.use(http.get(URL_INFO, () => HttpResponse.json({ email: "a@x.com", name: null, expiresAt: "2026-12-31T15:30:00Z", existingAccount: false, role: "TEACHER", organizationName: "Academia Alfa", invitedByName: "Ana", unitNames: ["Unidade Principal"] })));
-    open("/convite/qualquer");
-    expect(await screen.findByText("Unidade Principal · convite de Ana")).toBeInTheDocument();
+    expect(screen.getByText("convite de Ana")).toBeInTheDocument();
+    expect(screen.queryByText(/Unidade Centro/)).toBeNull();
   });
 
   it("CA1: convite sem nome não mostra o campo Nome", async () => {
@@ -160,7 +155,7 @@ describe("InvitePage", () => {
     expect(screen.queryByLabelText("Repita a Senha")).toBeNull();
     expect(screen.queryByRole("list", { name: "Regras da Senha" })).toBeNull();
     expect(screen.getByText("Você já tem conta no ctcore com este e-mail.")).toBeInTheDocument();
-    expect(screen.getByText(/^Unidades Centro e Norte · convite de Ana · vale até \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
+    expect(screen.getByText(/^convite de Ana · vale até \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
     expect(screen.getByText("O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveAttribute("readonly");
     expect(screen.getByRole("link", { name: "Esqueci Minha Senha" })).toHaveAttribute("href", "/esqueci-senha");

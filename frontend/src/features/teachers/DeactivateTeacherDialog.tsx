@@ -97,7 +97,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
                 <tbody>
                   {preview.headClasses.map((c) => (
                     <tr key={c.id} className="border-t border-divider align-middle">
-                      <td className="break-words py-2 pr-2">{t("teachers.panel.classWithUnit", { name: c.name, unit: c.unitName })}</td>
+                      <td className="break-words py-2 pr-2">{c.name}</td>
                       <td className="py-2 pr-2">{t("teachers.panel.classRoles.HEAD")}</td>
                       <td className="py-2">
                         <Select
@@ -118,7 +118,7 @@ function Body({ teacher, onClose, onDone }: { teacher: TeacherDetail; onClose: (
                   ))}
                   {preview.assistantClasses.map((c) => (
                     <tr key={c.id} className="border-t border-divider align-middle">
-                      <td className="break-words py-2 pr-2">{t("teachers.panel.classWithUnit", { name: c.name, unit: c.unitName })}</td>
+                      <td className="break-words py-2 pr-2">{c.name}</td>
                       <td className="py-2 pr-2">{t("teachers.panel.classRoles.ASSISTANT")}</td>
                       <td className="py-2 text-muted-foreground">{t("teachers.panel.deactivateDialog.leavesClass")}</td>
                     </tr>

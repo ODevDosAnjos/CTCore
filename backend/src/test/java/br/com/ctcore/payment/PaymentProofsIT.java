@@ -294,30 +294,29 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
 
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
         var page = PageRequest.of(null, null, null, java.util.Set.of());
-        var mine = as(admin, () -> proofs.list(admin, null, page));
+        var mine = as(admin, () -> proofs.list(admin, page));
         assertThat(mine.items()).extracting(PaymentProofs.Proof::id).containsExactly(first.id(), later.id());
         assertThat(mine.total()).isEqualTo(2);
         assertThat(mine.items().get(0).imageUrl()).isNotBlank();
         assertThat(mine.items().get(0).studentName()).isEqualTo("Aluno Sete");
         assertThat(mine.items().get(0).amountCents()).isEqualTo(15000);
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
-        assertThat(as(coordinator, () -> proofs.list(coordinator, null, page)).total()).isEqualTo(3);
-        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB), page)).items()).extracting(PaymentProofs.Proof::id).containsExactly(sentB.id());
-        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB), page)).items()).isEmpty();
-        // RNF-51: várias unidades (OU); a de fora do alcance do Administrador some, sem erro; mais de 50 valores é 400
-        assertThat(as(coordinator, () -> proofs.list(coordinator, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(3);
-        assertThat(as(admin, () -> proofs.list(admin, java.util.List.of(unitB, t.unitId()), page)).total()).isEqualTo(2);
-        var many = java.util.stream.Stream.generate(UUID::randomUUID).limit(51).toList();
-        assertThatThrownBy(() -> as(coordinator, () -> proofs.list(coordinator, many, page))).isInstanceOf(br.com.ctcore.api.error.ApiValidationException.class);
+        var everything = as(coordinator, () -> proofs.list(coordinator, page));
+        assertThat(everything.total()).isEqualTo(3);
+        assertThat(everything.items()).extracting(PaymentProofs.Proof::id).contains(sentB.id());
+        assertThat(mine.items()).extracting(PaymentProofs.Proof::id).doesNotContain(sentB.id());
+        var loose = manager(t, Role.ADMINISTRATOR);
+        assertThat(as(loose, () -> proofs.list(loose, page)).items()).isEmpty();
+        assertThat(as(loose, () -> proofs.list(loose, page)).total()).isZero();
         // Arquivo que sumiu do armazenamento (ex.: o seed): a lista segue, sem imagem.
         adminJdbc().update("update payment_proof set file_key = 'missing-gone.png' where id = ?", first.id());
-        assertThat(as(admin, () -> proofs.list(admin, null, page)).items().get(0).imageUrl()).isNull();
+        assertThat(as(admin, () -> proofs.list(admin, page)).items().get(0).imageUrl()).isNull();
 
         var teacher = manager(t, Role.TEACHER, t.unitId());
-        assertThatThrownBy(() -> as(teacher, () -> proofs.list(teacher, null, page))).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> as(teacher, () -> proofs.list(teacher, page))).isInstanceOf(AccessDeniedException.class);
         Tenant other = tenant();
         var foreign = manager(other, Role.COORDINATOR, other.unitId());
-        assertThat(as(foreign, () -> proofs.list(foreign, null, page)).items()).isEmpty();
+        assertThat(as(foreign, () -> proofs.list(foreign, page)).items()).isEmpty();
         assertThat(code(() -> as(foreign, () -> proofs.get(foreign, first.id())))).isEqualTo(ErrorCode.NOT_FOUND);
         assertThat(as(coordinator, () -> proofs.get(coordinator, first.id())).status()).isEqualTo("PENDING");
     }
@@ -337,11 +336,11 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
             }
         }
         var coordinator = manager(t, Role.COORDINATOR, t.unitId());
-        var first = as(coordinator, () -> proofs.list(coordinator, null, PageRequest.of(1, 25, null, java.util.Set.of())));
+        var first = as(coordinator, () -> proofs.list(coordinator, PageRequest.of(1, 25, null, java.util.Set.of())));
         assertThat(first.total()).isEqualTo(120);
         assertThat(first.items()).hasSize(27);
         assertThat(first.items()).extracting(PaymentProofs.Proof::sentAt).last().isEqualTo(java.time.Instant.parse("2026-01-01T12:25:00Z"));
-        var last = as(coordinator, () -> proofs.list(coordinator, null, PageRequest.of(5, 25, null, java.util.Set.of())));
+        var last = as(coordinator, () -> proofs.list(coordinator, PageRequest.of(5, 25, null, java.util.Set.of())));
         assertThat(last.items()).hasSize(20);
         assertThat(last.items()).extracting(PaymentProofs.Proof::sentAt).last().isEqualTo(java.time.Instant.parse("2026-01-01T14:00:00Z"));
     }

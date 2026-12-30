@@ -55,9 +55,7 @@ function setup(opts: { role?: string; preview?: () => Response | Promise<Respons
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: perms })),
-    http.get("/api/v1/units/reachable", () =>
-      HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] }),
-    ),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/billing/generation-preview", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
       return opts.preview ? opts.preview() : HttpResponse.json(data());
@@ -94,19 +92,18 @@ const act = async (user: ReturnType<typeof userEvent.setup>, student: string, it
 describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () => {
   afterEach(() => setDeviceNarrow(false));
 
-  it("CA2: o endereço antigo leva ao novo, dentro da moldura, e a rota é pedida com a unidade da academia", async () => {
+  it("CA2: o endereço antigo leva ao novo, dentro da moldura, e a rota é pedida sem unidade", async () => {
     setup({ path: "/cobrancas/previa" });
     await ready();
     await loaded();
     expect(screen.getByRole("link", { name: "Próximas Mensalidades", current: "page" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
-    expect([...calls.at(-1)!.keys()]).toEqual(["unitId"]);
+    expect([...calls.at(-1)!.keys()]).toEqual([]);
     expect(screen.queryByRole("combobox", { name: /^Unidade$/i })).toBeNull();
   });
 
   it("CA6: três cartões e a tabela por dia; diferença menor e igual", async () => {
     const { unmount } = setup();
     await loaded();
-    expect(calls.at(-1)!.get("unitId")).toBe("u1");
     expect(screen.getByText("Total Previsto").nextElementSibling).toHaveTextContent(/480,00/);
     expect(screen.getByText(/em relação a novembro/)).toHaveTextContent(/^\+\s.*150,00 em relação a novembro$/);
     expect(screen.getByRole("button", { name: /Não Serão Cobrados/ })).toHaveTextContent("1");

@@ -85,7 +85,7 @@ export function platformOrganizationList(params: URLSearchParams): { status: num
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     return (x < y ? -1 : x > y ? 1 : 0) * (dir === "desc" ? -1 : 1);
   });
-  const items = rows.slice((page - 1) * size, page * size).map((o) => ({ ...o, incomplete: undefined }));
+  const items = rows.slice((page - 1) * size, page * size).map((o) => ({ ...o, units: undefined, incomplete: undefined }));
   return {
     status: 200,
     body: {
@@ -114,7 +114,7 @@ export function platformOrganizationDetail(id: string): { status: number; body: 
   const found = organizations.find((o) => o.id === id);
   if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Organização não encontrada." } };
   const p = platformPatchOf(id);
-  const organization = { ...found, incomplete: undefined };
+  const organization = { ...found, units: undefined, incomplete: undefined };
   const n = organizations.indexOf(found) + 1;
   const names = Array.from({ length: found.units }, (_, i) => `Unidade ${["Centro", "Norte", "Sul"][i] ?? i + 1}`);
   const admins = Array.from({ length: found.administrators }, (_, i) => `Administrador${i ? ` ${i + 1}` : ""} de ${found.name.split(" ")[0]}`);

@@ -28,7 +28,6 @@ const session: SessionView = {
   twoFactor: { enabled: false, required: false },
 };
 const centro = { id: "u1", name: "Centro" };
-const norte = { id: "u2", name: "Norte" };
 const charge = (over: Partial<FinanceCharge>): FinanceCharge => ({
   id: "c1",
   studentId: "s1",
@@ -60,8 +59,8 @@ const finance = (over: Partial<PortalFinanceData> = {}): PortalFinanceData => ({
   open: [
     charge({}),
     charge({ id: "c2", referenceLabel: "Kimono", type: "ONE_OFF", referenceMonth: null, dueOn: "2026-11-20", situation: "PENDING", amountCents: 3000, planCents: 3000, benefitCents: 0 }),
-    charge({ id: "c3", referenceLabel: "Judô · 10/2026", situation: "IN_REVIEW", canPay: false, amountCents: 9000, unit: norte }),
-    charge({ id: "c4", referenceLabel: "Seminário", situation: "DUE_SOON", amountCents: 4000, planCents: 4000, benefitCents: 0, unit: norte }),
+    charge({ id: "c3", referenceLabel: "Judô · 10/2026", situation: "IN_REVIEW", canPay: false, amountCents: 9000 }),
+    charge({ id: "c4", referenceLabel: "Seminário", situation: "DUE_SOON", amountCents: 4000, planCents: 4000, benefitCents: 0 }),
   ],
   history: [
     { id: "h1", referenceLabel: "Jiu-Jitsu · 03/2026", dueOn: "2026-03-05", amountCents: 12000, status: "PAID", paidAt: "2026-03-04T15:00:00Z", method: "PIX_KEY", receipt: { number: 7, code: "RC-7", suffix: "" } },
@@ -220,21 +219,6 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     await waitFor(() => expect(reads).toBe(2));
   });
 
-  it("abertas: unidades diferentes mostram o aviso e desabilitam Enviar comprovante; desmarcar libera (CA2)", async () => {
-    serve(finance());
-    const user = userEvent.setup();
-    setup();
-    const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
-    await user.click(open.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026" }));
-    await user.click(open.getByRole("checkbox", { name: "Selecionar Seminário" }));
-    expect(open.getByRole("alert")).toHaveTextContent("Escolha cobranças da mesma unidade para pagar juntas.");
-    expect(open.getByRole("button", { name: "Enviar Comprovante de Pix" })).toBeDisabled();
-    expect(open.getByRole("button", { name: /^Pagar R\$/ })).toBeDisabled();
-    await user.click(open.getByRole("checkbox", { name: "Selecionar Seminário" }));
-    expect(open.queryByRole("alert")).not.toBeInTheDocument();
-    expect(open.getByRole("button", { name: "Enviar Comprovante de Pix" })).toBeEnabled();
-  });
-
   it("abertas: uma cobrança marcada abre a janela com uma só", async () => {
     serve(finance());
     server.use(http.get("/api/v1/portal/charges/c2/pix-instructions", () => HttpResponse.json({ chargeId: "c2", pixKey: "pix@alfa.test", amountCents: 3000, dueOn: "2026-11-20", unit: "Centro" })));
@@ -247,22 +231,19 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(dialog.queryByRole("list")).not.toBeInTheDocument();
   });
 
-  it("abertas da família: agrupadas por unidade, cada grupo com o seu resumo (CA5)", async () => {
+  it("abertas da família: uma lista só, sem grupo por unidade, com o aluno em cada cobrança (CA5)", async () => {
     const two = [
       { id: "s1", name: "Ana Souza", photoUrl: null, self: true, openCents: 12000 },
       { id: "s2", name: "Davi Souza", photoUrl: null, self: false, openCents: 5000 },
     ];
-    serve(finance({ students: two, scope: "FAMILY", familyOpenCents: 17000, history: [], open: [charge({}), charge({ id: "c9", studentId: "s2", studentName: "Davi Souza", referenceLabel: "Judô · 10/2026", unit: norte })] }));
+    serve(finance({ students: two, scope: "FAMILY", familyOpenCents: 17000, history: [], open: [charge({}), charge({ id: "c9", studentId: "s2", studentName: "Davi Souza", referenceLabel: "Judô · 10/2026" })] }));
     const user = userEvent.setup();
     setup("/portal/financeiro?visao=familia");
     const open = within(await screen.findByRole("region", { name: "Em Aberto" }));
-    const centro = within(open.getByRole("region", { name: "Unidade: Centro" }));
-    const north = within(open.getByRole("region", { name: "Unidade: Norte" }));
-    expect(centro.getByText("Ana Souza")).toBeInTheDocument();
-    expect(north.getByText("Davi Souza")).toBeInTheDocument();
-    await user.click(centro.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026 · Ana Souza" }));
-    expect(centro.getByRole("status")).toHaveTextContent("1 selecionada · R$ 90,00");
-    expect(north.queryByRole("status")).not.toBeInTheDocument();
+    expect(open.queryByRole("region", { name: /^Unidade:/ })).not.toBeInTheDocument();
+    expect(open.getAllByText("Davi Souza").length).toBeGreaterThan(0);
+    await user.click(open.getByRole("checkbox", { name: "Selecionar Jiu-Jitsu · 10/2026 · Ana Souza" }));
+    expect(open.getByRole("status")).toHaveTextContent("1 selecionada · R$ 90,00");
   });
 
   it("CA9: seletor de aluno com Toda a família; a visão lista as cobranças com o aluno, sem histórico, e muda ?visao=", async () => {

@@ -37,20 +37,20 @@ export const editLesson = (id: string, body: LessonEditInput) => api<LessonDetai
 export const cancelLesson = (id: string, body: LessonCancelInput) => api<LessonDetail>(`/agenda/lessons/${id}/cancel`, { method: "POST", body });
 export const teachAnyway = (id: string) => api<LessonDetail>(`/agenda/lessons/${id}/teach-anyway`, { method: "POST" });
 
-// Opções de professor: os ativos da unidade da aula, vindos de GET /agenda (o servidor recusa com 422 o que não servir).
-export function useUnitTeachers(unitId: string, date: string) {
+// Opções de professor: os ativos da academia, vindos de GET /agenda (o servidor recusa com 422 o que não servir).
+export function useDayTeachers(date: string) {
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState<{ tick: number; teachers?: { id: string; name: string }[]; failure?: "forbidden" | "error" }>();
   useEffect(() => {
     let alive = true;
-    api<{ teachers: { id: string; name: string }[] }>(`/agenda?from=${date}&to=${date}&unitId=${unitId}`).then(
+    api<{ teachers: { id: string; name: string }[] }>(`/agenda?from=${date}&to=${date}`).then(
       (d) => alive && setDone({ tick, teachers: d.teachers }),
       (e) => alive && setDone({ tick, failure: e instanceof ApiError && e.status === 403 ? "forbidden" : "error" }),
     );
     return () => {
       alive = false;
     };
-  }, [unitId, date, tick]);
+  }, [date, tick]);
   const current = done?.tick === tick ? done : undefined;
   return {
     status: !current ? ("loading" as const) : (current.failure ?? ("ready" as const)),
@@ -59,23 +59,23 @@ export function useUnitTeachers(unitId: string, date: string) {
   };
 }
 
-// Turmas ativas da unidade para a visibilidade da aula avulsa (GET /classes). Sem permissão (403), só "todas as turmas" é oferecido; outra falha pede nova tentativa.
+// Turmas ativas para a visibilidade da aula avulsa (GET /classes). Sem permissão (403), só "todas as turmas" é oferecido; outra falha pede nova tentativa.
 // A lista de turmas já traz a modalidade: a Nova aula avulsa filtra por ela (issue 655, D7).
 export type ActiveClass = { id: string; name: string; modality: { id: string; name: string } };
 
-export function useActiveClasses(unitId: string) {
+export function useActiveClasses() {
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState<{ tick: number; classes?: ActiveClass[]; failure?: true }>();
   useEffect(() => {
     let alive = true;
-    api<{ items: ActiveClass[] }>(`/classes?unitId=${unitId}&status=ACTIVE&size=100`).then(
+    api<{ items: ActiveClass[] }>("/classes?status=ACTIVE&size=100").then(
       (d) => alive && setDone({ tick, classes: d.items }),
       (e) => alive && setDone(e instanceof ApiError && e.status === 403 ? { tick, classes: [] } : { tick, failure: true }),
     );
     return () => {
       alive = false;
     };
-  }, [unitId, tick]);
+  }, [tick]);
   const current = done?.tick === tick ? done : undefined;
   return {
     status: !current ? ("loading" as const) : current.failure ? ("error" as const) : ("ready" as const),

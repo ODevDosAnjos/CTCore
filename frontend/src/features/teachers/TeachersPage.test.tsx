@@ -43,7 +43,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/modalities", () =>
       HttpResponse.json([
         { id: "m1", name: "Jiu-Jitsu", active: true, canManage: false, graduationEnabled: true },
@@ -75,11 +75,13 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
 const ready = () => screen.findByRole("heading", { name: "Professores", level: 1 });
 
 describe("TeachersPage", () => {
-  it("RNF-58 CA2, CA3: a consulta leva a unidade da academia, ignora ?unitId= do endereço e não há filtro Unidade", async () => {
+  it("RNF-58 CA2, CA3: a consulta não leva unidade, ignora ?unitId= do endereço e não há filtro nem coluna Unidade", async () => {
     setup("COORDINATOR", undefined, "/professores?unitId=u2");
     await screen.findByText("Ana Souza");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(0));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(screen.queryByRole("button", { name: /^Unidade/i })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /^Unidades?$/i })).toBeNull();
   });
 
   it("#801 CA1: a ficha abre como tela (sem gaveta), mantém o filtro no endereço; \"Professores\" na trilha e voltar levam à lista com o filtro", async () => {
@@ -101,7 +103,7 @@ describe("TeachersPage", () => {
     expect(await screen.findByRole("link", { name: "João Pereira" })).toBeInTheDocument();
   });
 
-  it("CA8: lista nome, modalidades, faixa, unidades, turmas e situação; iniciais sem foto", async () => {
+  it("CA8: lista nome, modalidades, faixa, turmas e situação, sem unidade; iniciais sem foto", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
@@ -111,15 +113,15 @@ describe("TeachersPage", () => {
     expect(within(row).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(row).getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
     expect(within(row).getByRole("img", { name: "Faixa Roxa, 2 grau(s)" })).toHaveStyle({ backgroundColor: "#7E22CE" });
-    expect(within(row).getByText("Centro")).toBeInTheDocument();
+    expect(within(row).queryByText("Centro")).toBeNull();
     expect(within(row).getByText("0")).toBeInTheDocument();
     expect(within(row).getByText("Ativo")).toBeInTheDocument();
     const other = screen.getByText("João Pereira").closest("tr")!;
     expect(within(other).getByText("Judô")).toBeInTheDocument();
     expect(within(other).getByText("—")).toBeInTheDocument();
-    expect(within(other).getByText("Centro, Norte")).toBeInTheDocument();
+    expect(within(other).queryByText("Centro, Norte")).toBeNull();
     expect(within(other).getByText("Inativo")).toBeInTheDocument();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Professor", "Modalidades", "Unidades", "Graduação", "Turmas", "Situação"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Professor", "Modalidades", "Graduação", "Turmas", "Situação"]);
     expect(calls.at(-1)!.get("page")).toBe("1");
     expect(calls.at(-1)!.get("size")).toBe("25");
   });
@@ -280,7 +282,7 @@ describe("TeachersPage · celular", () => {
     expect(within(card).getByText("AS")).toBeInTheDocument();
     expect(within(card).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(card).getByText("Faixa Roxa · 2 graus")).toBeInTheDocument();
-    expect(within(card).getByText("Centro")).toBeInTheDocument();
+    expect(within(card).queryByText("Centro")).toBeNull();
     expect(within(card).getByText("Turmas: 0")).toBeInTheDocument();
     expect(within(card).getByText("Ativo")).toBeInTheDocument();
     expect(within(card).queryByRole("link", { name: "Ana Souza" })).toBeNull();

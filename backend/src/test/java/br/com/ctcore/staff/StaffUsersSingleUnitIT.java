@@ -32,7 +32,6 @@ class StaffUsersSingleUnitIT extends StaffBase {
         var t = tenant();
         var loose = member(t, Role.ADMINISTRATOR, "Solto", "ACTIVE");
         assertThat(call(MockMvcRequestBuilders.get("/api/v1/units/current"), loose).getStatus()).isEqualTo(404);
-        assertThat(body(call(MockMvcRequestBuilders.get("/api/v1/units/reachable"), loose)).path("units")).isEmpty();
         assertThat(call(MockMvcRequestBuilders.post("/api/v1/teachers").contentType("application/json").content("{\"name\":\"Prof Ficticio\"}"), loose)
                 .getStatus()).isEqualTo(403);
     }

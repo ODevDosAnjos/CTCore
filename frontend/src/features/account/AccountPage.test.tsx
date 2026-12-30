@@ -59,7 +59,7 @@ async function setup(role = "COORDINATOR", twoFactor: TwoFactor = { enabled: fal
     http.get("/api/v1/auth/email-preferences", () => HttpResponse.json({ announcements: true })),
     http.get("/api/v1/auth/session", () => HttpResponse.json(current)),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
   );
   const view = render(
     <ThemeProvider>
@@ -590,7 +590,8 @@ describe("AccountPage: lista do celular (CA12, #762 CA2)", () => {
     await setup("COORDINATOR", { enabled: true, required: true, enabledAt: "2026-08-12T15:00:00Z" }, "/conta?aba=sessoes");
     await ready();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    expect(screen.getByText("Coordenador · Centro")).toBeInTheDocument();
+    expect(screen.getAllByText("Coordenador").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Coordenador · Centro")).not.toBeInTheDocument();
     expect(screen.getByText("Ligada")).toBeInTheDocument();
     expect(screen.getByText(/alterada há \d+ meses?/)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Sair/ }).length).toBeGreaterThan(0);
@@ -715,9 +716,9 @@ describe("AccountPage: Perfil, Meus vínculos (#762 CA5)", () => {
     const items = within(within(panel).getByRole("list", { name: /^Meus vínculos$/i })).getAllByRole("listitem");
     expect(items.map((i) => i.querySelector("p")?.textContent)).toEqual(["Alfa", "Beta", "Gama", "Delta", "Épsilon"]);
     expect(items.map(fields)).toEqual([
-      ["Papel: Administrador", "Unidades: Centro e Norte", "Desde: 10/02/2026"],
+      ["Papel: Administrador", "Desde: 10/02/2026"],
       ["Papel: Responsável", "Alunos Ligados: Ana Fictícia e Beto Fictício", "Desde: 10/02/2026"],
-      ["Papel: Professor", "Unidades: Centro e Norte"],
+      ["Papel: Professor"],
       ["Papel: Aluno", "Desde: 10/02/2026"],
       ["Papel: Coordenador", "Desde: 10/02/2026"],
     ]);

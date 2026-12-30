@@ -3,12 +3,6 @@ import { expect, test, type MswOverride } from "./support/msw";
 
 // RF-INI-01: Início do Coordenador dentro da moldura, com atalhos que abrem a tela que resolve.
 const CENTRO = "00000000-0000-0000-0000-000000000021";
-const reachable: MswOverride = {
-  method: "get",
-  path: "/units/reachable",
-  status: 200,
-  body: { units: [{ id: CENTRO, name: "Unidade Centro", coverUrl: null }] },
-};
 const zero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const home: MswOverride = {
   method: "get",
@@ -32,7 +26,6 @@ async function login(page: Page) {
 }
 
 test("@critical Início do Coordenador: cada número abre a lista filtrada, sem seletor de unidade", async ({ page, msw }) => {
-  await msw.override(reachable);
   await msw.override(home);
   await login(page);
   // RNF-56: dentro da moldura da gestão.
@@ -52,7 +45,6 @@ test("@critical Início do Coordenador: cada número abre a lista filtrada, sem 
 });
 
 test("Início do Coordenador: os bloqueios abrem os Atrasos filtrados e a etiqueta remove o filtro", async ({ page, msw }) => {
-  await msw.override(reachable);
   await msw.override(home);
   await login(page);
   const attention = page.getByRole("region", { name: "Precisa de Atenção" });
@@ -63,7 +55,6 @@ test("Início do Coordenador: os bloqueios abrem os Atrasos filtrados e a etique
 });
 
 test("Início do Coordenador: o Previsto para o dia 1º abre Próximas mensalidades", async ({ page, msw }) => {
-  await msw.override(reachable);
   await msw.override(home);
   await login(page);
   await page.getByRole("link", { name: /mensalidades?$/ }).filter({ hasText: /^\d/ }).click();
@@ -72,7 +63,6 @@ test("Início do Coordenador: o Previsto para o dia 1º abre Próximas mensalida
 });
 
 test("Início do Coordenador: pedido de exclusão abre a ficha do aluno dentro da moldura", async ({ page, msw }) => {
-  await msw.override(reachable);
   await msw.override(home);
   await login(page);
   const section = page.getByRole("region", { name: "Pedidos de Exclusão de Dados" });
@@ -85,10 +75,9 @@ test("Início do Coordenador: pedido de exclusão abre a ficha do aluno dentro d
 for (const width of [360, 1440]) {
   test(`Início do Coordenador a ${width} px não rola para o lado`, async ({ page, msw }) => {
     await page.setViewportSize({ width, height: 900 });
-    await msw.override(reachable);
     await msw.override(home);
     await login(page);
-    await expect(page.getByRole("region", { name: "Por Unidade" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Precisa de Atenção" })).toBeVisible();
     expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   });
 }

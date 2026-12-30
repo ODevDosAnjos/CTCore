@@ -69,7 +69,7 @@ function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptR
         detail={studentDetail}
         request={buildRequest([modality], drafts)}
         modalities={[modality]}
-        units={[{ id: UNIT, name: "Tijuca" }]}
+        unitIds={[UNIT]}
         drafts={drafts}
         ready={!d.feeExempt || reasonValid(d.feeExemptReason)}
         errors={{}}
@@ -109,7 +109,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(within(screen.getByRole("region", { name: "Endereço" })).getByText("Rua Uruguai, 410, casa 2 · Tijuca")).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Responsáveis" })).getByText("Juliana Andrade · (21) 99640-7788")).toBeInTheDocument();
     const modality = within(screen.getByRole("region", { name: "Modalidade" }));
-    expect(await modality.findByText("Jiu-Jitsu Kids · Tijuca")).toBeInTheDocument();
+    expect(await modality.findByText("Jiu-Jitsu Kids")).toBeInTheDocument();
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
     expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
     expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");

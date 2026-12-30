@@ -44,7 +44,7 @@ export function RecessDialog({
   const [busy, setBusy] = useState(false);
   const formId = useId();
   const endDate = endsOn || startsOn;
-  const classes = useActiveClasses(item?.unit.id ?? unit.id);
+  const classes = useActiveClasses();
   const chosenClasses = onlySome ? classIds : [];
   const preview = usePreview(startsOn, endDate, chosenClasses);
 

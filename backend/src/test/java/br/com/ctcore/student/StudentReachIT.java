@@ -80,7 +80,7 @@ class StudentReachIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA21 (RN-ALU-07): lista, filtro de unidade e ficha seguem a modalidade na unidade; sem modalidade vale a unidade de cadastro; Coordenador vê todos")
+    @DisplayName("CA21 (RN-ALU-07): lista e ficha seguem a modalidade na unidade; sem modalidade vale a unidade de cadastro; Coordenador vê todos")
     void reach() throws Exception {
         Tenant t = tenant(), other = tenant();
         UUID a = t.unitId(), b = unit(t);
@@ -97,10 +97,9 @@ class StudentReachIT extends OrganizationBase {
         assertThat(names("", adminB)).containsExactly("Ex na B", "Nas duas", "Sem modalidade B", "Só na B");
         assertThat(names("", adminAB)).hasSize(5);
         assertThat(names("", coordinator)).hasSize(5).doesNotContain("De outra organização");
-        // Filtro de unidade: só quem tem modalidade nela (ou, sem nenhuma, a unidade de cadastro).
-        assertThat(names("?unitId=" + b, coordinator)).containsExactly("Ex na B", "Nas duas", "Sem modalidade B", "Só na B");
-        assertThat(names("?unitId=" + a, coordinator)).containsExactly("Nas duas", "Sem modalidade A");
-        assertThat(names("?unitId=" + b, adminA)).isEmpty();
+        // Unidade alheia na URL não amplia o alcance.
+        assertThat(names("?unitId=" + b, adminA)).containsExactly("Nas duas", "Sem modalidade A");
+        assertThat(names("", admin(t))).isEmpty();
 
         // Ficha: fora do alcance, o mesmo 404 de quem não existe.
         assertThat(get("/" + onlyB, adminA).getStatus()).isEqualTo(404);

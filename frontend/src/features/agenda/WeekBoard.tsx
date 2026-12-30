@@ -17,7 +17,6 @@ export interface BoardItem {
   endsAt: string;
   name: string;
   teacher?: string;
-  unit?: string;
   color: string;
   cancelled?: boolean;
   badges?: { label: string; tone: Tone }[];
@@ -66,7 +65,6 @@ function Card({ item }: { item: BoardItem }) {
       </span>
       <span className={`font-semibold ${item.cancelled ? "line-through" : ""}`}>{cardName(item.name)}</span>
       {item.teacher && <span className="text-muted-foreground">{item.teacher}</span>}
-      {item.unit && <span className="text-muted-foreground">{item.unit}</span>}
       {item.lines?.filter(Boolean).map((line) => <span key={line as string}>{line}</span>)}
       <span className="flex flex-wrap gap-1 empty:hidden">
         {item.cancelled && <Badge tone="danger">{t("agenda.cancelled")}</Badge>}

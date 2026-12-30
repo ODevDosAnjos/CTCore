@@ -53,7 +53,7 @@ class PayableSummaryIT extends PayableBase {
         received(t, 700, "2026-12-01T01:30:00Z");
         BillingFixtures.refund(adminJdbc(), received(t, 99999, "2026-12-03T15:00:00Z"), 99999, "TOTAL", "2026-12-04T15:00:00Z");
         var who = staff(t, Role.COORDINATOR);
-        var december = get(who, "?month=2026-12&unitId=" + t.unitId()).get("current");
+        var december = get(who, "?month=2026-12").get("current");
         assertThat(december.get("receivedCents").asLong()).isEqualTo(30000);
         assertThat(december.get("refundedCents").asLong()).isEqualTo(99999);
         assertThat(december.get("receivedCount").asInt()).isEqualTo(3);
@@ -169,7 +169,7 @@ class PayableSummaryIT extends PayableBase {
     }
 
     @Test
-    @DisplayName("CA4: sem unitId soma as unidades do alcance; com unitId, só a unidade")
+    @DisplayName("CA4: soma as unidades do alcance; a unidade de fora não entra, mesmo na URL")
     void units() throws Exception {
         var a = tenantSince2026();
         var b = secondUnit(a);
@@ -182,11 +182,12 @@ class PayableSummaryIT extends PayableBase {
         var all = get(coordinator, "").get("current");
         assertThat(all.get("paidCents").asLong()).isEqualTo(3000);
         assertThat(all.get("receivedCents").asLong()).isEqualTo(700);
-        assertThat(get(coordinator, "?unitId=" + b.unitId()).get("current").get("paidCents").asLong()).isEqualTo(2000);
         // CA3: o Administrador da A soma só a A.
         var admin = staff(a, Role.ADMINISTRATOR);
         assertThat(get(admin, "").get("current").get("paidCents").asLong()).isEqualTo(1000);
-        assertThat(send(HttpMethod.GET, "/summary?unitId=" + b.unitId(), null, admin).getStatus()).isEqualTo(403);
+        var crafted = get(admin, "?unitId=" + b.unitId()).get("current");
+        assertThat(crafted.get("paidCents").asLong()).isEqualTo(1000);
+        assertThat(crafted.get("receivedCents").asLong()).isEqualTo(300);
     }
 
     @Test
@@ -200,7 +201,6 @@ class PayableSummaryIT extends PayableBase {
         assertThat(plain.get("currentMonth").asText()).isEqualTo("2026-12");
         assertThat(plain.get("since").asText()).isEqualTo("2026-01");
         assertThat(plain.get("previous").get("month").asText()).isEqualTo("2026-11");
-        assertThat(plain.get("unitId").isNull()).isTrue();
         assertThat(get(who, "?month=2026-12").get("current")).isEqualTo(plain.get("current"));
         assertThat(get(who, "?month=2026-11").get("current")).isEqualTo(plain.get("previous"));
         assertThat(get(who, "?month=2026-11").get("month").asText()).isEqualTo("2026-11");

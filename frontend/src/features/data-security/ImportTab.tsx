@@ -192,6 +192,6 @@ export function ImportTab() {
   if (scope.status === "loading") return <LoadingState />;
   if (scope.status === "forbidden") return <ForbiddenState />;
   if (scope.status === "error") return <ErrorState onRetry={scope.retry} />;
-  if (!scope.selected) return <ForbiddenState />;
-  return <UnitImports key={scope.selected} unitId={scope.selected} />;
+  if (!scope.unit) return <ForbiddenState />;
+  return <UnitImports key={scope.unit.id} unitId={scope.unit.id} />;
 }

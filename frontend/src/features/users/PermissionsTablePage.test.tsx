@@ -33,7 +33,8 @@ function setup(role = "COORDINATOR", path = "/configuracoes/academia/permissoes"
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: reach })),
+    // Antes de `/units/:id`, que também casaria com "current".
+    http.get("/api/v1/units/current", () => (reach[0] ? HttpResponse.json({ id: reach[0].id, name: UNITS[reach[0].id].name, coverUrl: null, paymentAccount: null }) : new HttpResponse(null, { status: 404 }))),
     http.get("/api/v1/users", () => HttpResponse.json([])),
     unitHandler,
   );
@@ -56,9 +57,9 @@ describe("PermissionsTablePage", () => {
   it("CA4: selos com texto e complemento, sem símbolos", async () => {
     setup();
     await ready();
-    expect(cells(/^Unidades/).map((c) => c.textContent)).toEqual(["Tudo", "Não Acessa", "Não Acessa"]);
+    expect(cells(/^Administradores/).map((c) => c.textContent)).toEqual(["Tudo", "Não Acessa", "Não Acessa"]);
     expect(cells(/^Configurações da organização/).map((c) => c.textContent)).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
-    expect(cells(/^Agenda: ver/i).map((c) => c.textContent)).toEqual(["Tudo", "Nas Suas Unidades", "Nas Turmas Dele"]);
+    expect(cells(/^Agenda: ver/i).map((c) => c.textContent)).toEqual(["Tudo", "Na Sua Unidade", "Nas Turmas Dele"]);
     expect(cells(/^Assinatura e faturas/)[1].textContent).toBe("Não Acessasó a faixa de aviso");
     expect(cells(/^Relatórios/)[2].textContent).toBe("Nas Turmas Delesó o próprio resumo");
     expect(screen.queryByText(/●/)).toBeNull();
@@ -67,18 +68,18 @@ describe("PermissionsTablePage", () => {
   it("RN-ACE-32: estorno, cancelamento e faturamento dizem que o Administrador só faz se o Coordenador liberar", async () => {
     setup();
     await ready();
-    for (const name of [/^Estorno/, /^Cancelar cobrança/, /^Faturamento/]) expect(cells(name)[1].textContent).toBe("Nas Suas Unidadesse o Coordenador liberar");
-    expect(cells(/^Renegociação/)[1].textContent).toBe("Nas Suas Unidades");
+    for (const name of [/^Estorno/, /^Cancelar cobrança/, /^Faturamento/]) expect(cells(name)[1].textContent).toBe("Na Sua Unidadese o Coordenador liberar");
+    expect(cells(/^Renegociação/)[1].textContent).toBe("Na Sua Unidade");
   });
 
-  it("CA5: seis grupos por área, na ordem, com 33 linhas", async () => {
+  it("CA5: seis grupos por área, na ordem, com 31 linhas", async () => {
     setup();
     await ready();
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Área ou Ação", "Coordenador", "Administrador", "Professor"]);
     const groups = within(table).getAllByRole("rowgroup").slice(1);
     expect(groups.map((g) => within(g).getAllByRole("row")[0].textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
-    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(33);
+    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(31);
     expect(within(groups[0]).getByRole("rowheader", { name: /^Aulas Experimentais$/i })).toBeInTheDocument();
     for (const name of [/^Estorno$/i, /^Cancelar cobrança$/i, /^Renegociação$/i, /^Faturamento$/i]) expect(within(groups[1]).getByRole("rowheader", { name })).toBeInTheDocument();
     expect(within(groups[2]).getByRole("rowheader", { name: /^Eventos da Agenda$/i })).toBeInTheDocument();
@@ -158,7 +159,7 @@ describe("PermissionsTablePage", () => {
     const alunos = await screen.findByRole("heading", { name: /^Alunos$/i, level: 2 });
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
-    expect(screen.getAllByRole("definition")).toHaveLength(33 * 3);
+    expect(screen.getAllByRole("definition")).toHaveLength(31 * 3);
     expect(within(alunos.closest("section")!).getByText("Alunos: Abrir a Ficha")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Desligada nesta unidade$/i })).toBeInTheDocument();
   });

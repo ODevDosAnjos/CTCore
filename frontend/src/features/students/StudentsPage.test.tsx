@@ -37,7 +37,7 @@ const student = (over: Partial<StudentRow>): StudentRow => ({
   ...over,
 });
 const bjj = { id: "mod1", unit: { id: "u1", name: "Centro" }, modality: { id: "m1", name: "Jiu-Jitsu" }, primaryClass: { id: "k1", name: "Turma Noite" }, blocked: false, level: null };
-const judo = { id: "mod2", unit: { id: "u2", name: "Norte" }, modality: { id: "m3", name: "Judô" }, primaryClass: { id: "k2", name: "Turma Manhã" }, blocked: false, level: null };
+const judo = { id: "mod2", unit: { id: "u1", name: "Centro" }, modality: { id: "m3", name: "Judô" }, primaryClass: { id: "k2", name: "Turma Manhã" }, blocked: false, level: null };
 const all = [student({ seals: ["INCOMPLETE_REGISTRATION", "BIRTHDAY_TODAY"], status: "ACTIVE", modalities: [bjj, judo] }), student({ id: "s2", name: "João Pereira", birthDate: "1990-03-10", age: 36, minor: false, ageRange: null, registeredUnit: { id: "u2", name: "Norte" } })];
 
 let calls: URLSearchParams[];
@@ -48,7 +48,7 @@ function setup(role = "COORDINATOR", list?: () => Response | Promise<Response>, 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role, accountId))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [{ id: "r1", name: "Infantil", minAge: 4, maxAge: 12 }, { id: "r2", name: "Adulto", minAge: 18, maxAge: null }] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([{ id: "m1", name: "Jiu-Jitsu", active: true }, { id: "m2", name: "Boxe", active: false }, { id: "m3", name: "Judô", active: true }])),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Turma Noite" }, { id: "k2", name: "Turma Manhã" }], page: 1, size: 100, total: 2 })),
@@ -86,11 +86,11 @@ const options = (dialog: HTMLElement, group: string) => within(within(dialog).ge
 describe("StudentsPage", () => {
   beforeEach(() => localStorage.clear());
 
-  it("RNF-58 CA2, CA3: a consulta leva a unidade da academia, ignora ?unitId= do endereço e não há filtro nem coluna Unidade", async () => {
+  it("RNF-58 CA2, CA3: a consulta não leva unidade, ignora ?unitId= do endereço e não há filtro nem coluna Unidade", async () => {
     setup("COORDINATOR", undefined, "a", "/alunos?unitId=u2&modalityId=m1");
     await screen.findByText("Ana Souza");
-    await waitFor(() => expect(calls.at(-1)!.get("unitId")).toBe("u1"));
-    expect(calls.at(-1)!.get("modalityId")).toBe("m1");
+    await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: /^Colunas$/i }));
@@ -155,7 +155,7 @@ describe("StudentsPage", () => {
     await user.keyboard("{Escape}");
     await user.type(screen.getByRole("searchbox", { name: /^Buscar$/i }), "joao");
     await waitFor(() => expect(calls.at(-1)!.get("q")).toBe("joao"));
-    expect(calls.at(-1)!.get("unitId")).toBe("u1");
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
   });
 
   it("CA9: selos aparecem como texto junto ao nome e o filtro Selo refaz a consulta e some em Limpar filtros", async () => {
@@ -541,10 +541,10 @@ describe("StudentsPage", () => {
     }
   });
 
-  const marked = [student({ modalities: [bjj] }), student({ id: "s2", name: "João Pereira", modalities: [bjj] }), student({ id: "s3", name: "Rita Lima", modalities: [judo] })];
+  const marked = [student({ modalities: [bjj] }), student({ id: "s2", name: "João Pereira", modalities: [bjj] }), student({ id: "s3", name: "Rita Lima", modalities: [] })];
   const markedList = () => HttpResponse.json({ items: marked, page: 1, size: 25, total: 3, counts: { active: 3, former: 0, overdue: 0 } });
 
-  it("issue 799 CA1, CA6, CA7: a barra só existe com linha marcada; sem turma, modalidade ou unidade comum as ações ficam desabilitadas com o motivo", async () => {
+  it("issue 799 CA1, CA6, CA7: a barra só existe com linha marcada; sem turma ou modalidade comum as ações ficam desabilitadas com o motivo", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", markedList);
     await ready();
@@ -634,7 +634,7 @@ describe("StudentsPage", () => {
     await waitFor(() => expect(sent).toEqual([{ studentIds: ["s1", "s2"], classId: "k2", ageConfirmations: ["s1", "s2"].map((studentId) => ({ studentId, studentAge: 12, minAge: 18, maxAge: null })) }]));
   });
 
-  it("issue 1279: Nova Cobrança cria uma por marcado na unidade comum e limpa a seleção; sem unidade comum fica desabilitada com o motivo", async () => {
+  it("issue 1279: Nova Cobrança cria uma por marcado e limpa a seleção; com marcado sem modalidade fica desabilitada com o motivo", async () => {
     const user = userEvent.setup();
     const sent: Record<string, unknown>[] = [];
     setup("COORDINATOR", markedList);
@@ -644,13 +644,13 @@ describe("StudentsPage", () => {
     await user.click(boxes[0]);
     await user.click(boxes[2]);
     expect(screen.getByRole("button", { name: "Nova Cobrança" })).toBeDisabled();
-    expect(screen.getByText("Para criar cobrança, marque alunos de uma mesma unidade")).toBeInTheDocument();
+    expect(screen.getByText("Para criar cobrança, marque só alunos com modalidade")).toBeInTheDocument();
     await user.click(boxes[2]);
     await user.click(boxes[1]);
     await user.click(screen.getByRole("button", { name: "Nova Cobrança" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Nova Cobrança Avulsa" }));
     expect(dialog.queryByRole("radiogroup", { name: "Para quem" })).not.toBeInTheDocument();
-    expect(dialog.getByText("Unidade: Centro")).toBeInTheDocument();
+    expect(dialog.queryByText("Unidade: Centro")).toBeNull();
     for (const name of ["Ana Souza", "João Pereira"]) expect(dialog.getByRole("checkbox", { name })).toBeChecked();
     await user.type(dialog.getByLabelText(/Descrição/), "Exame de faixa");
     await user.type(dialog.getByLabelText(/Valor/), "12000");

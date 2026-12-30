@@ -52,7 +52,7 @@ describe("PlanInspectDrawer (RN-PLA-06)", () => {
     setup();
     const d = within(await screen.findByRole("dialog", { name: "Adulto 2x (antigo)" }));
     expect(d.getByText("Desativado")).toBeInTheDocument();
-    expect(d.getByText("Tijuca · R$ 150,00 · 2x por semana")).toBeInTheDocument();
+    expect(d.getByText("R$ 150,00 · 2x por semana")).toBeInTheDocument();
     expect(d.getByText("Plano desativado: só consulta. Reative para editar ou voltar a oferecer.")).toBeInTheDocument();
     expect(await d.findByText("Desativado em 01/08/2026 por Carla Mendes")).toBeInTheDocument();
     expect(d.getByText("Alunos que Ainda Usam").nextSibling).toHaveTextContent("3");

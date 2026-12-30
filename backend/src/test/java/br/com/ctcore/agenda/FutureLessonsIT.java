@@ -86,7 +86,7 @@ class FutureLessonsIT extends FutureLessonsBase {
         assertThat(row(past)).startsWith("Ana|");
         assertThat(audit(s.t(), "teacher.deactivated")).contains("\"lessonsWithoutTeacher\": 16", "\"classesWithoutHead\": 1");
 
-        JsonNode agenda = body(get("/api/v1/agenda?from=" + TODAY.minusDays(3) + "&to=" + TODAY.plusDays(3) + "&unitId=" + s.t().unitId(), coord), 200).get("lessons");
+        JsonNode agenda = body(get("/api/v1/agenda?from=" + TODAY.minusDays(3) + "&to=" + TODAY.plusDays(3), coord), 200).get("lessons");
         assertThat(ids(agenda)).contains(today.toString(), friday.toString(), past.toString());
         for (JsonNode l : agenda) {
             boolean done = l.get("id").asText().equals(past.toString());

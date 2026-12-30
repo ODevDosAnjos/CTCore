@@ -257,18 +257,17 @@ class GlobalSearchIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-BUS-01 CA8: a unidade escolhida vem primeiro; unidade fora do alcance ou de outra organização é 404; resposta sem cache")
-    void chosenUnitFirst() throws Exception {
-        Tenant t = tenant(), other = tenant();
+    @DisplayName("RF-BUS-01 CA8: o Administrador só acha quem está ao alcance, mesmo com outra unidade na URL; sem unidade, ninguém; resposta sem cache")
+    void onlyUnitsInReach() throws Exception {
+        Tenant t = tenant();
         UUID b = unit(t, "Unidade B");
         student(t, t.unitId(), "Ana Primeira");
         student(t, b, "Ana Segunda");
         var c = who(t, Role.COORDINATOR);
-        assertThat(names(ok("?q=ana&unitId=" + b, c).get("people"))).containsExactly("Ana Segunda", "Ana Primeira");
-        assertThat(names(ok("?q=ana&unitId=" + t.unitId(), c).get("people"))).containsExactly("Ana Primeira", "Ana Segunda");
-        assertThat(get("?q=ana&unitId=" + other.unitId(), c).getStatus()).isEqualTo(404);
-        assertThat(get("?q=ana&unitId=" + b, admin(t, t.unitId())).getStatus()).isEqualTo(404);
-        assertThat(get("?q=ana&unitId=" + UUID.randomUUID(), c).getStatus()).isEqualTo(404);
+        assertThat(names(ok("?q=ana", c).get("people"))).containsExactlyInAnyOrder("Ana Primeira", "Ana Segunda");
+        assertThat(names(ok("?q=ana", admin(t, t.unitId())).get("people"))).containsExactly("Ana Primeira");
+        assertThat(names(ok("?q=ana&unitId=" + b, admin(t, t.unitId())).get("people"))).containsExactly("Ana Primeira");
+        assertThat(names(ok("?q=ana", admin(t)).get("people"))).isEmpty();
         assertThat(get("?q=ana", c).getHeader("Cache-Control")).contains("no-store");
     }
 }

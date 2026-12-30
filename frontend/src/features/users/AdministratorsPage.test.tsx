@@ -14,7 +14,6 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { StaffUser } from "./useUsers";
 
 const CENTRO = { id: "u1", name: "Unidade Centro" };
-const NORTE = { id: "u2", name: "Unidade Norte" };
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.com", name: "X" },
   links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [] }],
@@ -47,7 +46,7 @@ function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = 
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: [CENTRO, NORTE].map((u) => ({ ...u, shortName: u.id })) })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ ...CENTRO, coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/users", read),
     http.post("/api/v1/users", async ({ request }) => {
       const body0 = (await request.clone().json()) as { email: string; name: string };
@@ -93,10 +92,10 @@ beforeEach(() => {
 
 describe("AdministratorsPage", () => {
   it("CA1: a lista não mostra custo: sem coluna, sem total e sem R$ nas linhas", async () => {
-    rows = [user({ linkId: "a", name: "Ana", units: [CENTRO, NORTE] }), user({ linkId: "b", name: "Bia", status: "PENDING" }), user({ linkId: "c", name: "Cris" })];
+    rows = [user({ linkId: "a", name: "Ana" }), user({ linkId: "b", name: "Bia", status: "PENDING" }), user({ linkId: "c", name: "Cris" })];
     setup();
     await ready();
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Unidades", "Liberado", "Último Acesso", "Situação", "Ações"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Pessoa", "Liberado", "Último Acesso", "Situação", "Ações"]);
     expect(screen.queryByText(/Vagas ativas/)).toBeNull();
     expect(screen.queryByText(/R\$/)).toBeNull();
     expect(screen.queryByText("Tabela de Permissões")).toBeNull();
@@ -127,11 +126,11 @@ describe("AdministratorsPage", () => {
 
   it("CA9: os filtros vêm do endereço e mudar um filtro muda o endereço; Limpar filtros limpa", async () => {
     const u = userEvent.setup();
-    path = "/administradores?q=ana&unidade=u2&situacao=ACTIVE";
+    path = "/administradores?q=ana&situacao=ACTIVE";
     rows = [
-      user({ linkId: "a", name: "Ana", email: "ana@alfa.test", units: [CENTRO, NORTE] }),
-      user({ linkId: "b", name: "Ana Pendente", email: "anap@alfa.test", units: [NORTE], status: "PENDING" }),
-      user({ linkId: "c", name: "Bruno", email: "bruno@alfa.test", units: [CENTRO] }),
+      user({ linkId: "a", name: "Ana", email: "ana@alfa.test" }),
+      user({ linkId: "b", name: "Ana Pendente", email: "anap@alfa.test", status: "PENDING" }),
+      user({ linkId: "c", name: "Bruno", email: "bruno@alfa.test" }),
     ];
     setup();
     await ready();
@@ -148,13 +147,13 @@ describe("AdministratorsPage", () => {
     expect(screen.getByRole("searchbox")).toHaveValue("");
   });
 
-  it("CA3 e CA4: lista unidades, último acesso e situação; ações onde cabem; pendente tem Reenviar convite", async () => {
+  it("CA3 e CA4: lista último acesso e situação, sem unidade; ações onde cabem; pendente tem Reenviar convite", async () => {
     const u = userEvent.setup();
     setup();
     await ready();
     const bruno = card("Bruno");
     expect(within(bruno).getByText("bruno@alfa.test")).toBeInTheDocument();
-    expect(within(bruno).getByText("Unidade Centro")).toBeInTheDocument();
+    expect(within(bruno).queryByText("Unidade Centro")).not.toBeInTheDocument();
     expect(within(bruno).getByText("Ativo")).toBeInTheDocument();
     await u.click(within(bruno).getByRole("button", { name: /^Ações de/ }));
     expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Editar", "Desativar"]);

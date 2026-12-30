@@ -26,10 +26,9 @@ export interface PlanRow {
 }
 
 // Query da tela (RNF-27) -> GET /plans; erro sobe com o status (403 vira "sem permissão").
-export async function fetchPlans(q: Query, unitId?: string): Promise<Page<PlanRow>> {
+export async function fetchPlans(q: Query): Promise<Page<PlanRow>> {
   const p = new URLSearchParams({ page: String(q.pagina), size: String(q.tamanho) });
   if (q.q) p.set("q", q.q);
-  if (unitId) p.set("unitId", unitId);
   for (const [k, v] of Object.entries(q.filtros)) p.set(k, v);
   const data = await api<{ items: PlanRow[]; total: number }>(`/plans?${p}`);
   return { rows: data.items, total: data.total };
@@ -40,14 +39,6 @@ const NO_CHOICES: Choice[] = [];
 export function usePlanModalities() {
   const m = useApiQuery<(Choice & { active: boolean })[]>("/modalities").data;
   return useMemo(() => m?.filter((x) => x.active) ?? NO_CHOICES, [m]);
-}
-
-// Opções das pílulas de filtro (modalidades ativas e unidades do alcance). Falha deixa as opções vazias.
-const NO_UNITS: Choice[] = [];
-export function usePlanFilterOptions() {
-  const modalities = usePlanModalities();
-  const units = useApiQuery<{ units: Choice[] }>("/units/reachable").data?.units ?? NO_UNITS;
-  return useMemo(() => ({ modalities, units }), [modalities, units]);
 }
 
 // Espelha PlanDetail do OpenAPI (RN-PLA-06): o plano com a última alteração, quem desativou e o histórico de valor (mais novo primeiro).

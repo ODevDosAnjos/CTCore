@@ -26,7 +26,7 @@ export function AcademySettingsPage() {
   const session = state.status === "ready" ? state.session : undefined;
   const coordinator = session?.links.find((l) => l.id === session.activeLinkId)?.role === "COORDINATOR";
   const scope = useUnitScope();
-  const unit = useUnitDetail(scope.selected);
+  const unit = useUnitDetail(scope.unit?.id);
   const [tab, setTab] = useTabParam(TABS);
   // Conta trocada, desconectada ou a chave mudada: a situação mostrada junto dos meios e do Pix é lida de novo.
   const { refresh } = unit;
@@ -34,7 +34,7 @@ export function AcademySettingsPage() {
 
   // O que mostrar no lugar das partes da unidade quando ela não vem; as da organização continuam funcionando.
   function missing() {
-    if (scope.status === "forbidden" || (scope.status === "ready" && !scope.selected)) return <ForbiddenState />;
+    if (scope.status === "forbidden" || (scope.status === "ready" && !scope.unit)) return <ForbiddenState />;
     if (scope.status === "error") return <ErrorState onRetry={scope.retry} />;
     if (unit.status === "forbidden") return <ForbiddenState />;
     if (unit.status === "notFound") return <EmptyState title={t("unitSettings.notFoundTitle")} text={t("unitSettings.notFoundText")} />;

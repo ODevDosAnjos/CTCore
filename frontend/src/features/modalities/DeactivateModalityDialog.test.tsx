@@ -17,16 +17,16 @@ describe("DeactivateModalityDialog (RN-MOD-06)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("CA5: agrupa as turmas por unidade, mostra os alunos e a orientação, sem '(s)'", async () => {
+  it("CA5: lista as turmas, mostra os alunos e a orientação, sem '(s)'", async () => {
     const blocker: Blocker = {
       name: "Muay Thai",
-      classes: ["Muay Thai Adulto · Noite (Tijuca)", "Muay Thai Iniciante (Barra)", "Muay Thai Avançado (Barra)"],
+      classes: ["Muay Thai Adulto · Noite", "Muay Thai Iniciante", "Muay Thai Avançado"],
       students: 63,
     };
     render(ui(blocker));
     const dialog = await screen.findByRole("dialog", { name: /^Desativar Modalidade$/i });
     expect(screen.getByRole("alert")).toHaveTextContent("Não dá para desativar o Muay Thai agora");
-    expect(dialog).toHaveTextContent("3 turmas ativas: Muay Thai Adulto · Noite (Tijuca), Muay Thai Iniciante e Muay Thai Avançado (Barra)");
+    expect(dialog).toHaveTextContent("3 turmas ativas: Muay Thai Adulto · Noite, Muay Thai Iniciante e Muay Thai Avançado");
     expect(dialog).toHaveTextContent("63 alunos com Muay Thai ativo");
     expect(dialog).toHaveTextContent("Desative as turmas e encerre ou transfira as matrículas de Muay Thai antes.");
     expect(dialog.textContent).not.toContain("(s)");
@@ -34,9 +34,9 @@ describe("DeactivateModalityDialog (RN-MOD-06)", () => {
   });
 
   it("CA5: singular, e só a linha que impede aparece", async () => {
-    render(ui({ name: "Boxe", classes: ["Boxe Livre (Tijuca)"], students: 0 }));
+    render(ui({ name: "Boxe", classes: ["Boxe Livre"], students: 0 }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("1 turma ativa: Boxe Livre (Tijuca)");
+    expect(dialog).toHaveTextContent("1 turma ativa: Boxe Livre");
     expect(dialog.textContent).not.toMatch(/aluno/);
   });
 

@@ -133,7 +133,7 @@ class NoClassDayReadIT extends NoClassDayBase {
         assertThat(adminJdbc().queryForObject(sql, String.class, a, everyone)).isEqualTo("true|HOLIDAY|Todas|" + all);
         assertThat(adminJdbc().queryForObject(sql, String.class, b, everyone)).isEqualTo("true|HOLIDAY|Todas|" + all);
 
-        String range = "?from=" + target + "&to=" + everyone + "&unitId=" + t.unitId();
+        String range = "?from=" + target + "&to=" + everyone;
         JsonNode agenda = body(get("/api/v1/agenda" + range, coord), 200);
         assertThat(agenda.get("noClassDays")).hasSize(1);
         assertThat(agenda.get("noClassDays").get(0).get("reason").asText()).isEqualTo("Todas");

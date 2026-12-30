@@ -126,7 +126,7 @@ function EventPanel({ event, onChanged }: { event: AgendaEvent; onChanged: () =>
               <Badge tone="neutral">{t(`agenda.event.kinds.${event.kind}`)}</Badge>
             </div>
             <p className="break-words text-sm text-muted-foreground">
-              {t("agenda.panel.whenLine", { day, date: br(event.date), from: hourLabel(event.startsAt), to: hourLabel(event.endsAt), unit: event.unit.name })}
+              {t("agenda.panel.whenLine", { day, date: br(event.date), from: hourLabel(event.startsAt), to: hourLabel(event.endsAt) })}
             </p>
           </>
         }
@@ -221,7 +221,7 @@ function RecessPanel({ recess, onChanged }: { recess: NoClassDayItem; onChanged:
             <div className="flex flex-wrap gap-2">
               <Badge tone="neutral">{t("agenda.event.kinds.RECESS")}</Badge>
             </div>
-            <p className="break-words text-sm text-muted-foreground">{t("agenda.recess.line", { period, unit: recess.unit.name })}</p>
+            <p className="break-words text-sm text-muted-foreground">{period}</p>
           </>
         }
       >

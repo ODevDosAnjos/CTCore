@@ -18,12 +18,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
-/** RF-ORG-05: a unidade ativa ao alcance do vínculo (RN-ORG-08/09). Somente leitura; a organização é a do vínculo ativo. */
+/** A unidade ativa ao alcance do vínculo (RN-ORG-08/09). Somente leitura; a organização é a do vínculo ativo. */
 @Service
 public class UnitScope {
-    public record Reachable(UUID id, String name, String coverUrl) {}
-
-    public record Result(boolean allUnits, List<Reachable> units) {}
+    public record Reachable(UUID id, String name) {}
 
     /** A unidade da academia: o nome é o da organização; {@code paymentAccount} é nulo para quem não configura a unidade. */
     public record Current(UUID id, String name, String coverUrl, UnitSettings.PaymentAccount paymentAccount) {}
@@ -42,16 +40,6 @@ public class UnitScope {
         this.transactions = transactions;
         this.permissions = permissions;
         this.storage = storage;
-    }
-
-    /** Sem as URLs das capas ({@code coverUrl} nulo): quem só precisa dos ids não paga a assinatura. */
-    public Result reachable(AccountPrincipal who) {
-        return load(who, false);
-    }
-
-    /** Com {@code coverUrl}: URL assinada e temporária da capa (nula sem capa ou com o arquivo ausente no armazenamento). */
-    public Result reachableWithCovers(AccountPrincipal who) {
-        return load(who, true);
     }
 
     /**
@@ -75,23 +63,19 @@ public class UnitScope {
         return new Current(found.id(), found.name(), coverUrl(found.cover()), payment);
     }
 
+    /** Uso interno: o Coordenador alcança todas; os demais, só as do vínculo. Sem unidade no vínculo, lista vazia: nunca vale como "todas". */
+    public List<Reachable> reachable(AccountPrincipal who) {
+        requireManagement(who);
+        List<Reachable> units = transactions.execute(() -> jdbc.sql("select id, name from unit where organization_id = :org and active order by name, id")
+                .param("org", who.organizationId()).query((rs, i) -> new Reachable(rs.getObject(1, UUID.class), rs.getString(2))).list());
+        // A RLS já limitou à organização.
+        return who.role() == Role.COORDINATOR ? units : units.stream().filter(u -> who.units().contains(u.id())).toList();
+    }
+
     private static void requireManagement(AccountPrincipal who) {
         if (who == null || who.organizationId() == null || who.role() == null || !who.role().management()) {
             throw new AccessDeniedException("Permission denied");
         }
-    }
-
-    private Result load(AccountPrincipal who, boolean covers) {
-        requireManagement(who);
-        boolean all = permissions.grant(who, Permission.ALL_UNITS_CONSOLIDATED, null) != Access.NONE;
-        List<Reachable> units = transactions.execute(() -> jdbc
-                .sql("select id, name, cover_photo from unit where organization_id = :org and active order by name, id")
-                .param("org", who.organizationId())
-                .query((rs, i) -> new Reachable(rs.getObject(1, UUID.class), rs.getString(2),
-                        covers ? coverUrl(rs.getString(3)) : null))
-                .list());
-        // Coordenador alcança todas; os demais, só as do vínculo (a RLS já limitou à organização).
-        return new Result(all, who.role() == Role.COORDINATOR ? units : units.stream().filter(u -> who.units().contains(u.id())).toList());
     }
 
     /** URL assinada e temporária da capa de uma unidade; nula sem capa ou com o arquivo ausente no armazenamento (com log, como UnitSettings.signed). */

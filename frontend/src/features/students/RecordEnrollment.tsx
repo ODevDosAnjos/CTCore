@@ -68,7 +68,7 @@ function Actions({ row, onAction, canGrant }: { row: EnrollmentModality; onActio
   return (
     <RowMenu
       always
-      label={t("record.actionsOf", { name: `${row.modality.name}, ${row.unit.name}` })}
+      label={t("record.actionsOf", { name: row.modality.name })}
       actions={kinds.map((kind) => ({ key: kind, label: t(`students.record.enrollment.actions.${kind}`), danger: kind === "end", onSelect: () => onAction({ kind, row }) }))}
     />
   );
@@ -103,7 +103,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   const dueDay = (row: EnrollmentModality) => t(`${k}enrollment.dueDayValue`, { day: row.dueDay });
   const columns: Column<EnrollmentModality>[] = [
     { key: "modality", label: t(`${k}summary.modalityCol`), render: (m) => <span className="font-medium">{m.modality.name}</span> },
-    { key: "unit", label: t(`${k}enrollment.unit`), render: (m) => m.unit.name },
     { key: "class", label: t(`${k}summary.classCol`), render: (m) => <Classes row={m} /> },
     { key: "plan", label: t(`${k}enrollment.planLabel`), render: (m) => <Plan row={m} /> },
     { key: "due", label: t(`${k}enrollment.dueDay`), render: dueDay },
@@ -126,7 +125,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
                   title={m.modality.name}
                   meta={
                     <>
-                      <span>{m.unit.name}</span>
                       <span>
                         <Classes row={m} />
                       </span>

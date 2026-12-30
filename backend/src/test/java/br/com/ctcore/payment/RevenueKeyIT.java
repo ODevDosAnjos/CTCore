@@ -85,7 +85,7 @@ class RevenueKeyIT extends ChargeActionsBase {
     }
 
     @Test
-    @DisplayName("Resumo do mês: sem a chave 403, com e sem unidade; com ela, o recebido do mês; unidade de outra organização continua 404")
+    @DisplayName("Resumo do mês: sem a chave 403, com e sem unidade; com ela, o recebido do mês; unidade de outra organização na URL não muda nada")
     void monthSummary() throws Exception {
         Tenant t = since2026(), other = since2026();
         received(t, 700, "2026-12-08T11:00:00Z");
@@ -93,8 +93,7 @@ class RevenueKeyIT extends ChargeActionsBase {
         AccountPrincipal blocked = admin(t, WITHOUT);
 
         assertThat(send(HttpMethod.GET, "/payables/summary", null, blocked).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.GET, "/payables/summary?unitId=" + t.unitId(), null, blocked).getStatus()).isEqualTo(403);
-        assertThat(send(HttpMethod.GET, "/payables/summary?unitId=" + other.unitId(), null, blocked).getStatus()).isEqualTo(404);
+        assertThat(send(HttpMethod.GET, "/payables/summary?unitId=" + other.unitId(), null, blocked).getStatus()).isEqualTo(403);
 
         JsonNode summary = ok(send(HttpMethod.GET, "/payables/summary", null, admin(t, ONLY_REVENUE)), 200);
         assertThat(summary.at("/current/receivedCents").asLong()).isEqualTo(1600);
@@ -108,7 +107,7 @@ class RevenueKeyIT extends ChargeActionsBase {
         open(t, student(t), 500);
         AccountPrincipal blocked = admin(t, WITHOUT);
 
-        for (String query : new String[] {"", "?quick=PAID_MONTH", "?status=PAID", "?unitId=" + t.unitId(), "?q=Aluno"}) {
+        for (String query : new String[] {"", "?quick=PAID_MONTH", "?status=PAID", "?q=Aluno"}) {
             JsonNode totals = ok(send(HttpMethod.GET, "/charges" + query, null, blocked), 200).get("totals");
             assertThat(totals.get("amountCents").isNull()).as(query).isTrue();
             assertThat(totals.get("paidCents").isNull()).as(query).isTrue();

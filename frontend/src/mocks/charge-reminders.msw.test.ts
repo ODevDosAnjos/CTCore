@@ -37,7 +37,7 @@ describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
     expect(openapi.components.schemas.ChargeDetail.properties.reminders.items.$ref).toBe("#/components/schemas/ChargeReminder");
   });
 
-  it("sem sessão 401; Professor 403 nas duas rotas; sort inválido 400; chargeIds inválidos 400; ids ou unidade desconhecidos 404", async () => {
+  it("sem sessão 401; Professor 403 nas duas rotas; sort inválido 400; chargeIds inválidos 400; ids desconhecidos 404", async () => {
     expect((await send("GET", "/charges/overdue")).status).toBe(401);
     expect((await remind([MISSING])).status).toBe(401);
     await login("varios@exemplo.com", TEACHER_LINK);
@@ -45,7 +45,6 @@ describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
     expect((await remind([MISSING])).status).toBe(403);
     await login("ana@exemplo.com");
     expect((await send("GET", "/charges/overdue?sort=x,asc")).status).toBe(400);
-    expect((await send("GET", `/charges/overdue?unitId=${MISSING}`)).status).toBe(404);
     for (const bad of [[], "x", ["nao-uuid"], [MISSING, MISSING], Array.from({ length: 101 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`)]) {
       const res = await remind(bad);
       expect(res.status).toBe(400);
@@ -83,12 +82,11 @@ describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
     expect((await (await remind([id])).json()).results[0].result).toBe("NOT_OPEN");
   });
 
-  it("o Administrador da unidade vê a cobrança e envia o lembrete; filtrar por outra unidade dá lista vazia", async () => {
+  it("o Administrador da unidade vê a cobrança e envia o lembrete", async () => {
     await login("ana@exemplo.com");
     const id = await overdue();
     await login("varios@exemplo.com", ADMIN_LINK);
     expect((await (await send("GET", "/charges/overdue")).json()).total).toBe(1);
-    expect((await (await send("GET", "/charges/overdue?unitId=00000000-0000-0000-0000-000000000022")).json()).total).toBe(0);
     expect((await (await remind([id])).json()).results[0].result).toBe("SENT");
   });
 });

@@ -147,19 +147,18 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(names(body(get("?modalityId=" + jj + "," + judo, c)).get("items"))).containsExactly("Zeta", "Beta", "Alfa");
         // turma com dois dos dias escolhidos aparece uma vez
         assertThat(names(body(get("?weekday=1,3", c)).get("items"))).containsExactly("Beta", "Alfa");
-        assertThat(names(body(get("?weekday=1,3&unitId=" + second + "," + t.unitId() + "&modalityId=" + judo, c)).get("items"))).containsExactly("Beta");
+        assertThat(names(body(get("?weekday=1,3&modalityId=" + judo, c)).get("items"))).containsExactly("Beta");
         assertThat(names(body(get("?ageRangeId=" + kids + "," + UUID.randomUUID(), c)).get("items"))).containsExactly("Beta");
         assertThat(get("?weekday=1,9", c).getStatus()).isEqualTo(400);
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
         assertThat(get("?teacherId=" + many, c).getStatus()).isEqualTo(400);
         var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)).get("items"))).containsExactly("Zeta", "Alfa");
-        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
-        assertThat(body(get("?unitId=" + t.unitId(), who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
+        assertThat(names(body(get("", admin)).get("items"))).containsExactly("Zeta", "Alfa");
+        assertThat(body(get("", who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
     }
 
     @Test
-    @DisplayName("CA2: filtros q, modalidade, professor (titular e auxiliar), faixa, dia, unidade e situação, sozinhos e combinados; valores inválidos 400")
+    @DisplayName("CA2: filtros q, modalidade, professor (titular e auxiliar), faixa, dia e situação, sozinhos e combinados; valores inválidos 400")
     void filters() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -184,10 +183,9 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(names(body(get("?weekday=2", c)).get("items"))).containsExactly("Avançado 100%");
         assertThat(names(body(get("?weekday=5", c)).get("items"))).containsExactly("Pequenos");
         assertThat(body(get("?weekday=7", c)).get("total").asInt()).isZero();
-        assertThat(names(body(get("?unitId=" + second, c)).get("items"))).containsExactly("Pequenos");
         assertThat(names(body(get("?status=INACTIVE", c)).get("items"))).containsExactly("Pequenos");
         assertThat(names(body(get("?status=active", c)).get("items"))).containsExactly("Avançado 100%");
-        assertThat(body(get("?teacherId=" + beto + "&weekday=5&status=INACTIVE&unitId=" + second + "&ageRangeId=" + kids, c)).get("total").asInt()).isEqualTo(1);
+        assertThat(body(get("?teacherId=" + beto + "&weekday=5&status=INACTIVE&ageRangeId=" + kids, c)).get("total").asInt()).isEqualTo(1);
         assertThat(body(get("?teacherId=" + beto + "&weekday=2&status=INACTIVE", c)).get("total").asInt()).isZero();
         assertThat(get("?weekday=8", c).getStatus()).isEqualTo(400);
         assertThat(get("?weekday=0", c).getStatus()).isEqualTo(400);
@@ -232,7 +230,7 @@ class TrainingClassIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: Administrador só vê turmas das unidades dele; unitId alheio vazio; demais perfis 403; anônimo 401")
+    @DisplayName("CA6: Administrador só vê turmas das unidades dele, mesmo com outra na URL; demais perfis 403; anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -241,12 +239,11 @@ class TrainingClassIT extends OrganizationBase {
         klass(t, second, "Alheia", modality("Judô"), null, head, "ACTIVE");
         var admin = who(t, Role.ADMINISTRATOR);
         assertThat(names(body(get("", admin)).get("items"))).containsExactly("Minha");
-        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
+        assertThat(names(body(get("?unitId=" + second, admin)).get("items"))).containsExactly("Minha");
         assertThat(body(get("", admin)).get("counts").get("active").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + second, admin)).get("counts").get("active").asInt()).isZero();
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(2);
-        assertThat(body(get("?unitId=" + second + "&q=nada&status=INACTIVE", who(t, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + t.unitId(), admin)).get("total").asInt()).isEqualTo(1);
+        assertThat(body(get("?q=nada&status=INACTIVE", who(t, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(2); // as contagens ignoram os filtros
+        assertThat(body(get("", admin)).get("total").asInt()).isEqualTo(1);
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("total").asInt()).isEqualTo(2);
         klass(t, t.unitId(), "Antiga", modality("Judô"), null, head, "INACTIVE");
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("counts").get("inactive").asInt()).isEqualTo(1);
@@ -273,7 +270,7 @@ class TrainingClassIT extends OrganizationBase {
         var items = body(get("", who(a, Role.COORDINATOR))).get("items");
         assertThat(items).hasSize(1);
         assertThat(items.get(0).get("id").asText()).isEqualTo(ca.toString());
-        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("items")).isEmpty();
+        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("items")).hasSize(1); // a unidade alheia na URL não traz a outra
         assertThat(body(get("?teacherId=" + headB, who(a, Role.COORDINATOR))).get("items")).isEmpty();
         assertThat(body(get("", who(a, Role.COORDINATOR))).get("counts").get("active").asInt()).isEqualTo(1);
 

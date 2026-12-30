@@ -52,8 +52,10 @@ class ChargesIsolationIT extends OrganizationBase {
             assertThat(students.get("total").asInt()).isEqualTo(1);
             assertThat(students.get("counts").get("overdue").asInt()).isEqualTo(1);
         }
-        // Unidade da outra organização: 404, sem vazar que existe.
-        assertThat(call(MockMvcRequestBuilders.get("/api/v1/charges?unitId=" + b.unitId()), who(a, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(404);
+        // Unidade da outra organização na URL não muda nada nem vaza.
+        JsonNode crafted = body("/api/v1/charges?unitId=" + b.unitId(), who(a, Role.COORDINATOR));
+        assertThat(crafted.get("items")).hasSize(1);
+        assertThat(crafted.get("items").get(0).get("student").get("name").asText()).isEqualTo("Aluno A");
         // RLS: sem nenhum filtro no SQL, a organização da sessão só enxerga as próprias linhas.
         var principal = who(b, Role.COORDINATOR);
         try (var ignored = OrganizationContext.open(principal)) {

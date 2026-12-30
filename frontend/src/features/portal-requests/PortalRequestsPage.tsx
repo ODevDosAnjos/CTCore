@@ -15,7 +15,6 @@ import { useRowSelection } from "@/components/query/useRowSelection";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PersonAvatar, PersonRow } from "@/components/ui/person-row";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import { ApprovedFlow } from "./ApprovedFlow";
 import { BatchRefuseDialog } from "./BatchRefuseDialog";
@@ -56,7 +55,6 @@ const columns = (t: TFunction, a: Actions): Column<PortalRequest>[] => [
             {r.studentName}
           </Link>
         }
-        secondary={r.unit}
       />
     ),
   },
@@ -82,7 +80,6 @@ const card = (t: TFunction, a: Actions, select: (r: PortalRequest) => ReactNode)
     }
     meta={
       <>
-        <span>{r.unit}</span>
         <span>{t(`portalRequests.kinds.${r.kind}`)}</span>
         <span className="break-words">{requestDetail(t, r)}</span>
         <span>{t("portalRequests.cardDate", { date: formatDate(r.createdAt) })}</span>
@@ -108,17 +105,16 @@ function Content() {
   const [refusing, setRefusing] = useState<PortalRequest>();
   const [approved, setApproved] = useState<PortalRequest>();
   const [version, setVersion] = useState(0);
-  const { unitId } = useSelectedUnit();
   // Nova identidade refaz a consulta depois de uma decisão, sem piscar a lista (o resultado anterior segue à vista).
   const fetchPage = useCallback(
     (q: Query) => {
       void version;
-      return fetchPortalRequests(q, unitId);
+      return fetchPortalRequests(q);
     },
-    [version, unitId],
+    [version],
   );
   // Issue 799: recusa em lote. A lista só abre nos pedidos abertos, para quem já pode decidir cada um.
-  const selection = useRowSelection<PortalRequest>(unitId);
+  const selection = useRowSelection<PortalRequest>();
   const [refusingMany, setRefusingMany] = useState(false);
   const select = (r: PortalRequest) => (
     <RowSelect label={t("portalRequests.batch.selectOne", { student: r.studentName, kind: t(`portalRequests.kinds.${r.kind}`) })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} />

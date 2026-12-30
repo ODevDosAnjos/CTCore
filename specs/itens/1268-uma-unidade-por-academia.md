@@ -57,7 +57,7 @@ Migração nova: `V160` (V157 e V158 já usadas; V159 é da #1315, que entra ant
 - [x] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
 - [x] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
 - [x] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
-- [ ] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel.
+- [x] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel. **Não compilado, lint e tipos pendentes.**
 - [ ] Etapa 9: troca de nomes.
 - [ ] Etapa 10: testes com segunda unidade convertidos, seed, `referencia.sql` e a trava no banco.
 - [ ] Etapa 11: imagens, e2e, fumaça e fechamento do histórico.
@@ -142,6 +142,20 @@ Na etapa 7:
 - Casos visuais que saem a mais: `configuracoes-unidade-modalidades` e `configuracoes-unidade-modalidades-recusa` (a lista por unidade deixou de existir), com as 8 imagens. As outras referências de configurações mudam e são geradas na etapa 11.
 - Testes removidos, porque a função saiu: `UnitModalitiesSection.test`, o nome em `ContactDataTest`, os casos de nome e de Instagram da unidade e o e2e de marcar modalidade na unidade. Convertidos: `UnitSettingsPage.test` virou `AcademyUnit.test`, `OrganizationSettingsPage.test` virou `AcademyOrganization.test`, o e2e `organizacao` virou `configuracoes-academia`, e o caso de `offeredUnits` de `ModalityIT` passa a provar "ativa" por academia.
 
+Na etapa 8:
+
+- Os filtros opcionais por unidade saíram das listas, dos relatórios, dos Inícios, da busca, do sino e do resumo de contas a pagar; `?unitId=` antigo na URL é ignorado. Continua só em `/billing/daily-receipts` e `/imports/*`, que o contrato ainda pede, e nos dados de criar e editar.
+- O alcance continua só no código e nunca vira "todas": vínculo sem unidade não vê linhas, relatórios respondem 403, a agenda fica vazia. `GET /plans/{id}` passa a conferir o alcance de forma explícita.
+- `GET /units/reachable` saiu; a tela usa `GET /units/current`.
+- Saíram as permissões "Todas as unidades" e "Unidades" (33 → 31 linhas, na especificação, no CSV e na tela). O Início do Dono passa a conferir o perfil.
+- Os testes de isolamento que esperavam 404 para `?unitId=` de outra organização passam a esperar 200 sem nenhum dado alheio, porque o parâmetro deixou de existir.
+- A recusa de desativar modalidade traz só o nome da turma (antes "turma (unidade)").
+- A aula experimental pública não repete o nome da academia: o cabeçalho mostra o endereço e o título da aba, só a academia.
+- Testes removidos, porque a função saiu: `UnitReachableIT` (capa e unidade desativada passaram para `CurrentUnitRouteIT`), o filtro de unidade do Início do Dono, o caso de mais de 50 `unitId` em comprovantes, `reachable.msw.test` e os casos de tela e de MSW que só provavam o filtro, o nome ou a coluna de unidade.
+- Caso visual que sai a mais: `professor-unidade-recusa`, com as 4 imagens.
+
+Limitação conhecida (aceita pelo coordenador; levar ao corpo do PR): a conta de recebimento trocada que cair não gera aviso nem pode ser reconectada pela tela; os pagamentos pendentes dela esperam.
+
 ## 7. Telas que este item pode mudar
 
 A issue muda a moldura (topo do menu lateral e do celular), então a lista é ampla:
@@ -153,8 +167,10 @@ A issue muda a moldura (topo do menu lateral e do celular), então a lista é am
 - **Sem sessão:** site, cadastro, convite, escolha de vínculo, aula experimental e pagamento por link, onde houver texto trocado.
 - **Vitrine:** `UnitMenu` vira a marca da academia, sem lista.
 
-Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, `configuracoes-unidade-desativar`, `configuracoes-unidade-unica`, `moldura-celular-unidade`, `moldura-unidade-lista`, `alunos-cadastro-rapido-sem-unidade` e `aluno-transferir-modalidade`. Imagens: só na etapa 11.
+Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, `configuracoes-unidade-desativar`, `configuracoes-unidade-unica`, `moldura-celular-unidade`, `moldura-unidade-lista`, `alunos-cadastro-rapido-sem-unidade`, `aluno-transferir-modalidade` e `professor-unidade-recusa`. Imagens: só na etapa 11.
 
 ## 8. Prova
 
-Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile`.
+Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile` até a etapa 7.
+
+Da etapa 8 em diante a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.

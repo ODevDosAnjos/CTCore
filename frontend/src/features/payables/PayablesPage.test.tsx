@@ -68,11 +68,10 @@ function setup(opts: { role?: string; items?: Payable[]; list?: () => Response |
   calls = [];
   const role = opts.role ?? "COORDINATOR";
   window.history.replaceState(null, "", "/contas-a-pagar");
-  const units = [{ id: "u1", name: "Tijuca", coverUrl: null }];
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(role), ...opts.permissions } })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/payables", ({ request }) => {
       calls.push(new URL(request.url).searchParams);
       if (opts.list) return opts.list();
@@ -151,11 +150,11 @@ describe("PayablesPage (RF-CPG-02)", () => {
     expect(table.getByText("Cancelada")).toBeInTheDocument();
   });
 
-  it("CA5 e CA9: sem coluna Unidade, há Nova conta e a consulta leva a unidade da academia", async () => {
+  it("CA5 e CA9: sem coluna Unidade, há Nova conta e a consulta não leva unidade", async () => {
     setup();
     await screen.findByText("Aluguel do tatame");
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).not.toContain("Unidade");
-    expect(calls.at(-1)!.get("unitId")).toBe("u1");
+    expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(screen.getByRole("button", { name: /^Nova conta$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Ações de Aluguel do tatame$/ })).toBeInTheDocument();
   });

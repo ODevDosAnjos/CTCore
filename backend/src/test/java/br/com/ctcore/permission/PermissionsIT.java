@@ -52,7 +52,7 @@ class PermissionsIT extends PostgresIT {
         assertThat(permissions.grant(admin, Permission.COLLECTIONS, u3)).isEqualTo(Access.NONE);
         assertThat(permissions.grant(admin, Permission.COLLECTIONS, null)).isEqualTo(Access.NONE);
         assertThat(permissions.grant(admin, Permission.ORGANIZATION_SETTINGS, null)).isEqualTo(Access.READ);
-        assertThat(permissions.grant(admin, Permission.UNITS, o.unit())).isEqualTo(Access.NONE);
+        assertThat(permissions.grant(admin, Permission.EXPORT_FULL, o.unit())).isEqualTo(Access.NONE);
         assertThatThrownBy(() -> permissions.require(admin, Permission.COLLECTIONS, u3)).isInstanceOf(AccessDeniedException.class);
     }
 
@@ -66,7 +66,7 @@ class PermissionsIT extends PostgresIT {
         assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, extra)).isEqualTo(Access.FULL);
         assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, null)).isEqualTo(Access.FULL);
         assertThat(permissions.grant(coordinator, Permission.COLLECTIONS, b.unit())).isEqualTo(Access.NONE);
-        assertThat(permissions.grant(coordinator, Permission.ALL_UNITS_CONSOLIDATED, null)).isEqualTo(Access.READ);
+        assertThat(permissions.grant(coordinator, Permission.EXPORT_FULL, null)).isEqualTo(Access.FULL);
     }
 
     @Test

@@ -1,11 +1,10 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { listSearch } from "@/components/query/useListTo";
 import { formatMoney } from "@/components/fields/masks";
 import { ListPage } from "@/components/query/ListPage";
-import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
@@ -15,7 +14,6 @@ import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
 import { PageHeader } from "@/components/ui/page-header";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
 import { usePlanSections } from "./PlanFilters";
 import { PlanFormDialog } from "./PlanFormDialog";
@@ -31,13 +29,11 @@ function Content() {
   const { search } = useLocation();
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.PLANS !== "NONE";
-  const { unitId } = useSelectedUnit();
   const sections = usePlanSections();
   const [editing, setEditing] = useState<PlanRow | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((n) => n + 1);
-  const fetchPage = useCallback((q: Query) => fetchPlans(q, unitId), [unitId]);
   const open = (p: PlanRow) => (p.status === "INACTIVE" ? void navigate({ pathname: `/planos/${p.id}`, search: listSearch(search) }) : setEditing(p));
   const frequency = (p: PlanRow) => (p.weeklyFrequency === null ? t("plans.table.free") : t("plans.table.perWeek", { count: p.weeklyFrequency }));
   const newButton = () =>
@@ -113,7 +109,7 @@ function Content() {
         searchPlaceholder={t("plans.search")}
         columns={columns}
         cards={card}
-        fetchPage={fetchPage}
+        fetchPage={fetchPlans}
         rowKey={(r) => r.id}
         onRowClick={(r) => {
           if (canManage) open(r);

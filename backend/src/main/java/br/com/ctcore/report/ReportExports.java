@@ -4,6 +4,7 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
@@ -30,16 +31,16 @@ public class ReportExports {
         this.audit = audit;
     }
 
-    /** {@code report} é o código do relatório, dado pelo servidor; {@code unitId} nulo é o consolidado (ou a única unidade do Administrador). */
-    public void record(AccountPrincipal who, String report, ReportPeriod period, UUID unitId, int rows, String ip) {
-        var resolved = scope.resolve(who, unitId);
+    /** {@code report} é o código do relatório, dado pelo servidor. */
+    public void record(AccountPrincipal who, String report, ReportPeriod period, int rows, String ip) {
+        var resolved = scope.resolve(who);
         if (permissions.effective(who).get(Permission.EXPORT_LISTS) == Access.NONE) throw new AccessDeniedException("Permission denied");
-        UUID unit = resolved.consolidated() ? null : resolved.units().get(0).id();
+        // A linha do Coordenador é da organização; a do Administrador leva a unidade dele, para ele a ver na auditoria.
+        UUID unit = who.role() == Role.COORDINATOR ? null : resolved.units().get(0).id();
         Map<String, Object> used = new HashMap<>();
         used.put("report", report);
         used.put("from", period.from().toString());
         used.put("to", period.to().toString());
-        if (unit != null) used.put("unitId", unit.toString());
         used.put("rows", rows);
         transactions.execute(() -> {
             audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "report.exported", "report",

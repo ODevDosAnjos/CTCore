@@ -156,7 +156,7 @@ describe("etapa 2: cartões (RF-MAT-01)", () => {
   });
 
   it("CA12: não há campo de unidade e a da academia já vale", async () => {
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: CENTRO, name: "Centro" }] })));
+    server.use(http.get("/api/v1/units/current", () => HttpResponse.json({ id: CENTRO, name: "Centro", coverUrl: null, paymentAccount: null })));
     await mount();
     expect(await screen.findByLabelText("Modalidade")).toBeInTheDocument();
     expect(screen.queryByLabelText("Unidade")).toBeNull();

@@ -120,7 +120,7 @@ describe("ManagementShell", () => {
   });
 
   it("CA12: o menu do celular tem a marca da academia, o tema, Minha conta e Sair", async () => {
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Tijuca", coverUrl: null }] })));
+    server.use(http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Tijuca", coverUrl: null, paymentAccount: null })));
     const user = userEvent.setup();
     setup("COORDINATOR");
     await user.click(await screen.findByRole("button", { name: "Menu" }));
@@ -242,7 +242,7 @@ describe("ManagementShell: aviso de conexão (issue 954 CA10)", () => {
 describe("ManagementShell: marca da academia (RF-ORG-05)", () => {
   it.each(["COORDINATOR", "ADMINISTRATOR"])("%s vê o nome da academia no menu, sem seletor", async (role) => {
     window.innerWidth = 1440;
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Unidade Tijuca", coverUrl: null }] })));
+    server.use(http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Unidade Tijuca", coverUrl: null, paymentAccount: null })));
     setup(role, undefined, "/alunos");
     await screen.findByRole("heading", { name: "Alunos" });
     const menu = within(await screen.findByRole("complementary"));
@@ -254,11 +254,11 @@ describe("ManagementShell: marca da academia (RF-ORG-05)", () => {
   it("erro ao carregar os dados da academia mostra o aviso com Tentar de Novo", async () => {
     const user = userEvent.setup();
     window.innerWidth = 1440;
-    server.use(http.get("/api/v1/units/reachable", () => new HttpResponse(null, { status: 500 })));
+    server.use(http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 500 })));
     setup("ADMINISTRATOR", undefined, "/alunos");
     const notice = "Não foi possível carregar os dados da academia.";
     expect(await screen.findByText(notice, undefined, { timeout: 5000 })).toBeInTheDocument();
-    server.use(http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Unidade Tijuca", coverUrl: null }] })));
+    server.use(http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Unidade Tijuca", coverUrl: null, paymentAccount: null })));
     await user.click(screen.getAllByRole("button", { name: /^Tentar de novo$/i })[0]);
     await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument(), { timeout: 5000 });
   });

@@ -16,7 +16,7 @@ import { br, weekday } from "./agendaDates";
 import { LessonSummaryCard } from "./LessonSummaryCard";
 import type { LessonDetail } from "./useLesson";
 import { lessonName } from "./lessonText";
-import { editLesson, useUnitTeachers } from "./useLessonActions";
+import { editLesson, useDayTeachers } from "./useLessonActions";
 import { ActionError } from "@/components/errors/ActionError";
 
 /** O que a edição mudou, para o comunicado pronto (R10): "Troca de professor" ou "Alteração de horário". */
@@ -40,7 +40,7 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00
 function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () => void; onSaved: (info: EditSaved) => void }) {
   const { t } = useTranslation();
   const formId = useId();
-  const options = useUnitTeachers(lesson.unit.id, lesson.date);
+  const options = useDayTeachers(lesson.date);
   const [scope, setScope] = useState<"THIS" | "FOLLOWING">("THIS");
   const [date, setDate] = useState(lesson.date);
   const [from, setFrom] = useState(lesson.startsAt);
@@ -57,7 +57,7 @@ function Body({ lesson, onClose, onSaved }: { lesson: LessonDetail; onClose: () 
   const following = scope === "FOLLOWING";
   const shift = date ? Math.abs(daysBetween(lesson.date, date)) : 0;
   const day = t(`agenda.weekdaysLong.${weekday(lesson.date)}`).split("-")[0];
-  const card = t("agenda.edit.summary", { modality: lesson.modality.name, name: lessonName(lesson), day, from: lesson.startsAt, to: lesson.endsAt, unit: lesson.unit.name });
+  const card = t("agenda.edit.summary", { modality: lesson.modality.name, name: lessonName(lesson), day, from: lesson.startsAt, to: lesson.endsAt });
   const summary = [
     shift > 0 ? t("agenda.edit.shift", { count: shift }) : t("agenda.edit.shiftNone"),
     t("agenda.edit.reach", { count: lesson.followingCount, until: lesson.followingUntil ? br(lesson.followingUntil).slice(0, 5) : "" }),

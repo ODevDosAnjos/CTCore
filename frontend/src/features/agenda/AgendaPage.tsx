@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { useSession } from "@/features/auth/SessionProvider";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { Plus } from "lucide-react";
 import { Outlet, useLocation, useSearchParams } from "react-router";
 import { todayIso, weekDays } from "./agendaDates";
@@ -76,8 +75,7 @@ function Content() {
   const teacherView = state.status === "ready" && state.session.links.find((l) => l.id === state.session.activeLinkId)?.role === "TEACHER";
   const [filters, setFilters] = useState<FilterValues>({ teacherId: "", modalityId: "" });
   const days = weekDays(anchor);
-  const { unitId = "" } = useSelectedUnit();
-  const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters, unitId });
+  const { status, data, last, retry } = useAgenda({ from: days[0], to: days[6], ...filters });
   const view = data ?? last;
   const canCreate = !!permissions && permissions.AGENDA_EDIT !== "NONE" && !!view?.unit;
   // Issue 909: o Professor só cria Aula; Seminário, Reunião e Outro são da gestão e o Recesso exige a permissão dele.

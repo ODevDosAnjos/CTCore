@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, Columns3 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -9,11 +9,9 @@ import { ListPage } from "@/components/query/ListPage";
 import { RowSelect } from "@/components/query/RowSelect";
 import { useRowSelection } from "@/components/query/useRowSelection";
 import { usePermissions } from "@/features/permissions/usePermissions";
-import { type Query } from "@/components/query/QueryPage";
 import { useQueryParams } from "@/components/query/useQueryParams";
 import type { Column } from "@/components/query/DataTable";
 import { useSession } from "@/features/auth/SessionProvider";
-import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { formatDate } from "@/lib/format";
 import type { StudentRow } from "./types";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
@@ -116,9 +114,6 @@ const studentCard = (t: TFunction, search: string, select?: (r: StudentRow) => R
 function Content({ accountId }: { accountId: string }) {
   const { t } = useTranslation();
   const { visible, toggle } = useStudentColumns(accountId);
-  // A unidade é a da academia (RNF-58); a identidade de fetchPage muda só quando ela muda.
-  const { unitId } = useSelectedUnit();
-  const fetchPage = useCallback((q: Query) => fetchStudents(q, unitId), [unitId]);
   const { search } = useLocation();
   const navigate = useNavigate();
   const { get } = useQueryParams();
@@ -126,7 +121,7 @@ function Content({ accountId }: { accountId: string }) {
   // Issue 799: as caixas só existem para quem tem alguma ação em lote.
   const { permissions } = usePermissions();
   const selectable = [permissions?.STUDENT_MANAGE, permissions?.GRADUATION, permissions?.ANNOUNCEMENTS].includes("FULL");
-  const selection = useRowSelection<StudentRow>(unitId);
+  const selection = useRowSelection<StudentRow>();
   const [version, setVersion] = useState(0);
   const select = (r: StudentRow) => <RowSelect label={t("students.bulk.selectOne", { name: r.name })} checked={selection.has(r.id)} onToggle={() => selection.toggle(r)} />;
   const selectionBar = () => (
@@ -181,7 +176,7 @@ function Content({ accountId }: { accountId: string }) {
         selectionBar={selectionBar}
         onRowClick={(r) => navigate(`/alunos/${r.id}${search}`)}
         columns={columns}
-        fetchPage={fetchPage}
+        fetchPage={fetchStudents}
         rowKey={(r) => r.id}
         filterKeys={["ageRangeId", "seal", "modalityId", "classId", "levelId", "status", "financial"]}
         sections={sections}

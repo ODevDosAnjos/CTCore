@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RF-CPG-03 (CA11): na virada do ano, o mês corrente de "Todas as unidades" é o mais adiantado entre as unidades. Relógio fixo em 31/12/2026 12:00 UTC. */
+/** RF-CPG-03 (CA11): na virada do ano, o mês corrente é o mais adiantado entre as unidades ao alcance. Relógio fixo em 31/12/2026 12:00 UTC. */
 @Import(PayableSummaryMonthEdgeIT.EdgeClock.class)
 class PayableSummaryMonthEdgeIT extends OrganizationBase {
     @TestConfiguration
@@ -39,7 +39,7 @@ class PayableSummaryMonthEdgeIT extends OrganizationBase {
         var who = who(t, Role.COORDINATOR);
         var all = call(MockMvcRequestBuilders.get("/api/v1/payables/summary").accept(MediaType.APPLICATION_JSON), who).getResponse().getContentAsString();
         assertThat(all).contains("\"currentMonth\":\"2027-01\"").contains("\"month\":\"2027-01\"");
-        var late = call(MockMvcRequestBuilders.get("/api/v1/payables/summary?unitId=" + second), who).getResponse().getContentAsString();
+        var late = call(MockMvcRequestBuilders.get("/api/v1/payables/summary"), who(new Tenant(t.orgId(), second), Role.ADMINISTRATOR)).getResponse().getContentAsString();
         assertThat(late).contains("\"currentMonth\":\"2026-12\"");
     }
 

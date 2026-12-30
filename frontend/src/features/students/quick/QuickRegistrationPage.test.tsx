@@ -21,14 +21,14 @@ const session = (role: string): SessionView => ({
 
 let sent: { dryRun: boolean; rows: unknown[] }[];
 
-function setup(role = "COORDINATOR", units: { id: string; name: string; shortName: string }[] = [{ id: "u1", name: "Centro", shortName: "c" }]) {
+function setup(role = "COORDINATOR", unit: { id: string; name: string } | null = { id: "u1", name: "Centro" }) {
   sent = [];
   queryClient.clear();
   localStorage.clear();
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: false, units })),
+    http.get("/api/v1/units/current", () => (unit ? HttpResponse.json({ ...unit, coverUrl: null, paymentAccount: null }) : new HttpResponse(null, { status: 404 }))),
     http.get("/api/v1/units/u1/modalities", () => HttpResponse.json({ items: [{ id: "m1", name: "Jiu-Jitsu", offered: true }] })),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: "k1", name: "Adulto", ageRange: null }], page: 1, size: 100, total: 1 })),
     http.get("/api/v1/plans", () => HttpResponse.json({ items: [{ id: "p1", name: "Livre" }], page: 1, size: 100, total: 1 })),
@@ -221,9 +221,9 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     expect(currentLocation().pathname).toBe("/alunos/cadastro-rapido");
   });
 
-  it("CA15: sem unidade escolhida mostra a orientação; a grade não aparece", async () => {
-    setup("COORDINATOR", []);
-    expect(await screen.findByText("Escolha uma unidade no topo para usar o cadastro rápido")).toBeInTheDocument();
+  it("CA15: sem unidade ao alcance fica sem acesso; a grade não aparece", async () => {
+    setup("COORDINATOR", null);
+    expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 

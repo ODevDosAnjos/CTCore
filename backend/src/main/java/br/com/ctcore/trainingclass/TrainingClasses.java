@@ -44,7 +44,7 @@ public class TrainingClasses {
     private static final String NO_ACTIVE_HEAD = "(c.status = 'ACTIVE' and exists (select 1 from teacher ht "
             + "where ht.organization_id = c.organization_id and ht.id = c.head_teacher_id and ht.status <> 'ACTIVE'))";
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> teacherId, List<UUID> ageRangeId, List<Integer> weekday, List<UUID> unitId, String status,
+    public record Filter(String q, List<UUID> modalityId, List<UUID> teacherId, List<UUID> ageRangeId, List<Integer> weekday, String status,
             Boolean withoutActiveHead) {}
 
     public record Ref(UUID id, String name) {}
@@ -103,14 +103,12 @@ public class TrainingClasses {
         String st = f.status() == null || f.status().isBlank() ? null : f.status().strip().toUpperCase(Locale.ROOT);
         if (st != null && !STATUSES.contains(st)) throw new ApiValidationException("status", "valor inválido");
         List<UUID> modalityIds = MultiFilter.of("modalityId", f.modalityId()), teacherIds = MultiFilter.of("teacherId", f.teacherId());
-        List<UUID> ageRangeIds = MultiFilter.of("ageRangeId", f.ageRangeId()), unitWanted = MultiFilter.of("unitId", f.unitId());
+        List<UUID> ageRangeIds = MultiFilter.of("ageRangeId", f.ageRangeId());
         List<Integer> weekdays = MultiFilter.of("weekday", f.weekday());
         if (weekdays != null && weekdays.stream().anyMatch(d -> d == null || d < 1 || d > 7)) throw new ApiValidationException("weekday", "deve ser de 1 a 7");
         boolean admin = who.role() == Role.ADMINISTRATOR;
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
-        // R3: unidade fora do alcance do Administrador some do resultado, sem erro.
-        List<UUID> unitIds = admin ? MultiFilter.within(unitWanted, reach) : unitWanted;
-        if (admin && (reach.isEmpty() || unitIds != null && unitIds.isEmpty())) return new ClassList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
+        if (admin && reach.isEmpty()) return new ClassList(List.of(), page.page(), page.size(), 0, new Counts(0, 0));
 
         StringBuilder where = new StringBuilder("c.organization_id = :org");
         Map<String, Object> params = new HashMap<>();
@@ -134,10 +132,6 @@ public class TrainingClasses {
         if (weekdays != null) {
             where.append(" and exists (select 1 from training_class_schedule s where s.class_id = c.id and s.weekday in (:weekday))");
             params.put("weekday", weekdays);
-        }
-        if (unitIds != null) {
-            where.append(" and c.unit_id in (:unit)");
-            params.put("unit", unitIds);
         }
         if (st != null) {
             where.append(" and c.status = :status");
@@ -171,11 +165,10 @@ public class TrainingClasses {
             children(who.organizationId(), ids, schedule, assistants);
             Map<UUID, Integer> counts = new HashMap<>();
             heads.forEach(h -> counts.put(h.id(), activeStudents(h.id())));
-            // Contagem do subtítulo: alcance e unidade escolhida, sem os demais filtros.
-            String scope = "c.organization_id = :org" + (unitIds != null ? " and c.unit_id in (:unit)" : "") + (admin ? " and c.unit_id in (:reach)" : "");
+            // Contagem do subtítulo: o alcance, sem os demais filtros.
+            String scope = "c.organization_id = :org" + (admin ? " and c.unit_id in (:reach)" : "");
             Map<String, Object> scopeParams = new HashMap<>();
             scopeParams.put("org", who.organizationId());
-            if (unitIds != null) scopeParams.put("unit", unitIds);
             if (admin) scopeParams.put("reach", reach);
             long[] byStatus = jdbc.sql("select count(*) filter (where c.status = 'ACTIVE'), count(*) filter (where c.status = 'INACTIVE') from training_class c where " + scope)
                     .params(scopeParams).query((rs, n) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();

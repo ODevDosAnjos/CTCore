@@ -112,7 +112,7 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const [failure, setFailure] = useState<unknown>(null);
   const [serverErrors, setErrors] = useState<Errors>(
     headGone && klass
-      ? { head: t(headCannotTeach ? "classes.form.headCannotTeach" : "classes.form.headGone", { name: klass.head.name, modality: klass.modality.name, unit: klass.unit.name }) }
+      ? { head: t(headCannotTeach ? "classes.form.headCannotTeach" : "classes.form.headGone", { name: klass.head.name, modality: klass.modality.name }) }
       : {},
   );
   const [busy, setBusy] = useState(false);

@@ -23,7 +23,7 @@ function setup(role: string) {
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     portalShellOk, // o Professor usa a moldura do portal (issue 789)
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: role === "COORDINATOR", units: [] })),
+    http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
   );
   return render(
     <ThemeProvider>

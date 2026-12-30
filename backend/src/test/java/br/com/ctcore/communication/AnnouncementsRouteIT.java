@@ -36,8 +36,7 @@ class AnnouncementsRouteIT extends AnnouncementBase {
         UUID id = scheduledToUnit(a, coordinatorA, "Da A");
         scheduledToUnit(b, coordinatorB, "Da B");
         assertThat(titles("", coordinatorB)).containsExactly("Da B");
-        assertThat(titles("?unitId=" + b.unitId(), coordinatorB)).containsExactly("Da B");
-        assertThat(send(HttpMethod.GET, "/announcements?unitId=" + a.unitId(), coordinatorB).getStatus()).isEqualTo(404);
+        assertThat(titles("?unitId=" + a.unitId(), coordinatorB)).containsExactly("Da B"); // unidade alheia na URL não muda nada
         assertThat(send(HttpMethod.DELETE, "/announcements/" + id, coordinatorB).getStatus()).isEqualTo(404);
         assertThat(send(HttpMethod.DELETE, "/announcements/" + UUID.randomUUID(), coordinatorB).getStatus()).isEqualTo(404);
         assertThat(count("select count(*) from announcement where id = ?", id)).isEqualTo(1);

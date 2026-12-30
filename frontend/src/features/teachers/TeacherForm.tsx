@@ -14,7 +14,7 @@ import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Switch } from "@/components/ui/switch";
 import { Text } from "@/features/units/Text";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
+import { useSelectedUnit } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { MAX_PAYABLE_CENTS } from "@/features/payables/types";
 import {
@@ -54,7 +54,7 @@ export const TEACHER_FORM_ID = "teacher-form";
 // O servidor reconfere tudo (inclusive alcance). `renderFooter` põe os botões onde cada lugar quer (rodapé da janela ou FormFooter).
 export function TeacherForm({ options, teacher, heading, renderFooter, onClose, onSaved }: { options: TeacherOptions; teacher?: TeacherDetail; heading: "h2" | "h3"; renderFooter: (buttons: ReactNode) => ReactNode; onClose: () => void; onSaved: (saved: TeacherDetail) => void }) {
   const { t } = useTranslation();
-  const { selected } = useUnitScope();
+  const selected = useSelectedUnit().unitId ?? null;
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(teacher?.name ?? "");
   const [email, setEmail] = useState(teacher?.email ?? "");
@@ -436,8 +436,8 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
               {leaving.map((l) => (
                 <Banner key={l.modality} tone="danger">
                   <p className="font-semibold">{t(`${k}leaves`, { modality: l.modality, name: first })}</p>
-                  {l.head.length > 0 && <p>{t(`${k}leavesHead`, { classes: list(l.head.map((c) => c.name)), units: list([...new Set(l.head.map((c) => c.unitName))]) })}</p>}
-                  {l.assistant.length > 0 && <p>{t(`${k}leavesAssistant`, { classes: list(l.assistant.map((c) => c.name)), units: list([...new Set(l.assistant.map((c) => c.unitName))]) })}</p>}
+                  {l.head.length > 0 && <p>{t(`${k}leavesHead`, { classes: list(l.head.map((c) => c.name)) })}</p>}
+                  {l.assistant.length > 0 && <p>{t(`${k}leavesAssistant`, { classes: list(l.assistant.map((c) => c.name)) })}</p>}
                   <p>{t(`${k}leavesHelp`)}</p>
                 </Banner>
               ))}

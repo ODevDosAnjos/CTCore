@@ -63,7 +63,7 @@ test("@critical Coordenador abre a ficha do Administrador e a edição", async (
   await expect(page.getByRole("main").getByText(/R\$|devolução/)).toHaveCount(0);
   await page.getByRole("button", { name: "Cancelar" }).click();
   await expect(page.getByRole("heading", { name: "Bruno", level: 1 })).toBeVisible();
-  await expect(page.getByRole("tabpanel", { name: "Resumo" }).getByText("Unidade Centro")).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Resumo" }).getByText("bruno@alfa.test")).toBeVisible();
 });
 
 // Issue 1287 (RN-ACE-32): o Dono tira uma liberação e a tela de edição guarda o que ficou. A 360 px e nos dois temas, sem violação no axe.

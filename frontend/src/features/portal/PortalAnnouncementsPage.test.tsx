@@ -112,7 +112,8 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(within(first).getByText("Muay Thai · Muay Thai Adulto · Bianca Torres · Sem treino")).toBeInTheDocument();
     expect(within(first).getByText("06/10", { selector: "span.shrink-0" })).toBeInTheDocument();
     expect(within(last).queryByText("Não Lido")).not.toBeInTheDocument();
-    expect(within(last).getByText("Coordenação · Tijuca".replace("Coordenação · Tijuca", "Tijuca · Coordenação"))).toBeInTheDocument();
+    expect(within(last).getByText("Coordenação")).toBeInTheDocument();
+    expect(within(last).queryByText(/Tijuca/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Enviado em|Para:|Por Coord|presen|frequ|progress|R$/i);
   });
 
@@ -155,7 +156,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(where()).toBe("/portal/avisos?filtro=nao-lidos&aviso=n1");
     expect(screen.queryByRole("list", { name: /^Lista de Avisos$/i })).not.toBeInTheDocument();
     expect(screen.getByText("Aula Cancelada")).toBeInTheDocument();
-    expect(screen.getByText("Muay Thai · Muay Thai Adulto · Tijuca")).toBeInTheDocument();
+    expect(screen.getByText("Muay Thai · Muay Thai Adulto")).toBeInTheDocument();
     expect(screen.getByText("08/10/2026 às 10h02")).toBeInTheDocument();
     expect(screen.getByText("Bianca Torres, Professor")).toBeInTheDocument();
     expect(screen.getByText("BT")).toBeInTheDocument();
@@ -399,7 +400,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     serve(data({ items: [item({ ...automatic, unit: "Tijuca", summary: "Vence em breve", sentAt: "2026-10-06T12:00:00Z" })] }));
     setup();
     const list = await screen.findByRole("list", { name: /^Lista de Avisos$/i });
-    expect(within(list).getByText("Tijuca · Vence em breve")).toBeInTheDocument();
+    expect(within(list).getByText("Vence em breve")).toBeInTheDocument();
     expect(within(list).getByText("Financeiro · 06/10")).toBeInTheDocument();
     expect(list).not.toHaveTextContent("Sistema");
   });

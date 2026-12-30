@@ -241,7 +241,7 @@ for (const scheme of ["light", "dark"] as const) {
     await page.getByLabel("Senha").fill("segredo123");
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-    // a turma desativada do mock é da Unidade Norte, também desativada, e a lista já entra na única unidade ativa: desativa uma na Centro
+    // desativa uma turma criada pelo teste, para a lista de Turmas ter uma desativada conhecida
     const closed = await page.evaluate(async () => {
       const send = async (path: string, body?: object) => (await fetch(`/api/v1${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json() as Promise<{ id: string; name: string }>;
       const made = await send("/classes", {

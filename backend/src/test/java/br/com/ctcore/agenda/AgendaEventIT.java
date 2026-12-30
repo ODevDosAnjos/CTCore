@@ -42,7 +42,7 @@ class AgendaEventIT extends NoClassDayBase {
         assertThat(e.get("kind").asText()).isEqualTo("SEMINAR");
         assertThat(e.get("canEdit").asBoolean()).isTrue();
         String from = TODAY.toString(), to = TODAY.plusDays(10).toString();
-        JsonNode agenda = body(get("/api/v1/agenda?from=" + from + "&to=" + to + "&unitId=" + t.unitId(), coord), 200);
+        JsonNode agenda = body(get("/api/v1/agenda?from=" + from + "&to=" + to, coord), 200);
         assertThat(agenda.get("events")).hasSize(1);
         assertThat(agenda.get("events").get(0).get("title").asText()).isEqualTo("Seminário de guarda");
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'agenda_event.created' and entity_id = ?", Integer.class, e.get("id").asText())).isEqualTo(1);
@@ -107,12 +107,12 @@ class AgendaEventIT extends NoClassDayBase {
         assertThat(body(send(MockMvcRequestBuilders.put(EVENTS + "/" + id), edit, coord), 200).get("title").asText()).isEqualTo("Reunião de planejamento");
         String range = "?from=" + TODAY + "&to=" + TODAY.plusDays(10);
         var teacherHere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.TEACHER, java.util.Set.of(t.unitId()));
-        assertThat(body(get("/api/v1/agenda" + range + "&unitId=" + t.unitId(), teacherHere), 200).get("events")).hasSize(1);
-        assertThat(body(get("/api/v1/agenda" + range + "&unitId=" + t.unitId(), teacherHere), 200).get("events").get(0).get("canEdit").asBoolean()).isFalse();
+        assertThat(body(get("/api/v1/agenda" + range, teacherHere), 200).get("events")).hasSize(1);
+        assertThat(body(get("/api/v1/agenda" + range, teacherHere), 200).get("events").get(0).get("canEdit").asBoolean()).isFalse();
         var second = secondUnit(t);
         var teacherElsewhere = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), t.orgId(), Role.TEACHER, java.util.Set.of(second.unitId()));
-        assertThat(body(get("/api/v1/agenda" + range + "&unitId=" + second.unitId(), teacherElsewhere), 200).get("events")).isEmpty();
-        assertThat(get("/api/v1/agenda" + range + "&unitId=" + t.unitId(), teacherElsewhere).getStatus()).isEqualTo(404);
+        assertThat(body(get("/api/v1/agenda" + range, teacherElsewhere), 200).get("events")).isEmpty();
+        assertThat(body(get("/api/v1/agenda" + range + "&unitId=" + t.unitId(), teacherElsewhere), 200).get("events")).isEmpty();
 
         assertThat(send(MockMvcRequestBuilders.delete(EVENTS + "/" + id), null, coord).getStatus()).isEqualTo(204);
         assertThat(adminJdbc().queryForObject("select count(*) from agenda_event", Integer.class)).isZero();

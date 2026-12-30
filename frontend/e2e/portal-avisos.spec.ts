@@ -51,7 +51,6 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 1024, height: 768 
         await expect(list.getByRole("listitem")).toHaveCount(3);
         await expect(list.getByRole("listitem").first()).toContainText("Fixado");
         await expect(list.getByRole("listitem").first().getByText("Não Lido")).toBeVisible();
-        await expect(list.getByRole("listitem").first()).toContainText("Unidade Centro");
         await expect(list.getByRole("listitem").first()).toContainText("Coordenação Fictícia");
         expect(await noOverflow(page)).toBe(true);
         expect(await violations(page)).toEqual([]);

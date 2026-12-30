@@ -45,7 +45,7 @@ function setup({ path = "/graduacao/lote?turma=c1" as string | { pathname: strin
       }),
     ),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [{ id: "u1", name: "Unidade Centro", coverUrl: null }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Unidade Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/graduations/options", () => HttpResponse.json(options)),
     http.get("/api/v1/graduations", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, summary: { graduations: 0, degrees: 0, beltChanges: 0 } })),
     http.get("/api/v1/graduations/batch-context", () => ctx()),

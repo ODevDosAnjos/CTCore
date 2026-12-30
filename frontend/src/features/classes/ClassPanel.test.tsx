@@ -55,7 +55,7 @@ function setup(get: () => Response | Promise<Response> = () => HttpResponse.json
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ allUnits: true, units: [{ id: "u1", name: "Centro", shortName: "c" }] })),
+    http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/classes/c1", () => get()),
   );
   return render(
@@ -82,7 +82,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const dialog = document.body;
     expect(within(dialog).getByText("Jiu-Jitsu")).toBeInTheDocument();
-    expect(within(dialog).getByText("Tijuca · Adulto · Seg e Qua · 19h–20h")).toBeInTheDocument();
+    expect(within(dialog).getByText("Adulto · Seg e Qua · 19h–20h")).toBeInTheDocument();
     expect(within(dialog).getByText("Rafael Duarte (titular) · Thiago Moreira (auxiliar)")).toBeInTheDocument();
     expect(within(dialog).getByText("Sem Próxima Aula")).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Próxima Aula", level: 2 })).toBeInTheDocument();

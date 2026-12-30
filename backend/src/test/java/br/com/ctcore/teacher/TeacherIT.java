@@ -162,23 +162,20 @@ class TeacherIT extends OrganizationBase {
         var c = who(t, Role.COORDINATOR);
         // professor nas duas modalidades escolhidas aparece uma vez
         assertThat(names(body(get("?modalityId=" + jj + "," + judo, c)).get("items"))).containsExactly("Beto", "Ana");
-        assertThat(names(body(get("?modalityId=" + jj + "," + judo + "&unitId=" + second, c)).get("items"))).containsExactly("Beto");
-        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), c)).get("items"))).containsExactly("Caio", "Beto", "Ana");
         // D3: sem ordem, o último criado vem primeiro; "name" ordena pelo nome
         assertThat(names(body(get("", c)).get("items"))).containsExactly("Caio", "Beto", "Ana");
         assertThat(names(body(get("?sort=name,desc", c)).get("items"))).containsExactly("Caio", "Beto", "Ana");
         assertThat(names(body(get("?sort=name,asc", c)).get("items"))).containsExactly("Ana", "Beto", "Caio");
         String many = String.join(",", java.util.stream.Stream.generate(() -> UUID.randomUUID().toString()).limit(51).toList());
         assertThat(get("?modalityId=" + many, c).getStatus()).isEqualTo(400);
-        // R3, R17: unidade fora do alcance do Administrador some do resultado, sem erro
+        // R3, R17: unidade fora do alcance do Administrador não aparece, sem erro
         var admin = who(t, Role.ADMINISTRATOR);
-        assertThat(names(body(get("?unitId=" + second + "," + t.unitId(), admin)).get("items"))).containsExactly("Caio", "Ana");
-        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
-        assertThat(body(get("?unitId=" + UUID.randomUUID() + "," + t.unitId(), who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
+        assertThat(names(body(get("", admin)).get("items"))).containsExactly("Caio", "Ana");
+        assertThat(body(get("", who(tenant(), Role.COORDINATOR))).get("items")).isEmpty();
     }
 
     @Test
-    @DisplayName("RF-PRO-01 (#470 CA3): modalidades trazem as cores do nível; counts valem para alcance e unidade, sem os demais filtros")
+    @DisplayName("RF-PRO-01 (#470 CA3): modalidades trazem as cores do nível; counts valem para o alcance, sem os filtros")
     void countsAndColors() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -210,12 +207,10 @@ class TeacherIT extends OrganizationBase {
         var filtered = body(get("?status=INACTIVE&q=caio", c));
         assertThat(filtered.get("total").asInt()).isEqualTo(1);
         assertThat(filtered.get("counts").get("active").asInt()).isEqualTo(3);
-        assertThat(body(get("?unitId=" + second, c)).get("counts").get("active").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + second, c)).get("counts").get("withAccess").asInt()).isZero();
         var admin = body(get("", who(t, Role.ADMINISTRATOR)));
         assertThat(admin.get("counts").get("active").asInt()).isEqualTo(2);
         assertThat(admin.get("counts").get("withAccess").asInt()).isEqualTo(1);
-        assertThat(body(get("?unitId=" + second, who(t, Role.ADMINISTRATOR))).get("counts").get("active").asInt()).isZero();
+        assertThat(body(get("?unitId=" + second, who(t, Role.ADMINISTRATOR))).get("counts").get("active").asInt()).isEqualTo(2); // a outra unidade não soma
         var other = tenant();
         assertThat(body(get("", who(other, Role.COORDINATOR))).get("counts").get("active").asInt()).isZero();
     }
@@ -311,11 +306,9 @@ class TeacherIT extends OrganizationBase {
         assertThat(body(get("?q=_", c)).get("total").asInt()).isZero();
         assertThat(body(get("?modalityId=" + jj, c)).get("total").asInt()).isEqualTo(2);
         assertThat(body(get("?modalityId=" + modality("Judô"), c)).get("total").asInt()).isZero();
-        assertThat(names(body(get("?unitId=" + second, c)).get("items"))).containsExactly("Maria 100%");
         assertThat(names(body(get("?status=INACTIVE", c)).get("items"))).containsExactly("Maria 100%");
         assertThat(names(body(get("?status=active", c)).get("items"))).containsExactly("João Silva");
-        assertThat(body(get("?q=maria&status=INACTIVE&unitId=" + second + "&modalityId=" + jj, c)).get("total").asInt()).isEqualTo(1);
-        assertThat(body(get("?q=joao&unitId=" + second, c)).get("total").asInt()).isZero();
+        assertThat(body(get("?q=maria&status=INACTIVE&modalityId=" + jj, c)).get("total").asInt()).isEqualTo(1);
         assertThat(get("?status=XYZ", c).getStatus()).isEqualTo(400);
     }
 
@@ -367,7 +360,7 @@ class TeacherIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6: Administrador só vê professores com unidade dele (e todas as unidades deles); unitId alheio vazio; demais perfis 403; anônimo 401")
+    @DisplayName("CA6: Administrador só vê professores com unidade dele (e todas as unidades deles); outra unidade na URL não muda nada; demais perfis 403; anônimo 401")
     void permissions() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul");
@@ -378,8 +371,10 @@ class TeacherIT extends OrganizationBase {
         assertThat(names(data.get("items"))).containsExactly("Ana");
         assertThat(data.get("total").asInt()).isEqualTo(1);
         assertThat(data.get("items").get(0).get("units")).hasSize(2);
-        assertThat(body(get("?unitId=" + second, admin)).get("items")).isEmpty();
-        assertThat(body(get("?unitId=" + t.unitId(), admin)).get("total").asInt()).isEqualTo(1);
+        assertThat(names(body(get("?unitId=" + second, admin)).get("items"))).containsExactly("Ana");
+        var noUnits = new br.com.ctcore.identity.AccountPrincipal(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), t.orgId(),
+                Role.ADMINISTRATOR, java.util.Set.of());
+        assertThat(body(get("", noUnits)).get("items")).isEmpty();
         assertThat(body(get("", who(t, Role.COORDINATOR))).get("total").asInt()).isEqualTo(2);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get("", who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
@@ -514,7 +509,7 @@ class TeacherIT extends OrganizationBase {
         var items = body(get("", who(a, Role.COORDINATOR))).get("items");
         assertThat(items).hasSize(1);
         assertThat(items.get(0).get("id").asText()).isEqualTo(ta.toString());
-        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("items")).isEmpty();
+        assertThat(body(get("?unitId=" + b.unitId(), who(a, Role.COORDINATOR))).get("items")).hasSize(1); // a unidade alheia na URL não traz a outra
 
         for (String table : new String[] {"teacher", "teacher_unit", "teacher_modality"}) {
             try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {

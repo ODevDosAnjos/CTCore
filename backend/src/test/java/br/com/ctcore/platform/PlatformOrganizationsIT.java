@@ -35,7 +35,6 @@ class PlatformOrganizationsIT extends PlatformBase {
         var r = row("Alfa");
         assertThat(r.coordinatorName()).isEqualTo("Coordenador de Alfa");
         assertThat(r.city()).isEqualTo("Niterói");
-        assertThat(r.units()).isEqualTo(2);
         assertThat(r.administrators()).isEqualTo(3);
         assertThat(r.discount()).isEqualTo(new PlatformOrganizations.Discount("FIXED", 3000));
         assertThat(r.invoiceCents()).isEqualTo(28000);
@@ -53,7 +52,6 @@ class PlatformOrganizationsIT extends PlatformBase {
         var r = row("Vazia");
         assertThat(r.coordinatorName()).isNull();
         assertThat(r.city()).isNull();
-        assertThat(r.units()).isZero();
         assertThat(r.administrators()).isZero();
         assertThat(r.discount()).isNull();
         assertThat(r.invoiceCents()).isNull();

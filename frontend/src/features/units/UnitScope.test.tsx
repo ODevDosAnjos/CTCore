@@ -13,8 +13,8 @@ import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 const A = "00000000-0000-0000-0000-00000000000a";
-const one = () => HttpResponse.json({ units: [{ id: A, name: "Unidade A", coverUrl: null }] });
-const none = () => HttpResponse.json({ units: [] });
+const one = () => HttpResponse.json({ id: A, name: "Unidade A", coverUrl: null, paymentAccount: null });
+const none = () => new HttpResponse(null, { status: 404 });
 const session = (role: string): SessionView => ({
   account: { id: "a", email: "x@x.com", name: "X" },
   links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role, unitIds: [] }],
@@ -24,11 +24,11 @@ const session = (role: string): SessionView => ({
 const NOTICE = "Não foi possível carregar os dados da academia.";
 const home = () => screen.findAllByRole("link", { name: /^Início$/i, hidden: true });
 
-function setup(role: string, reachable: () => Response | Promise<Response>) {
+function setup(role: string, current: () => Response | Promise<Response>) {
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
-    http.get("/api/v1/units/reachable", reachable),
+    http.get("/api/v1/units/current", current),
   );
   return render(
     <ThemeProvider>
@@ -84,10 +84,10 @@ describe("useSelectedUnit (RNF-58)", () => {
     const selected = useSelectedUnit();
     return <p>{`${status} ${JSON.stringify(selected)}`}</p>;
   }
-  const mount = (reachable: () => Response) => {
+  const mount = (current: () => Response) => {
     server.use(
       http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
-      http.get("/api/v1/units/reachable", reachable),
+      http.get("/api/v1/units/current", current),
     );
     render(
       <MemoryRouter>

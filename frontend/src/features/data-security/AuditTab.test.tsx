@@ -51,7 +51,7 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
     expect(panel()).toHaveTextContent("Sistema");
     expect(panel()).toHaveTextContent("Suporte da Plataforma");
     expect(panel()).toHaveTextContent("Ana (Coordenador)");
-    expect(panel()).toHaveTextContent("Toda a Organização");
+    expect(panel()).not.toHaveTextContent("Toda a Organização");
     expect(panel().textContent).not.toMatch(/student\.|COORDINATOR|PLATFORM_|SYSTEM/);
   });
 
@@ -171,7 +171,7 @@ describe("Dados e segurança › Auditoria (issue 114)", () => {
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       expect(asked).toEqual(["?area=STUDENTS"]);
       expect(names).toEqual(["auditoria-2026-10-21.csv"]);
-      expect(await blob!.text()).toContain("Data;Hora;Quem;O que Aconteceu;Onde;Área\r\n20/10/2026;10h05;Ana (Coordenador);Dados Pessoais Alterados · Aluno Fictício;Toda a Organização;Alunos\r\n");
+      expect(await blob!.text()).toContain("Data;Hora;Quem;O que Aconteceu;Área\r\n20/10/2026;10h05;Ana (Coordenador);Dados Pessoais Alterados · Aluno Fictício;Alunos\r\n");
       expect((await screen.findAllByText("Auditoria Exportada")).length).toBeGreaterThan(0);
     });
 

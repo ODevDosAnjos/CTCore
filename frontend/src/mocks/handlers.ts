@@ -539,10 +539,7 @@ const mockAudit = [
   auditRow(4, "2026-10-17T15:40:00Z", "ACCOUNT", 0, "COORDINATOR", "organization.update", null, null, "SETTINGS"),
   auditRow(5, "2026-10-16T09:15:00Z", "PLATFORM_SUPPORT", null, null, "subscription.courtesy_granted", null, null, "FINANCIAL"),
 ];
-function auditScope() {
-  const admin = activeRole() === "ADMINISTRATOR";
-  return { rows: admin ? mockAudit.filter((e) => e.unit?.id === ADMIN_UNIT) : mockAudit, units: admin ? AUDIT_UNITS.filter((u) => u.id === ADMIN_UNIT) : AUDIT_UNITS };
-}
+const auditScope = () => (activeRole() === "ADMINISTRATOR" ? mockAudit.filter((e) => e.unit?.id === ADMIN_UNIT) : mockAudit);
 const auditRole = () => {
   if (!loggedIn) return unauthenticated();
   const role = activeRole();
@@ -550,10 +547,9 @@ const auditRole = () => {
 };
 function auditFound(p: URLSearchParams) {
   const day = (iso: string) => new Date(iso).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-  return auditScope().rows.filter(
+  return auditScope().filter(
     (e) =>
       (!p.get("actorId") || e.actorId === p.get("actorId")) &&
-      (!p.get("unitId") || e.unit?.id === p.get("unitId")) &&
       (!p.get("area") || e.area === p.get("area")) &&
       (!p.get("from") || day(e.at) >= p.get("from")!) &&
       (!p.get("to") || day(e.at) <= p.get("to")!),
@@ -597,7 +593,7 @@ const AUDIT_DETAILS: Record<number, { changes?: { field: string; before: unknown
 function auditDetail(id: string) {
   const denied = auditRole();
   if (denied) return denied;
-  const row = auditScope().rows.find((e) => e.id === id);
+  const row = auditScope().find((e) => e.id === id);
   if (!row) return error(404, "NOT_FOUND", "Não encontrado.");
   const extra = AUDIT_DETAILS[mockAudit.indexOf(row) + 1];
   return HttpResponse.json({ changes: [], reasonCode: null, reason: null, anonymized: false, target: null, ...extra, ...row, actorId: undefined });
@@ -605,8 +601,8 @@ function auditDetail(id: string) {
 function auditFilters() {
   const denied = auditRole();
   if (denied) return denied;
-  const { rows, units } = auditScope();
-  return HttpResponse.json({ people: AUDIT_PEOPLE.filter((x) => rows.some((e) => e.actorId === x.id)), units });
+  const rows = auditScope();
+  return HttpResponse.json({ people: AUDIT_PEOPLE.filter((x) => rows.some((e) => e.actorId === x.id)) });
 }
 
 // Leitura: Coordenador e Administrador; escrita: só o Coordenador. Professor e portal: 403 (FORBIDDEN).
@@ -3430,16 +3426,8 @@ const notificationGroup = (iso: string) => {
   const days = Math.round((Date.parse(notificationDay(new Date().toISOString())) - Date.parse(notificationDay(iso))) / 86_400_000);
   return days <= 0 ? "TODAY" : days <= 6 ? "WEEK" : days < 30 ? "OLDER" : null;
 };
-// RN-NOT-08: com unidade, a dela e as da organização (sem unidade). 404 antes de 403, como no servidor.
-const notificationUnit = (request: Request) => {
-  const unitId = new URL(request.url).searchParams.get("unitId");
-  if (unitId === null) return { unitId: null, denied: null };
-  if (!units.some((u) => u.id === unitId)) return { unitId, denied: error(404, "NOT_FOUND", "Não encontrado.") };
-  return { unitId, denied: activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null };
-};
-const visibleNotifications = (unitId: string | null = null) =>
-  activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null && (unitId === null || n.unitId === null || n.unitId === unitId));
-const unreadNotifications = (unitId: string | null = null) => visibleNotifications(unitId).filter((n) => n.readAt === null).length;
+const visibleNotifications = () => (activeRole() === "TEACHER" ? [] : mockNotifications.filter((n) => notificationGroup(n.createdAt) !== null));
+const unreadNotifications = () => visibleNotifications().filter((n) => n.readAt === null).length;
 // Assinatura da plataforma (issue 127): em memória, valores fictícios em centavos. O Coordenador vê tudo; o Administrador só a situação e o aviso (RN-ASS-09).
 const initialSubscriptionInvoices = () => [
   { id: "00000000-0000-0000-0000-000000000a02", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", dueDate: "2026-12-20", baseCents: 15000, discountCents: 0, totalCents: 15000, status: "OPEN", paidAt: null as string | null, paymentMethod: null as string | null },
@@ -3492,23 +3480,18 @@ export const routes: Route[] = [
       const size = Number(p.get("size") ?? 25);
       if (!Number.isInteger(page) || page < 1) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "page", message: "deve ser 1 ou maior" }]);
       if (![25, 50, 100].includes(size)) return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "size", message: "deve ser 25, 50 ou 100" }]);
-      const { unitId, denied: unitDenied } = notificationUnit(request);
-      if (unitDenied) return unitDenied;
-      const items = visibleNotifications(unitId)
+      const items = visibleNotifications()
         .filter((n) => filter === "all" || n.readAt === null)
         .map((n) => ({ ...n, group: notificationGroup(n.createdAt), unitName: units.find((u) => u.id === n.unitId)?.name ?? null }))
         .filter((n) => n.group !== null)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return HttpResponse.json({ items: items.slice((page - 1) * size, page * size), unreadCount: unreadNotifications(unitId), page, size, total: items.length });
+      return HttpResponse.json({ items: items.slice((page - 1) * size, page * size), unreadCount: unreadNotifications(), page, size, total: items.length });
     },
   },
   {
     method: "get",
     path: "/notifications/unread-count",
-    resolver: ({ request }) => {
-      const { unitId, denied: unitDenied } = notificationUnit(request);
-      return notificationAccess() ?? unitDenied ?? HttpResponse.json({ count: unreadNotifications(unitId) });
-    },
+    resolver: () => notificationAccess() ?? HttpResponse.json({ count: unreadNotifications() }),
   },
   {
     method: "post",
@@ -4343,8 +4326,8 @@ export const routes: Route[] = [
         return error(409, "MODALITY_IN_USE", "Em uso.", [
           { field: "activeClasses", message: "2" },
           { field: "activeStudents", message: "3" },
-          { field: "class", message: "Boxe Noite (Unidade Centro)" },
-          { field: "class", message: "Boxe Noturno (Unidade Norte)" },
+          { field: "class", message: "Boxe Noite" },
+          { field: "class", message: "Boxe Noturno" },
         ]);
       }
       // Ativar oferece na unidade da academia; desativar retira.
@@ -4718,13 +4701,10 @@ export const routes: Route[] = [
     // RF-INI-01: Início do Coordenador. Números fictícios fixos por unidade ativa (as criadas no simulado vêm zeradas); unitId fora das ativas: 404.
     method: "get",
     path: "/home/coordinator",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = unitsAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
-      const active = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
-      const chosen = unitId ? active.filter((u) => u.id === unitId) : active;
-      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      const chosen = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
       const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
       const fixed: Record<string, typeof zero> = {
         "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
@@ -4754,29 +4734,23 @@ export const routes: Route[] = [
     // RF-CAD-05: Primeiros passos; só Coordenador e Administrador.
     method: "get",
     path: "/home/getting-started",
-    resolver: ({ request }) => {
+    resolver: () => {
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
-      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
-      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
-      return HttpResponse.json({ steps: chosen.length ? gettingStartedSteps(role, chosen[0].id) : [] });
+      return HttpResponse.json({ steps: reach.length ? gettingStartedSteps(role, reach[0].id) : [] });
     },
   },
   {
     // RF-INI-02: Início do Administrador. Números fixos para a unidade do Administrador; aulas de hoje das turmas e avulsas do simulado (data local, como /agenda);
-    // unitId fora do alcance: 404; os demais perfis: 403.
+    // os demais perfis: 403.
     method: "get",
     path: "/home/administrator",
-    resolver: ({ request }) => {
+    resolver: () => {
       if (!loggedIn) return unauthenticated();
       if (activeRole() !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const unitId = new URL(request.url).searchParams.get("unitId");
-      const reach = units.filter((u) => u.active && u.id === ADMIN_UNIT);
-      const chosen = unitId ? reach.filter((u) => u.id === unitId) : reach;
-      if (unitId && chosen.length === 0) return error(404, "NOT_FOUND", "Não encontrado.");
+      const chosen = units.filter((u) => u.active && u.id === ADMIN_UNIT);
       const today = todayLocal();
       const weekday = ((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
       const lessons = chosen.flatMap((unit) => [
@@ -4845,19 +4819,6 @@ export const routes: Route[] = [
       const next = lessons.find((l) => !l.cancelled && (l.date > today || l.endsAt > time)) ?? null;
       const week = lessons.filter((l) => l !== next && l.date <= addDays(today, 6)).map((l) => ({ ...l, activeStudents: undefined, students: undefined })); // o JSON omite undefined
       return HttpResponse.json({ next, week, unitCount: new Set([...(next ? [next] : []), ...week].map((l) => l.unit.id)).size });
-    },
-  },
-  {
-    // RF-ORG-05: unidades ativas ao alcance; Coordenador todas e allUnits, os demais só a ADMIN_UNIT.
-    method: "get",
-    path: "/units/reachable",
-    resolver: () => {
-      if (!loggedIn) return unauthenticated();
-      const role = activeRole();
-      if (role !== "COORDINATOR" && role !== "ADMINISTRATOR" && role !== "TEACHER") return error(403, "FORBIDDEN", "Sem permissão.");
-      const coordinator = role === "COORDINATOR";
-      const own = units.filter((u) => u.active && (coordinator || u.id === ADMIN_UNIT));
-      return HttpResponse.json({ allUnits: coordinator, units: own.map(({ id, name }) => ({ id, name, coverUrl: unitDetails[id] ? (unitDetails[id].coverPhoto?.url ?? null) : id === ADMIN_UNIT ? MOCK_PHOTO : null })) });
     },
   },
   {
@@ -5035,22 +4996,18 @@ export const routes: Route[] = [
       if (status !== null && !["ACTIVE", "INACTIVE"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]));
+      bad.push(...multiBad(p, ["modalityId"]));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
-      const unitId = multi(p, "unitId");
-      const inUnits = (t: (typeof mockTeachers)[number]) => !unitId || unitId.some((id) => (role === "COORDINATOR" || id === ADMIN_UNIT) && t.units.some((u) => u.id === id));
       const found = mockTeachers
         .filter((t) => role === "COORDINATOR" || t.units.some((u) => u.id === ADMIN_UNIT))
         .filter((t) => teacherKey(t.name).includes(q) && (!status || t.status === status))
         .filter((t) => !modalityId || t.modalities.some((m) => modalityId.includes(m.id)))
-        .filter(inUnits)
         .sort(listOrder(p, (t) => t.name, (t) => mockTeachers.indexOf(t)));
-      // counts: ativos e ativos com acesso, no alcance e na unidade escolhida, sem os outros filtros.
+      // counts: ativos e ativos com acesso, no alcance, sem os filtros.
       const scope = mockTeachers
         .filter((t) => role === "COORDINATOR" || t.units.some((u) => u.id === ADMIN_UNIT))
-        .filter(inUnits)
         .filter((t) => t.status === "ACTIVE");
       const counts = { active: scope.length, withAccess: scope.filter((t) => t.access === "ACTIVE").length };
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
@@ -5074,17 +5031,15 @@ export const routes: Route[] = [
       if (weekday?.some((d) => !(Number.isInteger(Number(d)) && Number(d) >= 1 && Number(d) <= 7))) bad.push({ field: "weekday", message: "deve ser de 1 a 7" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
-      bad.push(...multiBad(p, ["modalityId", "teacherId", "ageRangeId", "unitId", "weekday"]));
+      bad.push(...multiBad(p, ["modalityId", "teacherId", "ageRangeId", "weekday"]));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
       const teacherId = multi(p, "teacherId");
       const ageRangeId = multi(p, "ageRangeId");
-      const unitId = multi(p, "unitId");
       const inReach = mockClasses.filter((c) => role === "COORDINATOR" || c.unitId === ADMIN_UNIT);
-      // Contagem do subtítulo: alcance e unidade escolhida, sem os demais filtros.
-      const inScope = inReach.filter((c) => !unitId || unitId.includes(c.unitId));
-      const counts = { active: inScope.filter((c) => c.status === "ACTIVE").length, inactive: inScope.filter((c) => c.status === "INACTIVE").length };
+      // Contagem do subtítulo: o alcance, sem os filtros.
+      const counts = { active: inReach.filter((c) => c.status === "ACTIVE").length, inactive: inReach.filter((c) => c.status === "INACTIVE").length };
       const found = inReach
         .map((c) => classRow(c))
         .filter((c) => teacherKey(c.name).includes(q) && (!status || c.status === status))
@@ -5092,7 +5047,6 @@ export const routes: Route[] = [
         .filter((c) => !teacherId || teacherId.includes(c.head.id) || c.assistants.some((a) => teacherId.includes(a.id)))
         .filter((c) => !ageRangeId || (c.ageRange && ageRangeId.includes(c.ageRange.id)))
         .filter((c) => !weekday || c.schedule.some((s) => weekday.includes(String(s.weekday))))
-        .filter((c) => !unitId || unitId.includes(c.unit.id))
         .filter((c) => p.get("withoutActiveHead") !== "true" || c.withoutActiveHead)
         .sort(listOrder(p, (c) => c.name, (c) => mockClasses.findIndex((x) => x.id === c.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length, counts });
@@ -5108,19 +5062,18 @@ export const routes: Route[] = [
       const p = new URL(request.url).searchParams;
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
-      const bad = [...multiBad(p, ["modalityId", "classId", "levelId", "unitId"]), ...periodBad(p)];
+      const bad = [...multiBad(p, ["modalityId", "classId", "levelId"]), ...periodBad(p)];
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
-      const modalityId = multi(p, "modalityId"), classId = multi(p, "classId"), levelId = multi(p, "levelId"), unitId = multi(p, "unitId");
+      const modalityId = multi(p, "modalityId"), classId = multi(p, "classId"), levelId = multi(p, "levelId");
       const from = p.get("from"), to = p.get("to");
       const found = graduationRows(activeRole()!)
         .filter((g) => teacherKey(g.student.name).includes(q))
         .filter((g) => !modalityId || modalityId.includes(g.modality.id))
         .filter((g) => !classId || classId.includes(g.trainingClass.id))
         .filter((g) => !levelId || levelId.includes(GRAD_LEVELS.find((l) => l.name === g.current.name)!.id))
-        .filter((g) => !unitId || unitId.includes(g.unit.id))
         .filter((g) => (!from || g.achievedOn >= from) && (!to || g.achievedOn <= to));
       const summary = {
         graduations: found.length,
@@ -5193,14 +5146,13 @@ export const routes: Route[] = [
     // RF-GRA-01: opções dos filtros (modalidades com graduação, níveis e turmas no alcance).
     method: "get",
     path: "/graduations/options",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = graduationAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const rows = graduationRows("COORDINATOR");
       const modalities = [...new Map(rows.map((g) => [g.modality.id, { ...g.modality, levels: GRAD_LEVELS }])).values()];
       const classes = initialClasses()
-        .filter((c) => (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitId || c.unitId === unitId) && modalities.some((m) => m.id === c.modalityId))
+        .filter((c) => (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && modalities.some((m) => m.id === c.modalityId))
         .map((c) => ({ id: c.id, name: c.name, modalityId: c.modalityId }));
       return HttpResponse.json({ modalities, classes });
     },
@@ -5225,17 +5177,15 @@ export const routes: Route[] = [
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const studentId = p.get("studentId");
       if (studentId !== null && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(studentId)) bad.push({ field: "studentId", message: "valor inválido" });
-      bad.push(...multiBad(p, ["type", "modalityId", "unitId"]), ...periodBad(p));
+      bad.push(...multiBad(p, ["type", "modalityId"]), ...periodBad(p));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
-      const unitId = multi(p, "unitId");
       const from = p.get("from"), to = p.get("to");
-      // RF-BEN-01: as contagens das abas usam busca, tipo, modalidade e unidade, sem a situação.
+      // RF-BEN-01: as contagens das abas usam busca, tipo e modalidade, sem a situação.
       const scoped = visibleBenefits(role, studentId)
         .filter((b) => teacherKey(b.student.name).includes(q) && (!type || type.includes(b.type)))
-        .filter((b) => !modalityId || modalityId.includes(b.modality.id))
-        .filter((b) => !unitId || unitId.includes(b.unit.id));
+        .filter((b) => !modalityId || modalityId.includes(b.modality.id));
       const counts = { active: scoped.filter((b) => b.status === "ACTIVE").length, closed: scoped.filter((b) => b.status !== "ACTIVE").length };
       const found = scoped
         .filter((b) => !status || (status === "CLOSED" ? b.status !== "ACTIVE" : b.status === status))
@@ -5336,35 +5286,31 @@ export const routes: Route[] = [
       if (status !== null && !["ACTIVE", "INACTIVE"].includes(status)) bad.push({ field: "status", message: "valor inválido" });
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
-      bad.push(...multiBad(p, ["modalityId", "unitId"]));
+      bad.push(...multiBad(p, ["modalityId"]));
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const q = teacherKey((p.get("q") ?? "").trim());
       const modalityId = multi(p, "modalityId");
-      const unitId = multi(p, "unitId");
       const found = mockPlans
         .filter(planListed)
         .filter((x) => role === "COORDINATOR" || x.unitId === ADMIN_UNIT)
         .map(planRow)
         .filter((x) => teacherKey(x.name).includes(q) && (!status || x.status === status))
         .filter((x) => !modalityId || modalityId.includes(x.modality.id))
-        .filter((x) => !unitId || unitId.includes(x.unit.id))
         .sort(listOrder(p, (x) => x.name, (x) => mockPlans.findIndex((m) => m.id === x.id)));
       return HttpResponse.json({ items: found.slice((page - 1) * size, page * size), page, size, total: found.length });
     },
   },
   {
-    // RF-PLA-01: resumo de planos e benefícios; Coordenador (todas as unidades ou a filtrada) e Administrador (só a dele; fora do alcance, zerado); demais 403.
+    // RF-PLA-01: resumo de planos e benefícios; Coordenador (todos) e Administrador (só os da unidade dele); demais 403.
     method: "get",
     path: "/plans/summary",
-    resolver: ({ request }) => {
+    resolver: () => {
       if (!loggedIn) return unauthenticated();
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const active = mockPlans
         .filter(planListed)
-        .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT)
-        .filter((p) => !unitId || p.unitId === unitId);
+        .filter((p) => role === "COORDINATOR" || p.unitId === ADMIN_UNIT);
       const values = active.filter((p) => p.status === "ACTIVE").map((p) => p.valueCents);
       return HttpResponse.json({
         plans: {
@@ -5375,7 +5321,7 @@ export const routes: Route[] = [
           maxValueCents: values.length ? Math.max(...values) : null,
         },
         benefits: (() => {
-          const live = visibleBenefits(role).filter((b) => b.status === "ACTIVE" && (!unitId || b.unit.id === unitId));
+          const live = visibleBenefits(role).filter((b) => b.status === "ACTIVE");
           return { active: live.length };
         })(),
       });
@@ -5601,8 +5547,7 @@ export const routes: Route[] = [
       if (span + 1 > 31) return classBad("to", "período de no máximo 31 dias");
       const reach = units.filter((u) => u.active && (role === "COORDINATOR" || u.id === ADMIN_UNIT));
       const sorted = [...reach].sort((a, b) => a.name.localeCompare(b.name));
-      const unitId = p.get("unitId");
-      const unit = unitId ? sorted.find((u) => u.id === unitId) : sorted[0];
+      const unit = sorted[0];
       if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
       const now = new Date();
       const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -6353,9 +6298,9 @@ export const routes: Route[] = [
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       const sort = p.get("sort");
       if (sort !== null && !["name", "name,asc", "name,desc", "createdAt,asc", "createdAt,desc"].includes(sort)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
-      for (const k of ["unitId", "ageRangeId", "modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
+      for (const k of ["ageRangeId", "modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
       if (p.get("levelId") !== null && !uuid.test(p.get("levelId")!)) bad.push({ field: "levelId", message: "id inválido" });
-      for (const k of ["unitId", "ageRangeId", "modalityId", "classId"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
+      for (const k of ["ageRangeId", "modalityId", "classId"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
       bad.push(...periodBad(p));
       const quick = p.get("status");
       if (quick !== null && quick !== "ACTIVE" && quick !== "FORMER" && quick !== "BLOCKED") bad.push({ field: "status", message: "inválido" });
@@ -6365,17 +6310,14 @@ export const routes: Route[] = [
       const rangeIds = multi(p, "ageRangeId");
       const rangesPicked = (rangeIds ?? []).map((id) => ageRanges.find((r) => r.id === id));
       if (rangesPicked.some((r) => !r)) return error(404, "NOT_FOUND", "Não encontrado.");
-      const unitIds = multi(p, "unitId");
       const classIds = multi(p, "classId");
       const modalityIds = multi(p, "modalityId");
-      // R19: unidade ou turma que não existe é 404.
-      if (unitIds?.some((id) => !units.some((u) => u.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+      // R19: turma que não existe é 404.
+      if (classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const financial = p.get("financial");
       if (financial !== null && financial !== "OVERDUE") return studentBad("financial", "inválido");
-      const none = { active: 0, former: 0, overdue: 0, blocked: 0 };
-      if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT)) return HttpResponse.json({ items: [], page, size, total: 0, counts: none });
       const q = teacherKey((p.get("q") ?? "").trim());
-      const inScope = mockStudents.filter((s) => (role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT)) && (!unitIds || unitIds.some((id) => studentInUnit(s, id))));
+      const inScope = mockStudents.filter((s) => role === "COORDINATOR" || studentInUnit(s, ADMIN_UNIT));
       const counts = { active: inScope.filter((s) => enrollmentStatus(s.id) === "ACTIVE").length, former: inScope.filter((s) => enrollmentStatus(s.id) === "FORMER").length, overdue: inScope.filter((s) => studentOverdue(s.id)).length, blocked: inScope.filter((s) => blockedStudent(s.id)).length };
       // Modalidade e turma valem na mesma linha em aberto (com turma, só a ativa) (a turma é principal ou outro horário), e o nível é a faixa atual dela.
       const levelId = p.get("levelId");
@@ -6467,7 +6409,7 @@ export const routes: Route[] = [
       const role = activeRole();
       if (role !== "COORDINATOR" && role !== "ADMINISTRATOR") return error(403, "FORBIDDEN", "Sem permissão.");
       const p = new URL(request.url).searchParams;
-      return HttpResponse.json(mockSearch(p.get("q"), p.get("unitId")));
+      return HttpResponse.json(mockSearch(p.get("q")));
     },
   },
   {
@@ -6721,9 +6663,9 @@ export const routes: Route[] = [
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["createdAt", "dueOn", "amount", "student"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
-      for (const k of ["unitId", "modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
+      for (const k of ["modalityId", "classId"]) for (const v of multi(p, k) ?? []) if (!uuid.test(v)) bad.push({ field: k, message: "id inválido" });
       if (p.get("studentId") !== null && !uuid.test(p.get("studentId")!)) bad.push({ field: "studentId", message: "id inválido" });
-      for (const k of ["unitId", "modalityId", "classId", "status", "type"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
+      for (const k of ["modalityId", "classId", "status", "type"]) if ((multi(p, k) ?? []).length > 50) bad.push({ field: k, message: "no máximo 50 valores" });
       bad.push(...periodBad(p));
       const quick = p.get("quick");
       if (quick !== null && !["OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH"].includes(quick)) bad.push({ field: "quick", message: "inválido" });
@@ -6732,21 +6674,18 @@ export const routes: Route[] = [
       const type = multi(p, "type");
       if (type && type.some((v) => !["MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF"].includes(v))) bad.push({ field: "type", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
-      const unitIds = multi(p, "unitId");
       const modalityIds = multi(p, "modalityId");
       const classIds = multi(p, "classId");
       const studentId = p.get("studentId");
       if (studentId && !mockStudents.some((s) => s.id === studentId && studentInReach(s))) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (unitIds?.some((id) => !units.some((u) => u.id === id)) || modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (role === "ADMINISTRATOR" && unitIds && !unitIds.every((id) => id === ADMIN_UNIT))
-        return HttpResponse.json({ items: [], page, size, total: 0, counts: { overdue: 0, dueToday: 0, inReview: 0, paidMonth: 0, all: 0 }, totals: { count: 0, amountCents: lacks("revenue") && !p.get("studentId") ? null : 0, paidCents: lacks("revenue") && !p.get("studentId") ? null : 0, openCents: 0, overdueCents: 0 } });
+      if (modalityIds?.some((id) => !modalityCatalog.some((m) => m.id === id)) || classIds?.some((id) => !mockClasses.some((c) => c.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
       const rowOf = (c: MockCharge) => ({
         c, row: mockEnrollments[c.studentId]?.modalities.find((m) => m.id === c.modalityRowId), name: mockStudents.find((s) => s.id === c.studentId)!.name,
         receipt: mockReceipts.find((r) => r.chargeId === c.id), view: chargeRowView(c, today),
       });
       type Entry = ReturnType<typeof rowOf>;
-      const inScope = mockCharges.filter((c) => (role === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitIds || unitIds.includes(c.unitId))).map(rowOf);
+      const inScope = mockCharges.filter((c) => role === "COORDINATOR" || c.unitId === ADMIN_UNIT).map(rowOf);
       const paidMonth = (r: Entry) => (r.view.status === "PAID" || r.view.status === "PAID_LATE") && r.receipt?.paidAt.slice(0, 7) === today.slice(0, 7);
       const count = (st: string) => inScope.filter((r) => r.view.status === st).length;
       const counts = { overdue: count("OVERDUE"), dueToday: count("DUE_TODAY"), inReview: count("IN_REVIEW"), paidMonth: inScope.filter(paidMonth).length, all: inScope.length };
@@ -6870,18 +6809,14 @@ export const routes: Route[] = [
       if (!Number.isInteger(page) || page < 1) bad.push({ field: "page", message: "deve ser 1 ou maior" });
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["daysLate", "amount", "student"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
-      const unitId = multi(p, "unitId");
-      for (const v of unitId ?? []) if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) bad.push({ field: "unitId", message: "id inválido" });
-      bad.push(...multiBad(p, ["unitId"]));
       const faixa = p.get("faixa");
       if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
-      if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const today = isoDay(new Date());
       const days = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
       const q = teacherKey((p.get("q") ?? "").trim());
       const found = mockCharges
-        .filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(c.unitId)))
+        .filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT))
         .map((c) => {
           const v = chargeRowView(c, today);
           const payer = payerOf(c.studentId);
@@ -7126,17 +7061,16 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COB-03, RN-COB-02 (issue 651): o que nasce no próximo dia 1º, com vencimento no dia da unidade; só lê. Unidade fora do alcance: prévia vazia.
+    // RF-COB-03, RN-COB-02 (issue 651): o que nasce no próximo dia 1º, com vencimento no dia da unidade; só lê.
     method: "get",
     path: "/billing/generation-preview",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = studentAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const current = firstOfMonth(isoDay(new Date()));
       const ref = nextMonth(current);
       const inReach = (id: string) => activeRole() === "COORDINATOR" || id === ADMIN_UNIT;
-      const scope = units.filter((u) => (unitId ? u.id === unitId : u.active) && inReach(u.id));
+      const scope = units.filter((u) => u.active && inReach(u.id));
       type PreviewLine = { dueOn: string; unitId: string; amountCents: number } & Record<string, unknown>;
       const lines: PreviewLine[] = [];
       const skipped: unknown[] = [];
@@ -7180,12 +7114,11 @@ export const routes: Route[] = [
   {
     method: "get",
     path: "/billing/payment-cases",
-    resolver: ({ request }) => {
+    resolver: () => {
       const denied = studentAccess();
       if (denied) return denied;
-      const unitId = new URL(request.url).searchParams.get("unitId");
       const reach = activeRole() === "COORDINATOR" ? mockPaymentCases : mockPaymentCases.filter((c) => c.unit.id === ADMIN_UNIT);
-      return HttpResponse.json({ items: unitId ? reach.filter((c) => c.unit.id === unitId) : reach });
+      return HttpResponse.json({ items: reach });
     },
   },
   {
@@ -7920,11 +7853,11 @@ export const routes: Route[] = [
     method: "get",
     path: "/portal/shell",
     resolver: () => {
-      // issue 954: `units` são as da pessoa (o Professor dá aula em duas; as demais contas têm a unidade do rodapé); `unitId` escolhe a do rodapé.
+      // issue 954: `units` são as da pessoa (issue 1268: a unidade da academia).
       const portalUnits = [{ id: ADMIN_UNIT, name: "Unidade Centro", coverUrl: null as string | null }];
       // issue 789: o Professor usa a moldura do portal, sem termo; o contador é o das notificações dele (RN-NOT-03).
       if (loggedIn && activeRole() === "TEACHER") {
-        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: [...portalUnits, { id: UNIT_NORTE, name: "Unidade Norte", coverUrl: null }] });
+        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: portalUnits });
       }
       const denied = portalAccess();
       if (denied) return denied;
@@ -8349,18 +8282,17 @@ export const routes: Route[] = [
       const p = new URL(request.url).searchParams;
       const status = p.get("status") ?? "OPEN";
       const kind = multi(p, "kind");
-      const unitId = multi(p, "unitId");
       if ((status !== "ALL" && !REQUEST_STATUSES.includes(status)) || kind?.some((k) => !REQUEST_KINDS.includes(k))) return error(400, "BAD_REQUEST", "Filtro inválido.");
-      const bad = [...multiBad(p, ["kind", "unitId"]), ...periodBad(p)];
+      const bad = [...multiBad(p, ["kind"]), ...periodBad(p)];
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const from = p.get("from"), to = p.get("to");
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
-      const inReach = mockPortalRequests.filter((r) => (activeRole() === "COORDINATOR" || r.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(r.unitId)));
+      const inReach = mockPortalRequests.filter((r) => activeRole() === "COORDINATOR" || r.unitId === ADMIN_UNIT);
       const all = inReach.filter((r) => (status === "ALL" || r.status === status) && (!kind || kind.includes(r.kind)) && (!from || r.createdAt.slice(0, 10) >= from) && (!to || r.createdAt.slice(0, 10) <= to))
         // D7: a fila de abertos vai do mais antigo ao mais novo; as demais situações, do mais novo ao mais antigo.
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt) * (status === "OPEN" ? 1 : -1));
-      // Contagens dos abertos do alcance e da unidade, sem o filtro de tipo.
+      // Contagens dos abertos do alcance, sem o filtro de tipo.
       const open = inReach.filter((r) => r.status === "OPEN");
       const counts = { total: open.length, ...Object.fromEntries(REQUEST_KINDS.map((k) => [k, open.filter((r) => r.kind === k).length])) };
       return HttpResponse.json({ items: all.slice((page - 1) * size, page * size).map(requestView), page, size, total: all.length, counts });
@@ -8466,11 +8398,8 @@ export const routes: Route[] = [
       const p = new URL(request.url).searchParams;
       const page = Number(p.get("page") ?? 1);
       const size = Number(p.get("size") ?? 25);
-      const unitId = multi(p, "unitId");
-      const bad = multiBad(p, ["unitId"]);
-      if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const all = mockProofsSent
-        .filter((x) => x.status === "PENDING" && (activeRole() === "COORDINATOR" || x.unitId === ADMIN_UNIT) && (!unitId || unitId.includes(x.unitId)))
+        .filter((x) => x.status === "PENDING" && (activeRole() === "COORDINATOR" || x.unitId === ADMIN_UNIT))
         .sort((a, b) => a.sentAt.localeCompare(b.sentAt));
       // RN-COB-14: a página e o total contam envios (aluno e instante); o de várias cobranças não se divide.
       const envio = (x: (typeof all)[number]) => `${x.studentId}|${x.sentAt}`;
@@ -8537,7 +8466,6 @@ export const routes: Route[] = [
       const to = p.get("to");
       const type = multi(p, "type");
       const classId = multi(p, "classId");
-      const unitId = multi(p, "unitId");
       const authorId = multi(p, "authorId");
       const modalityId = multi(p, "modalityId");
       const bad: { field: string; message: string }[] = [];
@@ -8546,14 +8474,12 @@ export const routes: Route[] = [
       if (!["createdAt", "date", "title", "type"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
       if (from && !ANNOUNCEMENT_DAY.test(from)) bad.push({ field: "from", message: "use AAAA-MM-DD" });
       if (to && !ANNOUNCEMENT_DAY.test(to)) bad.push({ field: "to", message: "use AAAA-MM-DD" });
-      bad.push(...periodBad(p).filter((x) => x.message !== "data inválida"), ...multiBad(p, ["type", "classId", "unitId", "authorId", "modalityId"]));
+      bad.push(...periodBad(p).filter((x) => x.message !== "data inválida"), ...multiBad(p, ["type", "classId", "authorId", "modalityId"]));
       if (type?.some((t) => !ANNOUNCEMENT_TYPES.includes(t))) bad.push({ field: "type", message: "tipo de comunicado inválido" });
       if (classId?.some((c) => !ANNOUNCEMENT_UUID.test(c))) bad.push({ field: "classId", message: "id inválido" });
-      if (unitId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "unitId", message: "id inválido" });
       if (authorId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "authorId", message: "id inválido" });
       if (modalityId?.some((u) => !ANNOUNCEMENT_UUID.test(u))) bad.push({ field: "modalityId", message: "id inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
-      if (unitId?.some((id) => !units.some((u) => u.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
       const targetOf = (a: MockAnnouncement) => {
         if (a.kind === "CLASS") {
           const c = mockClasses.find((x) => x.id === a.classId)!;
@@ -8568,7 +8494,7 @@ export const routes: Route[] = [
         return { kind: a.kind, id: u?.id ?? null, name: u?.name ?? null };
       };
       const found = mockAnnouncements
-        .filter((a) => announcementInReach(a) && (!from || announcementDay(a) >= from) && (!to || announcementDay(a) <= to) && (!type || type.includes(a.type)) && (!classId || (a.classId !== null && a.classId !== undefined && classId.includes(a.classId))) && (!unitId || (a.unitId !== null && a.unitId !== undefined && unitId.includes(a.unitId))) && (!authorId || authorId.includes(a.authorId)) && (!modalityId || modalityId.includes(announcementModality(a) ?? "")))
+        .filter((a) => announcementInReach(a) && (!from || announcementDay(a) >= from) && (!to || announcementDay(a) <= to) && (!type || type.includes(a.type)) && (!classId || (a.classId !== null && a.classId !== undefined && classId.includes(a.classId))) && (!authorId || authorId.includes(a.authorId)) && (!modalityId || modalityId.includes(announcementModality(a) ?? "")))
         .sort((a, b) => {
           const by = sortField === "title" ? a.title.localeCompare(b.title) : sortField === "type" ? a.type.localeCompare(b.type) : sortField === "date" ? a.date.localeCompare(b.date) : mockAnnouncements.indexOf(a) - mockAnnouncements.indexOf(b);
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);

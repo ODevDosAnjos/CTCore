@@ -16,7 +16,7 @@ const withValue = (p: PlanChoice | undefined, fallback: string) => [p?.name ?? f
 export function ChangePlanDialog({ studentId, row, initial, request, onClose, onDone }: { studentId: string; row: EnrollmentModality; initial?: string; request?: DecisionRequest; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const k = "students.record.enrollment.";
-  const plans = usePlanChoices(row.unit.id, row.modality.id);
+  const plans = usePlanChoices(row.modality.id);
   const [plan, setPlan] = useState(initial ?? row.nextPlan?.id ?? row.plan.id);
   const [reason, setReason] = useState(EMPTY_REASON);
   const { state, retry } = combine(plans);

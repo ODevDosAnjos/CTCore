@@ -8,7 +8,6 @@ import { ErrorState, LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { RadioCard } from "@/components/ui/radio-card";
 import { useResource } from "@/features/students/useStudentRecord";
-import { useSelectedUnit, useUnitScope } from "@/features/units/UnitScopeProvider";
 import { api, ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
@@ -36,14 +35,12 @@ type Resolution = "REFUNDED" | "CREDITED" | "SETTLED";
 export function PaymentCases({ onResolved, children }: { onResolved?: () => void; children?: ReactNode }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { unitId } = useSelectedUnit();
-  const scope = useUnitScope();
-  const { status, data, reload } = useResource<{ items: PaymentCase[] }>(scope.status === "ready" ? `/billing/payment-cases${unitId ? `?unitId=${unitId}` : ""}` : null);
+  const { status, data, reload } = useResource<{ items: PaymentCase[] }>("/billing/payment-cases");
   const [target, setTarget] = useState<PaymentCase | null>(null);
   const [resolution, setResolution] = useState<Resolution | null>(null);
   const [failed, setFailed] = useState<unknown>(null);
 
-  const hidden = status === "forbidden" || status === "idle";
+  const hidden = status === "forbidden";
   const items = status === "ready" && data ? data.items : [];
   const loading = status === "loading";
   const broken = !hidden && !loading && !(status === "ready" && data);
