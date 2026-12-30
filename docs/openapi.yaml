@@ -1585,7 +1585,7 @@ paths:
         5, os de atraso mais antigo (`date` é o vencimento mais antigo; `amountCents`, a soma). Não depende da conta de recebimento. Só lê.
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: days, in: query, required: true, description: Prazo escolhido, em dias., schema: { type: integer, minimum: 15, maximum: 90 } }
+        - { name: days, in: query, required: true, description: "Prazo escolhido, em dias.", schema: { type: integer, minimum: 15, maximum: 90 } }
       responses:
         '200':
           description: A prévia.
