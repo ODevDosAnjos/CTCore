@@ -12,11 +12,11 @@ import org.springframework.stereotype.Service;
 /** RF-PNL-06: o preço da assinatura no painel, só para o Dono. As regras ficam em {@link Prices}. */
 @Service
 public class PlatformPrices {
-    public record Current(long baseCents, long seatCents, LocalDate effectiveFrom) {}
+    public record Current(long baseCents, LocalDate effectiveFrom) {}
 
     public record View(Current current, Prices.Scheduled scheduled) {}
 
-    public record Input(Long baseCents, Long seatCents, LocalDate effectiveFrom) {}
+    public record Input(Long baseCents, LocalDate effectiveFrom) {}
 
     private final Prices prices;
     private final PlatformStaff staff;
@@ -31,12 +31,12 @@ public class PlatformPrices {
     public View read(AccountPrincipal who) {
         staff.requireOwner(who);
         Prices.Price now = prices.at(Subscriptions.today(clock));
-        return new View(new Current(now.baseCents(), now.seatCents(), prices.currentSince().orElse(null)), prices.scheduled().orElse(null));
+        return new View(new Current(now.baseCents(), prices.currentSince().orElse(null)), prices.scheduled().orElse(null));
     }
 
     public UUID schedule(AccountPrincipal who, Input in) {
         staff.requireOwner(who);
-        return prices.schedule(staff.actor(who), in.baseCents(), in.seatCents(), in.effectiveFrom());
+        return prices.schedule(staff.actor(who), in.baseCents(), in.effectiveFrom());
     }
 
     public void cancel(AccountPrincipal who, UUID id) {

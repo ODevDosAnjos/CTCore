@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** Issue 128 (RF-ASS-01): o que a tela Configurações > Assinatura pede do servidor: vagas por unidade, cartão, dados de cobrança, perfis e isolamento. */
+/** Issue 128 (RF-ASS-01): o que a tela Configurações > Assinatura pede do servidor: previsão, dados de cobrança, perfis e isolamento. */
 class SubscriptionScreenIT extends SubscriptionBase {
     @BeforeEach
     void realDay() {
@@ -27,49 +27,25 @@ class SubscriptionScreenIT extends SubscriptionBase {
         return call(request, who).getResponse();
     }
 
-    private UUID secondUnit(Tenant t) {
-        UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Zeta', ?)", id, t.orgId(), "z" + id.toString().substring(0, 12));
-        return id;
-    }
-
-    private void addAdministratorTo(Tenant t, AccountPrincipal admin, UUID unit) {
-        adminJdbc().update("insert into account_link_unit (link_id, organization_id, unit_id) values (?, ?, ?)", admin.activeLinkId(), t.orgId(), unit);
-    }
-
     @Test
-    @DisplayName("CA3: uma linha por (unidade, Administrador) por unidade e nome, sem o Coordenador, e o total bate com as vagas de hoje")
-    void seatList() throws Exception {
+    @DisplayName("Issue 1266 (RF-ASS-01): a resposta traz a previsão com assinatura, desconto e total, sem nenhum campo de vaga, com dois Administradores")
+    void singleValue() throws Exception {
         var t = opened();
         var coordinator = coordinator(t);
-        var zeta = secondUnit(t);
-        var admin = member(t, Role.ADMINISTRATOR);
-        addAdministratorTo(t, admin, zeta);
-        adminJdbc().update("update account set name = null where id = ?", admin.accountId());
         member(t, Role.ADMINISTRATOR);
-        var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(send("GET", "/api/v1/subscription", null, coordinator).getContentAsString());
-        assertThat(body.path("seatList")).hasSize(3);
-        assertThat(body.path("seatList")).hasSize(body.path("seatsNow").asInt());
-        assertThat(body.path("seatList").get(0).path("unitName").asText()).isEqualTo("Unit");
-        assertThat(body.path("seatList").get(2).path("unitName").asText()).isEqualTo("Zeta");
-        assertThat(body.path("seatList").toString()).contains("@example.com").contains("Pessoa Sintética");
+        member(t, Role.ADMINISTRATOR);
+        var response = send("GET", "/api/v1/subscription", null, coordinator).getContentAsString();
+        var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response);
+        assertThat(body.path("nextInvoice").fieldNames()).toIterable().containsExactlyInAnyOrder("baseCents", "discountCents", "totalCents", "dueDate");
+        assertThat(body.path("nextInvoice").path("baseCents").asLong()).isEqualTo(15000);
+        assertThat(body.path("nextInvoice").path("totalCents").asLong()).isEqualTo(15000);
+        assertThat(response).doesNotContain("\"seat");
+        var invoices = new com.fasterxml.jackson.databind.ObjectMapper().readTree(send("GET", "/api/v1/subscription/invoices", null, coordinator).getContentAsString());
+        assertThat(invoices.get(0).path("baseCents").asLong()).isEqualTo(15000);
+        assertThat(invoices.get(0).toString()).doesNotContain("\"seat");
         assertThat(body.path("exportDays").asInt()).isEqualTo(30);
         assertThat(body.has("card")).isFalse();
         assertThat(body.path("billing").has("billingEmail")).isTrue();
-    }
-
-    @Test
-    @DisplayName("CA4: o pico do ciclo segue o reuso de SeatPeaks e trocar o Administrador na mesma transação não o aumenta")
-    void peak() throws Exception {
-        var t = opened();
-        var coordinator = coordinator(t);
-        member(t, Role.ADMINISTRATOR);
-        member(t, Role.ADMINISTRATOR);
-        adminJdbc().update("insert into admin_seat_log (organization_id, seats) values (?, 3)", t.orgId());
-        var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(send("GET", "/api/v1/subscription", null, coordinator).getContentAsString());
-        assertThat(body.path("seatsNow").asInt()).isEqualTo(2);
-        assertThat(body.path("seatsPeak").asInt()).isEqualTo(3);
-        assertThat(body.path("nextInvoice").path("seats").asInt()).isEqualTo(3);
     }
 
     @Test
@@ -146,7 +122,7 @@ class SubscriptionScreenIT extends SubscriptionBase {
             var seen = send("GET", "/api/v1/subscription", null, admin);
             assertThat(seen.getStatus()).as("administrador " + status).isEqualTo(200);
             assertThat(seen.getContentAsString()).as("administrador " + status).contains(expected).contains("\"status\":\"" + status + "\"")
-                    .doesNotContain("totalCents").doesNotContain("seatList\":[").doesNotContain("holderName\":\"").doesNotContain("\"saved\"");
+                    .doesNotContain("totalCents").doesNotContain("baseCents").doesNotContain("holderName\":\"").doesNotContain("\"saved\"");
             assertThat(send("GET", "/api/v1/subscription", null, otherCoordinator).getContentAsString()).as("outra organização " + status).contains("\"status\":\"AWAITING_PAYMENT\"");
         }
     }

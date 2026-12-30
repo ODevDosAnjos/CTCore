@@ -55,7 +55,6 @@ abstract class SubscriptionBase extends OrganizationBase {
     final List<Object> events = new ArrayList<>();
     Prices prices;
     Discounts discounts;
-    SeatPeaks seats;
     Invoicing invoicing;
     Subscriptions subs;
     InvoicePayments pay;
@@ -72,9 +71,8 @@ abstract class SubscriptionBase extends OrganizationBase {
         clock.day("2026-06-15");
         prices = new Prices(jdbc, tx, notifications, audit, clock);
         discounts = new Discounts(jdbc, tx, audit, clock);
-        seats = new SeatPeaks(jdbc);
         invoicing = new Invoicing(jdbc, prices, discounts, clock);
-        subs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, seats, audit, events::add, clock);
+        subs = new Subscriptions(jdbc, tx, permissions, invoicing, discounts, audit, events::add, clock);
         provider = new ProviderPayments(jdbc, clock);
         pay = new InvoicePayments(jdbc, tx, permissions, subs, sim, provider, audit, clock);
         cancel = new Cancellation(jdbc, tx, permissions, guard, subs, audit, clock);
@@ -145,6 +143,7 @@ abstract class SubscriptionBase extends OrganizationBase {
         return count("select count(*) from subscription_invoice where organization_id = ?", t.orgId());
     }
 
+    /** Linha do registro de vagas antigo, que nada mais lê: serve para provar que ele não muda a fatura (issue 1266). */
     void seatsAt(Tenant t, int total, String at) {
         adminJdbc().update("insert into admin_seat_log (organization_id, seats, occurred_at) values (?, ?, ?::timestamptz)", t.orgId(), total, at);
     }
