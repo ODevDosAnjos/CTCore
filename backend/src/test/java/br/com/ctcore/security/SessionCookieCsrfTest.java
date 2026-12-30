@@ -47,7 +47,7 @@ class SessionCookieCsrfTest {
     static class Probe {
         @GetMapping("/probe-session/login")
         String login(jakarta.servlet.http.HttpServletResponse response) {
-            response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, br.com.ctcore.identity.SessionCookie.create("probe").toString());
+            response.addHeader(org.springframework.http.HttpHeaders.SET_COOKIE, br.com.ctcore.identity.SessionCookie.create("probe", false).toString());
             return "ok";
         }
 

@@ -46,7 +46,7 @@ public class AccountActivity {
                     .query((rs, n) -> new Owner(rs.getString(1), rs.getObject(2, OffsetDateTime.class))).single();
             OffsetDateTime since = owner.since().isAfter(from) ? owner.since() : from;
             return jdbc.sql("select occurred_at, result, device, ip from login_attempt where email = :e and occurred_at >= :since "
-                    + "and result in ('SIGNED_IN', 'WRONG_PASSWORD', 'WRONG_CODE', 'LOCKED', 'SESSION_REPLACED') "
+                    + "and result in ('SIGNED_IN', 'WRONG_PASSWORD', 'WRONG_CODE', 'WRONG_EMAIL_CODE', 'LOCKED', 'SESSION_REPLACED') "
                     + "order by occurred_at desc, id desc limit :limit")
                     .param("e", LoginAttempts.normalize(owner.email())).param("since", since).param("limit", LIMIT)
                     .query((rs, n) -> {

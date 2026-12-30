@@ -70,7 +70,8 @@ class AccountErasure {
         // RN-ACE-31: the account is locked first, so a login in progress cannot leave a session or a trusted computer behind.
         jdbc.sql("select id from account where id = :a for no key update").param("a", account).query(UUID.class).optional();
         for (String table : List.of("account_backup_code", "account_two_factor", "login_ticket", "reauth_token", "account_session", "password_reset",
-                "account_email_change", "account_device", "account_trusted_computer")) {
+                "account_email_change", "account_device", "account_trusted_computer",
+                "account_login_code")) {
             jdbc.sql("delete from " + table + " where account_id = :a").param("a", account).update();
         }
         jdbc.sql("delete from email_message where (organization_id is null or organization_id = :org) and lower(to_email) = lower(:e)").param("org", org).param("e", email).update();

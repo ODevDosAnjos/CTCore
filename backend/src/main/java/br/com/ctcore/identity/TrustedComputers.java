@@ -30,9 +30,12 @@ public class TrustedComputers {
     private final AccountTransactions accountTx;
     private final PlatformStaff staff;
     private final AccountAudit audit;
+    private final LoginCodes codes;
     private final Clock clock;
 
-    public TrustedComputers(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, PlatformStaff staff, AccountAudit audit, Clock clock) {
+    public TrustedComputers(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, PlatformStaff staff, AccountAudit audit, LoginCodes codes,
+            Clock clock) {
+        this.codes = codes;
         this.jdbc = jdbc;
         this.accountTx = accountTx;
         this.staff = staff;
@@ -85,12 +88,14 @@ public class TrustedComputers {
     }
 
     /**
-     * Ends every trust of the account and the login tickets still open: a code screen left from before the event would otherwise finish the
-     * login and trust the computer again. No audit: the event that calls has its own.
+     * Ends every trust of the account and what would still open a session: the login codes by e-mail (RN-ACE-30) and the login tickets, so
+     * a code screen left from before the event does not finish the login and trust the computer again. No audit: the event that calls has
+     * its own.
      */
     public void revokeAll(UUID accountId) {
         accountTx.forAccount(accountId, () -> {
             lock(accountId);
+            codes.cancelOpen(accountId);
             jdbc.sql("delete from account_trusted_computer where account_id = :a").param("a", accountId).update();
             return jdbc.sql("update login_ticket set used_at = :now where account_id = :a and used_at is null")
                     .param("now", now()).param("a", accountId).update();

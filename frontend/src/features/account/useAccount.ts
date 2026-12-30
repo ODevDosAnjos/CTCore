@@ -35,7 +35,7 @@ export function useAccountPhoto() {
 }
 
 // Espelha AccountActivity do OpenAPI (RN-ACE-25); `ip` já vem mascarado.
-export type AccountActivityResult = "SIGNED_IN" | "WRONG_PASSWORD" | "WRONG_CODE" | "LOCKED" | "SESSION_REPLACED";
+export type AccountActivityResult = "SIGNED_IN" | "WRONG_PASSWORD" | "WRONG_CODE" | "WRONG_EMAIL_CODE" | "LOCKED" | "SESSION_REPLACED";
 export interface AccountActivityItem {
   at: string;
   result: AccountActivityResult;

@@ -79,7 +79,7 @@ const codes = [
 ];
 // Não chegam à auditoria: tentativas de acesso e de cadastro, simulador de pagamento, funil, e-mail e filtros de tela.
 const NOT_AUDITED = [
-  "SUCCESS", "WRONG_PASSWORD", "LOCKED", "IP_LIMITED", "CHALLENGE_FAILED", "RESET_REQUEST", "WRONG_CODE", "SIGNED_IN", "SESSION_REPLACED", "EMAIL_LOCKED",
+  "SUCCESS", "WRONG_PASSWORD", "LOCKED", "IP_LIMITED", "CHALLENGE_FAILED", "RESET_REQUEST", "CODE_REQUEST", "WRONG_CODE", "WRONG_EMAIL_CODE", "SIGNED_IN", "SESSION_REPLACED", "EMAIL_LOCKED",
   "CONFIRM", "PAY", "APPROVE", "REFUSE", "REFUND", "RESOLVE_PAYER", "RESOLVE_RECEIVER", "DEMO_OPENED", "SIGNUP_CLICKED", "ALWAYS", "ANNOUNCEMENT",
   "DUE_TODAY", "PAID_LATE",
   // Item do lote de importação (`import_item.kind`): a auditoria grava só o tipo do lote.

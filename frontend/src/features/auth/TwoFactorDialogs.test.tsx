@@ -66,7 +66,7 @@ describe("TwoFactorSetupDialog (CA22)", () => {
     await screen.findByAltText("QR Code para Ativar as Duas Etapas");
     expect(screen.getByRole("list", { name: /^Etapas$/i }).textContent).toMatch(/Ler o QR Code.*Confirmar Código.*Guardar Códigos/);
     expect(screen.getByPlaceholderText("000 000")).toBeInTheDocument();
-    expect(screen.getByText(/Não existe código por e-mail ou SMS/)).toBeInTheDocument();
+    expect(screen.getByText(/O código das duas etapas não chega por e-mail nem SMS/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Agora Não$/i }));
     expect(onClose).toHaveBeenCalled();
     first.unmount();

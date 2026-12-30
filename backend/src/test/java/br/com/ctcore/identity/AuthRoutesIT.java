@@ -47,7 +47,7 @@ class AuthRoutesIT extends AuthBase {
     }
 
     @Test
-    @DisplayName("RN-ACE-19: CA13, CA15: cookie SESSION sem Max-Age, só o hash no banco, 12 horas para gestão, 30 dias para portal, logout")
+    @DisplayName("RN-ACE-19: CA13, CA15: cookie sem Max-Age na gestão e de 30 dias no portal, só o hash no banco, 12 horas e 30 dias, logout")
     void sessionLifetime() throws Exception {
         UUID org = org();
         UUID mgr = account("mgr@x.com"), stu = account("stu@x.com");
@@ -57,6 +57,8 @@ class AuthRoutesIT extends AuthBase {
         MvcResult r = login("mgr@x.com", PASSWORD);
         String header = sessionCookie(r);
         assertThat(header).startsWith("SESSION=").contains("HttpOnly", "Secure", "SameSite=Lax").doesNotContain("Max-Age", "Expires");
+        // Aluno: o cookie continua depois de fechar o navegador (issue 1286).
+        assertThat(sessionCookie(login("stu@x.com", PASSWORD))).contains("HttpOnly", "Secure", "SameSite=Lax", "Max-Age=2592000");
         assertThat(body(r).path("activeLinkId").asText()).isEqualTo(mgrLink.toString());
         Cookie cookie = r.getResponse().getCookie("SESSION");
         assertThat(count("select count(*) from account_session where token_hash = ?", cookie.getValue())).isZero();

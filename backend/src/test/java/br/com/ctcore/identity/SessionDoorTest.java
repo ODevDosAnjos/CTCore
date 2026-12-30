@@ -41,6 +41,8 @@ class SessionDoorTest {
         assertThat(where("\\bcreateAfterCode\\b")).as(HOW)
                 .containsExactly("AuthService.java", "AuthService.java", "SessionService.java", "SessionService.java");
         assertThat(where("\\bSessionCookie\\s*(\\.|::)\\s*create\\b")).as(HOW).containsExactly("AuthController.java");
+        // The renewal of GET /auth/session gives an open session its cookie again; it opens nothing.
+        assertThat(where("\\bSessionCookie\\s*(\\.|::)\\s*renew\\b")).as(HOW).containsExactly("AuthController.java");
         List<String> creators = new ArrayList<>();
         for (Path file : sources()) {
             String text = Files.readString(file);
@@ -61,13 +63,13 @@ class SessionDoorTest {
     }
 
     @Test
-    @DisplayName("RN-ACE-17: CA14: as rotas que respondem com sessão ou bilhete são estas quatro")
+    @DisplayName("RN-ACE-17: CA14: as rotas que respondem com sessão ou bilhete são estas cinco")
     void routes() throws IOException {
         String[] parts = Files.readString(Path.of("src/main/java/br/com/ctcore/identity/AuthController.java")).split("@(Get|Post|Put|Patch|Delete)Mapping\\(");
         List<String> opening = new ArrayList<>();
         for (int i = 1; i < parts.length; i++) {
             if (Pattern.compile("\\b(answer|started)\\(").matcher(parts[i]).find()) opening.add(parts[i].substring(0, parts[i].indexOf(')')));
         }
-        assertThat(opening).as(HOW).containsExactlyInAnyOrder("\"/login\"", "\"/login/two-factor\"", "\"/invitations/{code}/accept\"", "\"/password-reset/{code}\"");
+        assertThat(opening).as(HOW).containsExactlyInAnyOrder("\"/login\"", "\"/login/two-factor\"", "\"/invitations/{code}/accept\"", "\"/password-reset/{code}\"", "\"/login/code\"");
     }
 }

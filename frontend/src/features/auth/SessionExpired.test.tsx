@@ -36,8 +36,10 @@ let posts: { by: string; body: unknown }[];
 let reads: string[];
 let twoFactor: boolean;
 let ticketValid: boolean;
+let codes: string[];
 
 beforeEach(() => {
+  codes = [];
   posts = [];
   reads = [];
   twoFactor = false;
@@ -55,6 +57,15 @@ beforeEach(() => {
     http.post("/api/v1/auth/login/two-factor", async ({ request }) => {
       if (!ticketValid) return err("TWO_FACTOR_TICKET_INVALID");
       if (((await request.json()) as { code: string }).code !== "123456") return err("INVALID_TWO_FACTOR_CODE");
+      return HttpResponse.json((current = ticket!));
+    }),
+    http.post("/api/v1/auth/login/code/request", () => HttpResponse.json({ message: "ok" })),
+    http.post("/api/v1/auth/login/code", async ({ request }) => {
+      const { email, code } = (await request.json()) as { email: string; code: string };
+      codes.push(code);
+      if (code !== "123456") return err("INVALID_LOGIN_CODE");
+      ticket = people.find((p) => p.account.email === email);
+      if (twoFactor) return HttpResponse.json({ twoFactorRequired: true, ticket: "bilhete", backupCodesRemaining: 8 });
       return HttpResponse.json((current = ticket!));
     }),
     http.put("/api/v1/auth/session/link", async ({ request }) => {
@@ -191,6 +202,69 @@ describe("sessão vencida ao ler", () => {
     expect(await screen.findByText("Sua sessão foi encerrada porque esta conta entrou em outro aparelho.")).toBeInTheDocument();
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/entrar$/);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("sessão vencida, entrando com um código (issue 1286)", () => {
+  async function toCode(session: SessionView = ana) {
+    const view = await open(session);
+    current = null;
+    await view.user.click(screen.getByRole("button", { name: "Reler" }));
+    const box = within(await overlay());
+    await view.user.click(box.getByRole("button", { name: "Entrar com um Código" }));
+    return view;
+  }
+  const askCode = async (user: User) => {
+    await user.click(await screen.findByRole("button", { name: "Enviar Código" }));
+    return screen.findByLabelText("Código do E-mail");
+  };
+
+  it("o e-mail é o da conta, e o código devolve à mesma tela", async () => {
+    const { user } = await toCode();
+    const email = await screen.findByLabelText("E-mail");
+    expect(email).toHaveValue("ana@exemplo.test");
+    expect(email).toHaveAttribute("readonly");
+    await waitFor(() => expect(email).toHaveFocus());
+    expect(screen.getByRole("heading", { level: 1, name: "Sua Sessão Venceu" })).toBeInTheDocument();
+    const code = await askCode(user);
+    await waitFor(() => expect(code).toHaveFocus());
+    await user.type(code, "123456");
+    await closed();
+    expect(screen.getByTestId("where")).toHaveTextContent(HERE);
+    expect(screen.getByText("Dados de ana em a1")).toBeInTheDocument();
+  });
+
+  it("Entrar com a Senha volta à senha, com o foco nela", async () => {
+    const { user } = await toCode();
+    await user.click(await screen.findByRole("button", { name: "Entrar com a Senha" }));
+    await waitFor(() => expect(screen.getByLabelText("Senha")).toHaveFocus());
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeInTheDocument();
+  });
+
+  it("com as duas etapas, pede o autenticador sem sair da tela de trás", async () => {
+    twoFactor = true;
+    ticketValid = false;
+    const { user } = await toCode();
+    await user.type(await askCode(user), "123456");
+    expect(await screen.findByText("Código do e-mail confirmado. Para entrar, digite o código de 6 números do seu app autenticador.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Código"), "123456");
+    expect(await screen.findByText("A verificação venceu. Entre de novo.")).toBeInTheDocument();
+    expect(screen.getByTestId("where")).toHaveTextContent(HERE);
+    expect(screen.getByRole("dialog", { name: "Sua Sessão Venceu" })).toBeInTheDocument();
+  });
+
+  it("se a volta à tela falha, tentar de novo não repete o código, que só vale uma vez", async () => {
+    const { user } = await open({ ...vera, activeLinkId: "v1" });
+    // a conta de dois vínculos volta sem nenhum ativo, e a escolha do de antes falha uma vez
+    server.use(http.put("/api/v1/auth/session/link", () => err("INTERNAL_ERROR", 500), { once: true }));
+    current = null;
+    await user.click(screen.getByRole("button", { name: "Reler" }));
+    await user.click(within(await overlay()).getByRole("button", { name: "Entrar com um Código" }));
+    await user.type(await askCode(user), "123456");
+    await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
+    await closed();
+    expect(codes).toEqual(["123456"]);
+    expect(screen.getByText("Dados de vera em v1")).toBeInTheDocument();
   });
 });
 

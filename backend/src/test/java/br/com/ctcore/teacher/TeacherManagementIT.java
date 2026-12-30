@@ -159,7 +159,8 @@ class TeacherManagementIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA6, CA11: desligar tira a unidade, mantém o Professor, encerra o vínculo na última unidade (a sessão fica, o Professor a sustenta); auditoria nas duas direções")
+    @DisplayName("CA6, CA11: desligar tira a unidade, mantém o Professor, encerra o vínculo na última unidade e as sessões caem (issue 1286: o Professor "
+            + "não é gestão); auditoria nas duas direções")
     void turnsOff() throws Exception {
         var t = tenant();
         UUID b = unit(t, "B");
@@ -180,8 +181,8 @@ class TeacherManagementIT extends OrganizationBase {
         assertThat(put(p, b, false, c).getStatus()).isEqualTo(200);
         assertThat(status(link)).isEqualTo("ENDED");
         assertThat(status(p.link())).isEqualTo("ACTIVE");
-        // o vínculo de Professor ainda sustenta a sessão de gestão (RN-ACE-20); só deixa de apontar para o vínculo encerrado
-        assertThat(adminJdbc().queryForObject("select count(*) from account_session where account_id = ? and active_link_id is null", Integer.class, p.account())).isEqualTo(1);
+        // RN-ACE-20 e RN-ACE-23: saiu da administração, entra de novo; o vínculo de Professor não sustenta a sessão
+        assertThat(adminJdbc().queryForObject("select count(*) from account_session where account_id = ?", Integer.class, p.account())).isZero();
         // desligar de novo não faz nada nem audita
         assertThat(put(p, b, false, c).getStatus()).isEqualTo(200);
         assertThat(audits(t, "teacher.management_enabled")).isEqualTo(2);
