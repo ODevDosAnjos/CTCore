@@ -80,6 +80,7 @@ public class Charges {
 
     private static final Set<String> QUICK = Set.of("OVERDUE", "DUE_TODAY", "IN_REVIEW", "PAID_MONTH");
     private static final Set<String> STATUSES = Set.of("PENDING", "DUE_TODAY", "OVERDUE", "IN_REVIEW", "PAID", "PAID_LATE", "CANCELED", "RENEGOTIATED", "REFUNDED");
+    /** {@code READJUSTMENT_DIFF} é só leitura: cobrança antiga, que nada mais cria (RN-PLA-05). */
     private static final Set<String> TYPES = Set.of("MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF");
     private static final Map<String, String> SORTS = Map.of("dueOn", "c.due_on", "amount", "c.amount_cents", "student", "s.name_key", "createdAt", "c.created_at");
     public static final Set<String> SORT_FIELDS = SORTS.keySet();
@@ -135,7 +136,7 @@ public class Charges {
     }
 
     /** RN-INA-01, 02: tipos que contam para o bloqueio, presos a uma modalidade; a parcela de avulsa ou de taxa não tem modalidade e não conta. Alias {@code c}. */
-    static final String BLOCKING_TYPE = "(c.type in ('MONTHLY', 'INSTALLMENT', 'READJUSTMENT_DIFF') and c.enrollment_modality_id is not null)";
+    static final String BLOCKING_TYPE = "(c.type in ('MONTHLY', 'INSTALLMENT') and c.enrollment_modality_id is not null)";
 
     /**
      * RN-INA-03 (issue 1198): a modalidade da cobrança está ativa. Só ela pode ser bloqueada: a já bloqueada e a encerrada não recebem aviso nem entram na

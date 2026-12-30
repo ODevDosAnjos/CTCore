@@ -150,6 +150,61 @@ class PortalProfileIT extends PortalTermBase {
         assertThat(audit(t, "student.updated")).hasSize(2).allMatch(a -> a.startsWith("PORTAL|") && a.contains("|GUARDIAN|"));
     }
 
+    private static final List<String> ADDRESS = List.of("postalCode", "street", "number", "complement", "district", "city", "state");
+
+    @Test
+    @DisplayName("Issue 1292: pelo portal, reenviar o endereço gravado não o altera, parcial é 422, em branco apaga e sem endereço o celular é trocado")
+    void contactOptionalAddress() throws Exception {
+        Tenant t = tenant();
+        UUID x = account("x@portal.example");
+        UUID s = adult(t, x);
+        AccountPrincipal who = portal(t, x, Role.STUDENT);
+        ObjectNode stored = contact().put("phone", "11987654321").put("postalCode", "01001-000").put("street", "Rua").put("number", "1").putNull("complement")
+                .put("district", "Bairro").put("city", "Cidade").put("state", "SP");
+        stored.remove(List.of("emergencyName", "emergencyRelationship", "emergencyPhone"));
+        assertThat(contact(who, s, stored.toString()).getStatus()).isEqualTo(200);
+        assertThat(column(s, "street")).isEqualTo("Rua");
+        assertThat(audit(t, "student.updated")).isEmpty();
+
+        for (ObjectNode partial : new ObjectNode[] {stored.deepCopy().remove(ADDRESS).put("postalCode", "01001000"), stored.deepCopy().remove(ADDRESS).put("complement", "Apto 2"),
+                stored.deepCopy().put("number", "")}) {
+            assertThat(contact(who, s, partial.toString()).getStatus()).as(partial.toString()).isEqualTo(422);
+        }
+        assertThat(column(s, "street")).isEqualTo("Rua");
+
+        var erased = contact(who, s, stored.deepCopy().remove(ADDRESS).toString());
+        assertThat(erased.getStatus()).as(erased.getContentAsString()).isEqualTo(200);
+        JsonNode address = body(erased).get("address");
+        for (String f : ADDRESS) assertThat(address.get(f).isNull()).as(f).isTrue();
+        for (String c : new String[] {"postal_code", "street", "number", "complement", "district", "city", "state"}) assertThat(column(s, c)).as(c).isNull();
+        var rows = audit(t, "student.updated");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).contains("address").doesNotContain("Rua").doesNotContain("Bairro");
+
+        ObjectNode onlyPhone = stored.deepCopy().put("phone", "11977776666");
+        ADDRESS.forEach(f -> onlyPhone.put(f, ""));
+        assertThat(contact(who, s, onlyPhone.toString()).getStatus()).isEqualTo(200);
+        assertThat(column(s, "phone")).isEqualTo("11977776666");
+        assertThat(audit(t, "student.updated")).hasSize(2).filteredOn(a -> a.contains("phone")).hasSize(1).noneMatch(a -> a.contains("address"));
+    }
+
+    @Test
+    @DisplayName("Issue 1292: apagar o endereço pelo portal respeita conta, perfil, sessão e academia, com o endereço intacto")
+    void eraseContactAddressIsolation() throws Exception {
+        Tenant a = tenant(), b = tenant();
+        UUID x = account("x@portal.example"), y = account("y@portal.example");
+        UUID sx = adult(a, x), sy = adult(a, y), sb = adult(b, account("b@portal.example"));
+        String erase = contact().remove(ADDRESS).toString();
+        AccountPrincipal who = portal(a, x, Role.STUDENT);
+        assertThat(contact(who, sy, erase).getStatus()).isEqualTo(404);
+        assertThat(contact(who, sb, erase).getStatus()).isEqualTo(404);
+        assertThat(contact(portal(b, x, Role.STUDENT), sx, erase).getStatus()).isEqualTo(404);
+        assertThat(contact(portal(a, x, Role.TEACHER), sx, erase).getStatus()).isEqualTo(403);
+        assertThat(contact(null, sx, erase).getStatus()).isEqualTo(401);
+        for (UUID s : new UUID[] {sx, sy, sb}) assertThat(column(s, "street")).isEqualTo("Rua");
+        assertThat(audit(a, "student.updated")).isEmpty();
+    }
+
     @Test
     @DisplayName("CA4, CA18: contato - outra conta, outra organização e inexistente dão 404; gestão e Professor 403; sem sessão 401; termo pendente 403")
     void contactIsolation() throws Exception {

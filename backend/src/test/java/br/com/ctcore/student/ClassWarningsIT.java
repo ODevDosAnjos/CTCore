@@ -39,10 +39,10 @@ class ClassWarningsIT extends OrganizationBase {
         return id;
     }
 
-    private UUID klass(Tenant t, UUID range, Integer capacity) {
+    private UUID klass(Tenant t, UUID range) {
         UUID modality = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0);
         UUID id = EnrollmentFixtures.klass(adminJdbc(), t.orgId(), t.unitId(), modality, EnrollmentFixtures.teacher(adminJdbc(), t.orgId(), null));
-        adminJdbc().update("update training_class set age_range_id = ?, capacity = coalesce(?, 30) where id = ?", range, capacity, id);
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, id);
         return id;
     }
 
@@ -70,42 +70,33 @@ class ClassWarningsIT extends OrganizationBase {
     void age() throws Exception {
         var t = tenant();
         var c = as(t, Role.COORDINATOR, t.unitId());
-        UUID juvenile = klass(t, range(t, 13, 17), null);
+        UUID juvenile = klass(t, range(t, 13, 17));
         var ten = ok(student(t, yearsAgo(10, 30)), juvenile, c);
         assertThat(ten.get("ageOutOfRange").asBoolean()).isTrue();
         assertThat(ten.get("studentAge").asInt()).isEqualTo(10);
         assertThat(ten.at("/ageRange/minAge").asInt()).isEqualTo(13);
         assertThat(ok(student(t, yearsAgo(15, 30)), juvenile, c).get("ageOutOfRange").asBoolean()).isFalse();
         assertThat(ok(student(t, yearsAgo(18, 30)), juvenile, c).get("ageOutOfRange").asBoolean()).isTrue();
-        var none = ok(student(t, yearsAgo(10, 30)), klass(t, null, null), c);
+        var none = ok(student(t, yearsAgo(10, 30)), klass(t, null), c);
         assertThat(none.get("ageOutOfRange").asBoolean()).isFalse();
         assertThat(none.get("ageRange").isNull()).isTrue();
-        assertThat(ok(student(t, yearsAgo(40, 30)), klass(t, range(t, 18, null), null), c).get("ageOutOfRange").asBoolean()).isFalse();
+        assertThat(ok(student(t, yearsAgo(40, 30)), klass(t, range(t, 18, null)), c).get("ageOutOfRange").asBoolean()).isFalse();
         var birthday = ok(student(t, LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo")).minusYears(13)), juvenile, c); // fuso padrão da unidade
         assertThat(birthday.get("studentAge").asInt()).isEqualTo(13);
     }
 
     @Test
-    @DisplayName("CA3, CA4: acima da capacidade quando esta matrícula passaria dela; aluno já ativo não conta de novo; abaixo da capacidade não avisa")
-    void capacity() throws Exception {
+    @DisplayName("issue 1282: a turma não tem limite de alunos: com 31 ativos a resposta só traz a faixa etária")
+    void noLimit() throws Exception {
         var t = tenant();
         var c = as(t, Role.COORDINATOR, t.unitId());
-        UUID full = klass(t, null, 2);
-        UUID inside = student(t, yearsAgo(30, 5));
-        enroll(t, student(t, yearsAgo(30, 5)), full);
-        var one = ok(student(t, yearsAgo(30, 5)), full, c);
-        assertThat(one.get("activeStudents").asInt()).isEqualTo(1);
-        assertThat(one.get("overCapacity").asBoolean()).isFalse();
-        enroll(t, inside, full);
-        var two = ok(student(t, yearsAgo(30, 5)), full, c);
-        assertThat(two.get("capacity").asInt()).isEqualTo(2);
-        assertThat(two.get("overCapacity").asBoolean()).isTrue();
-        assertThat(ok(inside, full, c).get("overCapacity").asBoolean()).isFalse();
-        UUID free = klass(t, null, null);
-        enroll(t, student(t, yearsAgo(30, 5)), free);
-        var open = ok(student(t, yearsAgo(30, 5)), free, c);
-        assertThat(open.get("capacity").asInt()).isEqualTo(30);
-        assertThat(open.get("overCapacity").asBoolean()).isFalse();
+        UUID full = klass(t, null);
+        for (int i = 0; i < 31; i++) {
+            enroll(t, student(t, yearsAgo(30, 5)), full);
+        }
+        var w = ok(student(t, yearsAgo(30, 5)), full, c);
+        assertThat(w.fieldNames()).toIterable().containsExactlyInAnyOrder("studentAge", "ageRange", "ageOutOfRange");
+        assertThat(w.get("ageOutOfRange").asBoolean()).isFalse();
     }
 
     @Test
@@ -113,28 +104,28 @@ class ClassWarningsIT extends OrganizationBase {
     void access() throws Exception {
         var t = tenant();
         var other = tenant();
-        UUID klass = klass(t, null, null);
+        UUID klass = klass(t, null);
         UUID s = student(t, yearsAgo(30, 5));
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             assertThat(get(s, "?classId=" + klass, as(t, role, t.unitId())).getStatus()).isEqualTo(403);
         }
         UUID u2 = UUID.randomUUID();
         adminJdbc().update("insert into unit (id, organization_id, name, short_name) values (?, ?, 'Outra', ?)", u2, t.orgId(), "u" + u2.toString().substring(0, 12));
-        UUID far = klass(t, null, null);
+        UUID far = klass(t, null);
         adminJdbc().update("update training_class set unit_id = ? where id = ?", u2, far);
         assertThat(get(s, "?classId=" + far, as(t, Role.ADMINISTRATOR, t.unitId())).getStatus()).isEqualTo(403);
         var c = as(t, Role.COORDINATOR, t.unitId());
         assertThat(get(student(other, yearsAgo(30, 5)), "?classId=" + klass, c).getStatus()).isEqualTo(404);
-        assertThat(get(s, "?classId=" + klass(other, null, null), c).getStatus()).isEqualTo(404);
+        assertThat(get(s, "?classId=" + klass(other, null), c).getStatus()).isEqualTo(404);
         assertThat(get(s, "?classId=" + klass, null).getStatus()).isEqualTo(401);
         assertThat(get(s, "", c).getStatus()).isEqualTo(400);
         assertThat(get(s, "?classId=x", c).getStatus()).isEqualTo(400);
-        assertThat(ok(s, klass, as(t, Role.ADMINISTRATOR, t.unitId())).get("activeStudents").asInt()).isZero();
+        assertThat(ok(s, klass, as(t, Role.ADMINISTRATOR, t.unitId())).get("ageOutOfRange").asBoolean()).isFalse();
         assertThat(adminJdbc().queryForObject("select count(*) from enrollment_modality", Integer.class)).isZero();
     }
 
     @Test
-    @DisplayName("regras puras de faixa e capacidade")
+    @DisplayName("regras puras de faixa")
     void rules() {
         var range = new AgeRangeRef(UUID.randomUUID(), "Juvenil", 13, 17);
         assertThat(ClassWarnings.outOfRange(12, range)).isTrue();
@@ -143,9 +134,5 @@ class ClassWarningsIT extends OrganizationBase {
         assertThat(ClassWarnings.outOfRange(18, range)).isTrue();
         assertThat(ClassWarnings.outOfRange(90, new AgeRangeRef(UUID.randomUUID(), "Adulto", 18, null))).isFalse();
         assertThat(ClassWarnings.outOfRange(5, null)).isFalse();
-        assertThat(ClassWarnings.over(2, false, 2)).isTrue();
-        assertThat(ClassWarnings.over(2, true, 2)).isFalse();
-        assertThat(ClassWarnings.over(1, false, 2)).isFalse();
-        assertThat(ClassWarnings.over(9, false, null)).isFalse();
     }
 }

@@ -30,7 +30,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
-/** RN-PLA-04, RN-PLA-05: contagens reais do plano, reajuste das cobranças em aberto e diferença das pagas futuras, tudo ou nada e auditoria. */
+/** RN-PLA-04, RN-PLA-05: contagens reais do plano, reajuste das cobranças em aberto, o pago que não gera cobrança, tudo ou nada e auditoria. */
 @Import(RepricingIT.FixedClock.class)
 class RepricingIT extends OrganizationBase {
     /** Meio-dia de 20/10/2026 em São Paulo: vencimentos e referências não dependem da data da JVM nem da do banco (#698). */
@@ -93,7 +93,7 @@ class RepricingIT extends OrganizationBase {
         return call(req, coordinator(s)).getResponse();
     }
 
-    private Map<String, Object> reprice(Setup s, long value, String unpaid, boolean diff) {
+    private Map<String, Object> reprice(Setup s, long value, String unpaid) {
         Map<String, Object> b = new LinkedHashMap<>();
         b.put("unitId", s.t().unitId());
         b.put("modalityId", adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, s.plan()));
@@ -102,7 +102,6 @@ class RepricingIT extends OrganizationBase {
         b.put("weeklyFrequency", 2);
         b.put("validOtherUnits", false);
         b.put("unpaidCharges", unpaid);
-        b.put("paidFutureDifference", diff);
         return b;
     }
 
@@ -128,8 +127,8 @@ class RepricingIT extends OrganizationBase {
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
     }
 
-    private void repriced(Setup s, long value, String unpaid, boolean diff) throws Exception {
-        var r = call(s, "PUT", "/" + s.plan(), reprice(s, value, unpaid, diff));
+    private void repriced(Setup s, long value, String unpaid) throws Exception {
+        var r = call(s, "PUT", "/" + s.plan(), reprice(s, value, unpaid));
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
     }
 
@@ -155,7 +154,7 @@ class RepricingIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA24: impacto e resumo contam alunos ativos no plano, abertas futuras e pagas de mês futuro; vencida e encerrada não contam")
+    @DisplayName("CA24: impacto e resumo contam alunos ativos no plano e abertas futuras; vencida, paga e encerrada não contam")
     void counts() throws Exception {
         var s = setup();
         LocalDate future = TODAY.plusDays(20);
@@ -170,7 +169,7 @@ class RepricingIT extends OrganizationBase {
         var impact = json(call(s, "GET", "/" + s.plan() + "/value-impact?valueCents=25000", null));
         assertThat(impact.get("studentsAffected").asInt()).isEqualTo(3);
         assertThat(impact.get("unpaidCharges").asInt()).isEqualTo(2);
-        assertThat(impact.get("paidFutureCharges").asInt()).isEqualTo(1);
+        assertThat(impact.has("paidFutureCharges")).isFalse();
         assertThat(json(call(s, "GET", "/summary", null)).get("plans").get("studentsUsing").asInt()).isEqualTo(3);
         assertThat(json(call(s, "GET", "", null)).get("items").findValues("studentsUsing").stream().mapToInt(JsonNode::asInt).sum()).isEqualTo(3);
     }
@@ -186,11 +185,11 @@ class RepricingIT extends OrganizationBase {
         UUID overdue = charge(s, s.rows()[2], TODAY.minusDays(40), ref(-1), 20000, "OPEN", null, 0);
         UUID paid = charge(s, s.rows()[2], future, ref(0), 20000, "PAID", null, 0);
 
-        assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 22000, "KEEP", false)).getStatus()).isEqualTo(200);
+        assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 22000, "KEEP")).getStatus()).isEqualTo(200);
         assertThat(amount(plain)).isEqualTo(20000);
         assertThat(audits(s, "plan.repriced")).isEqualTo(1);
 
-        var r = call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST", false));
+        var r = call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST"));
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(amount(plain)).isEqualTo(25000);
         assertThat(amount(discounted)).isEqualTo(18750);
@@ -203,63 +202,52 @@ class RepricingIT extends OrganizationBase {
                 String.class, s.t().orgId());
         assertThat(after).contains(plain.toString(), discounted.toString()).doesNotContain(overdue.toString());
 
-        assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST", false)).getStatus()).isEqualTo(200);
+        assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST")).getStatus()).isEqualTo(200);
         assertThat(audits(s, "plan.repriced")).isEqualTo(2); // sem mudar o valor não audita de novo
     }
 
     @Test
-    @DisplayName("CA26: diferença só da parte que falta, uma vez por reajuste, vencendo em 7 dias; redução e padrão falso não geram")
-    void difference() throws Exception {
+    @DisplayName("RN-PLA-05: o que já foi pago não gera cobrança nova, com KEEP e com ADJUST, e a paga não muda")
+    void paidNeverGeneratesACharge() throws Exception {
         var s = setup();
-        LocalDate ref = ref(2);
-        UUID paid = charge(s, s.rows()[0], TODAY.plusDays(20), ref, 20000, "PAID", null, 0);
-        charge(s, s.rows()[1], TODAY.plusDays(20), ref(0), 20000, "PAID", null, 0);
+        UUID paid = charge(s, s.rows()[0], TODAY.plusDays(20), ref(2), 20000, "PAID", null, 0);
 
-        call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "KEEP", false));
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where type = 'READJUSTMENT_DIFF'", Integer.class)).isZero();
+        repriced(s, 25000, "KEEP");
+        repriced(s, 27000, "ADJUST");
 
-        var rr = call(s, "PUT", "/" + s.plan(), reprice(s, 26000, "KEEP", true)); assertThat(rr.getStatus()).as(rr.getContentAsString()).isEqualTo(200);
-        var diff = adminJdbc().queryForMap("select * from charge where type = 'READJUSTMENT_DIFF'");
-        assertThat(diff.get("amount_cents")).isEqualTo(6000L);
-        assertThat(diff.get("origin_charge_id")).isEqualTo(paid);
-        assertThat(diff.get("due_on").toString()).isEqualTo(TODAY.plusDays(7).toString());
-        assertThat(diff.get("description")).asString().startsWith("Diferença de reajuste, referência ").endsWith("/" + ref.getYear());
-        assertThat(diff.get("status")).isEqualTo("OPEN");
-
-        call(s, "PUT", "/" + s.plan(), reprice(s, 27000, "KEEP", true));
-        assertThat(adminJdbc().queryForList("select amount_cents from charge where type = 'READJUSTMENT_DIFF' order by amount_cents", Long.class)).containsExactly(1000L, 6000L);
-
-        call(s, "PUT", "/" + s.plan(), reprice(s, 19000, "KEEP", true));
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where type = 'READJUSTMENT_DIFF'", Integer.class)).isEqualTo(2);
+        assertThat(adminJdbc().queryForList("select id from charge where organization_id = ?", UUID.class, s.t().orgId())).containsExactly(paid);
+        assertThat(composition(paid)).isEqualTo("20000 - 0 = 20000");
+        assertThat(status(paid)).isEqualTo("PAID");
+        String updated = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.updated' order by occurred_at desc, after_data->>'valueCents' desc limit 1",
+                String.class, s.t().orgId());
+        assertThat(updated).contains("ADJUST").doesNotContain("createdCharges", "paidFutureDifference");
     }
 
     @Test
-    @DisplayName("CA27: falha na terceira diferença desfaz valor, ajustes e diferenças; auditoria com as escolhas; #1174 CA6: e desfaz o cancelamento da zerada")
+    @DisplayName("CA27: falha na última gravação (auditoria) desfaz valor e ajustes; #1174 CA6: e desfaz o cancelamento da zerada; auditoria com as escolhas")
     void allOrNothing() throws Exception {
         var s = setup();
         UUID open = charge(s, s.rows()[0], TODAY.plusDays(20), ref(1), 20000, "OPEN", null, 0);
         UUID zeroed = charge(s, s.rows()[1], TODAY.plusDays(20), ref(1), 1000, "OPEN", benefit(s, s.rows()[1], "AMOUNT", 30000), 30000);
-        for (int i = 1; i <= 3; i++) charge(s, s.rows()[i - 1], TODAY.plusDays(20), ref(1 + i), 20000, "PAID", null, 0);
         var admin = adminJdbc();
-        admin.execute("create or replace function fail_third() returns trigger language plpgsql as $f$ begin if (select count(*) from charge where type = 'READJUSTMENT_DIFF') >= 2 "
-                + "then raise exception 'forced'; end if; return new; end $f$");
-        admin.execute("create trigger fail_third before insert on charge for each row when (new.type = 'READJUSTMENT_DIFF') execute function fail_third()");
+        admin.execute("create or replace function fail_last() returns trigger language plpgsql as $f$ begin raise exception 'forced'; end $f$");
+        admin.execute("create trigger fail_last before insert on audit_log for each row when (new.action = 'plan.updated') execute function fail_last()");
         try {
-            assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST", true)).getStatus()).isEqualTo(500);
+            assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST")).getStatus()).isEqualTo(500);
         } finally {
-            admin.execute("drop trigger fail_third on charge");
-            admin.execute("drop function fail_third()");
+            admin.execute("drop trigger fail_last on audit_log");
+            admin.execute("drop function fail_last()");
         }
         assertThat(adminJdbc().queryForObject("select value_cents from plan where id = ?", Long.class, s.plan())).isEqualTo(20000L);
         assertThat(amount(open)).isEqualTo(20000);
         assertThat(status(zeroed)).isEqualTo("OPEN");
         assertThat(audits(s, "charge.canceled")).isZero();
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where type = 'READJUSTMENT_DIFF'", Integer.class)).isZero();
+        assertThat(audits(s, "plan.repriced")).isZero();
 
-        assertThat(call(s, "PUT", "/" + s.plan(), reprice(s, 25000, "ADJUST", true)).getStatus()).isEqualTo(200);
+        repriced(s, 25000, "ADJUST");
         String updated = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.updated' order by occurred_at desc limit 1",
                 String.class, s.t().orgId());
-        assertThat(updated).contains("ADJUST", "\"adjustedCharges\": 1", "\"canceledCharges\": 1", "\"createdCharges\": 3");
+        assertThat(updated).contains("ADJUST", "\"adjustedCharges\": 1", "\"canceledCharges\": 1");
         assertThat(audits(s, "plan.repriced")).isEqualTo(1);
     }
 
@@ -276,7 +264,7 @@ class RepricingIT extends OrganizationBase {
 
         editBenefit(s, benefit, "PERCENT", 100);
         assertThat(composition(monthly)).isEqualTo("20000 - 2000 = 18000"); // RN-BEN-04
-        repriced(s, 25000, "ADJUST", false);
+        repriced(s, 25000, "ADJUST");
         assertThat(composition(monthly)).isEqualTo("25000 - 2500 = 22500");
     }
 
@@ -291,27 +279,8 @@ class RepricingIT extends OrganizationBase {
         editBenefit(s, edited, "PERCENT", 10);
         assertThat(api(s, "POST", "/benefits/" + ended + "/end", Map.of("reason", "CONDITION_CHANGED")).getStatus()).isEqualTo(200);
         adminJdbc().update("update benefit set valid_until = ? where id = ?", TODAY.minusDays(1), expired); // relógio fixo: quem anda é a validade
-        repriced(s, 25000, "ADJUST", false);
+        repriced(s, 25000, "ADJUST");
         for (UUID c : monthly) assertThat(composition(c)).isEqualTo("25000 - 5000 = 20000");
-    }
-
-    @Test
-    @DisplayName("#1174 CA3: mensalidade futura paga por R$ 180,00 com bolsa de 10%; a bolsa vira 100% e o plano vai a R$ 250,00: diferença de R$ 45,00, com o benefício da original")
-    void differenceUsesTheBenefitOfTheCharge() throws Exception {
-        var s = setup();
-        UUID row = s.rows()[0], benefit = benefit(s, row, "PERCENT", 10);
-        UUID paid = charge(s, row, TODAY.plusDays(20), ref(2), 18000, "PAID", benefit, 2000);
-        editBenefit(s, benefit, "PERCENT", 100);
-
-        repriced(s, 25000, "KEEP", true);
-        var created = adminJdbc().queryForList("select * from charge where type = 'READJUSTMENT_DIFF'");
-        assertThat(created).hasSize(1);
-        assertThat(created.get(0)).containsEntry("amount_cents", 4500L).containsEntry("origin_charge_id", paid).containsEntry("benefit_id", benefit)
-                .containsEntry("benefit_type", "PERCENT").containsEntry("benefit_value", 10L);
-
-        repriced(s, 26000, "KEEP", true);
-        assertThat(adminJdbc().queryForList("select amount_cents from charge where type = 'READJUSTMENT_DIFF' order by amount_cents", Long.class)).containsExactly(900L, 4500L);
-        assertThat(amount(paid)).isEqualTo(18000);
     }
 
     @Test
@@ -321,7 +290,7 @@ class RepricingIT extends OrganizationBase {
         benefit(s, s.rows()[0], "AMOUNT", 5000);
         UUID zeroed = generated(s, s.rows()[0]), plain = generated(s, s.rows()[1]);
 
-        repriced(s, 4000, "ADJUST", false);
+        repriced(s, 4000, "ADJUST");
         assertThat(composition(plain)).isEqualTo("4000 - 0 = 4000");
         assertThat(composition(zeroed)).isEqualTo("20000 - 5000 = 15000");
         String reason = "Valor zerado pelo reajuste do plano";
@@ -351,10 +320,10 @@ class RepricingIT extends OrganizationBase {
         UUID row = s.rows()[0];
         benefit(s, row, "AMOUNT", 5000);
         UUID zeroed = generated(s, row);
-        repriced(s, 4000, "ADJUST", false);
+        repriced(s, 4000, "ADJUST");
 
         for (long value : new long[] {4000, 25000}) {
-            repriced(s, value, "ADJUST", false);
+            repriced(s, value, "ADJUST");
             adminJdbc().update("update enrollment_modality set next_charge_ref = null where id = ?", row); // o mês corrente volta a ser o próximo a gerar
             assertThat(generated(s, row)).as("única mensalidade com o plano em " + value).isEqualTo(zeroed);
             assertThat(status(zeroed)).isEqualTo("CANCELED");
@@ -373,15 +342,15 @@ class RepricingIT extends OrganizationBase {
         untouched.put(charge(s, row, TODAY.plusDays(60), ref(2), 15000, "PAID", benefit, 5000), "PAID");
         untouched.put(charge(s, row, TODAY.minusDays(1), ref(-1), 15000, "OPEN", benefit, 5000), "OPEN");
 
-        repriced(s, 5001, "ADJUST", true);
+        repriced(s, 5001, "ADJUST");
         assertThat(composition(open)).isEqualTo("5001 - 5000 = 1");
         assertThat(status(open)).isEqualTo("OPEN");
-        repriced(s, 4000, "ADJUST", true);
+        repriced(s, 4000, "ADJUST");
         untouched.forEach((id, status) -> {
             assertThat(composition(id)).as(status).isEqualTo("20000 - 5000 = 15000");
             assertThat(status(id)).isEqualTo(status);
         });
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where type = 'READJUSTMENT_DIFF'", Integer.class)).isZero();
+        assertThat(adminJdbc().queryForObject("select count(*) from charge where organization_id = ?", Integer.class, s.t().orgId())).isEqualTo(4);
     }
 
     @Test

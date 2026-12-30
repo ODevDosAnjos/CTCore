@@ -213,6 +213,21 @@ class AdministratorHomeIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("Issue 1292: \"cadastro incompleto\" não conta quem só não tem endereço, só quem tem CPF ou e-mail faltando")
+    void missingAddressIsNotIncomplete() {
+        var t = tenant();
+        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia");
+        adminJdbc().update("update student set cpf = '52998224725', email = 'bia@ficticia.example', postal_code = null, street = null, number = null, district = null, "
+                + "city = null, state = null where id = ?", bia);
+        enroll(t, ana, t.unitId(), "ACTIVE", 0);
+        enroll(t, bia, t.unitId(), "ACTIVE", 1);
+
+        var v = read(admin(t, t.unitId()), null);
+        assertThat(v.incompleteCount()).isEqualTo(1);
+        assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("RF-INI-02 (924): CA5: situação de cada aula na hora da unidade (22h30)")
     void lessonStatus() {
         var t = tenant();

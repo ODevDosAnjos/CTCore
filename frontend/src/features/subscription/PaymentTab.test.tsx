@@ -20,6 +20,13 @@ const record = (method: "put" | "post", path: string, answer: () => Response) =>
   );
 
 describe("PaymentTab · dados de cobrança", () => {
+  it("#1238 (RN-ASS-07): a dica diz quais avisos o E-mail das Faturas recebe", async () => {
+    setup("COORDINATOR", at);
+    expect(await screen.findByLabelText(/^E-mail das Faturas/)).toHaveAccessibleDescription(
+      "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Coordenador.",
+    );
+  });
+
   it("CA12: mostra o titular com máscara e salva só dígitos; vazio limpa", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR", at);

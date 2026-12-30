@@ -19,21 +19,6 @@ import { fetchClasses, type TrainingClass } from "./useClasses";
 import { PageHeader } from "@/components/ui/page-header";
 import { hrefOf } from "@/routes";
 
-// RN-TUR-02: acima da capacidade vira selo âmbar na mesma célula; sem capacidade, "14 · sem limite".
-function StudentsCell({ r, compact }: { r: TrainingClass; compact?: boolean }) {
-  const { t } = useTranslation();
-  const text =
-    r.capacity === null
-      ? t(compact ? "classes.cardNoCap" : "classes.studentsNoCap", { count: r.activeStudents })
-      : t(compact ? "classes.cardStudents" : "classes.students", { count: r.activeStudents, capacity: r.capacity });
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      {text}
-      {r.overCapacity && r.capacity !== null && <Badge tone="warn">{t("classes.over", { count: r.activeStudents, capacity: r.capacity })}</Badge>}
-    </span>
-  );
-}
-
 // RN-PRO-05: o nome de quem saiu fica, com o selo ao lado.
 const withoutHead = (t: TFunction, r: TrainingClass) => r.withoutActiveHead && <Badge tone="warn">{t("classes.withoutActiveHead")}</Badge>;
 
@@ -59,7 +44,7 @@ const columns = (t: TFunction, search: string): Column<TrainingClass>[] => [
   { key: "ageRange", label: t("classes.columns.ageRange"), render: (r) => r.ageRange?.name ?? t("classes.none") },
   { key: "schedule", label: t("classes.columns.schedule"), render: (r) => scheduleText(t, r.schedule) },
   { key: "head", label: t("classes.columns.head"), render: (r) => teacherCell(t, r) },
-  { key: "students", label: t("classes.columns.students"), render: (r) => <StudentsCell r={r} /> },
+  { key: "students", label: t("classes.columns.students"), render: (r) => r.activeStudents },
   { key: "status", label: t("classes.columns.status"), render: (r) => <StatusBadge status={r.status} label={t(`classes.statuses.${r.status}`)} /> },
 ];
 
@@ -71,7 +56,7 @@ const card = (t: TFunction, search: string) => (r: TrainingClass) => (
         <ModalityDot name={r.modality.name} />
         <span>{t("classes.cardLine", { days: scheduleText(t, r.schedule), teacher: r.head.name })}</span>
         <span className="empty:hidden">{withoutHead(t, r)}</span>
-        <StudentsCell r={r} compact />
+        <span>{t("classes.cardStudents", { count: r.activeStudents })}</span>
       </>
     }
     badge={r.status === "INACTIVE" ? <StatusBadge status={r.status} label={t(`classes.statuses.${r.status}`)} /> : undefined}

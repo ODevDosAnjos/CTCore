@@ -34,7 +34,7 @@ class OutboxTest {
             int tt = t;
             pool.submit(() -> {
                 go.await();
-                for (int i = 0; i < each; i++) outbox.add(Outbox.Type.SMS, tt + "-" + i, null, "c");
+                for (int i = 0; i < each; i++) outbox.add(Outbox.Type.PUSH, tt + "-" + i, null, "c");
                 return null;
             });
         }

@@ -96,9 +96,6 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
           {[t("classes.panel.headLine", { name: klass.head.name }), ...klass.assistants.map((a) => t("classes.panel.assistantLine", { name: a.name }))].join(" · ")}
         </p>
       </Section>
-      <Section title={t("classes.panel.capacity")}>
-        <p>{klass.capacity === null ? t("classes.panel.noCapacity") : t("classes.panel.capacityLine", { count: klass.capacity })}</p>
-      </Section>
     </div>
   );
   const alunos = (
@@ -146,7 +143,6 @@ function Panel({ klass, onRefresh }: { klass: ClassDetail; onRefresh: () => Prom
         <PageHeader title={klass.name} subtitle={subtitle} />
         <div className="flex flex-wrap gap-2">
           <Badge tone="neutral">{klass.modality.name}</Badge>
-          {klass.overCapacity && klass.capacity !== null && <Badge tone="warn">{t("classes.over", { count: klass.activeStudents, capacity: klass.capacity })}</Badge>}
           {inactive && <StatusBadge status={klass.status} label={t(`classes.statuses.${klass.status}`)} />}
         </div>
       </div>

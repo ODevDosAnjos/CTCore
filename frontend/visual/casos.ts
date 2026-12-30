@@ -96,7 +96,7 @@ export const casos: Caso[] = [
   { nome: "entrar", rota: "/entrar" },
   // issue 155 (RF-AEX-01): página pública da aula experimental: formulário, enviado e link desligado
   { nome: "aula-experimental", rota: "/aula/unidade-centro", fullPage: true },
-  { nome: "aula-experimental-enviado", rota: "/aula/unidade-centro", passos: [{ preencher: ["Seu nome *", "Visitante Sintético"] }, { preencher: ["WhatsApp *", "21900000155"] }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pedir Aula Experimental" }] },
+  { nome: "aula-experimental-enviado", rota: "/aula/unidade-centro", passos: [{ preencher: ["Seu nome *", "Visitante Sintético"] }, { preencher: ["Celular *", "21900000155"] }, { clicar: "Li e aceito a política de privacidade", papel: "checkbox" }, { clicar: "Pedir Aula Experimental" }] },
   { nome: "aula-experimental-fechada", rota: "/aula/unidade-fechada" },
   { nome: "cadastro", rota: "/cadastro" }, // issue 146 (RF-CAD-01): etapa "Seus dados", pública
   { nome: "cadastro-cupom", rota: "/cadastro", passos: [{ preencher: ["Cupom (opcional)", "bemvindo10"] }, { clicar: "Enviar Cadastro" }] }, // cupom válido e erros de campo no mesmo print
@@ -372,6 +372,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-modalidades-graduacao-nivel", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }, { clicar: "Azul" }] }, // issue 633: o editor com a linha do Azul aberta
   { nome: "configuracoes-modalidades-pedido", rota: "/configuracoes/organizacao?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Não achei minha modalidade" }] }, // D7: o canvas não desenha esta janela; o caso só guarda a referência do teste visual
   { nome: "configuracoes-faixa-nova", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }] }, // #486: o canvas ConfigFaixas não desenha esta janela (só a lista), como na modalidades-pedido; o caso só guarda a referência do teste visual
+  { nome: "configuracoes-faixa-editar", rota: "/configuracoes/organizacao?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Editar Infantil" }] }, // issue 817: a janela com Excluir no rodapé, à esquerda
   { nome: "professor-novo", rota: "/professores/novo", perfil: ana }, // issue 801: modelo Formulário em tela (era janela)
   { nome: "formulario-professor-endereco", rota: "/professores/novo", perfil: ana, passos: [{ clicar: "Adicionar Endereço" }, { preencher: ["CEP", "01001-000"] }], aguardar: "input[value=\"Praça da Sé\"]" }, // issue 894: CEP completo preenche rua, bairro, cidade e UF
   { nome: "professor-painel", rota: "/professores/00000000-0000-0000-0000-000000000502", perfil: ana }, // issue 801: ficha em tela, aba Resumo
@@ -388,7 +389,7 @@ export const casos: Caso[] = [
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
   // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
-  { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término", "21:00"] }] },
+  { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término de Segunda-feira", "21:00"] }], fullPage: true },
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
   { nome: "turmas-sem-professor", rota: "/turmas?withoutActiveHead=true", perfil: ana, titularInativo: true }, // #1185
   { nome: "turma-painel-sem-professor", rota: "/turmas/00000000-0000-0000-0000-000000000607", perfil: ana, titularInativo: true }, // #1185
@@ -403,6 +404,7 @@ export const casos: Caso[] = [
   { nome: "aula-corrigir", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-10-28-19:00", perfil: ana, passos: viaMais("Corrigir professor") },
   { nome: "aula-avisar-turma", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000602-2026-10-29-18:00", perfil: ana, feriadoHoje: true, passos: [{ clicar: "Avisar turma" }] },
   { nome: "recesso-novo", rota: "/agenda", perfil: ana, dias: true, passos: [{ clicar: "Novo evento" }, { clicar: "Recesso", papel: "radio" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }] },
+  { nome: "recesso-algumas-turmas", rota: "/agenda", perfil: ana, dias: true, passos: [{ clicar: "Novo evento" }, { clicar: "Recesso", papel: "radio" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }, { clicar: "Só Algumas Turmas", papel: "radio" }, { clicar: "Jiu-Jitsu Adulto", papel: "checkbox" }] }, // issue 817: a lista de turmas recuada sob a escolha
   // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
   // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
   { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },
@@ -439,6 +441,7 @@ export const casos: Caso[] = [
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
+  { nome: "conta-aluno-sessoes", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true, fullPage: true }, // issue 817: a página inteira, com "Encerrar todas" no fim das sessões a 390 px
   { nome: "portal-editar-contato", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Editar(?: contato)?$" }] },
   { nome: "portal-familia", rota: "/portal/financeiro", perfil: familia },
   { nome: "portal-reduzido-info", rota: "/conta?aba=meus-dados", perfil: reduzido },

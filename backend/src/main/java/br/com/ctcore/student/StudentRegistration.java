@@ -69,10 +69,6 @@ public class StudentRegistration {
         return PersonalData.blank(s);
     }
 
-    private static String required(String field, String value, int max) {
-        return PersonalData.required(field, value, max);
-    }
-
     private static String optional(String field, String value, int max) {
         return PersonalData.optional(field, value, max);
     }
@@ -100,8 +96,9 @@ public class StudentRegistration {
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         if (in.birthDate() == null) throw new ApiValidationException("birthDate", "obrigatório");
         if (!in.birthDate().isBefore(today)) throw new ApiValidationException("birthDate", "informe uma data no passado");
-        String postal = PersonalData.postal(in.postalCode());
-        String state = PersonalData.state(in.state());
+        // RN-ALU-01: o endereço é opcional, mas todo ou nada (só o complemento é opcional); em branco, as sete colunas ficam nulas.
+        PersonalData.Address found = PersonalData.optionalAddress(in.postalCode(), in.street(), in.number(), in.complement(), in.district(), in.city(), in.state());
+        PersonalData.Address a = found == null ? new PersonalData.Address(null, null, null, null, null, null, null) : found;
         boolean adult = InviteRules.adult(in.birthDate(), today);
         String cpf = cpf("cpf", in.cpf());
         String email = NewUnit.email("email", blank(in.email()));
@@ -119,8 +116,7 @@ public class StudentRegistration {
             throw new ApiValidationException(missing, "informe nome, parentesco e telefone do contato de emergência, ou nenhum");
         }
         if (eName != null && eName.length() < 2) throw new ApiValidationException("emergencyName", "de 2 a 80 caracteres");
-        return new Clean(null, name, in.birthDate(), adult, postal, required("street", in.street(), 120), required("number", in.number(), 20),
-                optional("complement", in.complement(), 60), required("district", in.district(), 80), required("city", in.city(), 80), state, cpf, email,
+        return new Clean(null, name, in.birthDate(), adult, a.postalCode(), a.street(), a.number(), a.complement(), a.district(), a.city(), a.state(), cpf, email,
                 phone, oneOf("gender", in.gender(), GENDERS), oneOf("referral", in.referral(), REFERRALS), eName, eRel, ePhone,
                 Boolean.TRUE.equals(in.confirmDuplicate()), List.of());
     }

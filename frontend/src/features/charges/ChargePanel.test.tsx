@@ -5,6 +5,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { setScenarios } from "@/mocks/handlers";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -552,6 +553,27 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(within(panel).queryByRole("button", { name: /^Enviar Lembrete/i })).toBeNull();
   });
 
+  it("#1291: o aviso antigo por SMS continua legível em Avisos Enviados, enviado ou não", async () => {
+    setup({
+      detail: () =>
+        HttpResponse.json(
+          detail({
+            reminders: [
+              { kind: "BLOCK_WARNING", channel: "SMS", status: "SKIPPED", reason: "SMS_LIMIT", createdAt: "2026-03-03T12:00:00Z", sentBy: null },
+              { kind: "BLOCK_WARNING", channel: "SMS", status: "SKIPPED", reason: "NO_PHONE", createdAt: "2026-03-02T12:00:00Z", sentBy: null },
+              { kind: "BLOCK_WARNING", channel: "SMS", status: "SENT", reason: null, createdAt: "2026-03-01T12:00:00Z", sentBy: null },
+            ],
+          }),
+        ),
+    });
+    const panel = await openPanel();
+    const items = (await within(panel).findAllByText(/ · SMS/)).map((e) => e.textContent);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatch(/ · SMS · Limite de SMS do Mês$/);
+    expect(items[1]).toMatch(/ · SMS · Sem Telefone$/);
+    expect(items[2]).toMatch(/ · SMS$/);
+  });
+
   it("913 CA1: a avulsa mostra o item cobrado com o valor, sem benefício nem travessão; sem descrição usa o tipo", async () => {
     for (const [description, label] of [["Kimono da equipe", "Kimono da equipe"], [null, "Avulsa"]] as const) {
       const d = detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 10000 } });
@@ -562,6 +584,13 @@ describe("ChargePanel (RF-COB-02)", () => {
       expect(table).not.toHaveTextContent("—");
       cleanup();
     }
+  });
+
+  it("RN-PLA-05: a diferença de reajuste antiga segue com o nome do tipo e pode receber pagamento", async () => {
+    setup({ detail: () => HttpResponse.json(detail({ charge: row({ type: "READJUSTMENT_DIFF", status: "PENDING", description: "Diferença de reajuste, referência mar/2026" }), actions: { cancel: true, renegotiate: true, registerPayment: true, refund: false } })) });
+    const panel = await openPanel();
+    expect(await within(panel).findByText("Diferença de Reajuste")).toBeInTheDocument();
+    expect(await within(panel).findByRole("button", { name: /^Registrar Pagamento$/i })).toBeInTheDocument();
   });
 
   it("CA8 (#895): o resumo da cobrança fica na tela quando os dados recarregam e o valor novo entra no mesmo bloco", async () => {
@@ -603,5 +632,32 @@ describe("ChargePanel (RF-COB-02)", () => {
     const panel = await openPanel();
     expect(await within(panel).findByText(/comprovante de Pix aguardando conferência/)).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: /^Abrir Conferência$/i })).toHaveAttribute("href", "/cobrancas/conferencia");
+  });
+});
+
+// #1254: sem as rotas trocadas do `setup()`, o painel lê o servidor simulado com cenários, como no `npm run dev`. O `setup.ts` os desliga depois de cada teste.
+describe("ChargePanel com o cenário do mock (#1254)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-11T15:00:00Z"));
+    setScenarios(true);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("a cobrança cancelada, sem código de motivo, mostra o texto", async () => {
+    await fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "ana@exemplo.com", password: "segredo123" }) });
+    const list = (await (await fetch("/api/v1/charges?size=100")).json()) as { items: { id: string; status: string }[] };
+    const canceled = list.items.find((c) => c.status === "CANCELED")!;
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={[`/cobrancas/${canceled.id}`]}>
+          <SessionProvider>
+            <App />
+          </SessionProvider>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    const panel = await screen.findByRole("dialog");
+    expect(await within(panel).findByText(/motivo: Cobrança lançada em duplicidade/)).toBeInTheDocument();
   });
 });

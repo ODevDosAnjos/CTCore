@@ -60,7 +60,7 @@ describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 
     const posted = vi.fn();
     server.use(http.post("/api/v1/students", () => (posted(), HttpResponse.json({}, { status: 201 }))));
     await setup();
-    expect(screen.queryByLabelText(/^CEP/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Adicionar Endereço" })).toBeNull();
     expect(screen.queryByLabelText(/Arquivo da Foto|Como Conheceu|Unidade de Cadastro/)).toBeNull();
     await user.click(next());
     expect((await screen.findAllByText("Campo obrigatório.")).length).toBeGreaterThanOrEqual(2);
@@ -70,7 +70,8 @@ describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 
     await user.type(screen.getByLabelText(/CPF do aluno/i), NEW_CPF);
     await user.type(screen.getByLabelText(/^E-mail( \*)?$/), "adulto@exemplo.example");
     await user.type(screen.getByLabelText(/Celular/), "21999990000");
-    expect(await screen.findByLabelText(/^CEP/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Adicionar Endereço" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^CEP/)).toBeNull();
     expect(posted).not.toHaveBeenCalled();
   });
 
@@ -196,8 +197,56 @@ describe("etapa 1 do assistente: blocos e CPF (RF-MAT-01, RN-ALU-06, RN-MAT-19, 
     await user.type(screen.getByLabelText("CPF do Responsável"), ADULT_CPF);
     expect(await screen.findByText("Já cadastrada: Ana Fictícia")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail do Responsável")).toHaveValue("ana@exemplo.example");
-    await user.click(await screen.findByRole("button", { name: "Mesmo endereço de Ana" }));
+    const same = await screen.findByRole("button", { name: "Mesmo endereço de Ana" });
+    expect(screen.queryByLabelText(/^Rua/)).toBeNull();
+    await user.click(same);
+    // issue 1292: o bloco recolhido abre já preenchido.
     expect(screen.getByLabelText(/^Rua/)).toHaveValue("Rua B");
+    expect(screen.queryByRole("button", { name: "Adicionar Endereço" })).toBeNull();
+  });
+
+  const noAddress = [null, { postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null }];
+  it.each(noAddress)("issue 1292: irmão sem endereço (%j) não oferece copiar nem quebra a tela", async (address) => {
+    server.use(http.get("/api/v1/guardians/lookup", () => HttpResponse.json({ name: "Ana Fictícia", email: "ana@exemplo.example", phone: "21988887777", address })));
+    const user = userEvent.setup();
+    await setup({ name: "Criança Nova", birthDate: "2018-04-05" });
+    await user.type(screen.getByLabelText("CPF do Responsável"), ADULT_CPF);
+    expect(await screen.findByText("Já cadastrada: Ana Fictícia")).toBeInTheDocument();
+    const same = screen.queryByRole("button", { name: "Mesmo endereço de Ana" });
+    if (same) await user.click(same);
+    expect(screen.getByRole("button", { name: /^Continuar$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mesmo endereço de Ana" })).toBeNull();
+  });
+
+  const noAddressAdult: Initial = { ...adult, postalCode: "", street: "", number: "", district: "", city: "", state: "" };
+
+  it("issue 1292: sem endereço, o bloco fica recolhido e Continuar avança", async () => {
+    const user = userEvent.setup();
+    await setup(noAddressAdult);
+    expect(screen.getByRole("button", { name: "Adicionar Endereço" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^CEP/)).toBeNull();
+    await user.click(next());
+    expect(onContinue).toHaveBeenCalledWith(false);
+  });
+
+  it("issue 1292: endereço parcial acusa o que falta; Limpar Endereço libera", async () => {
+    server.use(http.get("/api/v1/postal-codes/:cep", () => HttpResponse.json({}, { status: 404 })));
+    const user = userEvent.setup();
+    await setup(noAddressAdult);
+    await user.click(screen.getByRole("button", { name: "Adicionar Endereço" }));
+    expect(screen.getByText(/ou deixe tudo em branco/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^CEP/)).not.toHaveAttribute("aria-required");
+    expect(screen.queryByRole("button", { name: "Limpar Endereço" })).toBeNull();
+    await user.type(screen.getByLabelText(/^CEP/), "01001000");
+    await user.click(next());
+    expect(await screen.findAllByText("Campo obrigatório.")).toHaveLength(5);
+    expect(onContinue).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Limpar Endereço" }));
+    expect(screen.getByLabelText(/^CEP/)).toHaveValue("");
+    expect(screen.queryByText("Campo obrigatório.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Limpar Endereço" })).toBeNull();
+    await user.click(next());
+    expect(onContinue).toHaveBeenCalledWith(false);
   });
 
   it("menor sem responsável mostra o aviso e desabilita Continuar; segundo responsável e financeira", async () => {

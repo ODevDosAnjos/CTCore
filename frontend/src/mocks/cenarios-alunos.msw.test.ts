@@ -88,13 +88,11 @@ describe("transferir modalidade (#449, CA6)", () => {
 });
 
 describe("turmas (#449, CA7)", () => {
-  it("são 6, com lotada 31/30, desativada e sem limite; o painel traz 4 ou mais alunos", async () => {
+  it("são 6, com uma de 31 alunos e uma desativada; o painel traz 4 ou mais alunos", async () => {
     const body = await get("/classes?size=100");
     expect(body.total).toBe(6);
-    const over = body.items.find((c: { overCapacity: boolean }) => c.overCapacity);
-    expect([over.activeStudents, over.capacity]).toEqual([31, 30]);
+    const big = body.items.find((c: { activeStudents: number }) => c.activeStudents === 31);
     expect(body.items.some((c: { status: string }) => c.status === "INACTIVE")).toBe(true);
-    expect(body.items.some((c: { capacity: number | null; status: string }) => c.capacity === null && c.status === "ACTIVE")).toBe(true);
-    expect((await get(`/classes/${over.id}`)).students.length).toBeGreaterThanOrEqual(4);
+    expect((await get(`/classes/${big.id}`)).students.length).toBeGreaterThanOrEqual(4);
   });
 });

@@ -152,9 +152,11 @@ export function SessionsSection({
           )}
           {others.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{t("account.sessions.empty")}</p>}
           {rows && others.length > 0 && (
-            <Button variant="danger" className="mt-3 w-full" onClick={() => setConfirmAll(true)}>
-              {t("account.sessions.endAll")}
-            </Button>
+            <div className="mt-3 flex">
+              <Button variant="danger" className="w-full" onClick={() => setConfirmAll(true)}>
+                {t("account.sessions.endAll")}
+              </Button>
+            </div>
           )}
         </>
       )}

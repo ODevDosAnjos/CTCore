@@ -183,7 +183,8 @@ public class EmailService {
             return;
         }
         var r = rows.get(0);
-        EmailTemplate template = EmailTemplate.valueOf((String) r.get("template"));
+        String template = (String) r.get("template"); // texto: a mensagem antiga pode ser de um modelo já retirado, e ainda tem de sair
+        boolean secret = Arrays.stream(EmailTemplate.values()).anyMatch(t -> t.secret && t.name().equals(template));
         int attempts = (Integer) r.get("attempts") + 1;
         String error;
         try {
@@ -204,7 +205,7 @@ public class EmailService {
                     + "body = case when :clear then null else body end where id = :id")
                     .param("st", last ? "FAILED" : "PENDING").param("n", attempts).param("e", reason)
                     .param("next", last ? null : now.plus(backoff.get(Math.min(attempts, backoff.size()) - 1)))
-                    .param("clear", last && template.secret).param("id", id).update());
+                    .param("clear", last && secret).param("id", id).update());
         }
         refreshQueue();
     }
