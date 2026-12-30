@@ -201,19 +201,19 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         UUID unit2 = otherUnit(t);
         var far = offer(t, unit2, 0);
         UUID range = UUID.randomUUID();
-        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Adultos', 'adultos', 18, null)", range, t.orgId());
-        var kids = offer(t, t.unitId(), 2);
-        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, kids.klass());
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Veteranos', 'veteranos', 40, null)", range, t.orgId());
+        var veterans = offer(t, t.unitId(), 2);
+        adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, veterans.klass());
         var r = ok(post(body(t.unitId(), true,
                 adultRow("So Modalidade").put("modalityId", o.modality().toString()),
                 withOffer(adultRow("Turma Outra Modalidade"), o).put("classId", other.klass().toString()),
                 withOffer(adultRow("Plano Outro"), o).put("planId", other.plan().toString()),
                 withOffer(adultRow("Turma Outra Unidade"), o).put("classId", far.klass().toString()),
-                withOffer(row("Menor Faixa", MINOR).put("guardianName", "Resp Fixo").put("guardianPhone", "11977776666"), kids),
+                withOffer(adultRow("Fora Da Faixa"), veterans),
                 withOffer(adultRow("Tudo Certo"), o)), c), 200);
         for (int i = 0; i < 4; i++) assertThat(r.at("/rows/" + i + "/errors").size()).as("linha " + i + ": " + r).isPositive();
         assertThat(r.at("/rows/4/errors").size()).isZero(); // RN-MAT-23: a faixa etária só avisa
-        assertThat(r.at("/rows/4/ageWarning/classId").asText()).isEqualTo(kids.klass().toString());
+        assertThat(r.at("/rows/4/ageWarning/classId").asText()).isEqualTo(veterans.klass().toString());
         assertThat(r.at("/rows/5/errors").size()).isZero();
         assertThat(students(t)).isZero();
         var created = ok(post(body(t.unitId(), false, withOffer(adultRow("Tudo Certo"), o).put("email", "tudo@aluno.example")), c), 201);
@@ -223,10 +223,10 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         assertThat(ok(call(MockMvcRequestBuilders.get("/api/v1/students/" + id + "/record"), c).getResponse(), 200).at("/seals").toString()).contains("TERM_PENDING");
     }
 
-    /** Turma da oferta só para maiores de 18 anos; a linha de um menor nela fica fora da faixa. */
-    private void adultsOnly(Tenant t, Offer o) {
+    /** Turma da oferta só para quem tem 40 anos ou mais; o menor e o adulto de {@code ADULT} (36 anos) ficam fora da faixa. */
+    private void veteransOnly(Tenant t, Offer o) {
         UUID range = UUID.randomUUID();
-        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Só Adultos', 'so adultos', 18, null)", range, t.orgId());
+        adminJdbc().update("insert into age_range (id, organization_id, name, name_key, min_age, max_age) values (?, ?, 'Só Veteranos', 'so veteranos', 40, null)", range, t.orgId());
         adminJdbc().update("update training_class set age_range_id = ? where id = ?", range, o.klass());
     }
 
@@ -240,20 +240,20 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         var t = tenant();
         var c = coordinator(t);
         var o = offer(t, t.unitId(), 0);
-        adultsOnly(t, o);
-        var rows = new ObjectNode[] {withOffer(adultRow("Na Faixa"), o), withOffer(minorRow("Fora Da Faixa"), o)};
+        veteransOnly(t, o);
+        var rows = new ObjectNode[] {withOffer(row("Na Faixa", "1970-01-01"), o), withOffer(adultRow("Fora Da Faixa"), o)};
         var check = ok(post(body(t.unitId(), true, rows), c), 200);
         assertThat(check.at("/rows/0").has("ageWarning")).isFalse();
         assertThat(check.at("/rows/1/errors").size()).isZero();
         assertThat(check.at("/rows/1/ageWarning/classId").asText()).isEqualTo(o.klass().toString());
-        assertThat(check.at("/rows/1/ageWarning/studentAge").asInt()).isEqualTo(10); // nascido em 04/03/2016, hoje 17/12/2026
-        assertThat(check.at("/rows/1/ageWarning/minAge").asInt()).isEqualTo(18);
+        assertThat(check.at("/rows/1/ageWarning/studentAge").asInt()).isEqualTo(36); // nascido em 10/05/1990, hoje 17/12/2026
+        assertThat(check.at("/rows/1/ageWarning/minAge").asInt()).isEqualTo(40);
         assertThat(check.at("/rows/1/ageWarning/maxAge").isNull()).isTrue();
 
         var refused = ok(post(body(t.unitId(), false, rows), c), 409);
         assertThat(refused.get("code").asText()).isEqualTo("AGE_RANGE_NOT_CONFIRMED");
         assertThat(refused.get("fields").findValuesAsText("field")).containsExactly("rows[1].classId");
-        assertThat(refused.at("/fields/0/message").asText()).isEqualTo("Fora da faixa etária da turma: 10 anos, faixa 18 ou mais");
+        assertThat(refused.at("/fields/0/message").asText()).isEqualTo("Fora da faixa etária da turma: 36 anos, faixa 40 ou mais");
         assertThat(students(t)).isZero();
 
         rows[1].set("ageConfirmation", check.at("/rows/1/ageWarning"));
@@ -271,9 +271,9 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         var c = coordinator(t);
         var o = offer(t, t.unitId(), 0);
         var second = offer(t, t.unitId(), 1);
-        adultsOnly(t, o);
+        veteransOnly(t, o);
         var theirs = offer(other, other.unitId(), 0);
-        adultsOnly(other, theirs);
+        veteransOnly(other, theirs);
         var r = ok(post(body(t.unitId(), true,
                 withOffer(minorRow("Plano Errado"), o).put("planId", second.plan().toString()),
                 withOffer(minorRow("Turma Alheia"), o).put("classId", theirs.klass().toString())), c), 200);

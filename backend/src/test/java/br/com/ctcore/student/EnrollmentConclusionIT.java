@@ -488,6 +488,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
             ok(post(adult(t), "conclude", body(modality(o, 10)), coordinator(t)), 201); // adulto na turma adulta, já cheia
             assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
             UUID child = student(t, null, LocalDate.of(2021, 1, 1)); // menor de 18 até 2039
+            br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), child, true); // quem paga a primeira cobrança do menor
             ok(post(child, "conclude", body(modality(o, 10)), coordinator(t)), 409);
             assertThat(count("select count(*) from enrollment_modality where primary_class_id = ?", o.klass())).isEqualTo(2);
             // A confirmação é o aviso que a prévia mostrou, sem o teste calcular a idade de hoje.

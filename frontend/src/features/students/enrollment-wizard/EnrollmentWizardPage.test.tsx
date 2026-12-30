@@ -661,7 +661,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 13 a 17")).toBeInTheDocument();
     expect(screen.getByText(/Etapa 3 de 4 · Resumo/)).toBeInTheDocument();
     expect(previews).toBe(1);
-    expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeDisabled();
+    // o assistente recebe o aviso do Resumo logo depois de ele aparecer
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeDisabled());
     await user.click(screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" }));
     await waitFor(() => expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeEnabled());
   });

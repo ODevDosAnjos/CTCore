@@ -174,7 +174,7 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
 
         // Na adição, a turma dentro da faixa não leva o campo, mesmo com uma confirmação sobrando.
         var added = post(base + "/modalities", "{\"modalities\":[" + modality(second, second.adults(), null, confirmation(second.kids(), 36, 0, 12)) + "]}", a);
-        assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(200);
+        assertThat(added.getStatus()).as(added.getContentAsString()).isEqualTo(201);
         assertThat(audited("student.modality_added", adult)).hasSize(2).containsOnlyOnce((String) null);
     }
 
