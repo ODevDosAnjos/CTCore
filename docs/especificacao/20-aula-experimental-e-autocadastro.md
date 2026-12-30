@@ -44,6 +44,7 @@ A página pronta na issue #155 ainda só recebe pedidos, sem escolher a aula. El
 - **RN-AEX-10.** Página com limite por IP, desafio invisível e aceite da política de privacidade. A resposta não diz se o celular, o e-mail ou a pessoa já é conhecida da academia.
 - **RN-AEX-11.** Cada turma diz se aceita aula experimental (ligado por padrão) e quantas por aula (padrão 2, de 1 a 5). (Decisão do agente, 29/12/2026.)
 - **RN-AEX-12.** Marcou, avisa na hora: o Dono, os Auxiliares, o professor titular da turma e o substituto daquela aula, quando houver, recebem notificação no sino e e-mail, com nome, modalidade, turma, faixa etária, professor, dia e horário. O professor só recebe com a permissão "ver aulas experimentais" e vê o contato só com "ver contatos". Remarcar e cancelar também avisam. (Decisão do dono de 29/12/2026.)
+- **RN-AEX-13.** Quem fez a aula experimental e não se matriculou em 7 dias aparece no "Precisa de atenção" ("Fez aula experimental e não se matriculou"), com o contato e os atalhos Enviar link de cadastro, Registrar como aluno e "Não tem interesse", que tira da lista. Sai sozinho quando a pessoa se matricula ou quando o prazo de guarda acaba (RN-AEX-09). (Decisão do dono de 29/12/2026.)
 
 ### Requisitos
 
@@ -60,7 +61,7 @@ A página pronta na issue #155 ainda só recebe pedidos, sem escolher a aula. El
 - **RN-AUT-01.** O link de autocadastro só existe quando o Dono ou um Auxiliar o gera. Não há link público fixo, e o mapa e as páginas públicas não oferecem matrícula. O link é para **uma pessoa** (o padrão, que pode ir com nome e e-mail preenchidos) ou para **várias**, com um máximo de 2 a 100 cadastros. Vale 7 dias, ajustável até 30, e pode ser cancelado. Vai por e-mail, pelo sistema, ou é copiado para a gestão mandar por onde quiser. Só o hash do código é guardado. (Decisão do dono de 29/12/2026; o uso por várias pessoas, o prazo e o máximo são decisão do agente.)
 - **RN-AUT-02.** A primeira pergunta é a data de nascimento de quem vai treinar. **Com 18 anos ou mais**, a pessoa preenche os próprios dados obrigatórios (`08`), escolhe a modalidade e, se quiser, a turma, e cria a senha. **Com menos de 18**, a página pede o responsável: ele preenche os dados dele, cria a própria conta e acrescenta um ou mais filhos na mesma ficha. O menor não tem conta (RN-ACE-06). Quem já tem conta no ctcore entra com ela.
 - **RN-AUT-03.** A ficha só chega à academia depois de a pessoa confirmar o e-mail. Fica "Aguardando aprovação" e entra no "Precisa de atenção", e a gestão recebe notificação. Antes da aprovação não há aluno, matrícula, cobrança nem acesso ao portal.
-- **RN-AUT-04.** O Dono ou o Auxiliar confere os dados, escolhe turma, plano e benefício e aprova; nascem a matrícula e a primeira cobrança, como numa matrícula feita pela gestão (`09`). O termo de matrícula é aceito no primeiro acesso ao portal, pelo adulto ou pelo responsável.
+- **RN-AUT-04.** O Dono ou o Auxiliar confere os dados, escolhe turma, plano e benefício, **diz se a pessoa já treina na academia** (RN-MAT-26, com o próximo vencimento) e aprova; nascem a matrícula e, para quem é novo, a primeira cobrança, como numa matrícula feita pela gestão (`09`). A tela mostra o que vai ser cobrado antes de aprovar. O dia de vencimento de quem é novo é o da aprovação, não o do preenchimento (RN-MAT-03). O termo de matrícula é aceito no primeiro acesso ao portal, pelo adulto ou pelo responsável.
 - **RN-AUT-05.** Recusar exige uma mensagem, enviada por e-mail. A ficha recusada ou não aprovada em 30 dias é apagada, e a pessoa é avisada. A que não teve o e-mail confirmado é apagada em 24 horas.
 - **RN-AUT-06.** CPF já cadastrado na academia não cria outro aluno: a ficha chega à gestão como nova modalidade do aluno existente, para aprovação. Só existe uma ficha aguardando por CPF. A página responde igual nos dois casos, sem dizer que o CPF já existe.
 - **RN-AUT-07.** A origem ("link de cadastro" ou "aula experimental") e quem gerou o link ficam na matrícula. A origem aparece nos relatórios.
@@ -69,7 +70,7 @@ A página pronta na issue #155 ainda só recebe pedidos, sem escolher a aula. El
 ### Requisitos
 
 - **RF-AUT-01.** Página de autocadastro, em etapas: nascimento, dados (ou responsável e filhos), modalidade e turma de interesse, senha, aceite e "Confira seu e-mail".
-- **RF-AUT-02.** Operação › Pedidos, aba "Aguardando aprovação": ver a ficha, Aprovar (abre a matrícula preenchida) e Recusar.
+- **RF-AUT-02.** Operação › Pedidos, aba "Aguardando aprovação": ver a ficha, Aprovar (abre a matrícula preenchida, com "Já treina aqui" à vista) e Recusar. Recusar vale para várias fichas marcadas (RNF-63); aprovar é uma a uma, porque turma, plano e vencimento são de cada pessoa.
 - **RF-AUT-03.** Pessoas › Alunos, "Convidar para se cadastrar": para uma pessoa ou várias, enviar por e-mail ou copiar o link; e a lista dos links ativos, com quantos cadastros já teve, validade, quem gerou e Cancelar.
 
 ## Pronto quando

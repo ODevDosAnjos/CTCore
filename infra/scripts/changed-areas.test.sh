@@ -10,7 +10,7 @@ mkdir -p infra/seed; for f in backend/a frontend/a infra/seed/x.sql docs/openapi
   backend/src/main/A.java backend/src/test/A.java backend/src/test/resources/permission-table.csv \
   docs/especificacao/02-contas-e-acesso.md docs/design/README.md docs/especificacao/03-auditoria-e-lgpd.md \
   docs/operacao/incidente-de-seguranca.md infra/storage/s3.json .dockerignore \
-  infra/docker-compose.yml infra/scripts/prepare-runtime-db.sh infra/scripts/prepare-runtime-db.sql infra/scripts/declarar-homologacao.sql; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
+  infra/docker-compose.yml infra/scripts/prepare-runtime-db.sh infra/scripts/prepare-runtime-db.sql infra/scripts/declarar-homologacao.sql infra/scripts/partes-it.sh; do mkdir -p "$(dirname "$f")"; echo 0 > "$f"; done
 git add . && git commit -qm base
 
 check() { # nome, arquivo alterado, alvo, esperado
@@ -27,6 +27,7 @@ check "só docs"           docs/x.md         dev  "backend=false frontend=false 
 check "seed de homologação" infra/seed/x.sql dev "backend=true frontend=false frontend_tests=true"
 check "openapi"           docs/openapi.yaml dev  "backend=true frontend=true frontend_tests=true"
 check "workflow"          .github/w         dev  "backend=true frontend=true frontend_tests=true"
+check "divisão dos *IT"  infra/scripts/partes-it.sh dev "backend=true frontend=true frontend_tests=true"
 check "main sem diferença" docs/x.md        main "backend=true frontend=true frontend_tests=true"
 # Arquivos lidos por testes do front (#1144)
 check "código do back-end" backend/src/main/A.java dev "backend=true frontend=false frontend_tests=true"

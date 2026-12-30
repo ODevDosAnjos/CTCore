@@ -30,11 +30,11 @@ Os fluxos que atravessam vários módulos. Cada um é também um teste de ponta 
 1. "Nova matrícula". Busca pelo CPF; não existe na organização.
 2. Preenche os dados obrigatórios (RN-ALU-01).
 3. Escolhe modalidade, turma principal, outros horários, plano, benefício e graduação de origem.
-4. Confere a taxa de matrícula (se a unidade cobra) e a data da segunda cobrança. O dia de vencimento é o da unidade (RN-MAT-03).
+4. Confere a taxa de matrícula (se a unidade cobra) e a data da segunda cobrança. O dia de vencimento é o da matrícula (RN-MAT-03); se a pessoa já treina na academia, informa o próximo vencimento e nada é cobrado agora (RN-MAT-26).
 5. Confere o resumo e conclui. O aluno fica Ativo, nasce a primeira cobrança (mês cheio, mais a taxa se a unidade cobra) e o convite do portal sai (RN-MAT-04, RN-MAT-05, RN-MAT-08).
 6. Registra o pagamento no balcão ou deixa o aluno pagar pelo portal.
 
-**Variações:** CPF já existe na organização: confirma nome e foto e só acrescenta a modalidade (RN-ALU-06). Turma acima da capacidade: aviso sem bloqueio. Idade fora da faixa: não entra na turma (RN-MAT-23).
+**Variações:** CPF já existe na organização: confirma nome e foto e só acrescenta a modalidade (RN-ALU-06). Idade fora da faixa: aviso e confirmação (RN-MAT-23).
 
 ## UC-04 · Matricular uma criança com o responsável
 
@@ -67,9 +67,9 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 ## UC-08 · Atraso até o bloqueio e a volta
 
 1. A mensalidade vence sem pagamento. Saem os lembretes configurados (RN-COB-17).
-2. 5 dias antes do bloqueio, sai o aviso fixo (e SMS, se os e-mails não foram abertos).
+2. 5 dias antes do bloqueio, sai o aviso fixo (só na academia que ligou o bloqueio por atraso; nas outras, a gestão é avisada com 2 mensalidades sem pagar, RN-INA-12).
 3. No fim do prazo, a modalidade é bloqueada: o aluno sai da turma e, sem outra modalidade ativa, fica Inativo (RN-INA-01, RN-INA-04).
-4. O aluno paga pelo portal. Sem outra cobrança vencida, a modalidade volta a Ativa sozinha e o Administrador é avisado (RN-INA-05).
+4. O aluno paga pelo portal. Pagas as mensalidades vencidas daquela modalidade, ela volta a Ativa sozinha, cobrando só os dias até o próximo vencimento, e o Administrador é avisado (RN-INA-05).
 
 ## UC-09 · Encerramento pedido pelo aluno
 
@@ -99,9 +99,9 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 ## UC-12 · Gerar e conferir as mensalidades
 
-1. A geração automática cria, no dia 1º de cada mês, as mensalidades daquele mês, com vencimento no dia da unidade (RN-COB-01, RN-COB-02).
-2. O Coordenador vê a linha "Previsto para o dia 1º" no Início (RF-INI-01) e, se precisar, ele ou o Administrador ajusta o benefício ou cancela a cobrança já gerada.
-3. Os alunos recebem o e-mail "cobrança gerada".
+1. Todo dia, a geração automática cria as mensalidades que vencem em até 10 dias, cada uma no dia do aluno (RN-COB-01, RN-COB-02).
+2. O Coordenador vê a linha "Vence nos próximos 30 dias" no Início (RF-INI-01) e, se precisar, ele ou o Administrador ajusta o benefício ou cancela a cobrança já gerada.
+3. O aluno vê a cobrança nos Avisos do portal e recebe o e-mail 3 dias antes do vencimento, com o link que paga sem login (RN-COB-17, RN-COB-21).
 
 ## UC-13 · Mercado Pago desconecta
 
@@ -134,6 +134,6 @@ Como o UC-03, com o responsável (nome, CPF, e-mail, telefone) obrigatório e fi
 
 ## UC-17 · Organização nova se cadastra
 
-1. Preenche o cadastro, confirma o e-mail (o telefone, só com a conexão real de SMS, #177), aceita os termos e paga a primeira fatura.
+1. Preenche o cadastro, confirma o e-mail, aceita os termos e paga a primeira fatura.
 2. Configura as duas etapas e passa pelo assistente, pulando o que quiser.
 3. O que faltou fica nos "Primeiros passos"; os e-mails dos dias 2 e 5 lembram dos passos pendentes.
