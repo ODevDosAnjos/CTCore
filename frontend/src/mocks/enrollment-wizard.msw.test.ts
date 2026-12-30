@@ -99,7 +99,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     }
   });
 
-  it("#1179: o Administrador matricula aluno novo na unidade dele; unidade fora do alcance é 403, nunca 409", async () => {
+  it("#1179: o Administrador matricula aluno novo na unidade dele; unidade que não é da academia é 404, nunca 409", async () => {
     await login("ana@exemplo.com");
     const person = { registeredUnitId: CENTRO, name: "Aluno Novo Fictício", birthDate: "1990-05-10", postalCode: "01001000", street: "Rua Fictícia", number: "1", district: "Centro", city: "Cidade", state: "SP", cpf: "24681357928", email: "novo@ficticia.example", phone: "11987654321" };
     const { id } = await (await send("POST", "/students", person)).json();
@@ -112,12 +112,12 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${FOREIGN_CLASS}`)).status).toBe(404);
     expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
-      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(403);
+      expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(404);
     }
     expect((await send("POST", `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
     expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(1);
-    // já ativo na academia: a unidade fora do alcance continua 403, antes do 409 da modalidade repetida
-    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(403);
+    // já ativo na academia: a unidade de fora continua 404, antes do 409 da modalidade repetida
+    expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(404);
     expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj()] })).status).toBe(409);
   });
 

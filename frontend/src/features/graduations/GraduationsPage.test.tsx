@@ -80,7 +80,7 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
     setup({ items: [row(), row({ id: "g2", previous: null, registeredBy: null })] });
     const table = await screen.findByRole("table");
     const [, first, second] = within(table).getAllByRole("row");
-    for (const text of ["Aluno Adulto Fictício", "Centro", "Jiu-Jitsu", "Adulto Noite", "Azul · 1 grau", "Azul · 2 graus", "12/09/2026", "Carla Mendes"]) {
+    for (const text of ["Aluno Adulto Fictício", "Jiu-Jitsu", "Adulto Noite", "Azul · 1 grau", "Azul · 2 graus", "12/09/2026", "Carla Mendes"]) {
       expect(first).toHaveTextContent(text);
     }
     expect(within(second).getAllByText("—")).toHaveLength(2);
@@ -92,7 +92,7 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
   it("CA1: linha sem matrícula nem data (nulos do contrato) mostra travessão", async () => {
     setup({ items: [row({ unit: null, trainingClass: null, achievedOn: null })] });
     const [, first] = within(await screen.findByRole("table")).getAllByRole("row");
-    expect(within(first).getAllByText("—")).toHaveLength(3);
+    expect(within(first).getAllByText("—")).toHaveLength(2);
   });
 
   it("CA12: filtros no endereço e no pedido; nível traz o nome da modalidade quando há mais de uma", async () => {

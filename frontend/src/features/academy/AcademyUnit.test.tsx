@@ -837,7 +837,7 @@ describe("Academia: fotos, horário e apresentação da unidade (issue 627)", ()
     await user.clear(start2);
     await user.type(start2, "12:00");
     expect(screen.queryByText("Este período se sobrepõe a outro do mesmo dia.")).toBeNull();
-    const about = screen.getByLabelText("Apresentação");
+    const about = screen.getByRole("textbox", { name: "Apresentação" });
     await user.click(about);
     await user.paste("x".repeat(310));
     expect(about).toHaveValue("x".repeat(300));
@@ -867,7 +867,7 @@ describe("Academia: fotos, horário e apresentação da unidade (issue 627)", ()
     await ready();
     await openTab(user, "Recebimento");
     await openTab(user, "Dados");
-    await user.type(screen.getByLabelText("Apresentação"), "Dojo");
+    await user.type(screen.getByRole("textbox", { name: "Apresentação" }), "Dojo");
     await openTab(user, "Regras");
     await user.click(save());
     expect(await screen.findByText("Período recusado.")).toBeInTheDocument();

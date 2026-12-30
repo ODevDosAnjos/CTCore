@@ -16,7 +16,7 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await benefits()).status).toBe(401);
     const get = openapi.paths["/benefits"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
-    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "unitId", "status", "studentId"]));
+    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(expect.arrayContaining(["q", "type", "modalityId", "status", "studentId"]));
     expect(get.parameters.map((p: { name?: string }) => p.name)).not.toContain("high");
   });
 

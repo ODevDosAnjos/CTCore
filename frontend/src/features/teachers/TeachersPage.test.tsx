@@ -152,7 +152,7 @@ describe("TeachersPage", () => {
     expect(link).not.toHaveClass("underline");
     const row = link.closest("tr")!;
     expect(within(row).getByText("Convite Enviado")).toBeInTheDocument();
-    await user.click(within(row).getByText("Centro"));
+    await user.click(within(row).getByText("Convite Enviado"));
     expect(await screen.findByRole("heading", { name: "Ana Souza", level: 1 })).toBeInTheDocument();
   });
 

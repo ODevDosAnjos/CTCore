@@ -20,9 +20,9 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("agenda x OpenAPI (RF-AGE-01, CA17)", () => {
-  it("sem sessão 401; contrato declara 200, 400, 401, 403 e 404", async () => {
+  it("sem sessão 401; contrato declara 200, 400, 401 e 403", async () => {
     expect((await get(week())).status).toBe(401);
-    expect(Object.keys(openapi.paths["/agenda"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/agenda"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
   });
 
   it("Coordenador: envelope e aula no formato do contrato, dia sem aula fixo (27/11) e as aulas dele canceladas", async () => {

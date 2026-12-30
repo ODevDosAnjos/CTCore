@@ -18,8 +18,8 @@ const STUDENT_LINK = "00000000-0000-0000-0000-000000000012";
 describe("Início do Coordenador x OpenAPI (RF-INI-01)", () => {
   it("o contrato declara a rota, o parâmetro e as respostas", () => {
     const op = openapi.paths["/home/coordinator"].get;
-    expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
-    expect(op.parameters.map((p: { name: string }) => p.name)).toEqual(["unitId"]);
+    expect(Object.keys(op.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
+    expect(op.parameters ?? []).toEqual([]);
   });
 
   it("sem sessão 401", async () => {

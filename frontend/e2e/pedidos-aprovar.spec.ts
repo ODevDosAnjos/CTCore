@@ -159,7 +159,8 @@ test.describe("menu da linha por cima da tabela", () => {
     await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
     const menu = page.getByRole("menu");
     for (const button of [buttons.last(), buttons.first()]) {
-      await button.scrollIntoViewIfNeeded();
+      // No meio da tabela: na borda, o cabeçalho fixo cobre o botão, o clique rola a tabela e a rolagem fecha o menu.
+      await button.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await frame(page);
       const before = await box.evaluate((el) => el.scrollTop);
       const open = async () => {

@@ -167,7 +167,7 @@ describe("resumo do mês x OpenAPI (RF-CPG-03, #794)", () => {
   const shift = (by: number) => { const d = new Date(); return `${new Date(d.getFullYear(), d.getMonth() + by, 1).getFullYear()}-${String(new Date(d.getFullYear(), d.getMonth() + by, 1).getMonth() + 1).padStart(2, "0")}`; };
 
   it("o contrato declara a rota, os códigos e os esquemas que o mock devolve", async () => {
-    expect(Object.keys(openapi.paths["/payables/summary"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "422"]));
+    expect(Object.keys(openapi.paths["/payables/summary"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "422"]));
     await login("ana@exemplo.com");
     const body = await (await summary()).json();
     expect(Object.keys(body).sort()).toEqual(required("PayableSummary"));

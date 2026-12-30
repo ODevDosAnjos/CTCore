@@ -76,7 +76,7 @@ describe("PortalHomePage (RF-POR-02)", () => {
     serve(home({ lessons: [lesson({ teacherName: null })] }));
     view();
     await screen.findByRole("region", { name: "Sua Próxima Aula" });
-    expect(within(next()).getByText(/^Professor a Definir · /)).toBeInTheDocument();
+    expect(within(next()).getByText(/^Professor a Definir/)).toBeInTheDocument();
   });
 
   it("CA1: cabeçalho com o nome e a data; primeiro o que pede ação", async () => {

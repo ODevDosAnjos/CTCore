@@ -15,7 +15,7 @@ const keys = (o: object) => Object.keys(o).sort();
 // RF-BUS-01 (R11): o simulado tem a forma do contrato.
 describe("search x OpenAPI (RF-BUS-01)", () => {
   it("contrato declara a rota com os status do servidor", () => {
-    expect(Object.keys(openapi.paths["/search"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/search"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
   });
 
   it("sem sessão 401; Professor e portal 403", async () => {

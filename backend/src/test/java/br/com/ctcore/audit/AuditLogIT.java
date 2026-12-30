@@ -201,7 +201,7 @@ class AuditLogIT extends PortalRequestBaseAccess {
         log(other, "2026-03-01T12:00:00Z", "ACCOUNT", stranger.accountId(), "organization.update", "organization", other.orgId(), other.unitId());
 
         assertThat(values(get(administrator, "/export", 200).path("items"), "action")).containsExactly("lesson.created");
-        assertThat(values(get(administrator, "/export?unitId=" + other.unitId(), 200).path("items"), "action")).containsExactly("lesson.created");
+        assertThat(values(get(administrator, "/export?unitId=" + other.unitId(), 200).path("items"), "action")).containsExactly("audit.exported", "lesson.created"); // a exportação anterior também é da unidade
         assertThat(get(coordinator, "/export?actorId=" + stranger.accountId(), 200).path("items")).isEmpty();
         JsonNode all = get(coordinator, "/export?unitId=" + other.unitId(), 200).path("items");
         assertThat(values(all, "action")).containsSubsequence("organization.update", "lesson.updated", "lesson.created");

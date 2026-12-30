@@ -23,7 +23,7 @@ describe("lista de cobranças x OpenAPI (RF-COB-01, #72, CA21)", () => {
     const get = openapi.paths["/charges"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
     const names = get.parameters.map((p: { $ref?: string; name?: string }) => p.name ?? p.$ref);
-    expect(names).toEqual(expect.arrayContaining(["quick", "from", "to", "status", "type", "modalityId", "classId", "unitId", "q"]));
+    expect(names).toEqual(expect.arrayContaining(["quick", "from", "to", "status", "type", "modalityId", "classId", "q"]));
     expect(openapi.paths["/students"].get.parameters.map((p: { name?: string }) => p.name)).toContain("financial");
     expect(Object.keys(openapi.components.schemas.ChargeRow.properties).join()).not.toMatch(/interest|fine|penalty|juros|multa/i);
   });

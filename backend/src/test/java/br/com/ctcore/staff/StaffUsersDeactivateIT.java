@@ -27,7 +27,6 @@ class StaffUsersDeactivateIT extends StaffBase {
         var only = member(t, Role.ADMINISTRATOR, "Unica", "ACTIVE", t.unitId());
         assertThat(call(deactivate(only.link()), coordinator).getStatus()).isEqualTo(204);
         assertThat(status(only.link())).isEqualTo("ENDED");
-        assertThat(unitsOf(only.link())).isEmpty();
     }
 
     @Test

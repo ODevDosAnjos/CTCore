@@ -13,7 +13,6 @@ const SEM_200: Record<string, string> = {
   "/public/signup/{signupId}/email-status": "precisa de um cadastro de academia em andamento",
   "/public/signup/{signupId}/first-invoice": "precisa de um cadastro de academia em andamento",
   "/simulator/checkouts/{id}": "precisa de um pagamento em andamento",
-  "/agenda/events/{id}": "o seed não cria evento na Agenda",
   "/portal/charges/pix-instructions": "precisa de chave Pix na unidade, guardada no armazenamento de arquivos",
   "/portal/charges/{id}/pix-instructions": "precisa de chave Pix na unidade, guardada no armazenamento de arquivos",
 };

@@ -38,7 +38,7 @@ describe("comunicados x OpenAPI (RF-COM-01, #81, CA13)", () => {
   });
 
   it("o contrato declara as duas rotas, os esquemas e o código de erro", () => {
-    expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/announcements"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
     expect(Object.keys(openapi.paths["/announcements/{id}"].delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404", "409"]));
     expect(openapi.components.schemas.AnnouncementType.enum).toHaveLength(7);
     expect(openapi.components.schemas.AnnouncementItem.required).toEqual(expect.arrayContaining(["target", "status", "recipients", "reads"]));

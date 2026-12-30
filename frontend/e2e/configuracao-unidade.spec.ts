@@ -65,7 +65,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
 test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e reabrir; texto legível a 390 px", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=rules`);
+  await open(page, `${UNIT}?aba=regras`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
 
   await page.getByRole("switch", { name: "3 dias depois" }).click();
@@ -78,7 +78,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=rules`);
+  await open(page, `${UNIT}?aba=regras`);
   await expect(page.getByRole("switch", { name: "5 dias depois" })).toBeChecked();
   await expect(page.getByLabel("Dias Depois no 1º Lembrete")).toHaveValue("5");
   await expect(page.getByRole("switch", { name: "No Dia do Vencimento" })).not.toBeChecked();
@@ -105,7 +105,7 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salvar e reabrir", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=rules`);
+  await open(page, `${UNIT}?aba=regras`);
   await expect(page.getByRole("navigation").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pedidos pelo Portal" })).toBeVisible();
   await page.getByRole("switch", { name: "Troca de Turma" }).click();
@@ -114,7 +114,7 @@ test("@critical pedidos pelo portal da unidade: desligar a troca de turma, salva
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=rules`);
+  await open(page, `${UNIT}?aba=regras`);
   await expect(page.getByRole("switch", { name: "Troca de Turma" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Nova Modalidade" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Troca de Plano" })).toBeChecked();
@@ -137,7 +137,7 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await expect(page.getByRole("button", { name: "Salvar Dados" })).toBeDisabled();
   await page.getByLabel("Início do período 2 de Segunda").fill("16:00");
   await page.getByLabel("Fim do período 2 de Segunda").fill("22:00");
-  await page.getByLabel("Apresentação", { exact: true }).fill("Dojo com tatame de 200 m².");
+  await page.getByRole("textbox", { name: "Apresentação", exact: true }).fill("Dojo com tatame de 200 m².");
   await page.getByRole("button", { name: "Salvar Dados" }).click();
   await expect(page.getByText("Salvo", { exact: true })).toBeVisible();
 
@@ -152,7 +152,7 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByLabel("Fim do período 2 de Segunda")).toHaveValue("22:00");
-  await expect(page.getByLabel("Apresentação", { exact: true })).toHaveValue("Dojo com tatame de 200 m².");
+  await expect(page.getByRole("textbox", { name: "Apresentação", exact: true })).toHaveValue("Dojo com tatame de 200 m².");
   await expect(page.getByRole("img", { name: "Foto de capa da academia" })).toBeVisible();
   await expect(page.getByText("Fechado", { exact: true })).toHaveCount(6);
 
@@ -164,7 +164,7 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
 test("@critical tabela de permissões: selos, estado das chaves e volta à aba Regras", async ({ page }) => {
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
-  await open(page, `${UNIT}?aba=rules`);
+  await open(page, `${UNIT}?aba=regras`);
   await page.getByRole("link", { name: "Ver Tabela de Permissões" }).click();
   await expect(page.getByRole("heading", { name: "Tabela de Permissões", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation").first()).toBeVisible();

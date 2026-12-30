@@ -2146,6 +2146,7 @@ function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalitie
 function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Response | MockEnrollmentModality[] {
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
   for (const m of asked) {
+    if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
     const denied = unitDenied(m.unitId);
     if (denied) return denied;
   }

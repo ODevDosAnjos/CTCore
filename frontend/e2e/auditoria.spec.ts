@@ -88,7 +88,7 @@ test("Auditoria: exporta o CSV com confirmação, na moldura e a 360 px (issue 1
   expect(file.suggestedFilename()).toMatch(/^auditoria-\d{4}-\d{2}-\d{2}\.csv$/);
   const chunks: Buffer[] = [];
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
-  expect(Buffer.concat(chunks).toString("utf8")).toMatch(/^\uFEFFData;Hora;Quem;O que Aconteceu;Onde;Área\r\n/);
+  expect(Buffer.concat(chunks).toString("utf8")).toMatch(/^\uFEFFData;Hora;Quem;O que Aconteceu;Área\r\n/);
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBeLessThanOrEqual(0);
 });

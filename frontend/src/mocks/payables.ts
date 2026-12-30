@@ -88,7 +88,7 @@ export function payableRoutes(deps: Deps): Route[] {
         const page = Number(q.get("page") ?? 1);
         const cats = q.get("category")?.split(",");
         const status = q.get("status");
-        if ([dueFrom, dueTo, paidFrom, paidTo].includes(false) || ![25, 50, 100].includes(size) || !(page >= 1) || (cats && cats.some((c) => !CATEGORIES.includes(c))) || (status && !["PAYABLE", "OVERDUE", "PAID", "CANCELED"].includes(status))) {
+        if ([dueFrom, dueTo, paidFrom, paidTo].includes(false) || ![25, 50, 100].includes(size) || !(page >= 1) || (status && !["PAYABLE", "OVERDUE", "PAID", "CANCELED"].includes(status))) {
           return error(400, "VALIDATION_ERROR", [{ field: "query", message: "parâmetro inválido" }]);
         }
         const scoped = rows.filter(reach).map(shown).filter((p) => (!cats || cats.includes(p.category))

@@ -109,7 +109,7 @@ class TermsIT extends OrganizationBase {
         String old = "TERMO\n\nUnidade: {unidade}\nCNPJ ou CPF: {cnpj}\n\nDeclaro matrícula na {unidade}, de {razao_social}.";
         adminJdbc().update("insert into terms_version (id, organization_id, kind, version, body, reaccept, published_by_account_id) values (gen_random_uuid(), ?, 'ENROLLMENT', 1, ?, false, ?)",
                 t.orgId(), old, c.accountId());
-        String shown = "TERMO\n\nDeclaro matrícula na unidade, de contratante.";
+        String shown = "TERMO\n\nDeclaro matrícula na academia, de contratante.";
         var view = body(send(read("ENROLLMENT"), c));
         assertThat(view.get("current").get("body").asText()).isEqualTo(shown);
         assertThat(view.get("versions").get(0).get("body").asText()).isEqualTo(old);

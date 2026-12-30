@@ -202,3 +202,13 @@ Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, 
 Os testes ficam para o CI do PR. Local, sobre a branch já mesclada com a `dev` (`0e96916f`): `test-compile`, `lint`, `typecheck` e `numeracao.sh` verdes.
 
 Na etapa 10, o seed, a V160 (sucesso e falha) e o `referencia.sql` (duas vezes) rodaram num banco descartável. Depois mudaram duas frases do seed (`37` e `38`) e os testes; a prova dessas mudanças é o CI.
+
+Rodada 1 do CI (PR #1320): 6 falhas no back-end, 27 no front, 11 no e2e, 1 na fumaça. Causas:
+
+- `teste` (quase todas): esperavam o filtro `unitId`, o 404 dele, a coluna de unidade, a ordem antiga das abas ou `?aba=rules`.
+- `produto`: dois cartões "Pagamento Online" na mesma aba (axe); o dos meios passa a "Meios do Pagamento Online".
+- `mock`: unidade que não é da academia responde 404 na matrícula, como o servidor; o filtro de categoria de contas a pagar é recusado pela tabela do contrato.
+- `pedidos-aprovar`: com linhas mais baixas, o cabeçalho fixo cobria o primeiro botão e a rolagem do clique fechava o menu; o teste centraliza a linha antes.
+- Fumaça: a agenda passou a mostrar os eventos do seed, então a rota de evento responde 200 e saiu das exceções.
+
+Referências visuais: tiradas do próprio job `visual` (mesma imagem do container, artefato `visual-diff`), porque a máquina local estava ocupada. A rodada seguinte do CI as confere.

@@ -60,9 +60,9 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(screen.getByLabelText("Chave")).toBeInTheDocument();
   });
 
-  it("issue 919 CA6: o cartão Pagamento Online só tem Meio e o interruptor, sem taxa, exemplo, linha do portal nem Outros Meios", () => {
+  it("issue 919 CA6: o cartão Meios do Pagamento Online só tem Meio e o interruptor, sem taxa, exemplo, linha do portal nem Outros Meios", () => {
     renderTab(tab(true));
-    const card = screen.getByRole("heading", { name: "Pagamento Online" }).closest("section")!;
+    const card = screen.getByRole("heading", { name: "Meios do Pagamento Online" }).closest("section")!;
     expect([...card.querySelectorAll("thead th")].map((h) => h.textContent)).toEqual(["Meio", "Aceitar"]);
     expect(card.querySelectorAll("input:not([type=checkbox])")).toHaveLength(0);
     expect(card).not.toHaveTextContent("R$");

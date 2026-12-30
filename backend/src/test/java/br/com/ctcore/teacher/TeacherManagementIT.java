@@ -147,7 +147,6 @@ class TeacherManagementIT extends OrganizationBase {
         var r = put(p, false, c);
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(status(link)).isEqualTo("ENDED");
-        assertThat(units(link)).isEmpty();
         assertThat(status(p.link())).isEqualTo("ACTIVE");
         assertThat(body(r).get("access").asText()).isEqualTo("ACTIVE");
         assertThat(body(r).get("management").get("enabled").asBoolean()).isFalse();

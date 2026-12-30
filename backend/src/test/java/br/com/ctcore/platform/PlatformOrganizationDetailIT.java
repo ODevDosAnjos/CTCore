@@ -98,7 +98,7 @@ class PlatformOrganizationDetailIT extends PlatformBase {
         UUID a = unit(o, "Alfa", "Niterói", true, "ref", null, null);
         UUID lost = org("Perdida", "2026-12-10T12:00:00Z");
         UUID b = unit(lost, "Beta", "Rio", true, null, "DISCONNECTED", "2026-12-07T15:00:00Z");
-        admin.update("update unit_settings set payment_online_disabled = true where unit_id in (?, ?)", a, b);
+        admin.update("update unit_settings set payment_online_disabled = true, payment_account_id = null where unit_id in (?, ?)", a, b);
 
         for (String name : new String[] {"Desligada", "Perdida"}) {
             assertThat(row(name).paymentAccount().state()).as(name).isEqualTo("NOT_CONNECTED");

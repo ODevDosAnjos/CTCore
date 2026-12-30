@@ -71,11 +71,11 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
   it("turma: não pede unidade, mostra a lista marcada com contagem e total, e envia só quem ficou marcado", async () => {
     const user = userEvent.setup();
     setup();
+    expect(asked).toEqual([]);
     await toClass(user);
     expect(screen.getByText("0 cobranças · R$ 0,00")).toBeInTheDocument();
     expect(screen.getByText("Alunos bloqueados não entram. Para cobrá-los, marque em Alunos.")).toBeInTheDocument();
     expect(create()).toBeDisabled();
-    expect(asked).toEqual([]);
     await pickClass(user);
     expect(asked).toEqual(["?status=ACTIVE&size=100"]);
     expect(await screen.findByRole("checkbox", { name: "Maria Lima" })).toBeChecked();

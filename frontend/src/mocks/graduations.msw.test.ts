@@ -18,7 +18,7 @@ describe("graduações x OpenAPI (RF-GRA-01)", () => {
     expect((await fetch("/api/v1/graduations/options")).status).toBe(401);
     const get = openapi.paths["/graduations"].get;
     expect(Object.keys(get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
-    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(["q", "modalityId", "classId", "levelId", "unitId", "from", "to"]);
+    expect(get.parameters.map((p: { name?: string }) => p.name).filter(Boolean)).toEqual(["q", "modalityId", "classId", "levelId", "from", "to"]);
   });
 
   it("CA3, CA4: linhas no formato do contrato, resumo do filtro inteiro, filtros e inválidos 400", async () => {

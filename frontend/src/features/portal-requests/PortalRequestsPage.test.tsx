@@ -118,7 +118,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect((await screen.findAllByRole("columnheader")).map((h) => h.textContent)).toEqual(["", "Aluno", "Pedido", "Detalhe", "Recebido em", "Prazo", "Ações"]);
     const row = (await screen.findAllByText("Aluno Adulto Fictício"))[0].closest("tr")!;
     expect(within(row).getByText("AF")).toBeInTheDocument();
-    expect(within(row).getByText("Centro")).toBeInTheDocument();
+    expect(within(row).queryByText("Centro")).toBeNull();
     expect(within(row).getByText("Troca de Turma")).toBeInTheDocument();
     expect(within(row).getByText("Judô: Judô Manhã → Judô Noite")).toBeInTheDocument();
     expect(within(row).getByText("20/10/2026")).toBeInTheDocument();

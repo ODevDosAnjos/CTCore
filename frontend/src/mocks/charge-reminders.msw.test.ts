@@ -32,7 +32,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("em atraso e lembretes x OpenAPI (RF-COB-06, #79, CA30)", () => {
   it("o contrato declara as duas rotas, o histórico tipado e os esquemas", () => {
-    expect(Object.keys(openapi.paths["/charges/overdue"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
+    expect(Object.keys(openapi.paths["/charges/overdue"].get.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403"]));
     expect(Object.keys(openapi.paths["/charges/reminders"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
     expect(openapi.components.schemas.ChargeDetail.properties.reminders.items.$ref).toBe("#/components/schemas/ChargeReminder");
   });

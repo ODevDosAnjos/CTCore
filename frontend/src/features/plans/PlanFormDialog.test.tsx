@@ -206,7 +206,6 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.getByLabelText("Modalidade")).toBeDisabled();
     expect(d.queryByText("Unidade: Centro")).toBeNull();
     expect(await d.findByText(/Última alteração em 12\/09\/2026 .* por Marcos Leão/)).toBeInTheDocument();
-    expect(d.getByRole("radio", { name: /^Não$/i })).toBeChecked();
     // R12: o aviso de alunos afetados existe desde a abertura; as escolhas de cobrança só aparecem com valor novo.
     expect(await d.findByText(/afetados a partir/i)).toBeInTheDocument();
     expect(d.queryByText(/Cobranças Já Geradas/i)).toBeNull();

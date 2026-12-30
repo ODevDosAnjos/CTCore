@@ -172,7 +172,7 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
         var x = administrator(s.t(), s.t().unitId());
         var coord = coordinator(s.t());
         assertThat(send(HttpMethod.POST, "/teachers/" + s.ana().teacher() + "/deactivate", Map.of("reason", "NOPE"), coord).getStatus()).isEqualTo(400);
-        assertThat(deactivate(s.ana().teacher(), x).getStatus()).isEqualTo(403);
+        assertThat(deactivate(s.ana().teacher(), administrator(s.t())).getStatus()).isEqualTo(404); // Administrador sem unidade não alcança ninguém
         assertThat(notices(s.t())).isZero();
 
         deactivate(s.ana().teacher(), coord);

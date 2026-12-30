@@ -115,10 +115,10 @@ const conflictOnce = () =>
   );
 
 describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
-  it("CA1/CA2: abre com ?aba=regras, a segunda aba, e cada regra fica sob o seu grupo", async () => {
+  it("CA1/CA2: abre com ?aba=regras, a quinta aba, e cada regra fica sob o seu grupo", async () => {
     setup("COORDINATOR", { ...org, rules: { ...rules, deactivationDays: 45 } });
     await ready();
-    expect(screen.getAllByRole("tab")[1]).toHaveAccessibleName("Regras");
+    expect(screen.getAllByRole("tab")[4]).toHaveAccessibleName("Regras");
     expect(screen.getByRole("tab", { name: /^Regras$/i })).toHaveAttribute("aria-selected", "true");
     const group = (name: string) => within(screen.getByRole("heading", { name, level: 2 }).closest("section")!);
     expect(group("Cobrança").getByRole("radio", { name: "45 dias" })).toBeChecked();
