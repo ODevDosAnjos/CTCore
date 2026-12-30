@@ -10,6 +10,7 @@ import { platformAction, platformOrganizationDetail, platformOrganizationList, p
 import { isCalendarDate } from "@/lib/format";
 import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
+import { defaultLevels } from "./graduationDefaults";
 import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, publicPrices, resetPlatformPrices } from "./platformPrices";
@@ -631,10 +632,7 @@ const unitModalities = new Map<string, Set<string>>();
 type MockLevel = { id: string; name: string; color: string; secondaryColor: string | null; maxDegree: number; minAge: number | null; maxAge: number | null; kids: boolean };
 type MockGraduation = { enabled: boolean; requireOriginProof: boolean; levels: MockLevel[] };
 const graduations = new Map<string, MockGraduation>();
-const jiuJitsuDefault = (): MockLevel[] =>
-  [["Branca", "#FFFFFF", 4, 16], ["Azul", "#0000CD", 4, 16], ["Roxa", "#800080", 4, 16], ["Marrom", "#8B4513", 4, 18], ["Preta", "#000000", 6, 19]].map(
-    ([name, color, maxDegree, minAge]) => ({ id: crypto.randomUUID(), name: name as string, color: color as string, secondaryColor: null, maxDegree: maxDegree as number, minAge: minAge as number, maxAge: null, kids: false }),
-  );
+const newLevels = (name: string): MockLevel[] => defaultLevels(name).map((l) => ({ ...l, id: crypto.randomUUID() }));
 const graduationOf = (id: string) => graduations.get(id) ?? { enabled: false, requireOriginProof: false, levels: [] };
 // Issue 1268: uma lista só; "ativa" é a ativada na academia e oferecida na unidade dela.
 const offeredModality = (id: string) => units.some((u) => u.active && unitModalities.get(u.id)?.has(id));
@@ -649,9 +647,8 @@ const modalityView = (m: { id: string; name: string }, canManage: boolean) => {
     : Object.values(mockEnrollments).filter((e) => e.modalities.some((x) => x.modalityId === m.id && x.status === "ACTIVE" && inScope(x.unitId))).length;
   return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, activeClasses, activeStudents };
 };
-// issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo"; só o Jiu-Jitsu tem padrão no simulado.
-const catalogLevelsOf = (id: string) =>
-  modalityCatalog.find((m) => m.id === id)?.name === "Jiu-Jitsu" ? jiuJitsuDefault().map((l) => ({ ...l, id: undefined })) : [];
+// issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo" (RN-GRA-01, issue 1318).
+const catalogLevelsOf = (id: string) => defaultLevels(modalityCatalog.find((m) => m.id === id)?.name ?? "");
 let modalityRequests: { id: string; name: string; note: string | null; status: string; createdAt: string }[] = [];
 // Faixas etárias (RF-MOD-04), em memória: as três padrão; nome único sem acento nem maiúsculas.
 type MockAgeRange = { id: string; name: string; minAge: number; maxAge: number | null };
@@ -4317,7 +4314,7 @@ export const routes: Route[] = [
       if (active) {
         activeModalities.add(found.id);
         turnedOff.delete(found.id);
-        if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: found.name === "Jiu-Jitsu" ? jiuJitsuDefault() : [] });
+        if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: newLevels(found.name) });
       } else {
         activeModalities.delete(found.id);
         turnedOff.add(found.id);
