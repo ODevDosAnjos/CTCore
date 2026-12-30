@@ -49,9 +49,11 @@ export function ModalityConfirmations() {
   };
   if (loadFailed)
     return (
-      <Card heading="h2" title={t("portalConfirm.title")} className="mt-6">
-        <ErrorState onRetry={q.reload} />
-      </Card>
+      <div className="mt-6">
+        <Card heading="h2" title={t("portalConfirm.title")}>
+          <ErrorState onRetry={q.reload} />
+        </Card>
+      </div>
     );
   const item = items[0];
   if (!item || dismissed) return null;
@@ -91,7 +93,9 @@ export function ModalityConfirmations() {
           </tr>
         </tbody>
       </table>
-      <Checkbox className="mt-3" label={t("portalConfirm.agree")} checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+      <div className="mt-3 flex">
+        <Checkbox label={t("portalConfirm.agree")} checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+      </div>
     </Modal>
   );
 }

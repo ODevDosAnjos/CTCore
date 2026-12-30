@@ -31,4 +31,17 @@ describe("SegmentedChoice (CA4)", () => {
     expect(screen.getByRole("radio", { name: "Manter" })).toBeChecked();
     for (const r of screen.getAllByRole("radio")) expect(r.closest("label")).toHaveClass("min-h-11");
   });
+
+  it("817: soft troca o fundo e a borda e baixa as opções; o padrão não muda", () => {
+    render(<SegmentedChoice label="Turmas" variant="soft" value="a" onChange={() => {}} className="max-sm:w-full" options={[{ value: "a", label: "Minhas" }, { value: "b", label: "Todas" }]} />);
+    const group = screen.getByRole("radiogroup", { name: "Turmas" });
+    expect(group).toHaveClass("gap-0.5", "rounded-lg", "border-0", "bg-surface-soft", "p-[3px]", "max-sm:w-full");
+    expect(group).not.toHaveClass("rounded-md", "bg-card", "p-0.5");
+    for (const r of screen.getAllByRole("radio")) {
+      const option = r.closest("label");
+      // o texto continua em text-sm (13 px e a altura de linha dele)
+      expect(option).toHaveClass("min-h-8", "rounded-md", "px-3", "text-sm");
+      expect(option).not.toHaveClass("min-h-11", "rounded-sm", "px-4");
+    }
+  });
 });

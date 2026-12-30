@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 /**
  * RF-MAT-06: cadastro rápido de alunos em grade. Cada linha usa o mesmo caminho do cadastro e da "Nova matrícula"; a conferência ({@code dryRun}) roda a
  * regra real numa transação por linha, sempre desfeita, e a gravação grava o lote numa transação só (tudo ou nada, RNF-13).
- * O aluno nasce sem CPF e sem endereço (selo "Cadastro incompleto"); o convite do portal fica pendente, sem e-mail (D7).
+ * O aluno nasce sem CPF (selo "Cadastro incompleto") e sem endereço; o convite do portal fica pendente, sem e-mail (D7).
  */
 @Service
 public class StudentQuickRegistration {

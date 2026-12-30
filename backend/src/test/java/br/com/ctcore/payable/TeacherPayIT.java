@@ -216,6 +216,29 @@ class TeacherPayIT extends PayableBase {
     }
 
     @Test
+    @DisplayName("RN-CPG-07: a remuneração desfeita continua na cadeia, sem conta duplicada ao gravar, gerar ou pagar de novo")
+    void undonePayment() throws Exception {
+        var t = tenant();
+        var who = staff(t, Role.COORDINATOR);
+        UUID teacher = teacher(t, "ACTIVE");
+        save(t, teacher, fixed(t, 180000, 15));
+        UUID first = (UUID) only(teacher).get("id");
+        ok(pay(first, "2026-12-08", "PIX", null, who), 200);
+        var paidAt = ok(send(HttpMethod.GET, "/" + first, null, who), 200).get("paidAt").asText();
+        ok(send(HttpMethod.POST, "/" + first + "/undo-payment", Map.of("paidAt", paidAt, "reason", "PAID_WRONG_ACCOUNT"), who), 200);
+
+        assertThat(only(teacher)).containsEntry("id", first).containsEntry("status", "PAYABLE").containsEntry("recurrence_active", true);
+        assertThat(generate(t, "2026-12-09T15:00:00Z")).isZero();
+        // A conta desfeita está em aberto e não vencida: a mudança de cadastro volta a valer para ela (RN-PRO-10).
+        save(t, teacher, fixed(t, 190000, 15));
+        assertThat(only(teacher)).containsEntry("id", first).containsEntry("amount_cents", 190000L);
+        ok(pay(first, "2026-12-08", "PIX", null, who), 200);
+        assertThat(generate(t, "2027-01-02T15:00:00Z")).isEqualTo(1);
+        assertThat(generate(t, "2027-01-02T15:00:00Z")).isZero();
+        assertThat(accounts(teacher)).hasSize(2);
+    }
+
+    @Test
     @DisplayName("RN-PRO-10 CA8, CA10: gravar sem mudar não mexe na conta, e religar no mês não cria a segunda")
     void unchangedAndResumed() throws Exception {
         var t = tenant();

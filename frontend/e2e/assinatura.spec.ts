@@ -88,3 +88,44 @@ test("@critical somente leitura: Cobranças abre na moldura com o botão de escr
   await novo.click({ force: true });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+// RN-ASS-28 (issue 1267): em somente leitura o pagamento no balcão continua; o resto segue travado. O override troca só a consulta da assinatura: prova a tela, não a barreira.
+test("@critical somente leitura: registrar um pagamento em Cobranças continua liberado", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.waitForFunction("window.__mswOverride");
+  await page.evaluate(() => {
+    const body = { status: "READ_ONLY", notice: "READ_ONLY", cycleStart: "2026-12-01", cycleEnd: "2027-01-01", seatsNow: 2, seatsPeak: 3, discount: null, nextInvoice: null, courtesyUntil: null, exportUntil: null, seatList: [], exportDays: 30, billing: { holderName: null, holderDocument: null, billingEmail: null } };
+    (globalThis as unknown as { __mswOverride: (spec: unknown) => void }).__mswOverride({ method: "get", path: "/subscription", status: 200, body });
+  });
+  await page.getByLabel("E-mail").fill("ana@exemplo.com");
+  await page.getByLabel("Senha").fill("segredo123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  // Sem cenários no e2e: a cobrança nasce de uma matrícula, como no pagamento.spec.
+  await page.evaluate(async () => {
+    const send = async (method: string, path: string, body: unknown) => {
+      const res = await fetch(`/api/v1${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
+    };
+    const unit = "00000000-0000-0000-0000-000000000021";
+    const modality = "00000000-0000-0000-0000-000000000103";
+    await send("PUT", `/modalities/${modality}/activation`, { active: true });
+    await send("PUT", `/units/${unit}/modalities/${modality}`, { offered: true });
+    await send("POST", "/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", {
+      modalities: [{ unitId: unit, modalityId: modality, primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
+      units: [{ unitId: unit }],
+    });
+  });
+  await open(page, "/cobrancas");
+  await expect(page.getByRole("heading", { name: "Cobranças", level: 1 })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Aviso da assinatura" })).toContainText("registra pagamentos");
+  await expect(page.getByRole("button", { name: "Nova cobrança" })).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("button", { name: /^Ações da cobrança de / }).first().click();
+  await page.getByRole("menuitem", { name: "Registrar Pagamento" }).click();
+  const dialog = page.getByRole("dialog", { name: "Registrar Pagamento" });
+  await dialog.getByRole("button", { name: "Registrar Pagamento" }).click();
+  await expect(dialog.getByText("Recibo Número 1")).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
+});

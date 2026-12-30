@@ -32,8 +32,6 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   head: { id: "t1", name: "Rafael Duarte" },
   assistants: [{ id: "t2", name: "Thiago Moreira" }],
   activeStudents: 0,
-  capacity: 30,
-  overCapacity: false,
   status: "ACTIVE",
   withoutActiveHead: false,
   nextClass: null,
@@ -78,16 +76,14 @@ const ready = () => screen.findByRole("heading", { name: "Jiu-Jitsu Adulto" });
 const enabled = () => waitFor(() => expect(screen.getByRole("button", { name: "Desativar" })).toBeEnabled());
 
 describe("ClassPanel (RF-TUR-02)", () => {
-  it("CA6: a ficha mostra selos, cabeçalho de três partes, professores, capacidade e vazios, em tela e sem gaveta", async () => {
+  it("CA6: a ficha mostra selos, cabeçalho de três partes, professores e vazios, em tela e sem gaveta", async () => {
     setup();
     await ready();
     expect(screen.queryByRole("dialog")).toBeNull();
     const dialog = document.body;
     expect(within(dialog).getByText("Jiu-Jitsu")).toBeInTheDocument();
-    expect(within(dialog).queryByText(/Acima da capacidade/)).toBeNull();
     expect(within(dialog).getByText("Tijuca · Adulto · Seg e Qua · 19h–20h")).toBeInTheDocument();
     expect(within(dialog).getByText("Rafael Duarte (titular) · Thiago Moreira (auxiliar)")).toBeInTheDocument();
-    expect(within(dialog).getByText("30 · só avisa")).toBeInTheDocument();
     expect(within(dialog).getByText("Sem Próxima Aula")).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Próxima Aula", level: 2 })).toBeInTheDocument();
     expect(within(dialog).queryByText("Nenhum aluno ativo nesta turma.")).toBeNull();
@@ -190,14 +186,10 @@ describe("ClassPanel (RF-TUR-02)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Avisar Turma" })).toBeDisabled());
   });
 
-  it("CA6: capacidade excedida vira selo âmbar ao lado do nome; sem capacidade diz Sem limite", async () => {
-    const { unmount } = setup(() => HttpResponse.json(detail({ activeStudents: 31, overCapacity: true })));
+  it("issue 1282: a ficha não mostra capacidade nem selo, mesmo com muitos alunos", async () => {
+    setup(() => HttpResponse.json(detail({ activeStudents: 45 })));
     await ready();
-    expect(screen.getByText("Acima da Capacidade (31/30)")).toHaveAttribute("data-tone", "warn");
-    unmount();
-    setup(() => HttpResponse.json(detail({ activeStudents: 4, capacity: null })));
-    await ready();
-    expect(screen.getByText("Sem Limite")).toBeInTheDocument();
+    expect(screen.queryByText(/capacidade|sem limite|só avisa/i)).toBeNull();
   });
 
   it("CA6, CA8: próxima aula com professor, resumo, avatar, papel e faixa com graus; sem graduação só nome e papel; até 10 alunos", async () => {

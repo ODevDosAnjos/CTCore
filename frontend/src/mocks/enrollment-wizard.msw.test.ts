@@ -106,7 +106,9 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000011");
     expect((await send("GET", `/students/${id}/enrollment`)).status).toBe(404);
     const body = { modalities: [bjj()], units: [{ unitId: CENTRO }] };
-    expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`)).status).toBe(200);
+    const warnings = await send("GET", `/students/${id}/enrollment/class-warnings?classId=${BJJ_CLASS}`);
+    expect(warnings.status).toBe(200);
+    expect(Object.keys(await warnings.json()).sort()).toEqual(["ageOutOfRange", "ageRange", "studentAge"]); // issue 1282: só a faixa etária
     expect((await send("GET", `/students/${id}/enrollment/class-warnings?classId=${NORTE_CLASS}`)).status).toBe(403);
     expect((await send("POST", `/students/${id}/enrollment/preview`, body)).status).toBe(200);
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
@@ -232,5 +234,26 @@ ${"a".repeat(64)}
     }
     expect((await send("POST", `/students/${ADULT}/modalities`, { modalities: [judo] })).status).toBe(422);
     expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
+  });
+
+  it("issue 1292: \"mesmo endereço\" é nulo sem aluno com endereço e vem do que tem, mesmo que outro venha antes sem", async () => {
+    await login("ana@exemplo.com");
+    const keys = ["postalCode", "street", "number", "complement", "district", "city", "state"];
+    const noAddress = Object.fromEntries(keys.map((k) => [k, null]));
+    const erase = (id: string, body: Record<string, unknown>) => send("PUT", `/students/${id}`, { ...body, ...noAddress });
+    const lookup = async () => (await send("GET", "/guardians/lookup?cpf=98765432100")).json();
+    const first = await (await send("GET", `/students/${MINOR}`)).json();
+    expect((await lookup()).address).not.toBeNull();
+    expect((await erase(MINOR, first)).status).toBe(200);
+    const alone = await lookup();
+    expect(alone.address).toBeNull();
+    expect(alone.email).toBeTruthy();
+    expect(alone.phone).toBeTruthy();
+    const sibling = await send("POST", "/students", {
+      registeredUnitId: CENTRO, name: "Irmão Novo", birthDate: "2018-04-05", postalCode: "01001000", street: "Rua do Irmão", number: "7", district: "Centro", city: "Rio", state: "RJ",
+      guardians: [{ name: "Responsável Um Fictício", cpf: "987.654.321-00", email: "responsavel1@alfa.test", phone: "21900000011", financial: true }],
+    });
+    expect(sibling.status).toBe(201);
+    expect((await lookup()).address.street).toBe("Rua do Irmão");
   });
 });

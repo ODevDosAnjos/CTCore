@@ -39,7 +39,7 @@ export function PortalCardPage() {
   const list = data ?? last;
   const family = !!list && list.students.length > 1;
   const back = (
-    <Button variant="ghost" onClick={() => (hasHistory ? navigate(-1) : navigate("/conta?aba=meus-dados"))} className={cn(narrow && "-ml-3 mb-2 text-muted-foreground")}>
+    <Button variant={narrow ? "ghostMuted" : "ghost"} onClick={() => (hasHistory ? navigate(-1) : navigate("/conta?aba=meus-dados"))}>
       {narrow && <ChevronLeft aria-hidden className="size-4" />}
       {t("portalCard.back")}
     </Button>
@@ -48,11 +48,11 @@ export function PortalCardPage() {
   return (
     <>
       {offline && data && (
-        <Banner tone="warn" className="mb-4">
-          {t("portalCard.offlineBanner", { date: formatDateTime(data.generatedAt, data.timezone) })}
-        </Banner>
+        <div className="mb-4">
+          <Banner tone="warn">{t("portalCard.offlineBanner", { date: formatDateTime(data.generatedAt, data.timezone) })}</Banner>
+        </div>
       )}
-      {narrow && back}
+      {narrow && <div className="-ml-3 mb-2 flex">{back}</div>}
       <PortalHeading
         label={t(family ? "portalCard.familyLabel" : "portalCard.label")}
         title={t(family ? "portalCard.familyTitle" : "portalCard.title")}

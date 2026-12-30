@@ -134,7 +134,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
         UUID unannounced = charge(t, adult(t), null, today.plusDays(5), false);
         charge(t, adult(t), null, today.plusDays(3), true); // lembrete de 3 dias antes
         UUID warned = adult(t), blocked = adult(t);
-        charge(t, warned, enrolled(t, warned), today.minusDays(25), true); // aviso de bloqueio e SMS
+        charge(t, warned, enrolled(t, warned), today.minusDays(25), true); // aviso de bloqueio
         UUID toBlock = enrolled(t, blocked);
         charge(t, blocked, toBlock, today.minusDays(30), true);
         UUID announcement = UUID.randomUUID();
@@ -164,7 +164,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA1, CA2: em Suspensa, Cancelada e Encerrada não nasce mensalidade, não sai e-mail nem SMS, ninguém é bloqueado e os pedidos do portal ficam abertos")
+    @DisplayName("CA1, CA2: em Suspensa, Cancelada e Encerrada não nasce mensalidade, não sai e-mail, ninguém é bloqueado e os pedidos do portal ficam abertos")
     void outOfService() {
         var scenes = List.of(scene("SUSPENDED"), scene("CANCELED"), scene("CLOSED"));
         runAll();
@@ -192,7 +192,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
             assertThat(of(s.t(), "charge", "reference_month = '2026-06-01' and type = 'MONTHLY'")).isEqualTo(4); // o pedido de encerramento aberto não gera (RN-MAT-18)
             assertThat(adminJdbc().queryForList("select distinct template from email_message where organization_id = ?", String.class, s.t().orgId()))
                     .contains("CHARGE_CREATED", "REMINDER_BEFORE", "BLOCK_WARNING", "MODALITY_BLOCKED", "ANNOUNCEMENT", "STUDENT_MAJORITY", "PORTAL_REQUEST", "TERM_PENDING");
-            assertThat(of(s.t(), "sms_log", "true")).isEqualTo(1);
+            assertThat(of(s.t(), "sms_log", "true")).isZero();
             assertThat(filled("charge", "notified_at", s.unannounced())).isTrue();
             assertThat(value("enrollment_modality", s.toBlock())).isEqualTo("BLOCKED_OVERDUE");
             assertThat(filled("announcement", "sent_at", s.announcement())).isTrue();

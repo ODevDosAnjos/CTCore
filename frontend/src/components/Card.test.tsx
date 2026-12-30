@@ -29,4 +29,26 @@ describe("Card (CA15)", () => {
     expect(container.lastElementChild).toHaveTextContent("solto");
     expect(container.lastElementChild).toHaveClass("rounded-card");
   });
+
+  it("817: padding compact e none trocam o respiro, com e sem título", () => {
+    const { container } = render(
+      <>
+        <Card>padrão</Card>
+        <Card padding="compact">compacto</Card>
+        <Card padding="none">sem</Card>
+        <Card title="Com título" padding="compact">
+          x
+        </Card>
+      </>,
+    );
+    const [padrao, compacto, sem] = [...container.children];
+    expect(padrao).toHaveClass("p-4");
+    expect(compacto).toHaveClass("px-4", "py-3");
+    expect(compacto).not.toHaveClass("p-4");
+    expect(sem).toHaveClass("p-0");
+    expect(sem).not.toHaveClass("p-4");
+    const titulado = screen.getByRole("region", { name: "Com título" });
+    expect(titulado).toHaveClass("px-4", "py-3");
+    expect(titulado).not.toHaveClass("p-4");
+  });
 });

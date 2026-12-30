@@ -9,7 +9,6 @@ import br.com.ctcore.integration.simulated.SimulatedMapLocator;
 import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
 import br.com.ctcore.integration.simulated.SimulatedPostalCodeLookup;
 import br.com.ctcore.integration.simulated.SimulatedPushSender;
-import br.com.ctcore.integration.simulated.SimulatedSmsSender;
 import br.com.ctcore.integration.simulated.SimulatedUsageMetrics;
 import java.time.Clock;
 import java.util.Optional;
@@ -63,15 +62,6 @@ public class IntegrationConfig {
         return new EmailSender() {
             @Override public boolean isEnabled() { return false; }
             @Override public SendResult send(String to, String s, String b) { return SendResult.NOT_SENT; }
-        };
-    }
-
-    @Bean
-    public SmsSender smsSender(IntegrationProperties p, Outbox outbox) {
-        if (on("sms", p.getSms())) return new SimulatedSmsSender(outbox);
-        return new SmsSender() {
-            @Override public boolean isEnabled() { return false; }
-            @Override public SendResult send(String to, String t) { return SendResult.NOT_SENT; }
         };
     }
 

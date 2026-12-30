@@ -66,7 +66,7 @@ export function CanvasPagination({ page, pages, total, size, onPage, onSize }: {
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-2 text-muted-foreground">
           {t("query.pageSizeShort")}
-          <Select className="h-8 min-h-8 w-auto py-0 text-foreground" value={size} onChange={(e) => onSize(Number(e.target.value))}>
+          <Select className="h-8 min-h-8 w-auto" value={size} onChange={(e) => onSize(Number(e.target.value))}>
             {PAGE_SIZES.map((n) => (
               <option key={n} value={n}>
                 {n}

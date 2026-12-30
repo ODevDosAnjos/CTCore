@@ -2,6 +2,9 @@ import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const BOX = "rounded-card border bg-card text-card-foreground";
+const PADDING = { default: "p-4", compact: "px-4 py-3", none: "p-0" };
+/** `compact`: cartão de grade; `none`: o conteúdo encosta na borda (tabela). */
+type Padding = keyof typeof PADDING;
 
 type Heading = "h2" | "h3";
 
@@ -17,6 +20,7 @@ export function Section({
   heading: H = "h3",
   titleClassName,
   labelledBy,
+  padding = "default",
 }: {
   title: string;
   action?: ReactNode;
@@ -28,10 +32,11 @@ export function Section({
   titleClassName?: string;
   /** Id de outro título que completa o nome da região, quando o mesmo cartão se repete (um bloco por filho). */
   labelledBy?: string;
+  padding?: Padding;
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={labelledBy ? `${id} ${labelledBy}` : id} className={cn(BOX, "p-4", className)}>
+    <section aria-labelledby={labelledBy ? `${id} ${labelledBy}` : id} className={cn(BOX, PADDING[padding], className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <H id={id} className={cn("text-base font-semibold", titleClassName)}>
           {title}
@@ -52,6 +57,7 @@ export function Card({
   heading,
   titleClassName,
   labelledBy,
+  padding = "default",
 }: {
   title?: string;
   actions?: ReactNode;
@@ -60,10 +66,11 @@ export function Card({
   heading?: Heading;
   titleClassName?: string;
   labelledBy?: string;
+  padding?: Padding;
 }) {
-  if (title === undefined) return <div className={cn(BOX, "p-4", className)}>{children}</div>;
+  if (title === undefined) return <div className={cn(BOX, PADDING[padding], className)}>{children}</div>;
   return (
-    <Section title={title} action={actions} className={className} heading={heading} titleClassName={titleClassName} labelledBy={labelledBy}>
+    <Section title={title} action={actions} className={className} heading={heading} titleClassName={titleClassName} labelledBy={labelledBy} padding={padding}>
       {children}
     </Section>
   );

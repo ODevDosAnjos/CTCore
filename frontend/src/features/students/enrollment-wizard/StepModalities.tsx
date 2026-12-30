@@ -14,7 +14,6 @@ import { ApiError } from "@/lib/api";
 import { classLabel, fitsAge } from "../modalityDialogSummary";
 import { OtherClasses, PickSelect, useClassChoices, usePlanChoices, type Choice } from "../ModalityPickers";
 import { useResource } from "../useStudentRecord";
-import { ClassWarnings } from "./ClassWarnings";
 import { uploadOriginProof } from "./api";
 import { monthlyText } from "./modalityMonthly";
 import { emptyBenefit, emptyOrigin, MAX_ACTIVE, modalityFilled, newModality, proofMissing } from "./request";
@@ -239,10 +238,6 @@ function ModalityCard({
       {loading && <LoadingState />}
       {draft.unitId && offered.status === "ready" && options.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noModality`)}</p>}
       {draft.modalityId && classes.status === "ready" && classList.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noClass`)}</p>}
-      {chosen &&
-        [draft.primaryClassId, ...draft.otherClassIds].filter(Boolean).map((id) => (
-          <ClassWarnings key={id} studentId={studentId} classId={id} klass={classList.find((c) => c.id === id)} />
-        ))}
       {chosen && plans.status === "ready" && !hasPlans && <p className="text-sm text-muted-foreground">{t(`${k}noPlan`)}</p>}
       {chosen && hasPlans && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -263,7 +258,6 @@ function ModalityCard({
 
 // Modalidade já adicionada: o que foi escolhido e a mensalidade. Turma fora da faixa etária (rascunho antigo) avisa e bloqueia até alterar.
 function AddedCard({
-  studentId,
   draft,
   unitName,
   age,
@@ -271,7 +265,6 @@ function AddedCard({
   onRemove,
   onAgeBlock,
 }: {
-  studentId?: string;
   draft: ModalityDraft;
   unitName?: string;
   age?: number;
@@ -302,9 +295,6 @@ function AddedCard({
       {denied && <ForbiddenState />}
       {failed && <ErrorState onRetry={() => resources.forEach((r) => r.reload())} />}
       {resources.some((r) => r.status === "loading") && <LoadingState />}
-      {chosen.map((c) => (
-        <ClassWarnings key={c.id} studentId={studentId} classId={c.id} klass={c} />
-      ))}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className="min-h-11" onClick={onEdit}>
           {t(`${k}change`)}
@@ -408,7 +398,6 @@ export function StepModalities({
           ) : (
             <AddedCard
               key={m.key}
-              studentId={studentId}
               draft={m}
               unitName={units.data!.units.length > 1 ? units.data!.units.find((u) => u.id === m.unitId)?.name : undefined}
               age={age}

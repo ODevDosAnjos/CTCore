@@ -54,7 +54,7 @@ public class TrainingClasses {
     public record Slot(int weekday, String startsAt, String endsAt) {}
 
     public record Row(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
-            List<Ref> assistants, int activeStudents, Integer capacity, boolean overCapacity, String status, boolean withoutActiveHead) {}
+            List<Ref> assistants, int activeStudents, String status, boolean withoutActiveHead) {}
 
     /** Turma que ficou sem professor ativo quando o titular foi inativado. */
     public record Orphan(UUID id, String name, UUID unitId) {}
@@ -72,16 +72,16 @@ public class TrainingClasses {
     public record ClassList(List<Row> items, int page, int size, long total, Counts counts) {}
 
     public record Detail(UUID id, String name, String status, boolean withoutActiveHead, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
-            List<Ref> assistants, Integer capacity, int activeStudents, boolean overCapacity, NextClass nextClass,
+            List<Ref> assistants, int activeStudents, NextClass nextClass,
             List<Student> students, Deactivation deactivation,
             LastChange lastChange, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean scheduleChanged) {
         Detail withScheduleChanged(boolean changed) {
-            return new Detail(id, name, status, withoutActiveHead, unit, modality, ageRange, variation, schedule, head, assistants, capacity, activeStudents, overCapacity,
+            return new Detail(id, name, status, withoutActiveHead, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents,
                     nextClass, students, deactivation, lastChange, changed);
         }
     }
 
-    private record Head(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Ref head, Integer capacity, String status, String variation,
+    private record Head(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Ref head, String status, String variation,
             boolean withoutActiveHead) {}
 
     private record Loaded(long total, long active, long inactive, List<Head> heads, Map<UUID, List<Slot>> schedule, Map<UUID, List<Ref>> assistants, Map<UUID, Integer> students) {}
@@ -155,7 +155,7 @@ public class TrainingClasses {
 
         Loaded loaded = transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from training_class c where " + where).params(params).query(Long.class).single();
-            List<Head> heads = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.capacity, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
+            List<Head> heads = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
                     + "from training_class c join unit u on u.id = c.unit_id join modality m on m.id = c.modality_id "
                     + "left join age_range r on r.id = c.age_range_id join teacher h on h.id = c.head_teacher_id "
                     + "where " + where + " order by " + order + " limit :limit offset :offset")
@@ -164,7 +164,7 @@ public class TrainingClasses {
                             new Ref(rs.getObject(3, UUID.class), rs.getString(4)), new Ref(rs.getObject(5, UUID.class), rs.getString(6)),
                             rs.getObject(7, UUID.class) == null ? null
                                     : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
-                            new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15), rs.getBoolean(16))).list();
+                            new Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getString(13), rs.getString(14), rs.getBoolean(15))).list();
             List<UUID> ids = heads.stream().map(Head::id).toList();
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
@@ -184,7 +184,7 @@ public class TrainingClasses {
         List<Row> rows = loaded.heads().stream().map(h -> {
             int students = loaded.students().get(h.id());
             return new Row(h.id(), h.name(), h.unit(), h.modality(), h.ageRange(), h.variation(), loaded.schedule().getOrDefault(h.id(), List.of()), h.head(),
-                    loaded.assistants().getOrDefault(h.id(), List.of()), students, h.capacity(), overCapacity(students, h.capacity()), h.status(),
+                    loaded.assistants().getOrDefault(h.id(), List.of()), students, h.status(),
                     h.withoutActiveHead());
         }).toList();
         return new ClassList(rows, page.page(), page.size(), loaded.total(), new Counts(loaded.active(), loaded.inactive()));
@@ -232,7 +232,7 @@ public class TrainingClasses {
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         return transactions.execute(() -> {
-            var query = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.capacity, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
+            var query = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
                     + "from training_class c join unit u on u.id = c.unit_id join modality m on m.id = c.modality_id "
                     + "left join age_range r on r.id = c.age_range_id join teacher h on h.id = c.head_teacher_id "
                     + "where c.organization_id = :org and c.id = :id" + (admin ? " and c.unit_id in (:reach)" : ""))
@@ -242,7 +242,7 @@ public class TrainingClasses {
                     new Ref(rs.getObject(3, UUID.class), rs.getString(4)), new Ref(rs.getObject(5, UUID.class), rs.getString(6)),
                     rs.getObject(7, UUID.class) == null ? null
                             : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
-                    new Ref(rs.getObject(11, UUID.class), rs.getString(12)), (Integer) rs.getObject(13), rs.getString(14), rs.getString(15), rs.getBoolean(16)))
+                    new Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getString(13), rs.getString(14), rs.getBoolean(15)))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
@@ -251,7 +251,7 @@ public class TrainingClasses {
             int blocking = primaryStudents(id);
             LastChange last = LastChange.find(jdbc, who.organizationId(), "training_class", id, List.of("class.created", "class.updated", "class.deactivated"));
             return new Detail(h.id(), h.name(), h.status(), h.withoutActiveHead(), h.unit(), h.modality(), h.ageRange(), h.variation(), schedule.getOrDefault(id, List.of()), h.head(),
-                    assistants.getOrDefault(id, List.of()), h.capacity(), students, overCapacity(students, h.capacity()), nextClass(id),
+                    assistants.getOrDefault(id, List.of()), students, nextClass(id),
                     students(id, h.modality().id()), new Deactivation(h.status().equals("ACTIVE") && blocking == 0, blocking, primaryStudentList(id, BLOCKERS)), last, null);
         });
     }
@@ -350,10 +350,5 @@ public class TrainingClasses {
     public static String weekdays(List<Integer> days) {
         List<String> names = days.stream().map(d -> DAYS[d - 1]).toList();
         return names.size() == 1 ? names.get(0) : String.join(", ", names.subList(0, names.size() - 1)) + " e " + names.get(names.size() - 1);
-    }
-
-    /** RN-TUR-02: a capacidade só avisa. */
-    static boolean overCapacity(int activeStudents, Integer capacity) {
-        return capacity != null && activeStudents > capacity;
     }
 }

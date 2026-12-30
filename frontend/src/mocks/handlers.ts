@@ -237,7 +237,7 @@ const seedScenarios = () => {
   mockPlans = [...mockPlans, ...canvasPlans];
   const by = { carla: "Carla Mendes", marcos: "Marcos Leão" };
   planExtras = {
-    [canvasPlans[0].id]: { students: 58, unpaid: 6, paidFuture: 2, lastChange: { at: "2026-09-12T14:30:00Z", by: by.marcos }, history: [{ startsOn: "2026-03-01", valueCents: 18000, changedBy: by.carla }, { startsOn: "2025-01-01", valueCents: 16000, changedBy: by.marcos }] },
+    [canvasPlans[0].id]: { students: 58, unpaid: 6, lastChange: { at: "2026-09-12T14:30:00Z", by: by.marcos }, history: [{ startsOn: "2026-03-01", valueCents: 18000, changedBy: by.carla }, { startsOn: "2025-01-01", valueCents: 16000, changedBy: by.marcos }] },
     [canvasPlans[1].id]: { students: 21, lastChange: { at: "2026-09-12T14:30:00Z", by: by.marcos } },
     [canvasPlans[2].id]: { students: 22 },
     [canvasPlans[3].id]: { students: 30 },
@@ -725,7 +725,6 @@ let mockPlans = initialPlans();
 type PlanExtra = {
   students?: number;
   unpaid?: number;
-  paidFuture?: number;
   history?: { startsOn: string; valueCents: number; changedBy: string | null }[];
   lastChange?: { at: string; by: string | null } | null;
   deactivation?: { at: string; by: string | null } | null;
@@ -1039,7 +1038,7 @@ const graduationAccess = () => {
   return role === "COORDINATOR" || role === "ADMINISTRATOR" ? null : error(403, "FORBIDDEN", "Sem permissão.");
 };
 // RF-PLA-03: escrita de planos; Coordenador e Administrador (só a unidade dele); demais 403. Unidade e modalidade não mudam ao editar.
-type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string; paidFutureDifference?: boolean };
+type PlanBody = { unitId?: string; modalityId?: string; ageRangeId?: string | null; valueCents?: unknown; weeklyFrequency?: unknown; validOtherUnits?: boolean; unpaidCharges?: string };
 const planBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const planAccess = () => {
   if (!loggedIn) return unauthenticated();
@@ -1391,12 +1390,12 @@ const TEACHER_HOME_ROSTER = [
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
-export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; capacity: number | null; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
+export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
 // `blocking` (alunos com a turma como principal) é só do simulado: o servidor só o traz com a matrícula (Sprint 07).
 const initialClasses = (): MockClass[] => [
-  { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], capacity: 30, status: "ACTIVE", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
-  { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", unitId: ADMIN_UNIT, modalityId: modalityCatalog[4].id, ageRange: "Infantil", schedule: [[2, "18:00", "19:00"], [4, "18:00", "19:00"]], head: TEACHER_JOAO, assistants: [], capacity: 20, status: "ACTIVE", blocking: 22, blockers: [{ id: "00000000-0000-0000-0000-0000000008a1", name: "Davi Nogueira", modality: "Judô" }, { id: "00000000-0000-0000-0000-0000000008a2", name: "Nicolas Pereira", modality: "Judô" }] },
-  { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: UNIT_NORTE, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], capacity: null, status: "INACTIVE" },
+  { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], status: "ACTIVE", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
+  { id: "00000000-0000-0000-0000-000000000602", name: "Judô Infantil", unitId: ADMIN_UNIT, modalityId: modalityCatalog[4].id, ageRange: "Infantil", schedule: [[2, "18:00", "19:00"], [4, "18:00", "19:00"]], head: TEACHER_JOAO, assistants: [], status: "ACTIVE", blocking: 22, blockers: [{ id: "00000000-0000-0000-0000-0000000008a1", name: "Davi Nogueira", modality: "Judô" }, { id: "00000000-0000-0000-0000-0000000008a2", name: "Nicolas Pereira", modality: "Judô" }] },
+  { id: "00000000-0000-0000-0000-000000000603", name: "Boxe Noturno", unitId: UNIT_NORTE, modalityId: modalityCatalog[0].id, ageRange: null, schedule: [[5, "20:00", "21:30"]], head: TEACHER_MARCOS, assistants: [], status: "INACTIVE" },
 ];
 let mockClasses = initialClasses();
 // RN-PRO-05: turma ativa com o titular inativo; a mesma conta na lista, na ficha e nos Inícios.
@@ -1417,8 +1416,6 @@ const classRow = (c: MockClass) => {
     head: person(c.head),
     assistants: c.assistants.map(person),
     activeStudents: c.scenario?.activeStudents ?? 0,
-    capacity: c.capacity,
-    overCapacity: c.capacity !== null && (c.scenario?.activeStudents ?? 0) > c.capacity,
     status: c.status,
     withoutActiveHead: withoutActiveHead(c),
   };
@@ -1723,7 +1720,7 @@ const dayConflict = () => error(409, "CONFLICT", "Os dados entram em conflito co
 const VARIATION_LABELS: Record<string, string> = { GI: "Gi", NO_GI: "No-Gi", BEGINNER: "Iniciante", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", COMPETITION: "Competição", WOMEN: "Feminino" };
 const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 // RF-TUR-03: validação como no servidor; devolve o erro 400/409 ou a turma já no formato interno.
-type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; capacity?: number | null; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
+type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
 const classBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): Omit<MockClass, "id" | "status"> | Response => {
   if (b.variation != null && !(b.variation in VARIATION_LABELS)) return classBad("variation", "valor inválido");
@@ -1733,8 +1730,6 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
   const slots = b.schedule ?? [];
   if (slots.length === 0 || new Set(slots.map((s) => s.weekday)).size !== slots.length || slots.some((s) => !Number.isInteger(s.weekday) || s.weekday! < 1 || s.weekday! > 7 || !time.test(s.startsAt ?? "") || !time.test(s.endsAt ?? "") || s.endsAt! <= s.startsAt!)) return classBad("schedule");
-  if (new Set(slots.map((s) => `${s.startsAt}-${s.endsAt}`)).size > 1) return classBad("schedule", "o mesmo horário em todos os dias");
-  if (b.capacity == null || !Number.isInteger(b.capacity) || b.capacity < 1 || b.capacity > 30) return classBad("capacity", "de 1 a 30");
   // RN-TUR-05: ativo, da unidade e que ensina a modalidade da turma.
   const usable = (id: string) => mockTeachers.some((t) => t.id === id && t.status === "ACTIVE" && t.units.some((u) => u.id === unitId) && t.modalities.some((m) => m.id === b.modalityId));
   if (!b.headTeacherId || !usable(b.headTeacherId)) return classBad("headTeacherId");
@@ -1748,7 +1743,7 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   if (mockClasses.some((c) => c !== self && c.unitId === unitId && c.status === "ACTIVE" && teacherKey(c.name) === teacherKey(name))) {
     return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
   }
-  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants, capacity: b.capacity };
+  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants };
 };
 // RF-PRO-03: opções do formulário (modalidades ativas; as dos professores fixos contam como ativas) e validação como no servidor.
 const SEEDED_MODALITIES = [3, 4, 0].map((i) => modalityCatalog[i].id);
@@ -1781,6 +1776,23 @@ const savePay = (id: string, pay: MockPay | undefined, unitIds: string[]) => {
   const next = pay ? (pay.kind === "NONE" ? NO_PAY : pay) : (teacherPays[id] ?? NO_PAY);
   teacherPays[id] = next.unitId && !unitIds.includes(next.unitId) ? NO_PAY : next;
 };
+// Aluno e professor (RN-ALU-01, RF-PRO-03): endereço opcional, mas todo ou nada (só o complemento é opcional); o primeiro campo que falta dá o erro.
+type AddressInput = Partial<Record<"postalCode" | "street" | "number" | "complement" | "district" | "city" | "state", unknown>>;
+type CheckedAddress = { field: string; message: string } | { address: Record<keyof AddressInput, string | null> };
+const optionalAddress = (b: AddressInput): CheckedAddress => {
+  const text = (v: unknown) => (typeof v === "string" && v.trim()) || null;
+  const postalCode = text(b.postalCode);
+  const address = { postalCode: postalCode && onlyDigits(postalCode), street: text(b.street), number: text(b.number), complement: text(b.complement), district: text(b.district), city: text(b.city), state: text(b.state)?.toUpperCase() ?? null };
+  if (Object.values(address).every((v) => v === null)) return { address };
+  for (const [field, max] of [["postalCode", 8], ["street", 120], ["number", 20], ["district", 80], ["city", 80], ["state", 2]] as const) {
+    const v = address[field];
+    if (v === null) return { field, message: "obrigatório" };
+    if (field === "postalCode" ? v.length !== 8 : v.length > max) return { field, message: field === "postalCode" ? "CEP inválido" : `no máximo ${max} caracteres` };
+  }
+  if (!STATES.includes(address.state!)) return { field: "state", message: "UF inválida" };
+  if ((address.complement?.length ?? 0) > 60) return { field: "complement", message: "no máximo 60 caracteres" };
+  return { address };
+};
 const teacherBad = (field: string, message: string) => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 // Devolve o cadastro validado ou a resposta de erro. `current` é o professor editado (null na criação): o Administrador mantém as unidades de fora do alcance dele.
 const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
@@ -1801,18 +1813,9 @@ const teacherFromInput = (b: TeacherInput, current: MockTeacher | null) => {
   if (consent && !declared) return teacherBad("consentDeclaredByManagement", "declare que o professor autorizou");
   const cpf = b.cpf?.trim() ? onlyDigits(b.cpf) : null;
   if (cpf !== null && (cpf.length !== 11 || !isValidCpf(cpf))) return teacherBad("cpf", "CPF inválido");
-  // Endereço opcional, mas todo ou nada (só o complemento é opcional); o primeiro campo que falta dá o erro.
-  const text = (v: string | null | undefined) => v?.trim() || null;
-  const address = { postalCode: text(b.postalCode) === null ? null : onlyDigits(b.postalCode!), street: text(b.street), number: text(b.number), complement: text(b.complement), district: text(b.district), city: text(b.city), state: text(b.state)?.toUpperCase() ?? null };
-  if (Object.values(address).some((v) => v !== null)) {
-    for (const [field, max] of [["postalCode", 8], ["street", 120], ["number", 20], ["district", 80], ["city", 80], ["state", 2]] as const) {
-      const v = address[field];
-      if (v === null) return teacherBad(field, "obrigatório");
-      if (field === "postalCode" ? v.length !== 8 : v.length > max) return teacherBad(field, field === "postalCode" ? "CEP inválido" : `no máximo ${max} caracteres`);
-    }
-    if (!STATES.includes(address.state!)) return teacherBad("state", "UF inválida");
-    if ((address.complement?.length ?? 0) > 60) return teacherBad("complement", "no máximo 60 caracteres");
-  }
+  const checked = optionalAddress(b);
+  if ("field" in checked) return teacherBad(checked.field, checked.message);
+  const address = checked.address;
   const asked = [...new Set(b.unitIds ?? [])];
   const kept = activeRole() === "ADMINISTRATOR" ? (current?.units ?? []).filter((u) => u.id !== ADMIN_UNIT) : [];
   // RN-PRO-05: vazia só quando o Administrador tira o professor das unidades dele e sobra outra ativa.
@@ -2314,6 +2317,8 @@ const buildStudent = (b: Partial<StudentInput>): Response | StudentDetail => {
   if (cpf && !isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
   const phone = b.phone ? onlyDigits(b.phone) : null;
   if (phone && !/^\d{10,11}$/.test(phone)) return studentBad("phone", "celular com DDD");
+  const checked = optionalAddress(b);
+  if ("field" in checked) return studentBad(checked.field, checked.message);
   const minor = isMinor(b.birthDate);
   if (!minor) {
     if (!cpf) return studentBad("cpf", "obrigatório");
@@ -2338,8 +2343,7 @@ const buildStudent = (b: Partial<StudentInput>): Response | StudentDetail => {
     rows.push(row);
   }
   const created: StudentDetail = {
-    id: crypto.randomUUID(), registeredUnitId: b.registeredUnitId!, name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street ?? "", number: b.number ?? "",
-    complement: b.complement ?? null, district: b.district ?? "", city: b.city ?? "", state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null,
+    id: crypto.randomUUID(), registeredUnitId: b.registeredUnitId!, name, birthDate: b.birthDate, minor, ...checked.address, cpf, email: b.email ?? null, phone, gender: b.gender ?? null,
     referral: b.referral ?? null, emergencyName: b.emergencyName ?? null, emergencyRelationship: b.emergencyRelationship ?? null, emergencyPhone: b.emergencyPhone ? onlyDigits(b.emergencyPhone) : null,
     photoUrl: null, emailProblem: false, guardians: sortedGuardians(rows),
   };
@@ -2593,13 +2597,12 @@ const portalContact = (id: string, body: Record<string, unknown>) => {
   const text = (k: string) => (typeof body[k] === "string" ? (body[k] as string).trim() : "");
   const phone = text("phone");
   if (phone && !/^\d{10,11}$/.test(phone)) return bad("phone", "celular com DDD");
-  if (!/^\d{8}$/.test(text("postalCode"))) return bad("postalCode", "8 dígitos");
-  for (const k of ["street", "number", "district", "city"]) if (!text(k) || text(k).length > 120) return bad(k, "obrigatório");
-  if (!/^[A-Z]{2}$/.test(text("state"))) return bad("state", "UF válida");
+  const checked = optionalAddress(body);
+  if ("field" in checked) return bad(checked.field, checked.message);
   const em = ["emergencyName", "emergencyRelationship", "emergencyPhone"].map(text);
   if (em.some(Boolean) && !em.every(Boolean)) return bad("emergencyName", "nome, parentesco e telefone, ou nenhum");
   if (em[2] && !/^\d{10,11}$/.test(em[2])) return bad("emergencyPhone", "celular com DDD");
-  portalInfoEdits.set(id, { ...portalInfoEdits.get(id), ...Object.fromEntries(CONTACT_FIELDS.map((k) => [k, text(k) || null])) });
+  portalInfoEdits.set(id, { ...portalInfoEdits.get(id), ...Object.fromEntries(CONTACT_FIELDS.map((k) => [k, text(k) || null])), ...checked.address });
   return HttpResponse.json(infoPersonal(id), { headers: { "Cache-Control": "private, no-store" } });
 };
 const homeCharges = (studentId: string) => {
@@ -3083,7 +3086,7 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
   const isNew = latest !== null && Math.floor((now.getTime() - latest) / 86_400_000) <= 30;
   // RF-BEN-02, D10: Bolsista = bolsa percentual ativa (não vencida) numa modalidade ativa.
   const scholarship = benefitRows.some((b) => b.student.id === s.id && b.type === "PERCENT" && b.status === "ACTIVE" && (mockEnrollments[s.id]?.modalities ?? []).some((m) => m.id === b.rowId && m.status === "ACTIVE"));
-  return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email || !s.street : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
+  return SEALS.filter((seal) => (seal === "INCOMPLETE_REGISTRATION" ? !hasCpf || !email : seal === "EMAIL_PROBLEM" ? problem : seal === "BIRTHDAY_TODAY" ? birthday : seal === "SCHOLARSHIP" ? scholarship : seal === "TERM_PENDING" ? termPending(s.id) : isNew));
 };
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
 type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null };
@@ -4731,6 +4734,7 @@ export const routes: Route[] = [
         activeStudents: sum("activeStudents"),
         receivedCents: sum("receivedCents"),
         receivedPreviousCents: sum("receivedPreviousCents"),
+        refundedCents: 0,
         monthDueCents: rows.length ? 3200000 : 0,
         studentsIn: rows.length ? 9 : 0,
         studentsOut: rows.length ? 3 : 0,
@@ -4785,6 +4789,7 @@ export const routes: Route[] = [
       };
       return HttpResponse.json({
         receivedTodayCents: n(54000),
+        refundedTodayCents: 0,
         receivedTodayCount: n(3),
         dueTodayCents: n(80000),
         dueTodayCount: n(4),
@@ -5466,7 +5471,7 @@ export const routes: Route[] = [
       const raw = new URL(request.url).searchParams.get("valueCents");
       if (!raw || !validCents(Number(raw))) return planBad("valueCents", "inteiro de 1 a 99999999 centavos");
       const x = planExtras[found.id] ?? {};
-      return HttpResponse.json({ studentsAffected: x.students ?? 0, effectiveFrom: "NEXT_CHARGE", unpaidCharges: x.unpaid ?? 0, paidFutureCharges: x.paidFuture ?? 0 });
+      return HttpResponse.json({ studentsAffected: x.students ?? 0, effectiveFrom: "NEXT_CHARGE", unpaidCharges: x.unpaid ?? 0 });
     },
   },
   {
@@ -6671,7 +6676,8 @@ export const routes: Route[] = [
       if (!isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
       const linked = mockStudents.flatMap((s) => s.guardians.filter((g) => guardianCpfs[g.guardianId] === cpf).map((g) => ({ s, g })));
       if (!linked.length) return error(404, "NOT_FOUND", "Não encontrado.");
-      const near = linked.find((x) => studentInReach(x.s));
+      const reachable = linked.filter((x) => studentInReach(x.s));
+      const near = reachable.find((x) => x.s.street) ?? reachable[0];
       return HttpResponse.json(
         near
           ? { name: near.g.name, email: near.g.email, phone: near.g.phone, address: near.s.street ? { postalCode: near.s.postalCode, street: near.s.street, number: near.s.number, complement: near.s.complement, district: near.s.district, city: near.s.city, state: near.s.state } : null }
@@ -6714,16 +6720,11 @@ export const routes: Route[] = [
       if (outside) return outside;
       const row = classRow(klass);
       const studentAge = ageOf(found.birthDate);
-      const inClass = (e: MockEnrollment | undefined) => (e?.modalities ?? []).some((m) => m.status === "ACTIVE" && (m.primaryClassId === classId || m.otherClassIds.includes(classId)));
-      const activeStudents = Object.values(mockEnrollments).filter(inClass).length;
       const range = row.ageRange;
       return HttpResponse.json({
         studentAge,
         ageRange: range,
         ageOutOfRange: Boolean(range) && (studentAge < range!.minAge || (range!.maxAge !== null && studentAge > range!.maxAge)),
-        capacity: klass.capacity,
-        activeStudents,
-        overCapacity: klass.capacity !== null && activeStudents + (inClass(mockEnrollments[found.id]) ? 0 : 1) > klass.capacity,
       });
     },
   },
@@ -7194,11 +7195,17 @@ export const routes: Route[] = [
         if (from < since) return studentBad("from", "anterior à criação da unidade");
         if ((Date.parse(to) - Date.parse(from)) / 86_400_000 >= 366) return studentBad("to", "intervalo de no máximo 366 dias");
       }
-      const ofDay = mockReceipts.filter((r) => reach && r.unitId === unitId && localDay(new Date(r.paidAt)) >= from && localDay(new Date(r.paidAt)) <= to);
+      const inReach = mockReceipts.filter((r) => reach && r.unitId === unitId);
+      const inPeriod = (at: string) => localDay(new Date(at)) >= from && localDay(new Date(at)) <= to;
       // Só os totais: a lista de pagamentos não vai ao cliente (issue 112).
-      const payments = ofDay
+      const payments = inReach
+        .filter((r) => inPeriod(r.paidAt))
         .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
         .map((r) => ({ method: r.method ?? "CASH", registeredBy: r.by ?? null, amountCents: r.amountCents }));
+      // A devolução conta no dia em que aconteceu, no meio do pagamento original e sem pessoa (issue 1265).
+      const refunds = inReach.flatMap((r) => (r.refunds ?? []).filter((f) => inPeriod(f.refundedAt)).map((f) => ({ method: r.method ?? "CASH", amountCents: f.amountCents })));
+      const refundedOfMethod = (method: string) => refunds.filter((f) => f.method === method).reduce((t, f) => t + f.amountCents, 0);
+      const refundedCents = refunds.reduce((t, f) => t + f.amountCents, 0);
       const total = (list: typeof payments) => ({ count: list.length, totalCents: list.reduce((t, p) => t + p.amountCents, 0) });
       const group = (list: typeof payments, id: (p: (typeof payments)[number]) => string) => {
         const groups = new Map<string, typeof payments>();
@@ -7206,13 +7213,19 @@ export const routes: Route[] = [
         return [...groups.values()];
       };
       const byMethod = (list: typeof payments) => group(list, (p) => p.method).map((g) => ({ method: g[0].method, ...total(g) }));
+      const onlyRefunded = [...new Set(refunds.map((f) => f.method))].filter((m) => !payments.some((p) => p.method === m));
       return HttpResponse.json({
         from,
         to,
         today,
         since,
         ...total(payments),
-        byMethod: byMethod(payments),
+        refundedCents,
+        netCents: total(payments).totalCents - refundedCents,
+        byMethod: [
+          ...byMethod(payments).map((m) => ({ ...m, refundedCents: refundedOfMethod(m.method) })),
+          ...onlyRefunded.map((method) => ({ method, count: 0, totalCents: 0, refundedCents: refundedOfMethod(method) })),
+        ],
         byRegistrar: group(payments, (p) => p.registeredBy?.id ?? "").map((g) => ({ registeredBy: g[0].registeredBy, ...total(g), byMethod: byMethod(g) })),
       });
     },
@@ -7421,8 +7434,8 @@ export const routes: Route[] = [
       const name = b.name?.trim() ?? "";
       if (name.length < 2 || name.length > 80) return studentBad("name", "de 2 a 80 caracteres");
       if (!b.birthDate || new Date(b.birthDate).getTime() >= Date.now()) return studentBad("birthDate", "informe uma data no passado");
-      if (onlyDigits(b.postalCode ?? "").length !== 8) return studentBad("postalCode", "CEP inválido");
-      for (const f of ["street", "number", "district", "city"] as const) if (!b[f]?.trim()) return studentBad(f, "obrigatório");
+      const checked = optionalAddress(b);
+      if ("field" in checked) return studentBad(checked.field, checked.message);
       const cpf = b.cpf ? onlyDigits(b.cpf) : null;
       if (cpf && !isValidCpf(cpf)) return studentBad("cpf", "CPF inválido");
       const phone = b.phone ? onlyDigits(b.phone) : null;
@@ -7448,8 +7461,7 @@ export const routes: Route[] = [
         found.emailProblem = false;
       }
       Object.assign(found, {
-        name, birthDate: b.birthDate, minor, postalCode: onlyDigits(b.postalCode ?? ""), street: b.street!.trim(), number: b.number!.trim(), complement: b.complement ?? null, district: b.district!.trim(),
-        city: b.city!.trim(), state: (b.state ?? "").toUpperCase(), cpf, email: b.email ?? null, phone, gender: b.gender ?? null, referral: b.referral ?? null, emergencyName: b.emergencyName ?? null,
+        name, birthDate: b.birthDate, minor, ...checked.address, cpf, email: b.email ?? null, phone, gender: b.gender ?? null, referral: b.referral ?? null, emergencyName: b.emergencyName ?? null,
         emergencyRelationship: b.emergencyRelationship ?? null, emergencyPhone: b.emergencyPhone ? onlyDigits(b.emergencyPhone) : null,
       });
       logStudent(found.id, "student.updated", null);
@@ -8722,10 +8734,12 @@ function studentDataExport(list: StudentDetail[], fileName: string) {
 
 // RF-ASS-05 (RN-ASS-08): com a assinatura em Somente leitura, escrita da gestão volta 403; portal, /subscription, /auth, /platform e o aviso do provedor seguem livres, como no servidor.
 const somenteLeituraLivre = /^\/(portal|subscription|support-tickets|auth|platform|webhooks|simulator)(\/|$)/;
+// RN-ASS-28: as únicas escritas da gestão que Somente leitura aceita.
+const somenteLeituraPagamento = new Set(["post /charges/{id}/payments", "post /payment-proofs/{id}/confirm", "post /payment-proofs/{id}/refuse"]);
 // Sem sessão, o painel responde 401 antes de olhar o perfil, como o servidor (issue 1192).
 const comSomenteLeitura = (r: Route): Route["resolver"] => (info) =>
   !loggedIn && r.path.startsWith("/platform/") ? unauthenticated() :
-  r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path)
+  r.method !== "get" && subscriptionStatus === "READ_ONLY" && !somenteLeituraLivre.test(r.path) && !somenteLeituraPagamento.has(`${r.method} ${r.path}`)
     ? error(403, "SUBSCRIPTION_READ_ONLY", "Assinatura em somente leitura.")
     : r.resolver(info);
 

@@ -110,6 +110,35 @@ class NotificationsIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("#1238: o trabalho extra roda só na primeira vez da organização, mesmo com Coordenador novo; se falhar, nada fica gravado; sem destinatário, não roda")
+    void onceOnlyTheFirstTime() {
+        var t = tenant();
+        var ran = new java.util.concurrent.atomic.AtomicInteger();
+        UUID invoice = UUID.randomUUID();
+        Runnable publish = () -> notifications.publish(t.orgId(), null, NotificationType.SUBSCRIPTION_OVERDUE, "subscription_invoice", invoice, Map.of(),
+                ran::incrementAndGet);
+        publish.run();
+        assertThat(ran).hasValue(0); // ninguém para receber
+
+        var first = person(t, Role.COORDINATOR);
+        publish.run();
+        publish.run();
+        assertThat(ran).hasValue(1);
+        assertThat(count(first, "SUBSCRIPTION_OVERDUE")).isEqualTo(1);
+
+        adminJdbc().update("update account_link set status = 'ENDED' where id = ?", first.activeLinkId());
+        var second = person(t, Role.COORDINATOR);
+        publish.run();
+        assertThat(count(second, "SUBSCRIPTION_OVERDUE")).isEqualTo(1);
+        assertThat(ran).hasValue(1);
+
+        notifications.publish(t.orgId(), null, NotificationType.SUBSCRIPTION_OVERDUE, "subscription_invoice", UUID.randomUUID(), Map.of(), () -> {
+            throw new IllegalStateException("x");
+        });
+        assertThat(count(second, "SUBSCRIPTION_OVERDUE")).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("CA1, CA2, CA8: tipo de unidade vai ao Administrador da unidade; Coordenador só com receber tudo; do Coordenador não vai ao Administrador; inativo e Professor não; sem repetir")
     void recipients() throws Exception {
         var t = tenant();

@@ -1,7 +1,7 @@
 import { ChartColumn, Plus } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router";
+import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { formatMoney } from "@/components/fields/masks";
 import type { Column } from "@/components/query/DataTable";
@@ -25,24 +25,23 @@ import { ConfirmAmountDialog } from "./ConfirmAmountDialog";
 import { PayDialog } from "./PayDialog";
 import { PayableDialog } from "./PayableDialog";
 import { payableQuick, usePayableSections } from "./PayableFilters";
-import { amountText, categoryName, payableActions } from "./payableFormat";
+import { amountText, categoryName, payableActions, TONE_STATUS } from "./payableFormat";
+import { UndoPaymentDialog } from "./UndoPaymentDialog";
 import type { Payable } from "./types";
 import { fetchPayables, stopRecurrence } from "./usePayables";
 import { ActionError } from "@/components/errors/ActionError";
 
-type Dialog = { kind: "pay" | "confirm" | "edit" | "cancel" | "stop"; payable: Payable };
-
-// A situação OPEN pinta "a pagar" no tom de informação; as demais seguem o mapa único.
-const TONE_STATUS = { PAYABLE: "OPEN", OVERDUE: "OVERDUE", PAID: "PAID", CANCELED: "CANCELED" } as const;
+type Dialog = { kind: "pay" | "undo" | "confirm" | "edit" | "cancel" | "stop"; payable: Payable };
 
 // RF-CPG-02: Financeiro › Contas a pagar. Abas com contagem do servidor, filtros por categoria e vencimento, total do filtro e ações da linha por estado (D6).
-// Com "Todas as unidades" a lista só consulta (RNF-58). A barreira de dados é o servidor.
+// Com "Todas as unidades" a lista só consulta (RNF-58): o menu da linha traz só "Ver Histórico", que abre a gaveta (rota-filha). A barreira de dados é o servidor.
 function Content() {
   const { t } = useTranslation();
   const toast = useToast();
   const { permissions } = usePermissions();
   const { unitId, all } = useSelectedUnit();
   const { search } = useLocation();
+  const navigate = useNavigate();
   const canWrite = !all && !!permissions && permissions.COLLECTIONS === "FULL";
   const [dialog, setDialog] = useState<Dialog>();
   const [creating, setCreating] = useState(false);
@@ -60,13 +59,15 @@ function Content() {
   );
 
   const menu = (p: Payable) => {
-    if (!canWrite) return null;
     const a = payableActions(p);
     const pick = (kind: Dialog["kind"]) => () => setDialog({ kind, payable: p });
-    const actions: RowAction[] = [
+    const history = { key: "history", label: t("payables.actions.history"), onSelect: () => void navigate({ pathname: hrefOf("payablePanel", { id: p.id }), search: listSearch(search) }) };
+    const actions: RowAction[] = !canWrite ? [history] : [
       ...(a.pay ? [{ key: "pay", label: t("payables.actions.pay"), onSelect: pick("pay") }] : []),
+      ...(a.undo ? [{ key: "undo", label: t("payables.actions.undo"), onSelect: pick("undo") }] : []),
       ...(a.confirm ? [{ key: "confirm", label: t("payables.actions.confirm"), onSelect: pick("confirm") }] : []),
       ...(a.edit ? [{ key: "edit", label: t("payables.actions.edit"), onSelect: pick("edit") }] : []),
+      history,
       ...(a.stop ? [{ key: "stop", label: t("payables.actions.stop"), onSelect: pick("stop") }] : []),
       ...(a.cancel ? [{ key: "cancel", label: t("payables.actions.cancel"), danger: true, onSelect: pick("cancel") }] : []),
     ];
@@ -91,7 +92,7 @@ function Content() {
     { key: "kind", label: t("payables.columns.kind"), render: (p) => t(`payables.kinds.${p.kind}`) },
     { key: "status", label: t("payables.columns.status"), render: status },
     { key: "createdBy", label: t("payables.columns.createdBy"), render: by },
-    ...(canWrite ? [{ key: "actions", label: t("payables.columns.actions"), hideLabel: true, render: menu }] : []),
+    { key: "actions", label: t("payables.columns.actions"), hideLabel: true, render: menu },
   ];
 
   const card = (p: Payable) => (
@@ -172,6 +173,7 @@ function Content() {
       />
       {creating && unitId && <PayableDialog unitId={unitId} onClose={() => setCreating(false)} onDone={reload} />}
       {dialog?.kind === "pay" && <PayDialog payable={dialog.payable} onClose={close} onDone={reload} />}
+      {dialog?.kind === "undo" && <UndoPaymentDialog payable={dialog.payable} onClose={close} onDone={reload} />}
       {dialog?.kind === "confirm" && <ConfirmAmountDialog payable={dialog.payable} onClose={close} onDone={reload} />}
       {dialog?.kind === "edit" && <PayableDialog unitId={dialog.payable.unitId} payable={dialog.payable} onClose={close} onDone={reload} />}
       {dialog?.kind === "cancel" && <CancelPayableDialog payable={dialog.payable} onClose={close} onDone={reload} />}
@@ -183,6 +185,7 @@ function Content() {
         confirmLabel={t("payables.stop.yes")}
         onConfirm={() => stop(dialog!.payable)}
       />
+      <Outlet />
     </div>
   );
 }

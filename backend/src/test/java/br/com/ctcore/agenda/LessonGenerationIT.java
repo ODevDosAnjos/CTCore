@@ -216,6 +216,29 @@ class LessonGenerationIT extends AgendaBase {
         assertThat(audit.get(0)).contains("\"deleted\": 6").contains("\"created\": 8");
     }
 
+    @Test
+    @DisplayName("RN-AGE-01 (issue 1282): turma nova com dois horários gera cada dia no seu, no fuso da unidade")
+    void createWithHoursPerDay() throws Exception {
+        var t = tenant();
+        timezone(t, "Pacific/Kiritimati"); // UTC+14: já é o dia seguinte ao de São Paulo
+        UUID head = teacher(t, "Ana", null);
+        UUID judo = modality(t, "Judô");
+        adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)", t.orgId(), head, judo);
+        LocalDate here = LocalDate.ofInstant(NOW, ZoneId.of("Pacific/Kiritimati"));
+        int today = here.getDayOfWeek().getValue(), tomorrow = today % 7 + 1;
+        var body = body(t, head, judo, today);
+        body.put("schedule", List.of(Map.of("weekday", today, "startsAt", "23:00", "endsAt", "23:59"), Map.of("weekday", tomorrow, "startsAt", "07:00", "endsAt", "08:00")));
+
+        var r = call(MockMvcRequestBuilders.post("/api/v1/classes").contentType("application/json").content(json.writeValueAsString(body)), who(t, Role.COORDINATOR)).getResponse();
+
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        UUID id = UUID.fromString(json.readTree(r.getContentAsString()).get("id").asText());
+        assertThat(adminJdbc().queryForList("select distinct extract(isodow from lesson_date)::int || ' ' || starts_at || ' ' || ends_at from lesson where class_id = ? order by 1",
+                String.class, id)).containsExactlyInAnyOrder(today + " 23:00:00 23:59:00", tomorrow + " 07:00:00 08:00:00");
+        assertThat(adminJdbc().queryForObject("select min(lesson_date) from lesson where class_id = ?", LocalDate.class, id)).isEqualTo(here);
+        assertThat(lessons(id)).isEqualTo(16);
+    }
+
     private static Map<String, Object> body(Tenant t, UUID head, UUID modality, int weekday) {
         Map<String, Object> slot = new LinkedHashMap<>();
         slot.put("weekday", weekday);
@@ -223,7 +246,6 @@ class LessonGenerationIT extends AgendaBase {
         slot.put("endsAt", "20:00");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("unitId", t.unitId());
-        body.put("capacity", 20);
         body.put("modalityId", modality);
         body.put("schedule", List.of(slot));
         body.put("headTeacherId", head);

@@ -75,17 +75,17 @@ export function PasswordInput({
   labels,
   ref,
   ...rest
-}: Omit<ComponentProps<typeof Input>, "type"> & { show: boolean; onToggle: () => void; labels: { show: string; hide: string } }) {
+}: Omit<ComponentProps<typeof Input>, "type" | "action" | "suffix"> & { show: boolean; onToggle: () => void; labels: { show: string; hide: string } }) {
   return (
-    <div className="relative flex">
-      <Input {...rest} ref={ref} type={show ? "text" : "password"} className="pr-20" />
-      <button
-        type="button"
-        className="absolute inset-y-0 right-0 rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={onToggle}
-      >
-        {show ? labels.hide : labels.show}
-      </button>
-    </div>
+    <Input
+      {...rest}
+      ref={ref}
+      type={show ? "text" : "password"}
+      action={
+        <button type="button" className="rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={onToggle}>
+          {show ? labels.hide : labels.show}
+        </button>
+      }
+    />
   );
 }

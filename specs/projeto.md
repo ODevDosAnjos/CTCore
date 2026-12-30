@@ -22,8 +22,8 @@ Tabela completa de permissões: `docs/especificacao/02-contas-e-acesso.md`. Perf
 
 ## 3. Escopo
 
-- Entra: módulos 01 a 23 da especificação (Entrega 1, conexões simuladas; o 23 é Contas a pagar); conexões reais (Entrega 2: e-mail, SMS, push, desafio invisível, mapa, métricas, Mercado Pago); piloto e lançamento (Entrega 3).
-- Fica fora: frequência e presença, avaliação física, competições, eventos, loja com estoque, chat, comissão de professor e remuneração por aula dada (a remuneração fixa ou variável mensal entra, em `05` e `23`), site próprio e domínio próprio por academia, API pública, split de pagamento, juros e multa, pagamento parcial, desconto por pontualidade, cupons para alunos, plano anual, planos de aluno trimestrais/semestrais/anuais, envio automático pelo WhatsApp, nota fiscal (`00-visao-geral.md` §6).
+- Entra: módulos 01 a 23 da especificação (Entrega 1, conexões simuladas; o 23 é Contas a pagar); conexões reais (Entrega 2: e-mail, push, desafio invisível, mapa, métricas, Mercado Pago); piloto e lançamento (Entrega 3).
+- Fica fora: frequência e presença, avaliação física, competições, eventos, loja com estoque, chat, comissão de professor e remuneração por aula dada (a remuneração fixa ou variável mensal entra, em `05` e `23`), site próprio e domínio próprio por academia, API pública, split de pagamento, juros e multa, pagamento parcial, desconto por pontualidade, cupons para alunos, plano anual, planos de aluno trimestrais/semestrais/anuais, WhatsApp e SMS, nota fiscal (`00-visao-geral.md` §6).
 
 ## 4. Requisitos gerais
 
@@ -53,7 +53,7 @@ Toda tabela de negócio tem `organization_id`; as operacionais também `unit_id`
 | Serviço | Para quê | Se falhar |
 |---|---|---|
 | Mercado Pago | Pix, cartão e boleto na página do Mercado Pago (sem débito automático nem estorno pelo ctcore); faturas da assinatura | Comportamento definido em `11-pagamentos-mercado-pago.md` |
-| E-mail e SMS (fornecedor a escolher) | Convites, recibos, lembretes | Registro de falha e reenvio |
+| E-mail (fornecedor a escolher) | Convites, recibos, lembretes | Registro de falha e reenvio |
 | Web Push | Notificações no navegador | Desligável |
 | Turnstile (desafio invisível) | Proteger formulários públicos | Desligável |
 | Mapa/localização | Diretório de academias | Desligável |

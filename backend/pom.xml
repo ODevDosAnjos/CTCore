@@ -79,6 +79,20 @@
         <version>0.8.15</version>
         <executions>
           <execution><id>prepare</id><goals><goal>prepare-agent</goal></goals></execution>
+          <!-- Só no CI: soma os dados das partes dos *IT antes de report e check (#1260). -->
+          <execution>
+            <id>merge</id>
+            <phase>none</phase>
+            <goals><goal>merge</goal></goals>
+            <configuration>
+              <fileSets>
+                <fileSet>
+                  <directory>${project.build.directory}/jacoco-partes</directory>
+                  <includes><include>**/*.exec</include></includes>
+                </fileSet>
+              </fileSets>
+            </configuration>
+          </execution>
           <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
           <execution>
             <id>check</id>

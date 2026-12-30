@@ -10,7 +10,7 @@ type Deps = { access: () => Response | null; role: () => string | undefined; cen
 
 const COLUMNS: Record<string, string> = {
   STUDENTS: "Nome;CPF;E-mail;Telefone;Nascimento", OLD_DEBTS: "CPF do aluno;Modalidade;Referência;Valor;Vencimento original",
-  TEACHERS: "Nome;E-mail;Telefone;Modalidades;Nível;Grau", CLASSES: "Nome;Modalidade;Faixa etária;Dias e horários;Professor;Capacidade",
+  TEACHERS: "Nome;E-mail;Telefone;Modalidades;Nível;Grau", CLASSES: "Nome;Modalidade;Faixa etária;Dias e horários;Professor",
   PLANS: "Modalidade;Nome;Valor;Frequência", GRADUATIONS: "CPF do aluno;Modalidade;Nível;Grau;Data",
 };
 

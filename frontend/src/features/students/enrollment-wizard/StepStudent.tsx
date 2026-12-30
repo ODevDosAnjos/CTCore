@@ -2,10 +2,10 @@ import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Check, Loader2, UserPlus } from "lucide-react";
 import { CpfField, PhoneField } from "@/components/fields/fields";
-import { isValidCpf, isValidPhone, onlyDigits } from "@/components/fields/masks";
+import { isValidCpf, isValidPhone } from "@/components/fields/masks";
 import { useFormErrors } from "@/components/fields/useFormErrors";
-import { STATES } from "@/components/fields/states";
-import { AddressFields, type AddressLabels } from "@/components/forms/AddressFields";
+import { addressErrors, EMPTY_ADDRESS, hasAddress } from "@/components/forms/address";
+import { AddressFields, type AddressLabels, type AddressValue } from "@/components/forms/AddressFields";
 import { FormBlock, OptionalBlock } from "@/components/forms/FormPage";
 import { ErrorState, ForbiddenState } from "@/components/states";
 import { Avatar } from "@/components/ui/avatar";
@@ -85,6 +85,8 @@ export function StepStudent({
   const [dismissed, setDismissed] = useState<Record<string, string>>({});
   const [emailLeft, setEmailLeft] = useState(false);
   const [known, setKnown] = useState<Record<string, GuardianFound | undefined>>({});
+  // Muda quando o endereço copiado preenche um bloco que estava em branco: o OptionalBlock só lê o `defaultOpen` ao montar.
+  const [copied, setCopied] = useState(0);
 
   const set = <K extends keyof StudentDraft>(key: K) => (v: StudentDraft[K]) => {
     onDraft((p) => ({ ...p, [key]: v }));
@@ -127,11 +129,8 @@ export function StepStudent({
     });
     return e;
   }
-  function addressErrors() {
-    const e: Record<string, string> = {};
-    if (onlyDigits(draft.postalCode).length !== 8) e.postalCode = t(`${f}postalCodeInvalid`);
-    for (const key of ["street", "number", "district", "city"] as const) if (!draft[key].trim()) e[key] = required;
-    if (!(STATES as readonly string[]).includes(draft.state)) e.state = required;
+  function otherErrors() {
+    const e: Record<string, string> = { ...addressErrors(draft, { required, postalCode: t(`${f}postalCodeInvalid`) }) };
     const given = [draft.emergencyName.trim(), draft.emergencyRelationship.trim(), draft.emergencyPhone].filter(Boolean).length;
     if (given > 0 && given < 3) {
       const all = t("students.edit.emergencyAll");
@@ -145,7 +144,7 @@ export function StepStudent({
   const guardianOk = dataOk && Object.keys(guardianErrors()).length === 0;
 
   // Erro de campo só depois de tentar avançar, e some assim que o valor fica válido (RNF-50); data no futuro e e-mail inválido acusam na hora.
-  const form = useFormErrors(() => ({ ...dataErrors(), ...guardianErrors(), ...addressErrors() }));
+  const form = useFormErrors(() => ({ ...dataErrors(), ...guardianErrors(), ...otherErrors() }));
   const server = Object.fromEntries(Object.entries(problem?.fields ?? {}).filter(([key, v]) => dismissed[key] !== v));
   const errors: Record<string, string> = {
     ...server,
@@ -220,7 +219,12 @@ export function StepStudent({
   }
 
   const addressLabels = Object.fromEntries(["postalCode", "street", "number", "complement", "district", "city", "state", "stateChoose"].map((key) => [key, t(`${f}${key}`)])) as AddressLabels;
-  const sameAs = draft.guardians.map((g) => ({ g, found: known[g.key] })).find((x) => x.found?.address);
+  const sameAs = draft.guardians.map((g) => ({ g, found: known[g.key] })).find((x) => x.found?.address?.street);
+  const address: AddressValue = { postalCode: draft.postalCode, street: draft.street, number: draft.number, complement: draft.complement, district: draft.district, city: draft.city, state: draft.state };
+  const setAddress = (a: AddressValue) => {
+    onDraft((p) => ({ ...p, ...a }));
+    setDismissed((d) => ({ ...d, ...problem?.fields }));
+  };
 
   if (failure === "forbidden") return <ForbiddenState />;
   if (failure === "error") return <ErrorState onRetry={() => (setFailure(null), void lookup(draft.cpf))} />;
@@ -347,6 +351,7 @@ export function StepStudent({
                 variant="outline"
                 className="min-h-11 self-start"
                 onClick={() => {
+                  if (!hasAddress(address)) setCopied((n) => n + 1);
                   const a = sameAs.found!.address!;
                   onDraft((p) => ({ ...p, ...a, complement: a.complement ?? "" }));
                 }}
@@ -354,16 +359,18 @@ export function StepStudent({
                 {t(`${f}sameAddress`, { name: sameAs.found!.name.split(" ")[0] })}
               </Button>
             )}
-            <AddressFields
-              required
-              labels={addressLabels}
-              errors={errors}
-              value={{ postalCode: draft.postalCode, street: draft.street, number: draft.number, complement: draft.complement, district: draft.district, city: draft.city, state: draft.state }}
-              onChange={(a) => {
-                onDraft((p) => ({ ...p, ...a }));
-                setDismissed((d) => ({ ...d, ...problem?.fields }));
-              }}
-            />
+            <OptionalBlock key={copied} label={t("address.add")} defaultOpen={hasAddress(address)}>
+              <fieldset className="flex flex-col gap-3">
+                <legend className="mb-1 text-sm font-semibold">{t("students.edit.sections.address")}</legend>
+                <p className="text-sm text-muted-foreground">{t("address.help")}</p>
+                <AddressFields labels={addressLabels} errors={errors} value={address} onChange={setAddress} />
+                {hasAddress(address) && (
+                  <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setAddress(EMPTY_ADDRESS)}>
+                    {t("address.clear")}
+                  </Button>
+                )}
+              </fieldset>
+            </OptionalBlock>
             <OptionalBlock label={t(`${f}emergencyAdd`)} defaultOpen={Boolean(draft.emergencyName || draft.emergencyRelationship || draft.emergencyPhone)}>
               <fieldset className="flex flex-col gap-3">
                 <legend className="mb-1 text-sm font-semibold">{t(`${f}emergency`)}</legend>
