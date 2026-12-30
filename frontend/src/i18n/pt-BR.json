@@ -5552,6 +5552,9 @@
       "summary_other": "{{count}} cobranças · {{total}}",
       "blocked_one": "{{count}} das marcadas não pode ser cancelada",
       "blocked_other": "{{count}} das marcadas não podem ser canceladas",
+      "pay": "Registrar Pagamento",
+      "payBlocked_one": "{{count}} das marcadas não pode ser paga",
+      "payBlocked_other": "{{count}} das marcadas não podem ser pagas",
       "done_one": "{{count}} cobrança cancelada.",
       "done_other": "{{count}} cobranças canceladas.",
       "already_one": "{{count}} já estava cancelada.",
@@ -5980,6 +5983,25 @@
       "CARD_MACHINE": "Maquininha de Cartão",
       "TRANSFER": "Transferência",
       "MP_BALANCE": "Saldo do Mercado Pago"
+    },
+    "batch": {
+      "title": "Registrar Pagamentos",
+      "charges": "Cobranças marcadas",
+      "total_one": "{{count}} cobrança · {{total}}",
+      "total_other": "{{count}} cobranças · {{total}}",
+      "submitLabel": "Confirmar pagamentos",
+      "sendReceipt": "Enviar o recibo por e-mail a cada pagador",
+      "done_one": "{{count}} pagamento registrado.",
+      "done_other": "{{count}} pagamentos registrados.",
+      "queued_one": "{{count}} recibo será enviado por e-mail.",
+      "queued_other": "{{count}} recibos serão enviados por e-mail.",
+      "withoutAddress_one": "{{count}} ficou sem envio, porque o pagador não tem e-mail válido.",
+      "withoutAddress_other": "{{count}} ficaram sem envio, porque o pagador não tem e-mail válido.",
+      "errors": {
+        "403": "Você não tem permissão para registrar pagamentos. Nada foi salvo.",
+        "404": "Alguma cobrança não existe mais ou não está ao seu alcance. Nada foi salvo.",
+        "409": "Este pedido já tinha sido enviado com outros dados. Feche e confira a lista antes de registrar de novo."
+      }
     },
     "dialog": {
       "title": "Registrar Pagamento",

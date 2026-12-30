@@ -5,18 +5,16 @@ import { Modal } from "@/components/Modal";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ChoiceCards } from "@/components/ui/choice-cards";
-import { DateField } from "@/components/ui/date-field";
-import { Field, Input, Textarea } from "@/components/ui/field";
+import { Field, Input } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { useToast } from "@/components/ui/toast";
 import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { localDay, paidAtFor, PAYMENT_METHODS, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
+import { PaymentFields } from "./PaymentFields";
+import { localDay, paidAtFor, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
 import { ActionError } from "@/components/errors/ActionError";
 
-const MAX_OBSERVATION = 200;
 
 /** O que a janela mostra da cobrança; `payerEmail` indefinido = o chamador não sabe (o recibo segue o e-mail cadastrado), nulo = sem e-mail cadastrado. */
 export interface PayingCharge {
@@ -137,31 +135,20 @@ export function RegisterPaymentDialog({
               label={t(`${k}block`)}
               items={[t(`${k}chargeLine`, { student: charge.student, label: charge.label, due: formatDate(charge.dueOn) }), t(`${k}valueLine`, { value: formatMoney(amountCents) })]}
             />
-            <ChoiceCards
-              legend={t(`${k}method`)}
-              columns={2}
-              value={method}
-              onChange={(v) => setMethod(v as PaymentMethod)}
-              options={PAYMENT_METHODS.map((m) => ({ value: m, label: t(`${k}methods.${m}`) }))}
+            <PaymentFields
+              method={method}
+              onMethod={setMethod}
+              day={day}
+              today={today}
+              onDay={setDay}
+              observation={observation}
+              onObservation={setObservation}
+              beside={
+                <Field id="payment-amount" label={t(`${k}amount`)} hint={t(`${k}amountHint`)}>
+                  {(c) => <Input {...c} value={formatMoney(amountCents)} disabled readOnly />}
+                </Field>
+              }
             />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="payment-day" label={t(`${k}day`)}>
-                {(c) => <DateField {...c} iconLeft value={day} max={today} onChange={(e) => setDay(e.target.value)} />}
-              </Field>
-              <Field id="payment-amount" label={t(`${k}amount`)} hint={t(`${k}amountHint`)}>
-                {(c) => <Input {...c} value={formatMoney(amountCents)} disabled readOnly />}
-              </Field>
-            </div>
-            <Field id="payment-observation" label={t(`${k}observation`)}>
-              {(c) => (
-                <>
-                  <Textarea {...c} rows={2} value={observation} onChange={(e) => setObservation(e.target.value.slice(0, MAX_OBSERVATION))} aria-describedby="payment-observation-count" />
-                  <p id="payment-observation-count" className="text-xs text-muted-foreground">
-                    {t(`${k}observationCount`, { count: observation.length, max: MAX_OBSERVATION })}
-                  </p>
-                </>
-              )}
-            </Field>
             <div className="flex flex-col">
               <Checkbox label={t(`${k}sendReceipt`)} checked={sendReceipt && !noEmail} disabled={noEmail} aria-describedby="payment-receipt-note" onChange={(e) => setSendReceipt(e.target.checked)} />
               <p id="payment-receipt-note" className="pl-6 text-xs text-muted-foreground">
