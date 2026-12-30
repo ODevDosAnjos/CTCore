@@ -81,7 +81,6 @@ function Content() {
   const view = data ?? last;
   const canCreate = !!permissions && permissions.AGENDA_EDIT !== "NONE" && !!view?.unit;
   // Issue 909: o Professor só cria Aula; Seminário, Reunião e Outro são da gestão e o Recesso exige a permissão dele.
-  const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
   const kinds: NewEventKind[] = ["LESSON", ...(teacherView ? [] : (["SEMINAR", "MEETING", ...(permissions?.NO_CLASS_DAYS !== "NONE" ? ["RECESS"] : []), "OTHER"] as NewEventKind[]))];
 
   if (status === "forbidden") {
@@ -119,9 +118,7 @@ function Content() {
       {creating && canCreate && (
         <NewEventDialog
           unit={view!.unit!}
-          units={view!.units}
           kinds={kinds}
-          multi={role === "COORDINATOR"}
           modalities={view!.modalities}
           teachers={view!.teachers}
           onClose={() => setCreating(false)}

@@ -170,9 +170,10 @@ class AnnouncementUpdateIT extends AnnouncementBase {
         }
         assertThat(put(mine, d, null).getStatus()).isEqualTo(401);
         ok(put(theirs, d, admin), 403);
-        ok(put(all, d, admin), 403);
         ok(put(mine, draft(second), admin), 403);
-        ok(put(mine, with(d, "targetKind", "ORGANIZATION"), admin), 403);
+        AccountPrincipal nowhere = accountIn(t, Role.ADMINISTRATOR);
+        for (UUID id : new UUID[] {mine, theirs, all}) ok(put(id, d, nowhere), 403);
+        ok(put(mine, with(d, "targetKind", "ORGANIZATION"), nowhere), 403);
 
         AccountPrincipal foreign = account(other, Role.COORDINATOR);
         ok(put(mine, draft(other.unitId()), foreign), 404);
@@ -186,6 +187,8 @@ class AnnouncementUpdateIT extends AnnouncementBase {
         assertThat(audits(t)).isZero();
 
         ok(put(mine, d, admin), 200);
+        ok(put(mine, with(d, "targetKind", "ORGANIZATION"), admin), 200);
+        ok(put(all, d, admin), 200);
     }
 
     @Test
@@ -261,7 +264,8 @@ class AnnouncementUpdateIT extends AnnouncementBase {
         assertThat(get(mine, null).getStatus()).isEqualTo(401);
         ok(get(mine, admin), 200);
         ok(get(theirs, admin), 403);
-        ok(get(all, admin), 403);
+        ok(get(all, admin), 200);
+        for (UUID id : new UUID[] {mine, all}) ok(get(id, accountIn(t, Role.ADMINISTRATOR)), 403);
         ok(get(mine, account(other, Role.COORDINATOR)), 404);
         ok(get(UUID.randomUUID(), coordinator), 404);
         UUID sent = sentToUnit(t, coordinator, "Já saiu", "2026-10-01T12:00:00Z");

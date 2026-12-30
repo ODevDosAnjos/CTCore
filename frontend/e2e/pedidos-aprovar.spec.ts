@@ -61,7 +61,7 @@ async function scenario(page: Page) {
   await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
   await call(page, "PUT", `/modalities/${NOVA}/activation`, { active: true });
   const klass = await call(page, "POST", "/classes", { unitId: CENTRO, modalityId: JIU_JITSU, ageRangeId: null, schedule: [{ weekday: 2, startsAt: "19:00", endsAt: "20:00" }], headTeacherId: ANA, assistantIds: [] });
-  const plan = await call(page, "POST", "/plans", { unitId: CENTRO, modalityId: JIU_JITSU, valueCents: 22000, weeklyFrequency: 2, validOtherUnits: false });
+  const plan = await call(page, "POST", "/plans", { unitId: CENTRO, modalityId: JIU_JITSU, valueCents: 22000, weeklyFrequency: 2 });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${NOVA}`, { offered: true });
   const enrollment = await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE, dueDay: 5 }] });
   const row = enrollment.modalities[0].id as string;

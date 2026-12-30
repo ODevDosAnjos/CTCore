@@ -22,7 +22,7 @@ class AnnouncementTargetsIT extends AnnouncementBase {
     }
 
     @Test
-    @DisplayName("CA1: Coordenador vê tudo e organization; Administrador só a unidade dele; Professor não acessa (403, issue 904)")
+    @DisplayName("CA1: Coordenador vê tudo; Administrador a unidade dele e a academia inteira (sem unidade, nada); Professor não acessa (403, issue 904)")
     void byProfile() throws Exception {
         Tenant t = tenant();
         UUID second = secondUnit(t);
@@ -44,10 +44,16 @@ class AnnouncementTargetsIT extends AnnouncementBase {
         assertThat(coordinator.get("classes").get(0).has("groupLink")).isFalse();
 
         JsonNode admin = ok(send(HttpMethod.GET, "/announcements/targets", accountIn(t, Role.ADMINISTRATOR, t.unitId())), 200);
-        assertThat(admin.get("organization").asBoolean()).isFalse();
+        assertThat(admin.get("organization").asBoolean()).isTrue();
         assertThat(names(admin.get("units"))).containsExactly("Unit");
         assertThat(names(admin.get("classes"))).containsExactly("A Titular", "B Auxiliar", "C De outro");
         assertThat(admin.get("modalities")).hasSize(1);
+
+        JsonNode nowhere = ok(send(HttpMethod.GET, "/announcements/targets", accountIn(t, Role.ADMINISTRATOR)), 200);
+        assertThat(nowhere.get("organization").asBoolean()).isFalse();
+        assertThat(nowhere.get("units")).isEmpty();
+        assertThat(nowhere.get("classes")).isEmpty();
+        assertThat(nowhere.get("modalities")).isEmpty();
 
         assertThat(send(HttpMethod.GET, "/announcements/targets", teacherAccount).getStatus()).isEqualTo(403);
     }

@@ -100,7 +100,6 @@ class RepricingIT extends OrganizationBase {
         b.put("name", adminJdbc().queryForObject("select name from plan where id = ?", String.class, s.plan()));
         b.put("valueCents", value);
         b.put("weeklyFrequency", 2);
-        b.put("validOtherUnits", false);
         b.put("unpaidCharges", unpaid);
         return b;
     }

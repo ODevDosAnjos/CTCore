@@ -36,10 +36,9 @@ class NoClassDayController {
     }
 
     @GetMapping("/preview")
-    NoClassDays.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) List<UUID> unitIds,
-            @RequestParam(required = false) String startsOn, @RequestParam(required = false) String endsOn,
+    NoClassDays.Preview preview(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) String startsOn, @RequestParam(required = false) String endsOn,
             @RequestParam(required = false) List<UUID> classIds) {
-        return days.preview(who, new NoClassDays.Input(unitIds, startsOn, endsOn, null, null, classIds));
+        return days.preview(who, new NoClassDays.Input(startsOn, endsOn, null, null, classIds));
     }
 
     @PostMapping

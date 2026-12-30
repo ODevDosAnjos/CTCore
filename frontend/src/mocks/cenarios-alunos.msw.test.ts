@@ -71,22 +71,6 @@ describe("responsáveis (#449, CA5)", () => {
   });
 });
 
-describe("transferir modalidade (#449, CA6)", () => {
-  it("aluno ativo com modalidade tem unidade de destino com turma e plano", async () => {
-    const view = await get(`/students/${ID.joao}/enrollment`);
-    const row = view.modalities[0];
-    const reach = await get("/units/reachable");
-    const dest = reach.units.filter((u: { id: string }) => u.id !== row.unit.id);
-    expect(dest.length).toBeGreaterThan(0);
-    const classes = await get(`/classes?unitId=${dest[0].id}&modalityId=${row.modality.id}&status=ACTIVE`);
-    expect(classes.total).toBeGreaterThan(0);
-    const res = await fetch(`/api/v1/students/${ID.joao}/modalities/${row.id}/transfer`, {
-      method: "POST", headers: json, body: JSON.stringify({ unitId: dest[0].id, primaryClassId: classes.items[0].id, planId: ID.planSul, dueDay: 10 }),
-    });
-    expect(res.status).toBe(200);
-  });
-});
-
 describe("turmas (#449, CA7)", () => {
   it("são 6, com uma de 31 alunos e uma desativada; o painel traz 4 ou mais alunos", async () => {
     const body = await get("/classes?size=100");

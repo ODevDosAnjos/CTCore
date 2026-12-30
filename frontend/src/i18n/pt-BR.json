@@ -720,12 +720,6 @@
       "formerStudentRetentionMonths": "Acesso de Ex-aluno ao Histórico",
       "trialRetentionMonths": "Guardar Aulas Experimentais sem Matrícula",
       "trialRetentionMonthsHint": "Depois, os dados são anonimizados",
-      "crossUnitTraining": "Treinar em Outra Unidade",
-      "crossUnit": {
-        "allowed": "Sim",
-        "denied": "Não",
-        "plan": "Depende do Plano"
-      },
       "notifyGraduation": "Avisar o Aluno ao Registrar Graduação",
       "notifyGraduationHint": "A marcação já vem ligada no registro e pode ser mudada a cada vez",
       "on": "Ligado",
@@ -1473,7 +1467,6 @@
         "actions": {
           "class": "Trocar Turma",
           "plan": "Trocar Plano",
-          "transfer": "Transferir",
           "benefit": "Conceder Benefício",
           "end": "Encerrar"
         },
@@ -1580,21 +1573,6 @@
             "other": "{{modality}} continua Ativa: {{student}} segue como aluno Ativo.",
             "email": "{{student}} recebe um e-mail avisando o encerramento."
           }
-        },
-        "transfer": {
-          "title": "Transferir Modalidade",
-          "effect": "O histórico e a graduação vão junto. Cobranças já geradas ficam na unidade de origem.",
-          "from": "De",
-          "unit": "Para",
-          "class": "Turma principal na {{unit}}",
-          "plan": "Plano na {{unit}}",
-          "unitDay": "O vencimento passa a ser o dia {{day}}, o dia de vencimento da {{unit}}.",
-          "summary": {
-            "fee": "Mensalidade passa de {{from}} para {{to}} a partir de {{month}}.",
-            "kept": "A cobrança de {{previous}} ({{from}}, {{unit}}) continua devida na {{unit}}.",
-            "notice": "O administrador da {{unit}} é avisado."
-          },
-          "submit": "Transferir"
         }
       },
       "summary": {
@@ -2380,10 +2358,6 @@
     "dialog": {
       "titleNew": "Novo Recesso",
       "titleEdit": "Editar Recesso",
-      "units": "Unidades",
-      "unitsHelp": "Só o Coordenador lança para várias unidades; cada unidade pode desfazer o seu",
-      "unit": "Unidade: {{name}}",
-      "unitsRequired": "Escolha ao menos uma unidade.",
       "startsOn": "De",
       "endsOn": "Até (Opcional)",
       "dateRequired": "Informe a data de início.",
@@ -2393,7 +2367,6 @@
       "classes": "Turmas",
       "classesAll": "Todas as Turmas da Unidade",
       "classesSome": "Só Algumas Turmas",
-      "classesOneUnit": "Para limitar a turmas, escolha uma só unidade.",
       "classesRequired": "Escolha ao menos uma turma.",
       "preview": "Prévia",
       "previewLoading": "Conferindo as Aulas…",
@@ -2446,8 +2419,6 @@
       "students_one": "{{count}} aluno",
       "students_other": "{{count}} alunos",
       "cardMeta": "{{frequency}} · {{ageRange}} · {{students}}",
-      "otherYes": "Sim",
-      "otherNo": "Não",
       "noAgeRange": "—",
       "edit": "Editar",
       "editFor": "Editar o plano {{name}}",
@@ -2460,7 +2431,6 @@
         "value": "Valor",
         "frequency": "Frequência",
         "students": "Alunos",
-        "otherUnits": "Outras Unidades",
         "status": "Situação",
         "actions": "Ações"
       },
@@ -2470,8 +2440,7 @@
       },
       "filters": {
         "modality": "Modalidade",
-        "allModalities": "Todas",
-        "otherUnits": "Outras Unidades"
+        "allModalities": "Todas"
       }
     },
     "actions": {
@@ -2499,13 +2468,8 @@
       "frequencyOptions": {
         "free": "Livre"
       },
-      "validOtherUnits": "Vale em Outras Unidades",
       "yes": "Sim",
       "no": "Não",
-      "crossUnit": {
-        "allowed": "Definido nas regras da organização.",
-        "denied": "Definido nas regras da organização."
-      },
       "impact": {
         "loading": "Calculando o efeito…",
         "error": "Não foi possível calcular o efeito.",
@@ -2558,7 +2522,6 @@
       "deactivated": "Desativado em {{date}} por {{person}}",
       "deactivatedLabel": "Desativação",
       "deactivatedNoPerson": "Desativado em {{date}}",
-      "otherUnits": "Vale em Outras Unidades",
       "yes": "Sim",
       "no": "Não",
       "history": "Histórico de Valor",
@@ -5564,7 +5527,7 @@
     "title": "Comunicados",
     "subtitleUsed": "{{used}} de {{limit}} enviados hoje",
     "limitBanner": "Limite de {{limit}} comunicados hoje. Cancele um agendado de hoje ou envie amanhã.",
-    "limitReason": "A unidade chegou ao limite de {{limit}} comunicados hoje. Cancele um agendado de hoje ou volte amanhã.",
+    "limitReason": "A academia chegou ao limite de {{limit}} comunicados hoje. Cancele um agendado de hoje ou volte amanhã.",
     "newAction": "Novo",
     "newActionLabel": "Novo comunicado",
     "edit": {
@@ -5587,9 +5550,6 @@
       "back": "Voltar aos Comunicados",
       "emptyTitle": "Nenhum Destino Liberado",
       "emptyText": "Você não tem turmas liberadas para enviar comunicado.",
-      "unit": "Unidade",
-      "unitPlaceholder": "Escolha a Unidade",
-      "organizationOption": "Organização Inteira",
       "modality": "Modalidade",
       "allModalities": "Todas as Modalidades",
       "class": "Turma",
@@ -5630,7 +5590,7 @@
       "scheduleSendLabel": "Agendar comunicado",
       "sending": "Enviando…",
       "errorForbidden": "Você não pode enviar comunicado para este destino.",
-      "errorLimit": "Esta unidade já atingiu o limite de 20 comunicados por dia. Escolha outro dia.",
+      "errorLimit": "A academia já atingiu o limite de 20 comunicados por dia. Escolha outro dia.",
       "errorGeneric": "Não foi possível enviar. Nada foi salvo; tente de novo.",
       "typeHint": "Cada tipo começa com um texto pronto, que você pode editar",
       "subtitle": "{{used}} de {{limit}} comunicados hoje",
@@ -5681,7 +5641,8 @@
         "reason": "[motivo]",
         "target": "[turma]",
         "unit": "[unidade]"
-      }
+      },
+      "targetPlaceholder": "Escolha o Destino"
     },
     "emptyTitle": "Nenhum Comunicado Ainda",
     "emptyText": "Os comunicados enviados e agendados aparecem aqui.",
@@ -7862,9 +7823,9 @@
       }
     },
     "ANNOUNCEMENT_DAILY_LIMIT": {
-      "message": "O limite de 20 comunicados por dia foi atingido para este destino. Nada foi salvo.",
+      "message": "O limite de 20 comunicados por dia da academia foi atingido. Nada foi salvo.",
       "steps": {
-        "1": "Escolha outro dia ou outra unidade.",
+        "1": "Escolha outro dia.",
         "2": "Envie de novo."
       }
     },

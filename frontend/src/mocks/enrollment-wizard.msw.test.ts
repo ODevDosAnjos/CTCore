@@ -171,7 +171,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect(Object.keys(draft.delete.responses)).toEqual(expect.arrayContaining(["204", "401", "403", "404"]));
     expect([...openapi.components.schemas.EnrollmentDraft.required].sort()).toEqual(["data", "step", "updatedAt"]);
     expect(openapi.components.schemas.StudentLookup.required).toContain("draftStep");
-    for (const [path, verb] of [["/students/{id}/enrollment/conclude", "post"], ["/students/{id}/enrollment/preview", "post"], ["/students/{id}/modalities", "post"], ["/students/{id}/modalities/{modalityRowId}/class", "put"], ["/students/{id}/modalities/{modalityRowId}/transfer", "post"]] as const) {
+    for (const [path, verb] of [["/students/{id}/enrollment/conclude", "post"], ["/students/{id}/enrollment/preview", "post"], ["/students/{id}/modalities", "post"], ["/students/{id}/modalities/{modalityRowId}/class", "put"]] as const) {
       expect(openapi.paths[path][verb].description).toContain("RN-MAT-23");
       expect(Object.keys(openapi.paths[path][verb].responses)).toContain("422");
     }

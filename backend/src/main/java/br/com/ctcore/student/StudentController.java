@@ -175,12 +175,6 @@ class StudentController {
         return enrollments.changePlan(who, id, rowId, body, request.getRemoteAddr());
     }
 
-    @PostMapping("/{id}/modalities/{modalityRowId}/transfer")
-    Enrollments.Enrollment transfer(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable("modalityRowId") UUID rowId,
-            @RequestBody Enrollments.TransferInput body, HttpServletRequest request) {
-        return enrollments.transfer(who, id, rowId, body, request.getRemoteAddr());
-    }
-
     @PostMapping("/{id}/modalities/{modalityRowId}/end")
     Enrollments.Enrollment endModality(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @PathVariable("modalityRowId") UUID rowId,
             @RequestBody Enrollments.EndInput body, HttpServletRequest request) {

@@ -7,6 +7,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.Organizations;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
@@ -60,9 +61,23 @@ public class AnnouncementTargets {
         if (who == null || who.role() == null || permissions.effective(who).get(Permission.ANNOUNCEMENTS) == Access.NONE) throw new AccessDeniedException("Permission denied");
     }
 
-    /** 403 se o perfil não alcança a unidade do comunicado (nula: "todas as unidades", só o Coordenador). Professor não tem a permissão. */
+    /** 403 se o perfil não alcança o comunicado. Professor não tem a permissão. */
     void requireReach(AccountPrincipal who, UUID unitId) {
-        if (permissions.grant(who, Permission.ANNOUNCEMENTS, unitId) == Access.NONE) throw new AccessDeniedException("Permission denied");
+        if (!reaches(who, unitId)) throw new AccessDeniedException("Permission denied");
+    }
+
+    /**
+     * Unidade nula é a academia inteira (RN-COM-01): o Coordenador, e o Administrador que tem a unidade dela no alcance, sempre a da organização da sessão.
+     * Vínculo sem unidade não alcança nada. Dentro de uma transação da organização.
+     */
+    boolean reaches(AccountPrincipal who, UUID unitId) {
+        UUID unit = unitId;
+        if (unit == null && who.role() != Role.COORDINATOR) {
+            if (who.role() == Role.TEACHER) return false;
+            unit = Organizations.academyUnit(jdbc, who).orElse(null);
+            if (unit == null) return false;
+        }
+        return permissions.grant(who, Permission.ANNOUNCEMENTS, unit) != Access.NONE;
     }
 
     public Targets targets(AccountPrincipal who) {
@@ -92,7 +107,7 @@ public class AnnouncementTargets {
                     + "on u.organization_id = um.organization_id and u.id = um.unit_id where um.organization_id = :org and um.offered and u.active"
                     + in.formatted("um.unit_id") + " order by lower(m.name), um.unit_id")
                     .params(params).query((rs, n) -> new ModalityOption(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class))).list();
-            return new Targets(units, classes, modalities, all);
+            return new Targets(units, classes, modalities, reaches(who, null));
         });
     }
 
@@ -145,7 +160,7 @@ public class AnnouncementTargets {
                 return new Destination(kind, null, null, unitId, null, ids);
             }
             case "ORGANIZATION" -> {
-                if (who.role() != Role.COORDINATOR) throw new AccessDeniedException("Permission denied");
+                requireReach(who, null);
                 return new Destination(kind, null, null, null, null);
             }
             default -> throw new ApiValidationException("targetKind", "destino inválido");

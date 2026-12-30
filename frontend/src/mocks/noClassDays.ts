@@ -69,7 +69,6 @@ export const HOLIDAY_NAMES: Record<string, string> = {
 };
 
 export interface DayBody {
-  unitIds?: string[];
   startsOn?: string;
   endsOn?: string;
   reason?: string;

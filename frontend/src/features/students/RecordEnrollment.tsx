@@ -15,12 +15,11 @@ import { isOpen, ModalitySituation } from "./modalitySituation";
 import { NewEnrollmentLink } from "./NewEnrollmentLink";
 import { SituationCard } from "./SituationCard";
 import type { ChargeRow } from "@/features/charges/types";
-import { TransferDialog } from "./TransferDialog";
 import type { useEnrollment } from "./useStudentRecord";
 import type { Enrollment, EnrollmentModality } from "./types";
 
 export const MAX_ACTIVE = 10;
-type Action = { kind: "class" | "plan" | "transfer" | "end" | "benefit"; row: EnrollmentModality };
+type Action = { kind: "class" | "plan" | "end" | "benefit"; row: EnrollmentModality };
 
 // Turma principal e, embaixo, os outros horários; plano e, embaixo, o próximo.
 function Classes({ row }: { row: EnrollmentModality }) {
@@ -64,7 +63,7 @@ function Situation({ row }: { row: EnrollmentModality }) {
 function Actions({ row, onAction, canGrant }: { row: EnrollmentModality; onAction: (a: Action) => void; canGrant: boolean }) {
   const { t } = useTranslation();
   if (!isOpen(row) || !row.canEdit) return null;
-  const all: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "transfer", "end"] : ["class", "plan", "transfer", "end"];
+  const all: Action["kind"][] = canGrant ? ["class", "plan", "benefit", "end"] : ["class", "plan", "end"];
   const kinds: Action["kind"][] = row.status === "ACTIVE" ? all : ["end"];
   return (
     <RowMenu
@@ -159,7 +158,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
           onDone={done}
         />
       )}
-      {action?.kind === "transfer" && <TransferDialog {...props} row={action.row} />}
       {action?.kind === "end" && <EndModalityDialog {...props} studentName={studentName} row={action.row} others={data.modalities.filter((m) => isOpen(m) && m.id !== action.row.id).map((m) => m.modality.name)} />}
     </>
   );

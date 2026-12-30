@@ -11,7 +11,6 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Field, Input, Select } from "@/components/ui/field";
-import { SegmentedChoice } from "@/components/ui/segmented-choice";
 import { ApiError } from "@/lib/api";
 import { createPlan, updatePlan, usePlanDetail, usePlanImpact, usePlanOptions, type PlanDetail, type PlanFrequency, type PlanInput, type PlanOptions, type PlanRow } from "./usePlans";
 import { ActionError } from "@/components/errors/ActionError";
@@ -75,7 +74,6 @@ function Form({
   const [ageRangeId, setAgeRangeId] = useState(plan?.ageRange?.id ?? "");
   const [cents, setCents] = useState<number | null>(plan?.valueCents ?? null);
   const [chosenFrequency, setFrequency] = useState(plan ? (plan.weeklyFrequency?.toString() ?? "") : "");
-  const [other, setOther] = useState(plan?.validOtherUnits ?? false);
   const [unpaid, setUnpaid] = useState<"KEEP" | "ADJUST">("KEEP");
   const [serverErrors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<unknown>(null);
@@ -111,7 +109,6 @@ function Form({
       ageRangeId: ageRangeId || null,
       valueCents: cents,
       weeklyFrequency: frequency ? (Number(frequency) as PlanFrequency) : null,
-      validOtherUnits: options.crossUnitTraining === "plan" && other,
       ...(plan ? (valueChanged ? { unpaidCharges: unpaid } : {}) : { unitId, modalityId }),
     };
     setBusy(true);
@@ -252,22 +249,6 @@ function Form({
               {errors.value && <p className="text-xs text-danger-foreground">{errors.value}</p>}
             </div>
           </>
-        )}
-        {options.crossUnitTraining === "plan" ? (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <span className="text-sm font-medium">{t(`${k}validOtherUnits`)}</span>
-            <SegmentedChoice
-              label={t(`${k}validOtherUnits`)}
-              value={String(other)}
-              onChange={(v) => setOther(v === "true")}
-              options={[
-                { value: "true", label: t(`${k}yes`) },
-                { value: "false", label: t(`${k}no`) },
-              ]}
-            />
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{t(`${k}crossUnit.${options.crossUnitTraining}`)}</p>
         )}
         {plan && (
           <section className="flex flex-col gap-3">

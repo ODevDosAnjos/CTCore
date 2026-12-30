@@ -43,14 +43,14 @@ public class Plans {
 
     public record Ref(UUID id, String name) {}
 
-    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status, String validOtherUnits) {}
+    public record Filter(String q, List<UUID> modalityId, List<UUID> unitId, String status) {}
 
-    public record Row(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    public record Row(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency,
             int studentsUsing, String status) {}
 
     public record ValuePoint(LocalDate startsOn, long valueCents, String changedBy) {}
 
-    public record Detail(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency, boolean validOtherUnits,
+    public record Detail(UUID id, Ref unit, Ref modality, Ref ageRange, String name, long valueCents, Integer weeklyFrequency,
             int studentsUsing, String status, LastChange lastChange, LastChange deactivation, List<ValuePoint> valueHistory) {}
 
     /** Alcance da consulta: unitIds nulo = todas as unidades da organização. */
@@ -105,15 +105,15 @@ public class Plans {
             + "and om.modality_id = p.modality_id and not om.active)";
 
     private static final String ROW_SQL = "select p.id, u.id, u.name, m.id, m.name, a.id, a.name, p.name, p.value_cents, p.weekly_frequency, "
-            + "p.valid_other_units, p.status from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id "
+            + "p.status from plan p join unit u on u.id = p.unit_id join modality m on m.id = p.modality_id "
             + "left join age_range a on a.id = p.age_range_id where ";
 
     private Row row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         UUID id = rs.getObject(1, UUID.class);
         UUID age = rs.getObject(6, UUID.class);
         return new Row(id, new Ref(rs.getObject(2, UUID.class), rs.getString(3)), new Ref(rs.getObject(4, UUID.class), rs.getString(5)),
-                age == null ? null : new Ref(age, rs.getString(7)), rs.getString(8), rs.getLong(9), (Integer) rs.getObject(10), rs.getBoolean(11),
-                repricing.students(id), rs.getString(12));
+                age == null ? null : new Ref(age, rs.getString(7)), rs.getString(8), rs.getLong(9), (Integer) rs.getObject(10),
+                repricing.students(id), rs.getString(11));
     }
 
     /** RN-PLA-07: "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", com " · <Faixa etária>" quando há faixa. */
@@ -150,12 +150,6 @@ public class Plans {
             where.append(" and p.status = :status");
             params.put("status", st);
         }
-        String other = f.validOtherUnits() == null || f.validOtherUnits().isBlank() ? null : f.validOtherUnits().strip();
-        if (other != null) {
-            if (!other.equals("true") && !other.equals("false")) throw new ApiValidationException("validOtherUnits", "true ou false");
-            where.append(" and p.valid_other_units = :other");
-            params.put("other", Boolean.parseBoolean(other));
-        }
         return transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from plan p where " + where).params(params).query(Long.class).single();
             List<Row> rows = jdbc.sql(ROW_SQL + where + " order by p.created_at desc, p.id desc limit :limit offset :offset")
@@ -188,7 +182,7 @@ public class Plans {
                     + "where h.organization_id = :org and h.plan_id = :id order by h.starts_on desc, h.created_at desc")
                     .param("org", who.organizationId()).param("id", id)
                     .query((rs, n) -> new ValuePoint(rs.getObject(1, LocalDate.class), rs.getLong(2), rs.getString(3))).list();
-            return new Detail(r.id(), r.unit(), r.modality(), r.ageRange(), r.name(), r.valueCents(), r.weeklyFrequency(), r.validOtherUnits(), r.studentsUsing(),
+            return new Detail(r.id(), r.unit(), r.modality(), r.ageRange(), r.name(), r.valueCents(), r.weeklyFrequency(), r.studentsUsing(),
                     r.status(), last, off, history);
         });
     }

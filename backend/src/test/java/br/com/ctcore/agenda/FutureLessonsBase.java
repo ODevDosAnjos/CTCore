@@ -146,7 +146,7 @@ abstract class FutureLessonsBase extends NoClassDayBase {
     }
 
     UUID recess(Tenant t, LocalDate date, AccountPrincipal who) throws Exception {
-        return UUID.fromString(body(post(body(date.toString(), date.toString(), "Recesso", t.unitId()), who), 201).get(0).get("id").asText());
+        return UUID.fromString(body(post(body(date.toString(), date.toString(), "Recesso"), who), 201).get(0).get("id").asText());
     }
 
     /** "professor|data|início|situação|substituição", com "-" sem professor. */

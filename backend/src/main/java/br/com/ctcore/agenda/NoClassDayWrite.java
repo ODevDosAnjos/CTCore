@@ -20,7 +20,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,43 +82,34 @@ public class NoClassDayWrite {
                 + "where organization_id = :org and no_class_day_id = :day").param("org", org).param("day", day).update();
     }
 
-    /** R3: um dia por unidade, tudo ou nada. */
+    /** R3: o recesso é um dia na unidade da academia; tudo ou nada. */
     public List<Item> create(AccountPrincipal who, NoClassDays.Input in, String ip) {
         return transactions.execute(() -> {
             Plan p = days.plan(who, in, true, null);
             UUID org = who.organizationId();
-            for (UnitCtx u : p.units()) {
-                future.lockClasses(org, u.id(), null); // a mudança de horário em curso termina antes, para o recesso cancelar as aulas novas
-                requireFree(org, u.id(), p.start(), p.end(), null);
-            }
+            UnitCtx u = p.unit();
+            future.lockClasses(org, u.id(), null); // a mudança de horário em curso termina antes, para o recesso cancelar as aulas novas
+            requireFree(org, u.id(), p.start(), p.end(), null);
             String origin = who.role() == Role.COORDINATOR ? "COORDINATOR" : "UNIT"; // R9: feriado só o sistema cria (HolidayDays)
-            List<Item> out = new ArrayList<>();
-            UUID batch = UUID.randomUUID();
-            Map<UUID, UnitCtx> created = new LinkedHashMap<>();
-            for (UnitCtx u : p.units()) {
-                UUID id = UUID.randomUUID();
-                jdbc.sql("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, reason_code, origin, notice_status, notice_mode, notice_at, created_by, batch_id) "
-                        + "values (:id, :org, :unit, :s, :e, :reason, :code, :origin, :status, :mode, :at, :by, :batch)").param("id", id).param("org", org)
-                        .param("unit", u.id()).param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("code", p.why().code()).param("origin", origin)
-                        .param("status", "Ainda não avisado").param("mode", "NOW").param("at", null, java.sql.Types.TIMESTAMP_WITH_TIMEZONE).param("by", who.accountId()).param("batch", batch).update();
-                saveClasses(org, id, p.classIds());
-                int cancelled = cancel(org, id, origin, p.reason(), days.affected(org, u, p.start(), p.end(), p.classIds()));
-                // RN-AGE-10: o aviso da hora sai agora; o da véspera, 24 horas antes do início (se ainda couber)
-                announcements.noClassDayNotice(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "NOW", null));
-                announcements.noClassDayEve(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "SCHEDULED", days.eveAt(u, p.start())));
-                Map<String, Object> next = new LinkedHashMap<>();
-                next.put("startsOn", p.start().toString());
-                next.put("endsOn", p.end().toString());
-                next.put("reasonCode", p.why().code());
-                next.put("origin", origin);
-                next.put("classIds", p.classIds().stream().map(UUID::toString).toList());
-                next.put("cancelledLessons", cancelled);
-                audit.record(AuditEntry.coded(actor(who), "no_class_day.created", "no_class_day", id.toString(), u.id(), null, next, p.why(), ip));
-                created.put(id, u);
-            }
-            // depois do laço: unitsInBatch conta os dias do lançamento, que só existem todos ao fim
-            created.forEach((id, u) -> out.add(days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0)));
-            return out;
+            UUID id = UUID.randomUUID();
+            jdbc.sql("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason, reason_code, origin, notice_status, notice_mode, notice_at, created_by, batch_id) "
+                    + "values (:id, :org, :unit, :s, :e, :reason, :code, :origin, :status, :mode, :at, :by, :batch)").param("id", id).param("org", org)
+                    .param("unit", u.id()).param("s", p.start()).param("e", p.end()).param("reason", p.reason()).param("code", p.why().code()).param("origin", origin)
+                    .param("status", "Ainda não avisado").param("mode", "NOW").param("at", null, java.sql.Types.TIMESTAMP_WITH_TIMEZONE).param("by", who.accountId()).param("batch", UUID.randomUUID()).update();
+            saveClasses(org, id, p.classIds());
+            int cancelled = cancel(org, id, origin, p.reason(), days.affected(org, u, p.start(), p.end(), p.classIds()));
+            // RN-AGE-10: o aviso da hora sai agora; o da véspera, 24 horas antes do início (se ainda couber)
+            announcements.noClassDayNotice(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "NOW", null));
+            announcements.noClassDayEve(org, who.accountId(), new DayNotice(id, u.id(), p.start(), p.end(), p.reason(), p.classIds(), "SCHEDULED", days.eveAt(u, p.start())));
+            Map<String, Object> next = new LinkedHashMap<>();
+            next.put("startsOn", p.start().toString());
+            next.put("endsOn", p.end().toString());
+            next.put("reasonCode", p.why().code());
+            next.put("origin", origin);
+            next.put("classIds", p.classIds().stream().map(UUID::toString).toList());
+            next.put("cancelledLessons", cancelled);
+            audit.record(AuditEntry.coded(actor(who), "no_class_day.created", "no_class_day", id.toString(), u.id(), null, next, p.why(), ip));
+            return List.of(days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0));
         });
     }
 
@@ -149,8 +139,8 @@ public class NoClassDayWrite {
             UUID org = who.organizationId();
             Stored s = editable(who, id);
             future.lockClasses(org, s.unitId(), null);
-            Plan p = days.plan(who, in, true, List.of(s.unitId()));
-            UnitCtx u = p.units().get(0);
+            Plan p = days.plan(who, in, true, s.unitId());
+            UnitCtx u = p.unit();
             requireFree(org, u.id(), p.start(), p.end(), id);
             Item before = days.items(who, u, "and d.id = :id", Map.of("id", id), days.today(u)).get(0);
             int released = release(org, id);

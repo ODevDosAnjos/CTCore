@@ -9,7 +9,7 @@ import { type Query } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { RowCard } from "@/components/query/RowCard";
 import { RowMenu } from "@/components/query/RowMenu";
-import { Badge, StatusBadge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { ModalityDot } from "@/components/ui/modality-dot";
@@ -20,7 +20,7 @@ import { DeactivatePlanDialog } from "./DeactivatePlanDialog";
 import { usePlanSections } from "./PlanFilters";
 import { PlanFormDialog } from "./PlanFormDialog";
 import type { PlansOutlet } from "./PlanInspectDrawer";
-import { fetchPlans, usePlanOptions, type PlanRow } from "./usePlans";
+import { fetchPlans, type PlanRow } from "./usePlans";
 
 // RF-PLA-01, RF-PLA-02, RF-PLA-03, RN-PLA-06: só planos (ativos e desativados), com um só "Novo plano"; editar, desativar e reativar.
 // A barreira de dados é o servidor (403 vira "sem permissão" na tabela).
@@ -32,9 +32,7 @@ function Content() {
   const { permissions } = usePermissions();
   const canManage = !!permissions && permissions.PLANS !== "NONE";
   const { unitId } = useSelectedUnit();
-  const options = usePlanOptions(true);
-  const crossUnit = options.options?.crossUnitTraining === "plan";
-  const sections = usePlanSections(crossUnit);
+  const sections = usePlanSections();
   const [editing, setEditing] = useState<PlanRow | "new" | null>(null);
   const [deactivating, setDeactivating] = useState<PlanRow | null>(null);
   const [version, setVersion] = useState(0);
@@ -63,15 +61,6 @@ function Content() {
     { key: "value", label: t("plans.table.columns.value"), numeric: true, render: (r) => formatMoney(r.valueCents) },
     { key: "frequency", label: t("plans.table.columns.frequency"), align: "center", render: frequency },
     { key: "students", label: t("plans.table.columns.students"), align: "center", render: (r) => r.studentsUsing },
-    ...(crossUnit
-      ? [
-          {
-            key: "otherUnits",
-            label: t("plans.table.columns.otherUnits"),
-            render: (r: PlanRow) => <Badge tone={r.validOtherUnits ? "info" : "neutral"}>{t(r.validOtherUnits ? "plans.table.otherYes" : "plans.table.otherNo")}</Badge>,
-          },
-        ]
-      : []),
     { key: "status", label: t("plans.table.columns.status"), render: (r) => <StatusBadge status={r.status} label={t(`plans.table.statuses.${r.status}`)} /> },
     ...(canManage
       ? [
@@ -130,7 +119,7 @@ function Content() {
           if (canManage) open(r);
         }}
         rowClassName={(r) => (r.status === "INACTIVE" ? "text-muted-foreground" : undefined)}
-        filterKeys={crossUnit ? ["modalityId", "validOtherUnits"] : ["modalityId"]}
+        filterKeys={["modalityId"]}
         sections={sections}
         texts={{ emptyTitle: t("plans.table.emptyTitle"), emptyText: t("plans.table.emptyText") }}
       />
@@ -151,7 +140,7 @@ function Content() {
         toast.success(t("plans.deactivateDialog.done"));
         reload();
       }} />
-      <Outlet context={{ reload, showOtherUnits: crossUnit } satisfies PlansOutlet} />
+      <Outlet context={{ reload } satisfies PlansOutlet} />
     </div>
   );
 }

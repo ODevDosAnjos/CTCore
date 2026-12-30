@@ -18,9 +18,7 @@ interface Choice {
 // `kinds` é o que o perfil pode criar: o Professor só cria Aula; o Recesso exige a permissão dele.
 export function NewEventDialog({
   unit,
-  units,
   kinds,
-  multi,
   modalities,
   teachers,
   onClose,
@@ -29,9 +27,7 @@ export function NewEventDialog({
   onRecess,
 }: {
   unit: Choice;
-  units: Choice[];
   kinds: NewEventKind[];
-  multi: boolean;
   modalities: Choice[];
   teachers: Choice[];
   onClose: () => void;
@@ -46,6 +42,6 @@ export function NewEventDialog({
       <ChoiceCards legend={t("agenda.event.kindLegend")} columns={2} value={kind} onChange={(v) => setKind(v as NewEventKind)} options={kinds.map((k) => ({ value: k, label: t(`agenda.event.kinds.${k}`) }))} />
     ) : undefined;
   if (kind === "LESSON") return <NewLessonDialog unit={unit} modalities={modalities} teachers={teachers} header={header} onClose={onClose} onSaved={onLesson} />;
-  if (kind === "RECESS") return <RecessDialog units={units} unit={unit} multi={multi} header={header} onClose={onClose} onSaved={onRecess} />;
+  if (kind === "RECESS") return <RecessDialog unit={unit} header={header} onClose={onClose} onSaved={onRecess} />;
   return <EventFormDialog key={kind} unit={unit} kind={kind as EventKind} header={header} onClose={onClose} onSaved={onEvent} />;
 }

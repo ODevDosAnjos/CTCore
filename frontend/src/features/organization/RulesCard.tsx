@@ -5,12 +5,10 @@ import { NumberField } from "@/components/fields/fields";
 import { RadioCard } from "@/components/ui/radio-card";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import { RANGES, type NumericRule, type RulesDraft } from "./rulesDraft";
-import type { CrossUnitTraining } from "./useOrganization";
 
-const CROSS: CrossUnitTraining[] = ["allowed", "denied", "plan"];
 const BLOCK_DAYS = [15, 30, 45, 60];
 const RETENTION_MONTHS = [3, 6, 12];
-type Errors = Partial<Record<NumericRule | "crossUnitTraining", string>>;
+type Errors = Partial<Record<NumericRule, string>>;
 
 function NumberRule({
   rule,
@@ -114,26 +112,6 @@ export function RulesCard({ draft, savedRetention, onChange, canEdit, errors }: 
               select: () => set("formerStudentRetentionMonths", String(months)),
             }))}
           />
-          <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">{t("organization.rules.crossUnitTraining")}</legend>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {CROSS.map((value) => (
-                <RadioCard
-                  key={value}
-                  name="cross-unit-training"
-                  label={t(`organization.rules.crossUnit.${value}`)}
-                  checked={draft.crossUnitTraining === value}
-                  disabled={!canEdit}
-                  onChange={() => set("crossUnitTraining", value)}
-                />
-              ))}
-            </div>
-            {errors.crossUnitTraining && (
-              <p role="alert" className="text-xs text-danger-foreground">
-                {errors.crossUnitTraining}
-              </p>
-            )}
-          </fieldset>
           <SwitchRow
             label={t("organization.rules.notifyGraduation")}
             description={t("organization.rules.notifyGraduationHint")}

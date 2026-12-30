@@ -445,7 +445,7 @@ export const casos: Caso[] = [
   { nome: "recesso-novo", rota: "/agenda", perfil: ana, dias: true, passos: [{ clicar: "Novo evento" }, { clicar: "Recesso", papel: "radio" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }] },
   { nome: "recesso-algumas-turmas", rota: "/agenda", perfil: ana, dias: true, passos: [{ clicar: "Novo evento" }, { clicar: "Recesso", papel: "radio" }, { preencher: ["De *", "2026-12-24"] }, { preencher: ["Até (opcional)", "2027-01-03"] }, { escolher: ["Motivo *", "Recesso de fim de ano"] }, { clicar: "Só Algumas Turmas", papel: "radio" }, { clicar: "Jiu-Jitsu Adulto", papel: "checkbox" }] }, // issue 817: a lista de turmas recuada sob a escolha
   // Planos, alunos, matrícula, benefícios e termos (#421). Janelas abrem pelos passos.
-  // Sem caso: trocar turma/plano, transferir, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
+  // Sem caso: trocar turma/plano, encerrar e passos da matrícula (id gerado ou fluxo longo no MSW); GM* são as mesmas telas a 390 px (D1).
   { nome: "plano-novo", rota: "/planos", perfil: ana, passos: [{ clicar: "Novo plano" }] },
   { nome: "plano-editar", rota: "/planos", perfil: ana, passos: [...abrirPlano("Jiu-Jitsu · 3x por semana · Adulto"), { preencher: ["Novo valor *", "19500"] }], aguardar: "#plan-form" }, // #480: com valor novo, como no canvas, para mostrar o aviso e as escolhas do reajuste
   { nome: "plano-desativar", rota: "/planos", perfil: ana, passos: [...abrirPlano("Jiu-Jitsu · Livre · Adulto"), { clicar: "Desativar plano" }] },
@@ -476,7 +476,6 @@ export const casos: Caso[] = [
   // #1281: turma fora da faixa etária só avisa e pede a confirmação (Carla tem 33 anos no relógio do teste).
   { nome: "aluno-trocar-turma-fora-da-faixa", rota: "/alunos/00000000-0000-0000-0000-000000000722", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Judô" }, { clicar: "Trocar Turma", papel: "menuitem" }, { escolher: ["Nova turma principal", "Judô Juvenil"] }], aguardar: "[role=dialog] label:has-text('Confirmo a entrada')" },
   { nome: "aluno-trocar-plano", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Trocar Plano", papel: "menuitem" }] },
-  { nome: "aluno-transferir-modalidade", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Ações de Jiu-Jitsu" }, { clicar: "Transferir", papel: "menuitem" }] },
   { nome: "aluno-desligar-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Desligar" }] },
   { nome: "aluno-corrigir-responsavel", rota: "/alunos/00000000-0000-0000-0000-000000000727", perfil: ana, passos: [{ clicar: "Responsáveis", papel: "tab" }, { clicar: "Corrigir Dados" }] }, // issue 1178
   // Telas do canvas já construídas que o MSW alcança por rota (#435).

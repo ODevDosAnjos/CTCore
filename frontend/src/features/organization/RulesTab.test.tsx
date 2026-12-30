@@ -31,7 +31,6 @@ const rules: OrganizationView["rules"] = {
   deactivationDays: 30,
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
-  crossUnitTraining: "plan",
   notifyGraduation: true,
 };
 const BIA = { at: "2026-05-20T15:30:00Z", by: "Bia" };
@@ -124,7 +123,7 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     const group = (name: string) => within(screen.getByRole("heading", { name, level: 2 }).closest("section")!);
     expect(group("Cobrança").getByRole("radio", { name: "45 dias" })).toBeChecked();
     expect(group("Alunos").getByRole("radio", { name: "12 meses" })).toBeChecked();
-    expect(group("Alunos").getByRole("radio", { name: /^Depende do Plano$/i })).toBeChecked();
+    expect(group("Alunos").queryByText("Treinar em Outra Unidade")).not.toBeInTheDocument();
     expect(group("Aulas Experimentais").getByLabelText("Guardar Aulas Experimentais sem Matrícula")).toHaveValue("6");
     expect(screen.queryByLabelText(/^Nome da organização/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Regras da organização")).not.toBeInTheDocument();
@@ -153,16 +152,13 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     await other(user);
     await user.clear(days());
     await user.type(days(), "20");
-    await user.click(screen.getByRole("radio", { name: /^Não$/i }));
     await user.click(screen.getByRole("button", { name: /^Descartar$/i }));
     expect(screen.queryByLabelText("Quantidade de Dias")).not.toBeInTheDocument();
     expect(option("30 dias")).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^Depende do Plano$/i })).toBeChecked();
     await user.click(option("45 dias"));
     await user.click(option("6 meses"));
     await user.clear(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"));
     await user.type(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"), "3");
-    await user.click(screen.getByRole("radio", { name: /^Não$/i }));
     await user.click(save());
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
     expect(writes).toEqual([
@@ -178,14 +174,13 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
             deactivationDays: 45,
             formerStudentRetentionMonths: 6,
             trialRetentionMonths: 3,
-            crossUnitTraining: "denied",
             notifyGraduation: true,
           },
         },
       },
     ]);
     expect(option("45 dias")).toBeChecked();
-    expect(screen.getByRole("radio", { name: /^Não$/i })).toBeChecked();
+    expect(option("6 meses")).toBeChecked();
     expect(save()).toBeDisabled();
   });
 
@@ -220,19 +215,16 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     const user = userEvent.setup();
     setup("COORDINATOR", {
       ...org,
-      rules: { ...rules, deactivationDays: 60, crossUnitTraining: "denied" },
+      rules: { ...rules, deactivationDays: 60 },
     });
     conflictOnce();
     await ready();
     await user.click(option("45 dias"));
-    await user.click(screen.getByRole("radio", { name: /^Sim$/i }));
     await user.click(save());
     const dialog = await screen.findByRole("dialog", { name: DIALOG });
     const item = (await within(dialog).findByText("Prazo para Bloquear por Atraso")).closest("li")!;
     expect(item).toHaveTextContent("Seu Valor: 45");
     expect(item).toHaveTextContent("Valor Atual: 60");
-    expect(within(dialog).getByText("Treinar em Outra Unidade").closest("li")).toHaveTextContent("Seu Valor: Sim");
-    expect(within(dialog).getByText("Treinar em Outra Unidade").closest("li")).toHaveTextContent("Valor Atual: Não");
     expect(within(dialog).queryByText("Nome da Organização")).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Sobrescrever$/i }));
     expect(await screen.findByText("Dados salvos.")).toBeInTheDocument();
@@ -240,7 +232,6 @@ describe("RulesTab: aba Regras da Organização (issue 798, RF-ORG-01)", () => {
     expect(writes[0]?.version).toBe("3");
     expect(writes[0]?.body.rules).toMatchObject({
       deactivationDays: 45,
-      crossUnitTraining: "allowed",
     });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

@@ -54,7 +54,7 @@ Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33
 - [x] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
 - [x] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
 - [x] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
-- [ ] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
+- [x] Etapa 5: saem transferência, treinar em outra unidade, recesso múltiplo e alvo de comunicado; portal.
 - [ ] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
 - [ ] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
 - [ ] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel.
@@ -114,6 +114,15 @@ Na etapa 4:
 - Saíram `LAST_UNIT_ADMINISTRATOR` e `TEACHER_UNIT_IN_USE` (D7).
 - Remuneração: a unidade que paga é a do professor, sem escolha na tela.
 - Testes da etapa não rodaram local; ficam para o CI.
+
+Na etapa 5:
+
+- O recesso passa a valer sempre para a unidade da academia, escolhida pelo servidor a partir do vínculo da sessão; `unitIds` no corpo é ignorado. Vínculo sem unidade: 403.
+- Comunicado: o limite de 20 por dia conta todos os destinos da academia no fuso da unidade dela; `GET /announcements/daily-limit` devolve `{used, limit}`. O destino "unidade" segue aceito pela API (aviso de aula avulsa e alunos selecionados), sem escolha na tela de novo comunicado, que passa a ser Modalidade › Turma e abre em "Todas as Modalidades" (a academia inteira).
+- O Administrador passa a ver, editar e cancelar os comunicados para a academia inteira. O vínculo sem unidade continua sem ver nada.
+- O comunicado de dia sem aula ligado a um dia pode ir para a academia inteira (o servidor confere o dia contra a unidade dela).
+- Os valores antigos de auditoria (`validOtherUnits`, `crossUnitTraining`) seguem com rótulo, para os registros já gravados; as colunas do banco ficam com o padrão até a limpeza.
+- Portal: nenhuma função dele dependia das que saíram; nomes e colunas de unidade saem nas etapas 8 e 9.
 
 ## 7. Telas que este item pode mudar
 

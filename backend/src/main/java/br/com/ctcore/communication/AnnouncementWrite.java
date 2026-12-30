@@ -11,6 +11,7 @@ import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.communication.AnnouncementTargets.Destination;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.Organizations;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -24,7 +25,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.context.MessageSource;
@@ -88,16 +88,17 @@ public class AnnouncementWrite {
         return result;
     }
 
+    /** Fuso da unidade do comunicado; nula é a academia inteira, que usa o da unidade dela. */
     String zoneOf(UUID org, UUID unit) {
-        if (unit == null) return DEFAULT_ZONE;
-        return jdbc.sql("select timezone from unit where organization_id = :org and id = :id").param("org", org).param("id", unit).query(String.class).optional().orElse(DEFAULT_ZONE);
+        UUID of = unit != null ? unit : Organizations.academyUnit(jdbc, org).orElse(null);
+        if (of == null) return DEFAULT_ZONE;
+        return jdbc.sql("select timezone from unit where organization_id = :org and id = :id").param("org", org).param("id", of).query(String.class).optional().orElse(DEFAULT_ZONE);
     }
 
-    /** RN-COM-07: enviados e agendados do dia local ({@code unit} nulo: o limite próprio de "todas as unidades"); a mesma conta do limite do {@code insert}. */
-    long usedOn(UUID org, UUID unit, String zone, LocalDate day) {
-        return jdbc.sql("select count(*) from announcement a where a.organization_id = :org and a.unit_id is not distinct from cast(:unit as uuid) "
-                + "and (coalesce(a.sent_at, a.scheduled_for) at time zone :zone)::date = :day")
-                .param("org", org).param("unit", unit, Types.OTHER).param("zone", zone).param("day", day).query(Long.class).single();
+    /** RN-COM-07: enviados e agendados da academia no dia local dela; a mesma conta do limite do {@code insert}. */
+    long usedOn(UUID org, String zone, LocalDate day) {
+        return jdbc.sql("select count(*) from announcement a where a.organization_id = :org and (coalesce(a.sent_at, a.scheduled_for) at time zone :zone)::date = :day")
+                .param("org", org).param("zone", zone).param("day", day).query(Long.class).single();
     }
 
     /** R2: nada é gravado. */
@@ -218,9 +219,7 @@ public class AnnouncementWrite {
             checkPinned(org, dest.unitId(), f.pinnedUntil(), now);
             checkWindow(org, dest.unitId(), f.sendAt(), f.aboutDate(), f.aboutTime(), null);
             // D4: o limite só vale para quem entra no dia; corrigir o texto num dia já cheio passa.
-            if (!Objects.equals(old.unitId(), dest.unitId()) || !localDay(org, old.unitId(), old.sendAt()).equals(localDay(org, dest.unitId(), f.sendAt()))) {
-                checkDailyLimit(org, dest.unitId(), f.sendAt());
-            }
+            if (!localDay(org, old.sendAt()).equals(localDay(org, f.sendAt()))) checkDailyLimit(org, f.sendAt());
             if (jdbc.sql("update announcement set unit_id = :unit, target_kind = :kind, class_id = :class, modality_id = :mod, type = :type, title = :title, "
                     + "body = :body, channels = cast(:channels as text[]), scheduled_for = :when, pinned_until = :pinned where organization_id = :org and id = :id and sent_at is null")
                     .param("unit", dest.unitId(), Types.OTHER).param("kind", dest.kind()).param("class", dest.classId(), Types.OTHER)
@@ -306,12 +305,13 @@ public class AnnouncementWrite {
         }
     }
 
-    /** R11/CA20: dia ainda não avisado, da unidade do destino; o dia passa a "Agendado" (a tarefa ou o envio na hora o põe em "Enviado"). */
+    /** R11/CA20: dia ainda não avisado, da unidade do destino (a academia inteira é a unidade dela); o dia passa a "Agendado" (a tarefa ou o envio na hora o põe em "Enviado"). */
     private void checkDay(UUID org, UUID day, UUID unit) {
         var row =jdbc.sql("select unit_id, notice_status from no_class_day where organization_id = :org and id = :id").param("org", org).param("id", day)
                 .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2)}).optional()
                 .orElseThrow(() -> new ApiValidationException("noClassDayId", "dia sem aula não encontrado"));
-        if (!"Ainda não avisado".equals(row[1]) || !row[0].equals(unit)) {
+        UUID of = unit != null ? unit : Organizations.academyUnit(jdbc, org).orElse(null);
+        if (!"Ainda não avisado".equals(row[1]) || !row[0].equals(of)) {
             throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("noClassDayId", "o dia já foi avisado ou é de outra unidade")));
         }
     }
@@ -398,7 +398,7 @@ public class AnnouncementWrite {
             OffsetDateTime sendAt, OffsetDateTime now, UUID noClassDayId, String phase) {
         OffsetDateTime when = sendAt != null ? sendAt : now;
         // Issue 657 (D3): o aviso automático (sem autor) não conta para o limite, senão a geração de aulas falharia.
-        if (author != null) checkDailyLimit(org, dest.unitId(), when);
+        if (author != null) checkDailyLimit(org, when);
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into announcement (id, organization_id, unit_id, target_kind, class_id, modality_id, type, title, body, channels, scheduled_for, author_account_id, "
                 + "pinned_until, no_class_day_id, no_class_day_phase) values (:id, :org, :unit, :kind, :class, :mod, :type, :title, :body, cast(:channels as text[]), :when, :author, "
@@ -410,14 +410,14 @@ public class AnnouncementWrite {
         return new Created(id, sendAt == null ? "SENT" : "SCHEDULED", null);
     }
 
-    private LocalDate localDay(UUID org, UUID unit, OffsetDateTime when) {
-        return when.atZoneSameInstant(ZoneId.of(zoneOf(org, unit))).toLocalDate();
+    private LocalDate localDay(UUID org, OffsetDateTime when) {
+        return when.atZoneSameInstant(ZoneId.of(zoneOf(org, null))).toLocalDate();
     }
 
-    /** RN-COM-07: trava o par (organização, unidade) até o fim da transação e recusa o 21º do dia. */
-    private void checkDailyLimit(UUID org, UUID unit, OffsetDateTime when) {
-        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", org + ":" + (unit == null ? "ORGANIZATION" : unit)).query().singleRow();
-        if (usedOn(org, unit, zoneOf(org, unit), localDay(org, unit, when)) >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
+    /** RN-COM-07: trava a academia até o fim da transação e recusa o 21º comunicado do dia. */
+    private void checkDailyLimit(UUID org, OffsetDateTime when) {
+        jdbc.sql("select pg_advisory_xact_lock(hashtextextended(:key, 0))").param("key", org + ":ANNOUNCEMENTS").query().singleRow();
+        if (usedOn(org, zoneOf(org, null), localDay(org, when)) >= DAILY_LIMIT) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_DAILY_LIMIT);
     }
 
     private void linkTargets(UUID org, UUID id, Destination dest) {

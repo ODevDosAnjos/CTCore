@@ -14,10 +14,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { br, todayIso } from "@/features/agenda/agendaDates";
 import { hrefOf } from "@/routes";
-import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { ApiError } from "@/lib/api";
 import { AnnouncementPreviewPanel, type PreviewState } from "./AnnouncementPreviewPanel";
-import { AnnouncementTargetPicker, choiceTarget, draftTarget, initialChoice, ORGANIZATION, savedChoice, targetName, type TargetChoice } from "./AnnouncementTargetPicker";
+import { AnnouncementTargetPicker, choiceTarget, draftTarget, initialChoice, savedChoice, targetName, type TargetChoice } from "./AnnouncementTargetPicker";
 import { BodyEditor } from "./BodyEditor";
 import { nowInput, ScheduleDialog, sendAtProblem } from "./ScheduleDialog";
 import { TypeChips } from "./TypeChips";
@@ -82,15 +81,14 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
   // Na edição, os alunos selecionados não mudam (D1).
   const studentIds = students?.map((s) => s.id) ?? current?.studentIds ?? undefined;
   const title_ = t(current ? "announcements.edit.title" : "announcements.new.title");
-  // RF-COM-02: Unidade › Modalidade › Turma; o destino enviado sai da escolha (RN-COM-01).
+  // RF-COM-02: Modalidade › Turma; o destino enviado sai da escolha (RN-COM-01).
   const [choice, setChoice] = useState<TargetChoice>(() => {
-    if (students) return { unit: units[0]?.id ?? "", modality: "", klass: "" };
     if (!current) return initialChoice(targets, params);
-    if (current.targetKind === "STUDENTS") return { unit: current.unitId!, modality: "", klass: "" };
-    return savedChoice(targets, current) ?? { unit: "", modality: "", klass: "" };
+    return savedChoice(targets, current) ?? { modality: "", klass: "" };
   });
   const [unavailable] = useState(() => !!current && current.targetKind !== "STUDENTS" && !savedChoice(targets, current));
-  const target = studentIds ? (choice.unit ? `STUDENTS:${choice.unit}` : "") : choiceTarget(targets, choice);
+  const studentUnit = students ? units[0]?.id : current?.unitId;
+  const target = studentIds ? (studentUnit ? `STUDENTS:${studentUnit}` : "") : choiceTarget(targets, choice);
   const vars = (value: string) => {
     const date = params.get("date");
     const from = params.get("startsOn");
@@ -129,11 +127,8 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
   const topRef = useRef<HTMLParagraphElement>(null);
   const [previewed, setPreviewed] = useState<{ key: string; value: PreviewState }>();
 
-  // A contagem do dia é da unidade da academia (RN-COM-07); sem unidade ao alcance, a tela segue sem ela.
-  const scope = useUnitScope();
-  const unitId = scope.selected ?? undefined;
-  const unitName = scope.units.find((u) => u.id === unitId)?.name;
-  const daily = useDailyLimit(current ? undefined : unitId);
+  // A contagem do dia é da academia (RN-COM-07); na edição não se mostra.
+  const daily = useDailyLimit(!current);
 
   // RNF-53 (issue 658, D2): o fato de que o comunicado trata (a aula ou o primeiro dia sem aula) limita o agendamento; o servidor confere de novo.
   const aboutDate = params.get("date") ?? undefined;
@@ -237,7 +232,7 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
         if (!err.fields.length) top = t("announcements.new.fields.other");
       } else if (err instanceof ApiError && err.code === "ANNOUNCEMENT_DAILY_LIMIT") {
         // Na edição o dia cheio é o do campo, não hoje: "cancele um de hoje" seria falso.
-        top = !current && unitName ? t("announcements.limitBanner", { unit: unitName, limit: daily?.unit.limit ?? DEFAULT_LIMIT }) : t("announcements.new.errorLimit");
+        top = !current ? t("announcements.limitBanner", { limit: daily?.limit ?? DEFAULT_LIMIT }) : t("announcements.new.errorLimit");
         invalidateAll(); // a recusa não gravou nada, então refaz a contagem do dia
       } else if (err instanceof ApiError && err.code === "ANNOUNCEMENT_ALREADY_SENT") top = t("announcements.edit.errorSent");
       else if (err instanceof ApiError && err.status === 403) top = t("announcements.new.errorForbidden");
@@ -252,10 +247,9 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
   }
 
   const describe = (id: string, field: string, help = false) => (errors[field] ? `${id}-erro` : help ? `${id}-ajuda` : undefined);
-  // R1 (issue 658): a contagem é a do limite do destino (a da organização inteira, RN-COM-07) e só aparece quando faltam 5 ou menos.
-  const counter = choice.unit === ORGANIZATION ? daily?.organization : daily?.unit;
-  const left = counter ? counter.limit - counter.used : 0;
-  const subtitle = counter && left > 0 && left <= 5 ? t("announcements.new.subtitle", { used: counter.used, limit: counter.limit }) : undefined;
+  // R1 (issue 658): a contagem (RN-COM-07) só aparece quando faltam 5 ou menos.
+  const left = daily ? daily.limit - daily.used : 0;
+  const subtitle = daily && left > 0 && left <= 5 ? t("announcements.new.subtitle", { used: daily.used, limit: daily.limit }) : undefined;
 
   const targetBlock = studentIds ? (
     <div className="flex flex-col gap-2">

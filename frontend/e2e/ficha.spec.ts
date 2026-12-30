@@ -101,7 +101,7 @@ test("Ficha do aluno: benefícios ativos e aba Matrícula com ações no ⋯, a 
   await expect(main.getByRole("table")).toBeVisible();
   await expect(main.getByText(/até 10 modalidades/)).toHaveCount(0);
   await main.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Transferir", "Encerrar"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Encerrar"]);
   await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 360, height: 800 });

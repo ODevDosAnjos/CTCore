@@ -52,7 +52,7 @@ describe("consultaInvalida", () => {
     expect(conferir("/classes", "weekday=1,9")).toMatchObject({ status: 400, field: "weekday" });
     expect(conferir("/classes", `unitId=${ID},abc`)).toMatchObject({ status: 400, field: "unitId" });
     expect(conferir("/classes", `unitId=${Array(51).fill(ID).join()}`)).toMatchObject({ status: 400, message: "no máximo 50 valores" });
-    expect(conferir("/no-class-days/preview", `unitIds=${ID}&unitIds=abc`)).toMatchObject({ status: 400, field: "unitIds" });
+    expect(conferir("/no-class-days/preview", `classIds=${ID}&classIds=abc`)).toMatchObject({ status: 400, field: "classIds" });
   });
 
   it("a única exceção é o id de aula do mock", () => {

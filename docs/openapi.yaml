@@ -2144,8 +2144,8 @@ paths:
       description: |
         Página de comunicados com data (instante do envio ou do agendamento), destino (`target`: turma, modalidade, unidade ou todas as unidades, com o nome), título,
         tipo, autor (nome), situação (`SCHEDULED` ou `SENT`), `recipients` (só depois do envio; nulo no agendado) e `reads` (alunos distintos que abriram; a leitura do
-        responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os das unidades dele (nunca o de
-        "todas as unidades"); o Professor, os que enviou e os destinados às suas turmas, só depois de enviados e com o texto em `body`. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
+        responsável conta como a do aluno menor, uma vez; 0 no agendado). Alcance: o Coordenador vê os da organização; o Administrador, os da unidade dele e os da academia inteira
+        (sem unidade no vínculo, nada); o Professor, os que enviou e os destinados às suas turmas, só depois de enviados e com o texto em `body`. O Professor lê sem chave na unidade (só leitura); Aluno e Responsável: 403. Filtros opcionais e combináveis: `from` e `to`
         (data na unidade, inclusivos; `to` antes de `from`: 400), `classId`, `type` (um dos sete tipos; outro valor: 400), `authorId` (autor do comunicado), `modalityId` (destino na modalidade ou turma da modalidade, inclusive nas turmas do dia sem aula) e `unitId` (de outra organização: 404; do
         Administrador fora do alcance: lista vazia). `sort` por `createdAt`, `date`, `title` ou `type`; padrão `createdAt,desc` (criação, mais recente primeiro; RNF-51). `from` e `to` valem no máximo 366 dias. `classId`, `type`, `authorId`, `modalityId` e `unitId` aceitam até 50 valores (OU entre eles; UUID inválido: 400). Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2176,14 +2176,13 @@ paths:
         `noClassDayId`, até 00:00 do primeiro dia sem aula; os dois no fuso da unidade do destino (sem hora, 00:00 do dia). `sendAt` no passado ou depois do fato: 400
         no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
         O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
-        `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`), `STUDENTS` (alunos selecionados, com `unitId` e de 1 a 100 `studentIds` sem repetir) ou `ORGANIZATION` (todas as unidades).
+        `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`), `STUDENTS` (alunos selecionados, com `unitId` e de 1 a 100 `studentIds` sem repetir) ou `ORGANIZATION` (a academia inteira).
         Em `STUDENTS`, todos precisam ter modalidade ativa na unidade (400 em `studentIds[n]` com o nome, nada gravado nem enviado); aluno de outra organização: 404; o Professor não envia (403). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
-        destino; o Administrador para turma, modalidade ou unidade das unidades dele (`ORGANIZATION` e outra unidade: 403); o Professor não envia (403, com ou sem chave na unidade);
+        destino; o Administrador para turma, modalidade ou unidade da academia e para ela inteira (`ORGANIZATION`, sempre a da sessão; sem unidade no vínculo: 403); o Professor não envia (403, com ou sem chave na unidade);
         Destino de outra organização ou inexistente: 404; turma desativada: 400 no campo `classId`.
         Texto: negrito `**texto**`, lista `- item` e link `[texto](https://...)`, de 1 a 2.000 caracteres; link que não seja http ou https: 400 no campo `body`.
         `title` de 1 a 120. `pinnedUntil` é uma data de hoje em diante na data da unidade. O comunicado não tem imagem (RN-COM-05): `imageName`
-        preenchido é recusado (400 no campo `imageName`). Limite de 20 comunicados por dia por unidade, contado pelo dia do envio ou do agendamento na data da unidade, com os agendados (e
-        `ORGANIZATION` com o seu próprio limite de 20): o 21º é 409 `ANNOUNCEMENT_DAILY_LIMIT`, sem gravar nada. Entrada inválida: 400 com o campo. Grava
+        preenchido é recusado (400 no campo `imageName`). Limite de 20 comunicados por dia por academia, contado pelo dia do envio ou do agendamento na data dela, com os agendados: o 21º é 409 `ANNOUNCEMENT_DAILY_LIMIT`, sem gravar nada. Entrada inválida: 400 com o campo. Grava
         `announcement.create` na auditoria com título, tipo, destino e canais, sem o texto do corpo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -2202,8 +2201,8 @@ paths:
     get:
       summary: Destinos que o perfil pode escolher (RF-COM-02, RN-COM-01).
       description: |
-        Unidades, turmas ativas e modalidades oferecidas por unidade que a sessão pode escolher, e `organization` (verdadeiro só para o Coordenador, "todas as
-        unidades"). Coordenador: tudo da organização. Administrador: só as unidades dele. Professor: 403 (não envia comunicado, RN-COM-01).
+        Unidades, turmas ativas e modalidades oferecidas por unidade que a sessão pode escolher, e `organization` (pode enviar para a academia inteira).
+        Coordenador: tudo da organização. Administrador: a unidade dele e a academia inteira. Professor: 403 (não envia comunicado, RN-COM-01).
         Sem a permissão: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
       responses:
@@ -2216,7 +2215,7 @@ paths:
     get:
       summary: Autores que a pessoa pode filtrar na lista de comunicados (RF-COM-01).
       description: |
-        Autores distintos dos comunicados que a sessão vê, no mesmo alcance de `GET /announcements` (Coordenador: a organização; Administrador: as unidades dele;
+        Autores distintos dos comunicados que a sessão vê, no mesmo alcance de `GET /announcements` (Coordenador: a organização; Administrador: a unidade dele e a academia inteira;
         Professor: os que enviou e os das suas turmas), ordenados por nome. Só id e nome (o e-mail só quando a conta não tem nome). O Professor não acessa:
         403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2263,20 +2262,15 @@ paths:
     get:
       summary: Uso do limite diário de comunicados (RF-COM-01, RN-COM-07).
       description: |
-        Quantos comunicados a unidade pedida já usou hoje (dia local da unidade; conta enviados e agendados para o dia, não conta os cancelados) e o limite. `organization`
-        traz o mesmo para "todas as unidades" e só vem para o Coordenador (nulo para os demais). Sem `unitId`, vale a única unidade do alcance; sem unidade possível: 400.
-        `unitId` de outra organização ou inexistente: 404; Administrador fora do alcance: 403; Professor: 403. Só lê; não audita.
+        Quantos comunicados a academia já usou hoje (dia local dela; conta enviados e agendados para o dia, não conta os cancelados) e o limite. Coordenador e
+        Administrador (sem unidade no vínculo: 403); Professor, Aluno e Responsável: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
-      parameters:
-        - { name: unitId, in: query, required: false, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: Uso do limite.
           content: { application/json: { schema: { $ref: '#/components/schemas/AnnouncementDailyLimit' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
   /announcements/{id}:
     get:
       summary: Lê um comunicado agendado para editar (RN-COM-06). Coordenador e Administrador das unidades do comunicado.
@@ -3386,14 +3380,14 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /no-class-days:
     post:
-      summary: Cria o Recesso, um por unidade (RF-AGE-05, RN-AGE-10). Coordenador (várias unidades) e Administrador (uma).
+      summary: Cria o Recesso (RF-AGE-05, RN-AGE-10). Coordenador e Administrador.
       description: |
-        Tudo ou nada. `reason` é um código de recesso e dia sem aula (YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `startsOn` hoje ou depois no fuso de cada unidade; `endsOn` não antes de `startsOn`; período de
+        Tudo ou nada. `reason` é um código de recesso e dia sem aula (YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY ou OTHER) e `reasonText` (3 a 200) só com `OTHER`; `startsOn` hoje ou depois no fuso da unidade; `endsOn` não antes de `startsOn`; período de
         até 90 dias. A origem é `COORDINATOR` ou `UNIT` (feriado só o sistema cria). `classIds` vazio vale para todas as turmas; com
-        turmas, só uma unidade e turmas ativas dela (422 em `classIds`; turma de outra organização: 404). Não há escolha de aviso: um comunicado do tipo
+        turmas, só turmas ativas da unidade (422 em `classIds`; turma de outra organização: 404). Não há escolha de aviso: um comunicado do tipo
         "dia sem aula" sai na hora e outro fica agendado para 24 horas antes do início do primeiro dia (RN-AGE-10); se faltar menos de um dia, só sai o da hora. Cancela as aulas da unidade no período que
         ainda não terminaram e não estão canceladas (`OTHER`, com o motivo como texto). Período sobreposto a outro recesso da unidade: 409 (o feriado
-        não conta; as aulas que ele já cancelou continuam dele). Administrador com várias unidades: 400. Grava `no_class_day.created`. A mensalidade
+        não conta; as aulas que ele já cancelou continuam dele). O recesso vai para a unidade da academia (sem unidade no alcance: 403). Grava `no_class_day.created`. A mensalidade
         não muda (RN-AGE-11).
       security: [{ sessionCookie: [] }]
       requestBody:
@@ -3401,7 +3395,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/NoClassDayInput' } } }
       responses:
         '201':
-          description: Os dias criados, um por unidade.
+          description: O dia criado (lista com um).
           content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/NoClassDayItem' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -3413,11 +3407,10 @@ paths:
     get:
       summary: Prévia das aulas que o dia sem aula cancelaria (RF-AGE-05). Coordenador e Administrador.
       description: |
-        Mesmas validações do lançamento, menos o conflito de período; `unitIds` e `classIds` se repetem na consulta. Devolve, por unidade, as aulas
+        Mesmas validações do lançamento, menos o conflito de período; `classIds` se repete na consulta. Devolve, na unidade da academia, as aulas
         não terminadas e não canceladas do período. Não grava nada.
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: unitIds, in: query, required: true, schema: { type: array, items: { type: string, format: uuid } }, style: form, explode: true }
         - { name: startsOn, in: query, required: true, schema: { type: string, format: date } }
         - { name: endsOn, in: query, required: true, schema: { type: string, format: date } }
         - { name: classIds, in: query, required: false, schema: { type: array, items: { type: string, format: uuid } }, style: form, explode: true }
@@ -3449,8 +3442,7 @@ paths:
     put:
       summary: Edita um Recesso futuro (RF-AGE-05). Coordenador e Administrador.
       description: |
-        Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Altera período, motivo e turmas (a unidade e a origem não mudam;
-        `unitIds` é ignorado). As aulas que deixaram de ser afetadas voltam para Agendada e as recém afetadas são canceladas. O aviso da hora, já enviado, não muda; o aviso
+        Só recesso cujo início é depois de hoje (senão 409; feriado: 409). Altera período, motivo e turmas (a unidade e a origem não mudam). As aulas que deixaram de ser afetadas voltam para Agendada e as recém afetadas são canceladas. O aviso da hora, já enviado, não muda; o aviso
         da véspera é refeito para o período novo (RN-AGE-10). Mesmas validações do lançamento; 409 também para sobreposição. Grava `no_class_day.updated`.
       security: [{ sessionCookie: [] }]
       parameters:
@@ -4330,7 +4322,6 @@ paths:
         - { name: modalityId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: unitId, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50, senão 400).", schema: { type: array, maxItems: 50, items: { type: string, format: uuid } } }
         - { name: status, in: query, required: false, schema: { type: string, enum: [ACTIVE, INACTIVE] } }
-        - { name: validOtherUnits, in: query, required: false, description: 'Só os planos que valem (`true`) ou não (`false`) em outras unidades; outro valor 400.', schema: { type: string, enum: ['true', 'false'] } }
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
       responses:
@@ -4346,8 +4337,8 @@ paths:
         Cria plano mensal ativo numa unidade ativa, com modalidade ativa na unidade. O nome é gerado pelo servidor (RN-PLA-07): "<Modalidade> · <n>x por
         semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>" quando há `ageRangeId`; `name` enviado é ignorado. `ageRangeId` opcional, faixa etária
         da organização (senão 400 em `ageRangeId`); `valueCents` inteiro de 1 a 99999999; `weeklyFrequency` de 1 a 6 ou nulo (livre), até `classDays` da modalidade na unidade (senão 400 em `weeklyFrequency`), só informativo
-        (RN-PLA-02). Outro plano ativo na unidade com a mesma modalidade, frequência e faixa etária: 409 `CONFLICT` sem campo. O Administrador só cria em unidade dele (senão 403). `validOtherUnits` só vale com `crossUnitTraining`
-        `plan` na organização; nos outros casos o servidor grava `false`. Grava a primeira linha do histórico de valor e `plan.created`.
+        (RN-PLA-02). Outro plano ativo na unidade com a mesma modalidade, frequência e faixa etária: 409 `CONFLICT` sem campo. O Administrador só cria em unidade dele (senão 403).
+        Grava a primeira linha do histórico de valor e `plan.created`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -4382,8 +4373,8 @@ paths:
     get:
       summary: Opções da janela de plano (RF-PLA-03). Coordenador e Administrador.
       description: |
-        Unidades ativas do alcance, cada uma com as modalidades ativas que oferece, `crossUnitTraining` da organização (`plan`, `allowed` ou
-        `denied`; RN-ORG-13) e `ageRanges`, as faixas etárias da organização por idade mínima (RN-PLA-07). Só leitura: não grava auditoria.
+        Unidades ativas do alcance, cada uma com as modalidades ativas que oferece, e
+        `ageRanges`, as faixas etárias da organização por idade mínima (RN-PLA-07). Só leitura: não grava auditoria.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -4408,7 +4399,7 @@ paths:
     put:
       summary: Altera o plano (RF-PLA-03). Coordenador e Administrador.
       description: |
-        Altera `ageRangeId`, `valueCents`, `weeklyFrequency` e `validOtherUnits` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
+        Altera `ageRangeId`, `valueCents` e `weeklyFrequency` e gera o nome de novo (RN-PLA-07; `name` enviado é ignorado); `unitId`
         e `modalityId`, se enviados, têm de ser os atuais (senão 400). `weeklyFrequency` acima de `classDays` dá 400 só quando a frequência muda (plano antigo vale até mudar). Plano desativado: 409. Outro plano ativo na unidade com a mesma modalidade,
         frequência e faixa etária: 409 `CONFLICT` sem campo, nada muda. Id de outra organização ou fora do alcance: 404. Com valor diferente, grava nova linha de histórico e aceita
         `unpaidCharges` (`KEEP` padrão, `ADJUST`); a escolha vai para a auditoria `plan.updated`.
@@ -4940,35 +4931,6 @@ paths:
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-  /students/{id}/modalities/{modalityRowId}/transfer:
-    post:
-      summary: Transfere uma modalidade para outra unidade da organização (RN-MAT-20, RN-ORG-12). Coordenador e Administrador.
-      description: |
-        Mantém a mesma linha (histórico, graduação e data de início) com a unidade, a turma principal, os outros horários, e o plano
-        da unidade nova; o plano agendado é descartado. O vencimento passa a ser o dia da unidade nova (RN-COB-01); `dueDay` enviado é ignorado. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) pede a confirmação da gestão em `ageConfirmations`: sem ela, 409 `AGE_RANGE_NOT_CONFIRMED` com todos os pendentes em `primaryClassId` ou `otherClassIds`, depois das demais recusas; confirmada, grava e a auditoria leva `ageRangeConfirmed`. Unidade igual à atual, inativa, turma, ou plano da unidade antiga, 422; unidade de outra
-        organização, 404. O Administrador precisa de alcance na origem e no destino (403). Cobranças já geradas ficam na unidade de origem.
-        Grava `student.modality_transferred` com origem e destino e o `reason` quando vem (3 a 200 caracteres, senão 400).
-      security: [{ sessionCookie: [], csrfHeader: [] }]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: modalityRowId, in: path, required: true, schema: { type: string, format: uuid } }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/EnrollmentTransfer' } } }
-      responses:
-        '200':
-          description: A matrícula atualizada.
-          content: { application/json: { schema: { $ref: '#/components/schemas/Enrollment' } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409':
-          description: Fora da faixa etária sem a confirmação (AGE_RANGE_NOT_CONFIRMED). Nada muda.
-          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
-        '422':
-          description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada muda.
-          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
   /students/{id}/modalities/{modalityRowId}/end:
     post:
       summary: Encerra uma modalidade ativa do aluno (RF-MAT-03, RN-MAT-17). Coordenador e Administrador.
@@ -5040,7 +5002,7 @@ paths:
       description: |
         Só lê (nada é gravado nem auditado). `ageOutOfRange` é verdadeiro quando a turma tem faixa etária e a idade do aluno hoje, no fuso da unidade
         da turma, é menor que a mínima ou maior que a máxima (RN-ORG-17). A turma não tem limite de alunos. A faixa etária só avisa (RN-MAT-23): a conclusão,
-        a adição, a troca e a transferência pedem a confirmação (409 `AGE_RANGE_NOT_CONFIRMED`) e a prévia traz o aviso. Exige `STUDENT_MANAGE` na
+        a adição e a troca pedem a confirmação (409 `AGE_RANGE_NOT_CONFIRMED`) e a prévia traz o aviso. Exige `STUDENT_MANAGE` na
         unidade da turma (403), conferido antes do aluno, que pode ser de qualquer unidade da organização (RN-ALU-06); aluno ou turma de outra organização, 404; `classId` ausente ou inválido, 400.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -8005,13 +7967,12 @@ components:
         coordinator: { $ref: '#/components/schemas/Coordinator' }
     OrganizationRules:
       type: object
-      description: 'Regras da organização (RF-ORG-01, RN-ORG-13).'
-      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, crossUnitTraining, notifyGraduation]
+      description: 'Regras da organização (RF-ORG-01).'
+      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
       properties:
         deactivationDays: { type: integer, minimum: 15, maximum: 90 }
         formerStudentRetentionMonths: { type: integer, minimum: 1, maximum: 60, description: 'Meses. O PATCH aceita 3, 6, 12 ou o valor já salvo (RN-ORG-16).' }
         trialRetentionMonths: { type: integer, minimum: 1, maximum: 60 }
-        crossUnitTraining: { type: string, enum: [plan, allowed, denied] }
         notifyGraduation: { type: boolean, description: 'Padrão da marcação "Avisar o aluno" ao registrar graduação (RN-GRA-10).' }
     Coordinator:
       type: object
@@ -9308,9 +9269,8 @@ components:
         reason: { type: string }
     NoClassDayInput:
       type: object
-      required: [unitIds, startsOn, endsOn, reason]
+      required: [startsOn, endsOn, reason]
       properties:
-        unitIds: { type: array, items: { type: string, format: uuid }, description: Uma unidade (Administrador) ou várias (Coordenador). Ignorado na edição. }
         startsOn: { type: string, format: date }
         endsOn: { type: string, format: date }
         reason: { type: string, enum: [YEAR_END_BREAK, VACATION, EVENT, MAINTENANCE, LOCAL_HOLIDAY, OTHER] }
@@ -9519,7 +9479,7 @@ components:
                 inactive: { type: integer, minimum: 0 }
     PlanRow:
       type: object
-      required: [id, unit, modality, ageRange, name, valueCents, weeklyFrequency, validOtherUnits, studentsUsing, status]
+      required: [id, unit, modality, ageRange, name, valueCents, weeklyFrequency, studentsUsing, status]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/ClassRef' }
@@ -9528,7 +9488,6 @@ components:
         name: { type: string, description: 'Gerado pelo servidor (RN-PLA-07): "<Modalidade> · <n>x por semana" ou "<Modalidade> · Livre", mais " · <Faixa etária>".' }
         valueCents: { type: integer, format: int64 }
         weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3, 4, 5, 6], description: "Nulo é livre; só informativo. Até os dias da semana (segunda a sábado) com turma ativa da modalidade na unidade (RN-PLA-02)." }
-        validOtherUnits: { type: boolean }
         studentsUsing: { type: integer }
         status: { type: string, enum: [ACTIVE, INACTIVE] }
     PlanDetail:
@@ -9888,13 +9847,11 @@ components:
         ageRangeId: { type: string, format: uuid, nullable: true, description: 'Faixa etária da organização (`PlanOptions.ageRanges`); nula é sem faixa. Entra no nome gerado.' }
         valueCents: { type: integer, format: int64, minimum: 1, maximum: 99999999 }
         weeklyFrequency: { type: integer, nullable: true, enum: [1, 2, 3, 4, 5, 6], description: "Nulo é livre; só informativo. Até os dias da semana (segunda a sábado) com turma ativa da modalidade na unidade (RN-PLA-02)." }
-        validOtherUnits: { type: boolean, description: 'Ignorado (grava falso) quando `crossUnitTraining` não é `plan`.' }
         unpaidCharges: { type: string, enum: [KEEP, ADJUST], default: KEEP, description: 'Só no PUT com valor diferente (RN-PLA-05).' }
     PlanOptions:
       type: object
-      required: [crossUnitTraining, units, ageRanges]
+      required: [units, ageRanges]
       properties:
-        crossUnitTraining: { type: string, enum: [plan, allowed, denied] }
         ageRanges:
           type: array
           description: Faixas etárias da organização, por idade mínima (RN-PLA-07).
@@ -10800,24 +10757,10 @@ components:
         sendAt: { type: string, format: date-time }
     AnnouncementDailyLimit:
       type: object
-      required: [unit, organization]
+      required: [used, limit]
       properties:
-        unit:
-          type: object
-          required: [id, name, used, limit]
-          properties:
-            id: { type: string, format: uuid }
-            name: { type: string }
-            used: { type: integer, minimum: 0, description: Enviados e agendados para o dia local da unidade. }
-            limit: { type: integer, description: 20 (RN-COM-07). }
-        organization:
-          type: object
-          nullable: true
-          required: [used, limit]
-          description: Limite próprio de "todas as unidades"; só para o Coordenador, nulo para os demais.
-          properties:
-            used: { type: integer, minimum: 0 }
-            limit: { type: integer }
+        used: { type: integer, minimum: 0, description: Enviados e agendados para o dia local da academia. }
+        limit: { type: integer, description: 20 (RN-COM-07). }
     AnnouncementDraft:
       type: object
       required: [targetKind]
@@ -10875,7 +10818,7 @@ components:
         modalities:
           type: array
           items: { type: object, required: [id, name, unitId], properties: { id: { type: string, format: uuid }, name: { type: string }, unitId: { type: string, format: uuid } } }
-        organization: { type: boolean, description: 'Verdadeiro só para o Coordenador ("todas as unidades").' }
+        organization: { type: boolean, description: 'Pode enviar para a academia inteira (Coordenador e Administrador).' }
     EmailHistoryItem:
       type: object
       required: [id, recipient, subject, sentAt, status, kind, read, emailProblem]
@@ -11200,17 +11143,6 @@ components:
         reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
         reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
         portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de troca de plano desta modalidade (RN-MAT-16): na mesma transação da troca ele vira `APPROVED`. Mesmos erros de `EnrollmentClassChange.portalRequestId`." }
-    EnrollmentTransfer:
-      type: object
-      required: [unitId, primaryClassId, planId]
-      properties:
-        unitId: { type: string, format: uuid }
-        primaryClassId: { type: string, format: uuid }
-        otherClassIds: { type: array, items: { type: string, format: uuid } }
-        planId: { type: string, format: uuid }
-        ageConfirmations: { type: array, items: { $ref: '#/components/schemas/AgeConfirmation' }, description: 'RN-MAT-23: o que a gestão confirmou das turmas fora da faixa etária; o que sobra é ignorado.' }
-        reason: { type: string, enum: [SCHEDULE_CHANGE, STUDENT_REQUEST, LEVEL_CHANGE, PLAN_CHANGE, MOVED, OTHER], nullable: true, description: Motivo opcional da troca; vai só para a auditoria (não volta em resposta) }
-        reasonText: { type: string, minLength: 3, maxLength: 200, description: "Obrigatório em `OTHER`; ignorado nos demais." }
     ModalityEndInput:
       type: object
       required: [reason]

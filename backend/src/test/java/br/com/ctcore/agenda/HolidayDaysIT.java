@@ -253,13 +253,13 @@ class HolidayDaysIT extends NoClassDayBase {
         generate(s.t());
         var coord = who(s.t(), Role.COORDINATOR);
         UUID day = holiday(s.t(), CHRISTMAS);
-        assertThat(put(day, body("2026-12-24", "2026-12-24", "VACATION", s.t().unitId()), coord).getStatus()).isEqualTo(409);
+        assertThat(put(day, body("2026-12-24", "2026-12-24", "VACATION"), coord).getStatus()).isEqualTo(409);
         assertThat(delete(day, "", coord).getStatus()).isEqualTo(409);
         assertThat(adminJdbc().queryForObject("select starts_on from no_class_day where id = ?", LocalDate.class, day)).isEqualTo(CHRISTMAS);
 
-        assertThat(post(body("2026-12-24", "2026-12-26", "YEAR_END_BREAK", s.t().unitId()), coord).getStatus()).isEqualTo(201);
+        assertThat(post(body("2026-12-24", "2026-12-26", "YEAR_END_BREAK"), coord).getStatus()).isEqualTo(201);
         assertThat(adminJdbc().queryForObject("select no_class_day_id from lesson where id = ?", UUID.class, lessonOn(s.a(), CHRISTMAS))).isEqualTo(day);
-        var clash = post(body("2026-12-26", "2026-12-27", "VACATION", s.t().unitId()), coord);
+        var clash = post(body("2026-12-26", "2026-12-27", "VACATION"), coord);
         assertThat(clash.getStatus()).isEqualTo(409);
         assertThat(field(clash)).isEqualTo("startsOn");
     }
@@ -270,14 +270,14 @@ class HolidayDaysIT extends NoClassDayBase {
         at(12, 10, 12);
         var t = tenant();
         var coord = who(t, Role.COORDINATOR);
-        UUID early = UUID.fromString(body(post(body("2026-12-20", "2026-12-20", "VACATION", t.unitId()), coord), 201).get(0).get("id").asText());
+        UUID early = UUID.fromString(body(post(body("2026-12-20", "2026-12-20", "VACATION"), coord), 201).get(0).get("id").asText());
         assertThat(adminJdbc().queryForObject("select count(*) from announcement where no_class_day_id = ? and no_class_day_phase = 'MAIN' and sent_at is not null", Integer.class, early)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select scheduled_for from announcement where no_class_day_id = ? and no_class_day_phase = 'EVE'", java.time.OffsetDateTime.class, early).toInstant())
                 .isEqualTo(LocalDateTime.of(2026, 12, 19, 0, 0).atZone(SP).toInstant());
 
         at(12, 19, 10);
         var other = tenant();
-        UUID late = UUID.fromString(body(post(body("2026-12-20", "2026-12-20", "VACATION", other.unitId()), who(other, Role.COORDINATOR)), 201).get(0).get("id").asText());
+        UUID late = UUID.fromString(body(post(body("2026-12-20", "2026-12-20", "VACATION"), who(other, Role.COORDINATOR)), 201).get(0).get("id").asText());
         assertThat(adminJdbc().queryForObject("select count(*) from announcement where no_class_day_id = ?", Integer.class, late)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from announcement where no_class_day_id = ? and no_class_day_phase = 'EVE'", Integer.class, late)).isZero();
     }
@@ -291,7 +291,7 @@ class HolidayDaysIT extends NoClassDayBase {
         assertThat(adminJdbc().queryForObject("select to_regclass('no_class_day_ignored_holiday') is null", Boolean.class)).isTrue();
         var gone = send(MockMvcRequestBuilders.post(PATH + "/ignored-holidays"), Map.of("unitId", s.t().unitId().toString(), "date", "2026-12-25"), coord);
         assertThat(gone.getStatus()).isIn(404, 405);
-        Map<String, Object> b = body("2027-01-11", "2027-01-11", "VACATION", s.t().unitId());
+        Map<String, Object> b = body("2027-01-11", "2027-01-11", "VACATION");
         b.put("holiday", true);
         assertThat(body(post(b, coord), 201).get(0).get("origin").asText()).isEqualTo("COORDINATOR");
 

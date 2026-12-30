@@ -14,7 +14,6 @@ const plan = (students: number): PlanRow => ({
   name: "Adulto livre",
   valueCents: 22000,
   weeklyFrequency: null,
-  validOtherUnits: true,
   studentsUsing: students,
   status: "ACTIVE",
 });

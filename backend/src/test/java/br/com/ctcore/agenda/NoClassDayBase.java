@@ -43,9 +43,8 @@ abstract class NoClassDayBase extends AgendaBase {
         return p;
     }
 
-    protected Map<String, Object> body(String start, String end, String reason, UUID... units) {
+    protected Map<String, Object> body(String start, String end, String reason) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("unitIds", java.util.Arrays.stream(units).map(UUID::toString).toList());
         m.put("startsOn", start);
         m.put("endsOn", end);
         if (reason != null && br.com.ctcore.reason.Reasons.Context.NO_CLASS_DAY.codes().contains(reason)) {

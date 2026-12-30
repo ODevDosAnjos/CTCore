@@ -54,7 +54,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect(all.modalities.length).toBe(2);
     await login("varios@exemplo.com", ADMIN_LINK);
     const admin = await (await get("/announcements/targets")).json();
-    expect(admin.organization).toBe(false);
+    expect(admin.organization).toBe(true);
     expect(admin.units).toHaveLength(1);
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await get("/announcements/targets")).status).toBe(403);
@@ -109,21 +109,21 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     expect((await post("/announcements", { ...valid, body: "[ok](https://exemplo.test)" })).status).toBe(201);
   });
 
-  it("alcance: o Professor não envia (403); o Administrador não envia a todas as unidades nem a outra unidade", async () => {
+  it("alcance: o Professor não envia (403); o Administrador envia para a academia inteira, e não a outra unidade", async () => {
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await post("/announcements", valid)).status).toBe(403);
     expect((await post("/announcements", { ...valid, classId: OTHER_CLASS })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(403);
     await login("varios@exemplo.com", ADMIN_LINK);
-    expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(403);
+    expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(201);
     expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: NORTE })).status).toBe(403);
     expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT })).status).toBe(201);
     await login("ana@exemplo.com");
     expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(201);
   });
 
-  it("o 21º comunicado do dia na unidade volta 409 ANNOUNCEMENT_DAILY_LIMIT; outra unidade passa", async () => {
+  it("o 21º comunicado do dia da academia volta 409 ANNOUNCEMENT_DAILY_LIMIT, qualquer que seja o destino", async () => {
     await login("ana@exemplo.com");
     for (let i = 0; i < 19; i++) expect((await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT, classId: undefined, title: `n${i}` })).status).toBe(201);
     // 4 do simulado inicial caem em outros dias; os 19 + 1 chegam a 20
@@ -131,7 +131,7 @@ describe("comunicados: novo comunicado x OpenAPI (RF-COM-02, #82, CA27)", () => 
     const over = await post("/announcements", { ...valid, targetKind: "UNIT", unitId: UNIT, classId: undefined });
     expect(over.status).toBe(409);
     expect((await over.json()).code).toBe("ANNOUNCEMENT_DAILY_LIMIT");
-    expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(201);
+    expect((await post("/announcements", { ...valid, targetKind: "ORGANIZATION" })).status).toBe(409);
   });
 
 });
@@ -181,14 +181,14 @@ describe("comunicados: editar o agendado x OpenAPI (RN-COM-06, issue 375)", () =
     expect([sent.status, (await sent.json()).code]).toEqual([409, "ANNOUNCEMENT_ALREADY_SENT"]);
   });
 
-  it("Professor e Aluno: 403; o Administrador não leva o da unidade dele para fora", async () => {
+  it("Professor e Aluno: 403; o Administrador abre para a academia, e não leva para outra unidade", async () => {
     await login("varios@exemplo.com", TEACHER_LINK);
     expect((await put(SCHEDULED, edit)).status).toBe(403);
     await login("varios@exemplo.com", STUDENT_LINK);
     expect((await put(SCHEDULED, edit)).status).toBe(403);
     await login("varios@exemplo.com", ADMIN_LINK);
-    expect((await put(SCHEDULED, { ...edit, targetKind: "ORGANIZATION" })).status).toBe(403);
     expect((await put(SCHEDULED, { ...edit, targetKind: "UNIT", unitId: NORTE })).status).toBe(403);
+    expect((await put(SCHEDULED, { ...edit, targetKind: "ORGANIZATION" })).status).toBe(200);
     expect((await put(SCHEDULED, edit)).status).toBe(200);
   });
 });

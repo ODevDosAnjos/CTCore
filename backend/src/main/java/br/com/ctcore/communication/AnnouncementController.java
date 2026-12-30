@@ -48,8 +48,8 @@ class AnnouncementController {
     }
 
     @GetMapping("/api/v1/announcements/daily-limit")
-    Announcements.DailyLimit dailyLimit(@AuthenticationPrincipal AccountPrincipal who, @RequestParam(required = false) UUID unitId) {
-        return announcements.dailyLimit(who, unitId);
+    Announcements.DailyLimit dailyLimit(@AuthenticationPrincipal AccountPrincipal who) {
+        return announcements.dailyLimit(who);
     }
 
     @GetMapping("/api/v1/announcements/targets")

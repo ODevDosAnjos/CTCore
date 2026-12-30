@@ -2,13 +2,11 @@ import type { LastChangeValue } from "@/components/LastChange";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 
-export type CrossUnitTraining = "plan" | "allowed" | "denied";
-// RF-ORG-01 / RN-ORG-13: as cinco regras da organização (OrganizationRules do OpenAPI).
+// RF-ORG-01: as regras da organização (OrganizationRules do OpenAPI).
 export interface OrganizationRules {
   deactivationDays: number;
   formerStudentRetentionMonths: number;
   trialRetentionMonths: number;
-  crossUnitTraining: CrossUnitTraining;
   notifyGraduation: boolean;
 }
 export interface Coordinator {

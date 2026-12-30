@@ -42,11 +42,10 @@ describe("cenário da agenda e das listas (#449)", () => {
     expect(list.some((x) => x.status === "EXPIRED")).toBe(true);
   });
 
-  it("CA17: 10 planos (5 do cenário base e 5 do canvas, dois desativados, vários que valem nas outras unidades)", async () => {
+  it("CA17: 10 planos (5 do cenário base e 5 do canvas, dois desativados)", async () => {
     const p = await get("/plans");
     expect(p.total).toBe(10);
     expect(p.items.some((x: { status: string }) => x.status === "INACTIVE")).toBe(true);
-    expect(p.items.some((x: { validOtherUnits: boolean }) => x.validOtherUnits)).toBe(true);
   });
 
   it("CA17: 5 comunicados (agendado, enviado com lidos, aula cancelada)", async () => {

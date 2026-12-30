@@ -97,12 +97,6 @@ class PlanWriteIT extends OrganizationBase {
         b.put("name", "Qualquer coisa");
         b.put("valueCents", 15000);
         b.put("weeklyFrequency", freq);
-        b.put("validOtherUnits", false);
-        return b;
-    }
-
-    private static Map<String, Object> withOther(Map<String, Object> b) {
-        b.put("validOtherUnits", true);
         return b;
     }
 
@@ -378,33 +372,18 @@ class PlanWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-ORG-13: CA5, CA14: vale em outras unidades só com a configuração plan; opções só do alcance, só modalidades ativas e com as faixas etárias da organização")
-    void crossUnit() throws Exception {
+    @DisplayName("CA5, CA14: opções só do alcance, só modalidades ativas e com as faixas etárias da organização; sem vale em outras unidades (issue 1268)")
+    void optionsInReach() throws Exception {
         var t = tenant();
         UUID second = unit(t, "Zona Sul", true);
-        UUID jj = modality(t, t.unitId(), "Jiu-Jitsu", true, true);
+        modality(t, t.unitId(), "Jiu-Jitsu", true, true);
         modality(t, t.unitId(), "Judô", false, true);
         modality(t, t.unitId(), "Boxe", true, false);
         modality(t, second, "Jiu-Jitsu", true, true);
         UUID infantil = ageRange(t, "Infantil");
         var c = who(t, Role.COORDINATOR);
-        var r = post("", withOther(valid(t.unitId(), jj, 2)), c);
-        assertThat(body(r).get("validOtherUnits").asBoolean()).isTrue();
-        UUID id = UUID.fromString(body(r).get("id").asText());
-
-        Integer[] freq = {1, 3};
-        String[] modes = {"allowed", "denied"};
-        for (int i = 0; i < modes.length; i++) {
-            String mode = modes[i];
-            adminJdbc().update("update organization_settings set cross_unit_training = ? where organization_id = ?", mode, t.orgId());
-            assertThat(body(post("", withOther(valid(t.unitId(), jj, freq[i])), c)).get("validOtherUnits").asBoolean()).as(mode).isFalse();
-            assertThat(body(put(id, withOther(valid(t.unitId(), jj, 2)), c)).get("validOtherUnits").asBoolean()).as(mode).isFalse();
-            assertThat(body(get("/options", c)).get("crossUnitTraining").asText()).isEqualTo(mode);
-        }
-
-        adminJdbc().update("update organization_settings set cross_unit_training = 'plan' where organization_id = ?", t.orgId());
         var options = body(get("/options", c));
-        assertThat(options.get("crossUnitTraining").asText()).isEqualTo("plan");
+        assertThat(options.has("crossUnitTraining")).isFalse();
         assertThat(options.get("units").findValuesAsText("name")).contains("Zona Sul", "Unit");
         assertThat(options.get("ageRanges").findValuesAsText("name")).containsExactly("Infantil", "Juvenil", "Adulto");
         assertThat(options.get("ageRanges").findValuesAsText("id")).contains(infantil.toString()).containsExactlyInAnyOrderElementsOf(

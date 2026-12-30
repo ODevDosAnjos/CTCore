@@ -186,7 +186,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(screen.getByText("Modalidade de outra unidade: só leitura.")).toBeInTheDocument();
     await openMenu(user);
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((b) => b.textContent)).toEqual(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Transferir", "Encerrar"]);
+    expect(items.map((b) => b.textContent)).toEqual(["Trocar Turma", "Trocar Plano", "Conceder Benefício", "Encerrar"]);
     expect(items[4].className).toMatch(/danger/);
     await user.click(items[4]);
     expect(await screen.findByRole("dialog", { name: /^Encerrar Jiu-Jitsu$/i })).toBeInTheDocument();

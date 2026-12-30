@@ -43,8 +43,8 @@ const platform = {
 let previews: AnnouncementDraft[];
 let creates: AnnouncementDraft[];
 
-type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string | { pathname: string; state: unknown }; daily?: number; orgUsed?: number };
-function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/operacao/comunicados/novo", daily, orgUsed }: Options = {}) {
+type Options = { role?: string; templates?: typeof platform; targets?: AnnouncementTargets; targetsResponse?: () => Response; create?: () => Response; path?: string | { pathname: string; state: unknown }; daily?: number };
+function setup({ role = "COORDINATOR", templates = platform, targets = full, targetsResponse, create, path = "/operacao/comunicados/novo", daily }: Options = {}) {
   previews = [];
   creates = [];
   window.history.replaceState(null, "", typeof path === "string" ? path : path.pathname);
@@ -53,8 +53,8 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
     // Professor usa a moldura do portal (issue 789).
     portalShellOk,
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role as never) })),
-    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: daily === undefined ? [] : [{ id: "u1", name: "Tijuca", coverUrl: null }] })),
-    http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ unit: { id: "u1", name: "Tijuca", used: daily ?? 0, limit: 20 }, organization: orgUsed === undefined ? null : { used: orgUsed, limit: 20 } })),
+    http.get("/api/v1/units/reachable", () => HttpResponse.json({ units: [] })),
+    http.get("/api/v1/announcements/daily-limit", () => HttpResponse.json({ used: daily ?? 0, limit: 20 })),
     http.get("/api/v1/announcements/targets", () => targetsResponse?.() ?? HttpResponse.json(targets)),
     http.get("/api/v1/announcements/templates", () => HttpResponse.json({ templates })),
     http.post("/api/v1/announcements/preview", async ({ request }) => {
@@ -82,16 +82,15 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
 const ready = () => screen.findByRole("heading", { name: /^Novo Comunicado$/i, level: 1 });
 const field = (name: string) => screen.getByRole("combobox", { name });
 const optionNames = (name: string) => within(field(name)).getAllByRole("option").map((o) => o.textContent);
-const fields = () => screen.getAllByRole("combobox").map((c) => c.id).filter((id) => id.startsWith("ann-")).filter((id) => ["ann-unit", "ann-modality", "ann-class"].includes(id));
+const fields = () => screen.getAllByRole("combobox").map((c) => c.id).filter((id) => id.startsWith("ann-")).filter((id) => ["ann-modality", "ann-class"].includes(id));
 
 describe("NewAnnouncementPage (RF-COM-02)", () => {
   it("CA4 (#720): só o título; o subtítulo da contagem aparece quando faltam 5 ou menos", async () => {
     const { unmount } = setup({ daily: 3 });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(screen.queryByText(/comunicados hoje/)).toBeNull();
     expect(screen.queryByText(/Escolha para quem o aviso vai/)).toBeNull();
-    expect(screen.queryByText(/Unidade Tijuca/)).toBeNull();
     unmount();
     setup({ daily: 16 });
     await ready();
@@ -99,57 +98,51 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   });
 
 
-  it("CA1, CA5, CA9: Unidade › Modalidade › Turma só com o próprio nome", async () => {
+  it("CA1, CA5, CA9: Modalidade › Turma só com o próprio nome; sem escolher modalidade é a academia inteira", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    expect(fields()).toEqual(["ann-unit"]);
-    expect(optionNames("Unidade")).toEqual(["Escolha a Unidade", "Organização Inteira", "Unidade Centro"]);
-    await user.selectOptions(field("Unidade"), "Unidade Centro");
-    expect(fields()).toEqual(["ann-unit", "ann-modality", "ann-class"]);
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
+    expect(fields()).toEqual(["ann-modality", "ann-class"]);
+    expect(screen.queryByRole("combobox", { name: /^Unidade$/i })).toBeNull();
     expect(optionNames("Modalidade")).toEqual(["Todas as Modalidades", "Jiu-Jitsu"]);
     expect(optionNames("Turma")).toEqual(["Todas as Turmas", "Jiu-Jitsu Adulto", "Judô Infantil"]);
-    await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "UNIT", unitId: "u1" }));
+    await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
     await user.selectOptions(field("Modalidade"), "Jiu-Jitsu");
     expect(optionNames("Turma")).toEqual(["Todas as Turmas", "Jiu-Jitsu Adulto"]);
     await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "MODALITY", modalityId: "m1", unitId: "u1" }));
     await user.selectOptions(field("Turma"), "Jiu-Jitsu Adulto");
     await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "CLASS", classId: "k1" }));
-    expect(await screen.findByText("Vai para 8 alunos de Jiu-Jitsu, turma Jiu-Jitsu Adulto, Unidade Centro")).toBeInTheDocument();
-    await user.selectOptions(field("Unidade"), "Organização Inteira");
-    expect(fields()).toEqual(["ann-unit"]);
-
+    expect(await screen.findByText("Vai para 8 alunos de Jiu-Jitsu, turma Jiu-Jitsu Adulto")).toBeInTheDocument();
+    await user.selectOptions(field("Turma"), "Todas as Turmas");
+    await user.selectOptions(field("Modalidade"), "Todas as Modalidades");
+    await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
   });
 
-  it("CA6: a frase só unidade, com 1 aluno, contando e com erro", async () => {
+  it("CA6: a frase sem modalidade, com 1 aluno, contando e com erro", async () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await user.selectOptions(await screen.findByRole("combobox", { name: /^Unidade$/i }), "Unidade Centro");
-    expect(await screen.findByText("Vai para 25 alunos de Unidade Centro")).toBeInTheDocument();
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
+    expect(await screen.findByText("Vai para 25 alunos da organização inteira")).toBeInTheDocument();
     server.use(http.post("/api/v1/announcements/preview", async () => { await delay(100); return HttpResponse.json({ recipients: 1, students: 1, adults: 1, guardians: 0, portal: 1, email: 1, channels: ["PORTAL"] }); }));
     await user.selectOptions(field("Modalidade"), "Jiu-Jitsu");
     expect(screen.getByText("Contando…")).toBeInTheDocument();
-    expect(await screen.findByText("Vai para 1 aluno de Jiu-Jitsu, Unidade Centro")).toBeInTheDocument();
+    expect(await screen.findByText("Vai para 1 aluno de Jiu-Jitsu")).toBeInTheDocument();
     server.use(http.post("/api/v1/announcements/preview", () => failure(500, "ERROR")));
     await user.selectOptions(field("Modalidade"), "Todas as Modalidades");
     expect(await screen.findAllByText(/Não foi possível contar os destinatários/)).not.toHaveLength(0);
   });
 
-  it("Issue 658 CA7, CA2: Organização inteira é um destino da própria tela; a prévia, o envio e a contagem do cabeçalho são os da organização", async () => {
+  it("issue 1268: o Administrador envia para a academia inteira, na própria tela, com a contagem do dia da academia e sem unidade no envio", async () => {
     const user = userEvent.setup();
-    setup({ daily: 3, orgUsed: 17 });
+    setup({ role: "ADMINISTRATOR", daily: 17 });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    expect(screen.queryByText(/comunicados hoje/)).toBeNull();
-    await user.selectOptions(field("Unidade"), "Organização Inteira");
-    expect(field("Unidade")).toHaveValue("ORGANIZATION");
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
+    expect(field("Modalidade")).toHaveValue("ALL");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(fields()).toEqual(["ann-unit"]);
     expect(await screen.findByText("Vai para 25 alunos da organização inteira")).toBeInTheDocument();
     expect(await screen.findByText("17 de 20 comunicados hoje")).toBeInTheDocument();
-    await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
     await user.type(screen.getByLabelText("Título"), "Recesso");
     await user.type(screen.getByLabelText("Texto"), "Sem aula.");
     await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
@@ -158,28 +151,17 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(creates[0]).not.toHaveProperty("unitId");
   });
 
-  it("Issue 658 CA8: o Administrador não vê Organização inteira", async () => {
-    setup({ role: "ADMINISTRATOR", targets: { ...full, organization: false } });
-    await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    // D2: uma só unidade possível já vem escolhida; trocar a unidade limpa Modalidade e Turma.
-    expect(optionNames("Unidade")).toEqual(["Escolha a Unidade", "Unidade Centro"]);
-    expect(field("Unidade")).toHaveValue("u1");
-    expect(screen.queryByText(/Organização Inteira/)).toBeNull();
-  });
-
-  it("CA5, CA9: no celular a cascata é a mesma, com os nomes puros e Organização inteira na lista de Unidade", async () => {
+  it("CA5, CA9: no celular a cascata é a mesma, com os nomes puros", async () => {
     setDeviceNarrow(true);
     try {
       const user = userEvent.setup();
       setup();
-      const select = await screen.findByRole("combobox", { name: /^Unidade$/i });
-      expect(within(select).getByRole("option", { name: /^Organização inteira$/i })).toBeInTheDocument();
-      await user.selectOptions(select, "Unidade Centro");
+      const select = await screen.findByRole("combobox", { name: /^Modalidade$/i });
       expect(optionNames("Modalidade")).toEqual(["Todas as Modalidades", "Jiu-Jitsu"]);
       for (const o of screen.getAllByRole("option")) expect(o.textContent).not.toContain(" · ");
-      await user.selectOptions(select, "Organização Inteira");
-      expect(select).toHaveValue("ORGANIZATION");
+      await user.selectOptions(select, "Jiu-Jitsu");
+      await user.selectOptions(select, "Todas as Modalidades");
+      expect(select).toHaveValue("ALL");
       await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
       expect(screen.queryByRole("dialog")).toBeNull();
     } finally {
@@ -191,7 +173,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1&date=2026-11-03&time=19:00", create: () => failure(400, "VALIDATION_ERROR", [{ field: "title", message: "x" }]) });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     const chips = within(screen.getByRole("group", { name: /^Tipo$/i })).getAllByRole("radio").map((r) => r.closest("label")?.textContent);
     expect(chips).toEqual(["Aula Cancelada", "Evento", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
     await user.click(screen.getByRole("radio", { name: /^Evento$/i }));
@@ -222,7 +204,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       const user = userEvent.setup();
       setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
       await ready();
-      await screen.findByRole("combobox", { name: /^Unidade$/i });
+      await screen.findByRole("combobox", { name: /^Modalidade$/i });
       await user.click(screen.getByRole("radio", { name: /^Agendar/ }));
       const field = screen.getByLabelText("Data e Hora do Envio");
       expect(field).toHaveAttribute("max", "2026-11-03T19:00");
@@ -246,7 +228,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       const user = userEvent.setup();
       setDeviceNarrow(true);
       setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
-      await screen.findByRole("combobox", { name: /^Unidade$/i });
+      await screen.findByRole("combobox", { name: /^Modalidade$/i });
       await user.click(screen.getByRole("button", { name: /^Agendar$/i }));
       const dialog = await screen.findByRole("dialog", { name: /^Agendar Comunicado$/i });
       expect(within(dialog).getAllByRole("button").map((b) => b.textContent).filter((n) => n === "Voltar" || n === "Agendar")).toEqual(["Voltar", "Agendar"]);
@@ -265,7 +247,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const user = userEvent.setup();
     setup();
     await ready();
-    await user.selectOptions(await screen.findByRole("combobox", { name: /^Unidade$/i }), "Unidade Centro");
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.selectOptions(field("Turma"), "Jiu-Jitsu Adulto");
     expect(screen.queryByRole("switch", { name: /^Push$/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Salvar rascunho$/i })).toBeNull();
@@ -279,12 +261,12 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
 
   it("CA23: sem destino não há prévia e Enviar fica desabilitado; com destino a prévia conta pessoas e canais e se atualiza com os canais", async () => {
     const user = userEvent.setup();
-    setup();
+    // Só turmas (sem academia inteira): o único caso em que a tela abre sem destino.
+    setup({ targets: { organization: false, units: [], modalities: [], classes: full.classes } });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Turma$/i });
     expect(screen.getByRole("status", { name: /^Para Quem Vai$/i })).toHaveTextContent("Escolha o destino para ver quem recebe.");
     expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeDisabled();
-    await user.selectOptions(field("Unidade"), "Unidade Centro");
     await user.selectOptions(field("Turma"), "Jiu-Jitsu Adulto");
     expect(await screen.findByText("8 alunos")).toBeInTheDocument();
     expect(screen.getByText("recebem: 6 adultos e 2 responsáveis de menores")).toBeInTheDocument();
@@ -292,15 +274,15 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeEnabled();
     expect(screen.queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
     expect(previews.at(-1)).toMatchObject({ targetKind: "CLASS", classId: "k1", channels: ["PORTAL"] });
-    await user.selectOptions(field("Turma"), "Todas as Turmas");
-    expect(await screen.findByText("25 alunos")).toBeInTheDocument();
+    await user.selectOptions(field("Turma"), "Escolha a Turma");
+    expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeDisabled();
   });
 
   it("CA23: escolher o tipo preenche título e texto; mudar depois de editar pergunta antes de trocar", async () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.click(screen.getByRole("radio", { name: /^Alteração de Horário$/i }));
     expect(screen.getByLabelText("Título")).toHaveValue("Mudança de Horário");
     expect(screen.getByLabelText("Texto")).toHaveValue("A aula de Jiu-Jitsu Adulto muda de horário a partir de [data]. O novo horário é [horário].");
@@ -320,8 +302,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   it("CA26: a URL preenche turma, tipo, data e horário no texto pronto", async () => {
     setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    expect(field("Unidade")).toHaveValue("u1");
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(field("Modalidade")).toHaveValue("m1");
     expect(field("Turma")).toHaveValue("k1");
     expect(screen.getByRole("radio", { name: /^Aula Cancelada$/i })).toBeChecked();
@@ -332,8 +313,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   it("CA26: type=GENERAL com a turma abre Aviso geral com a turma escolhida", async () => {
     setup({ path: "/operacao/comunicados/novo?classId=k1&type=GENERAL&date=2026-11-03&time=19:00" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    expect(field("Unidade")).toHaveValue("u1");
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(field("Modalidade")).toHaveValue("m1");
     expect(field("Turma")).toHaveValue("k1");
     expect(screen.getByRole("radio", { name: /^Aviso Geral$/i })).toBeChecked();
@@ -344,7 +324,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
   it("CA26: type desconhecido cai em Aviso geral com texto vazio", async () => {
     setup({ path: "/operacao/comunicados/novo?classId=k1&type=INVENTADO" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(screen.getByRole("radio", { name: /^Aviso Geral$/i })).toBeChecked();
     expect(screen.getByLabelText("Título")).toHaveValue("");
     expect(screen.getByLabelText("Texto")).toHaveValue("");
@@ -354,30 +334,31 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const own = { ...platform, CANCELED_CLASS: { title: "Hoje não tem {turma}", body: "Sem {turma} em {data} às {horario} ({unidade}). {inventado}" } };
     setup({ templates: own, path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(screen.getByLabelText("Título")).toHaveValue("Hoje não tem Jiu-Jitsu Adulto");
     expect(screen.getByLabelText("Texto")).toHaveValue("Sem Jiu-Jitsu Adulto em 03/11/2026 às [horário] ([unidade]). {inventado}");
   });
 
-  it("CA26: o dia sem aula chega pela URL com a unidade, o período, o motivo e o vínculo ao dia", async () => {
+  it("CA26: o dia sem aula chega pela URL com o período, o motivo e o vínculo ao dia, para a academia inteira", async () => {
     const user = userEvent.setup();
-    setup({ path: "/operacao/comunicados/novo?type=NO_CLASS_DAY&unitId=u1&startsOn=2026-12-24&endsOn=2026-12-26&reason=Recesso&noClassDayId=d1" });
+    setup({ path: "/operacao/comunicados/novo?type=NO_CLASS_DAY&startsOn=2026-12-24&endsOn=2026-12-26&reason=Recesso&noClassDayId=d1" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
-    expect(field("Unidade")).toHaveValue("u1");
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
+    expect(field("Modalidade")).toHaveValue("ALL");
     expect(field("Turma")).toHaveValue("");
     expect(screen.getByLabelText("Texto")).toHaveValue("Não haverá aula em 24/12/2026 a 26/12/2026: Recesso.");
     await screen.findByText("25 alunos");
     await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
     await waitFor(() => expect(creates).toHaveLength(1));
-    expect(creates[0]).toMatchObject({ targetKind: "UNIT", unitId: "u1", type: "NO_CLASS_DAY", noClassDayId: "d1" });
+    expect(creates[0]).toMatchObject({ targetKind: "ORGANIZATION", type: "NO_CLASS_DAY", noClassDayId: "d1" });
+    expect(creates[0]).not.toHaveProperty("unitId");
   });
 
   it("CA25: o campo de agendamento só aparece em Agendar; enviar leva a /comunicados com a confirmação", async () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(screen.queryByLabelText("Data e Hora do Envio")).toBeNull();
     await user.type(screen.getByLabelText("Título"), "Recesso");
     await user.type(screen.getByLabelText("Texto"), "Sem aula na sexta.");
@@ -400,7 +381,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => HttpResponse.json({ id: "n1", status: "SCHEDULED", recipients: null }, { status: 201 }) });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
     await user.type(screen.getByLabelText("Texto"), "Texto");
     await user.click(screen.getByRole("radio", { name: /^Agendar/ }));
@@ -416,7 +397,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => failure(400, "VALIDATION_ERROR", [{ field: "body", message: "x" }, { field: "title", message: "y" }]) });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.type(screen.getByLabelText("Texto"), "Meu texto");
     await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
     const title = screen.getByLabelText("Título");
@@ -431,11 +412,11 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     let status = 409;
     setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => (status === 409 ? failure(409, "ANNOUNCEMENT_DAILY_LIMIT") : failure(403, "FORBIDDEN")) });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
     await user.type(screen.getByLabelText("Texto"), "Texto");
     await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
-    const alert = await screen.findByText(/limite de 20 comunicados por dia/);
+    const alert = await screen.findByText(/Limite de 20 comunicados hoje/);
     await waitFor(() => expect(alert).toHaveFocus());
     expect(screen.getByLabelText("Título")).toHaveValue("Aviso");
     status = 403;
@@ -452,7 +433,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     mode = "ok";
     await user.click(retry);
-    expect(await screen.findByRole("combobox", { name: /^Unidade$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: /^Modalidade$/i })).toBeInTheDocument();
     first.unmount();
     const second = setup({ targetsResponse: () => failure(403, "FORBIDDEN") });
     expect(await screen.findByText("Você Não Tem Acesso")).toBeInTheDocument();
@@ -476,7 +457,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     server.use(http.post("/api/v1/announcements/image", () => ((uploads += 1), new HttpResponse(null, { status: 405 }))));
     setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(screen.queryByLabelText(/Imagem/)).not.toBeInTheDocument();
     expect(screen.queryByTestId("file-drop-zone")).not.toBeInTheDocument();
     const paste = createEvent.paste(screen.getByLabelText("Título"), { clipboardData: { files: [new File(["x"], "faixa.png", { type: "image/png" })], getData: () => "" } });
@@ -489,7 +470,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.type(screen.getByLabelText("Título"), "Seminário");
     await user.type(screen.getByLabelText("Texto"), "Sábado tem **seminário** de raspagens com o professor Rafael, aberto a todas as faixas.");
     const preview = screen.getByRole("complementary", { name: /^Prévia$/i });
@@ -503,7 +484,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1", create: () => failure(400, "VALIDATION_ERROR", [{ field: "pinnedUntil", message: "x" }]) });
     await ready();
-    await screen.findByRole("combobox", { name: /^Unidade$/i });
+    await screen.findByRole("combobox", { name: /^Modalidade$/i });
     await user.type(screen.getByLabelText("Título"), "Aviso");
     await user.type(screen.getByLabelText("Texto"), "Texto");
     await user.click(screen.getByRole("button", { name: /^Enviar comunicado$/i }));
@@ -515,7 +496,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const mobile = async (create?: () => Response) => {
       setDeviceNarrow(true);
       setup({ path: "/operacao/comunicados/novo?classId=k1", create });
-      await screen.findByRole("combobox", { name: /^Unidade$/i });
+      await screen.findByRole("combobox", { name: /^Modalidade$/i });
     };
 
     it("é tela cheia: voltar, título, ordem dos campos, Resumo e a barra com Agendar e Enviar", async () => {
@@ -525,7 +506,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       expect(screen.getByRole("link", { name: /^Voltar aos Comunicados$/i })).toHaveAttribute("href", "/operacao/comunicados");
       expect(field("Turma")).toHaveValue("k1");
       expect(screen.getByRole("combobox", { name: /^Tipo$/i })).toHaveValue("GENERAL");
-      const order = ["Unidade", "Tipo", "Título", "Texto", "Canais"].map((n) => screen.getByText(n, { selector: "legend, label" }));
+      const order = ["Modalidade", "Tipo", "Título", "Texto", "Canais"].map((n) => screen.getByText(n, { selector: "legend, label" }));
       order.forEach((el, i) => i > 0 && expect(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
       expect(screen.queryByRole("checkbox", { name: /WhatsApp/i })).toBeNull();
       expect(screen.queryByRole("switch", { name: /^Push$/i })).toBeNull();

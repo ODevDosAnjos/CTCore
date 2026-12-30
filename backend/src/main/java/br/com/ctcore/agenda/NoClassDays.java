@@ -8,6 +8,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.organization.Organizations;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.reason.Reasons.Clean;
 import br.com.ctcore.reason.Reasons.Context;
@@ -46,7 +47,7 @@ public class NoClassDays {
     static final int MAX_DAYS = 90;
 
     /** Issue 909 (RN-AGE-10): o recesso não tem mais "Quando avisar"; o aviso da hora e o da véspera saem sozinhos. */
-    public record Input(List<UUID> unitIds, String startsOn, String endsOn, String reason, String reasonText, List<UUID> classIds) {}
+    public record Input(String startsOn, String endsOn, String reason, String reasonText, List<UUID> classIds) {}
 
     public record Notice(String mode, String sendAt, String status, String sentAt) {}
 
@@ -65,7 +66,7 @@ public class NoClassDays {
         }
     }
 
-    record Plan(List<UnitCtx> units, LocalDate start, LocalDate end, String reason, Clean why, List<UUID> classIds) {}
+    record Plan(UnitCtx unit, LocalDate start, LocalDate end, String reason, Clean why, List<UUID> classIds) {}
 
     /** RF-AGE-05, RNF-53: o aviso agendado do recesso sai até 24 horas antes do início do dia. */
     static final java.time.Duration NOTICE_LEAD = java.time.Duration.ofHours(24);
@@ -123,38 +124,32 @@ public class NoClassDays {
     }
 
     /**
-     * Valida período, unidades, turmas e aviso. Ordem: 403, 400 de formato, 404 de unidade, 400 que depende do fuso, 404/422 de turma. A prévia não
-     * exige motivo nem aviso. {@code fixedUnits} traz a unidade do dia (PUT); nulo resolve de {@code in.unitIds()}.
+     * Valida período, turmas e aviso. Ordem: 403, 400 de formato, unidade da academia, 400 que depende do fuso, 404/422 de turma. A prévia não
+     * exige motivo nem aviso. {@code fixedUnit} traz a unidade do dia (PUT); nulo usa a da academia, dentro do alcance de quem pede.
      */
-    Plan plan(AccountPrincipal who, Input in, boolean full, List<UUID> fixedUnits) {
+    Plan plan(AccountPrincipal who, Input in, boolean full, UUID fixedUnit) {
         requireManage(who);
-        if (in == null) throw new ApiValidationException("unitIds", "obrigatório");
-        List<UUID> ids = fixedUnits != null ? fixedUnits : in.unitIds() == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(in.unitIds()));
-        if (ids.isEmpty() || ids.stream().anyMatch(java.util.Objects::isNull)) throw new ApiValidationException("unitIds", "obrigatório");
-        if (who.role() != Role.COORDINATOR && ids.size() > 1) throw new ApiValidationException("unitIds", "informe uma só unidade");
+        if (in == null) throw new ApiValidationException("startsOn", "obrigatório");
         LocalDate start = date("startsOn", in.startsOn());
         LocalDate end = date("endsOn", in.endsOn());
         if (end.isBefore(start)) throw new ApiValidationException("endsOn", "não pode ser anterior a startsOn");
         if (ChronoUnit.DAYS.between(start, end) + 1 > MAX_DAYS) throw new ApiValidationException("endsOn", "período de no máximo " + MAX_DAYS + " dias");
         Clean why = full ? Reasons.validate(Context.NO_CLASS_DAY, in.reason(), in.reasonText()) : null;
         String reason = why == null ? "" : why.display();
-        List<UnitCtx> units = new ArrayList<>();
-        for (UUID id : ids) units.add(unit(who, id));
-        for (UnitCtx u : units) {
-            if (start.isBefore(today(u))) throw new ApiValidationException("startsOn", "o início não pode ficar no passado");
-        }
+        UnitCtx u = unit(who, fixedUnit != null ? fixedUnit
+                : Organizations.academyUnit(jdbc, who).orElseThrow(() -> new AccessDeniedException("Permission denied")));
+        if (start.isBefore(today(u))) throw new ApiValidationException("startsOn", "o início não pode ficar no passado");
         List<UUID> classIds = in.classIds() == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(in.classIds()));
         if (!classIds.isEmpty()) {
-            if (units.size() > 1) throw unprocessable("classIds", "turmas só com uma unidade");
             for (UUID c : classIds) {
                 if (c == null) throw new ApiValidationException("classIds", "turma inválida");
                 String row = jdbc.sql("select unit_id, status from training_class where id = :id and organization_id = :org")
                         .param("id", c).param("org", who.organizationId()).query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2))
                         .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                if (!row.equals(units.get(0).id() + "|ACTIVE")) throw unprocessable("classIds", "escolha turmas ativas da unidade");
+                if (!row.equals(u.id() + "|ACTIVE")) throw unprocessable("classIds", "escolha turmas ativas da unidade");
             }
         }
-        return new Plan(units, start, end, reason, why, classIds);
+        return new Plan(u, start, end, reason, why, classIds);
     }
 
     /** RN-AGE-10: aulas da unidade no período, de turma escolhida (ou todas), que não terminaram e não estão canceladas. */
@@ -178,7 +173,8 @@ public class NoClassDays {
     public Preview preview(AccountPrincipal who, Input in) {
         return transactions.execute(() -> {
             Plan p = plan(who, in, false, null);
-            return new Preview(p.units().stream().map(u -> new UnitPreview(u.ref(), affected(who.organizationId(), u, p.start(), p.end(), p.classIds()))).toList());
+            UnitCtx u = p.unit();
+            return new Preview(List.of(new UnitPreview(u.ref(), affected(who.organizationId(), u, p.start(), p.end(), p.classIds()))));
         });
     }
 

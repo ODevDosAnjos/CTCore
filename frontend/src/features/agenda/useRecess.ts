@@ -31,7 +31,6 @@ export type NoticeMode = "NONE" | "NOW" | "SCHEDULED";
 export type Notice = NoClassDayItem["notice"];
 
 export interface NoClassDayInput {
-  unitIds: string[];
   startsOn: string;
   endsOn: string;
   reason: string;
@@ -62,11 +61,10 @@ export function useRecess(id: string) {
   return { status: q.status === "idle" ? ("loading" as const) : q.status, recess: q.data, retry: q.reload };
 }
 
-// GET /no-class-days/preview: as aulas que o período cancelaria. Só consulta com datas válidas; muda com unidades, período e turmas.
-export function usePreview(unitIds: string[], startsOn: string, endsOn: string, classIds: string[]) {
-  const valid = unitIds.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(endsOn) && endsOn >= startsOn;
+// GET /no-class-days/preview: as aulas que o período cancelaria. Só consulta com datas válidas; muda com o período e as turmas.
+export function usePreview(startsOn: string, endsOn: string, classIds: string[]) {
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(startsOn) && /^\d{4}-\d{2}-\d{2}$/.test(endsOn) && endsOn >= startsOn;
   const params = new URLSearchParams({ startsOn, endsOn });
-  for (const u of unitIds) params.append("unitIds", u);
   for (const c of classIds) params.append("classIds", c);
   const r = useApiQuery<Preview>(valid ? `/no-class-days/preview?${params}` : null);
   return {

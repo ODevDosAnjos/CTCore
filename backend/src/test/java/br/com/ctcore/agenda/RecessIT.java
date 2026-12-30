@@ -32,7 +32,7 @@ class RecessIT extends NoClassDayBase {
     }
 
     private UUID create(Setup s, int plus, int plusEnd, String reason) throws Exception {
-        Map<String, Object> b = body(TODAY.plusDays(plus).toString(), TODAY.plusDays(plusEnd).toString(), reason, s.t().unitId());
+        Map<String, Object> b = body(TODAY.plusDays(plus).toString(), TODAY.plusDays(plusEnd).toString(), reason);
         return UUID.fromString(body(post(b, who(s.t(), Role.COORDINATOR)), 201).get(0).get("id").asText());
     }
 
@@ -56,7 +56,7 @@ class RecessIT extends NoClassDayBase {
         UUID l1 = future(s.t(), s.a(), s.teacher(), 10);
         UUID l2 = future(s.t(), s.b(), s.teacher(), 11);
         UUID l3 = future(s.t(), s.a(), s.teacher(), 12);
-        JsonNode preview = body(get(PATH + "/preview?unitIds=" + s.t().unitId() + "&startsOn=" + TODAY.plusDays(10) + "&endsOn=" + TODAY.plusDays(14), coord), 200);
+        JsonNode preview = body(get(PATH + "/preview?startsOn=" + TODAY.plusDays(10) + "&endsOn=" + TODAY.plusDays(14), coord), 200);
         assertThat(ids(preview.get("units").get(0).get("lessons"))).containsExactlyInAnyOrder(l1.toString(), l2.toString(), l3.toString());
 
         UUID id = create(s, 10, 14, "VACATION");
@@ -106,7 +106,7 @@ class RecessIT extends NoClassDayBase {
         assertThat(scheduled(id, "EVE")).isEqualTo(eveOf(10));
         String eve = adminJdbc().queryForObject("select id::text from announcement where no_class_day_id = ? and no_class_day_phase = 'EVE'", String.class, id);
 
-        Map<String, Object> b = body(TODAY.plusDays(20).toString(), TODAY.plusDays(20).toString(), "Editado", s.t().unitId());
+        Map<String, Object> b = body(TODAY.plusDays(20).toString(), TODAY.plusDays(20).toString(), "Editado");
         assertThat(put(id, b, coord).getStatus()).isEqualTo(200);
         assertThat(status(old)).isEqualTo("SCHEDULED");
         assertThat(status(neu)).isEqualTo("CANCELLED");
@@ -125,7 +125,7 @@ class RecessIT extends NoClassDayBase {
 
         UUID started = UUID.randomUUID();
         adminJdbc().update("insert into no_class_day (id, organization_id, unit_id, starts_on, ends_on, reason) values (?, ?, ?, ?, ?, 'Hoje')", started, s.t().orgId(), s.t().unitId(), TODAY, TODAY);
-        assertThat(put(started, body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "Outro", s.t().unitId()), coord).getStatus()).isEqualTo(409);
+        assertThat(put(started, body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "Outro"), coord).getStatus()).isEqualTo(409);
         assertThat(delete(started, "", coord).getStatus()).isEqualTo(409);
     }
 
@@ -135,19 +135,22 @@ class RecessIT extends NoClassDayBase {
         var s = setup();
         var other = tenant();
         UUID id = create(s, 10, 10, "Recesso");
-        int announcements = adminJdbc().queryForObject("select count(*) from announcement", Integer.class);
+        int announcements = adminJdbc().queryForObject("select count(*) from announcement where organization_id = ?", Integer.class, s.t().orgId());
         for (Role r : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
             AccountPrincipal who = who(s.t(), r);
-            assertThat(post(body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "VACATION", s.t().unitId()), who).getStatus()).as(r.name()).isEqualTo(403);
-            assertThat(put(id, body(TODAY.plusDays(31).toString(), TODAY.plusDays(31).toString(), "VACATION", s.t().unitId()), who).getStatus()).as(r.name()).isEqualTo(403);
+            assertThat(post(body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "VACATION"), who).getStatus()).as(r.name()).isEqualTo(403);
+            assertThat(put(id, body(TODAY.plusDays(31).toString(), TODAY.plusDays(31).toString(), "VACATION"), who).getStatus()).as(r.name()).isEqualTo(403);
             assertThat(delete(id, "", who).getStatus()).as(r.name()).isEqualTo(403);
         }
         var foreign = who(other, Role.COORDINATOR);
-        assertThat(put(id, body(TODAY.plusDays(31).toString(), TODAY.plusDays(31).toString(), "VACATION", other.unitId()), foreign).getStatus()).isEqualTo(404);
+        assertThat(put(id, body(TODAY.plusDays(31).toString(), TODAY.plusDays(31).toString(), "VACATION"), foreign).getStatus()).isEqualTo(404);
         assertThat(delete(id, "", foreign).getStatus()).isEqualTo(404);
-        assertThat(post(body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "VACATION", s.t().unitId()), foreign).getStatus()).isEqualTo(404);
+        // issue 1268: a unidade mandada por outra organização é ignorada; o recesso dela fica nela, nunca aqui.
+        Map<String, Object> aimed = body(TODAY.plusDays(30).toString(), TODAY.plusDays(30).toString(), "VACATION");
+        aimed.put("unitIds", List.of(s.t().unitId().toString()));
+        assertThat(body(post(aimed, foreign), 201).get(0).get("unit").get("id").asText()).isEqualTo(other.unitId().toString());
         assertThat(days(s.t())).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select count(*) from announcement", Integer.class)).isEqualTo(announcements);
+        assertThat(adminJdbc().queryForObject("select count(*) from announcement where organization_id = ?", Integer.class, s.t().orgId())).isEqualTo(announcements);
         assertThat(send(MockMvcRequestBuilders.post("/api/v1/announcements"), Map.of("targetKind", "UNIT", "unitId", s.t().unitId(), "type", "NO_CLASS_DAY", "title", "x",
                 "body", "y", "channels", List.of(), "noClassDayId", id), who(s.t(), Role.COORDINATOR)).getStatus()).isEqualTo(409);
     }

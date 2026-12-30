@@ -364,7 +364,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const items = cenario === "lista" ? lista : [seminario, quinta];
         override({ method: "get", path: "/announcements", status: 200, body: { items, page: 1, size: 25, total: items.length } });
         const used = cenario === "lista" ? 0 : cenario === "limite" ? 20 : 3;
-        override({ method: "get", path: "/announcements/daily-limit", status: 200, body: { unit: { id: tijuca.id, name: "Tijuca", used, limit: 20 }, organization: { used: 1, limit: 20 } } });
+        override({ method: "get", path: "/announcements/daily-limit", status: 200, body: { used, limit: 20 } });
         const muay = { id: "00000000-0000-0000-0000-000000000c91", name: "Muay Thai Adulto · Noite (Tijuca)", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c92" };
         const jiu = { id: "00000000-0000-0000-0000-000000000c93", name: "Jiu-Jitsu Adulto · Noite", unitId: tijuca.id, modalityId: "00000000-0000-0000-0000-000000000c94" };
         override({ method: "get", path: "/announcements/targets", status: 200, body: { organization: true, units: [tijuca, barra], modalities: [{ id: muay.modalityId, name: "Muay Thai", unitId: tijuca.id }, { id: jiu.modalityId, name: "Jiu-Jitsu", unitId: tijuca.id }], classes: [muay, jiu] } });
@@ -764,15 +764,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       );
     }
     if (dias) {
-      // #474, issue 657: a Coordenação lança os recessos do canvas (recesso em duas unidades e graduação); os feriados são automáticos no MSW
+      // #474, issue 657: a Coordenação lança os recessos do canvas (recesso de fim de ano e graduação); os feriados são automáticos no MSW
       await page.evaluate(async () => {
         const call = (method: string, url: string, body?: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
         await call("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const lista = (await (await call("GET", "/units/reachable")).json()) as { units: { id: string }[] };
-        const unitIds = lista.units.map((u) => u.id);
         const lancar = async (body: object) => { const r = await call("POST", "/no-class-days", body); if (!r.ok) throw new Error(`recesso do caso: ${r.status} ${await r.text()}`); };
-        await lancar({ unitIds, startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [] });
-        await lancar({ unitIds: [unitIds[0]], startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [] });
+        await lancar({ startsOn: "2026-12-24", endsOn: "2027-01-03", reason: "YEAR_END_BREAK", classIds: [] });
+        await lancar({ startsOn: "2026-10-31", endsOn: "2026-10-31", reason: "OTHER", reasonText: "Graduação na Barra (evento)", classIds: [] });
       });
     }
     if (pedidosAprovar) {
@@ -785,7 +783,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
         await send("PUT", `/modalities/${NOVA}/activation`, { active: true });
         await send("PUT", `/units/${CENTRO}/modalities/${NOVA}`, { offered: true });
-        const plano = (await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", valueCents: 22000, weeklyFrequency: 2, validOtherUnits: false })).json()) as { id: string };
+        const plano = (await (await send("POST", "/plans", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", valueCents: 22000, weeklyFrequency: 2 })).json()) as { id: string };
         const linha = ((await (await send("GET", `/students/${ADULTO}/enrollment`)).json()) as { modalities: { id: string }[] }).modalities[0].id;
         await send("POST", "/auth/login", { email: "varios@exemplo.com", password: "segredo123" });
         await send("PUT", "/auth/session/link", { linkId: "00000000-0000-0000-0000-000000000012" });
@@ -802,7 +800,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const call = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await call("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await call("/no-class-days", { unitIds: ["00000000-0000-0000-0000-000000000021"], startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [] });
+        const r = await call("/no-class-days", { startsOn: "2026-10-29", endsOn: "2026-10-29", reason: "OTHER", reasonText: "Feriado sintético", classIds: [] });
         if (!r.ok) throw new Error(`feriado do caso: ${r.status} ${await r.text()}`);
         await call("/auth/login", { email, password: "segredo123" });
       }, perfil);

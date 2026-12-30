@@ -21,7 +21,7 @@ const session = (role: string): SessionView => ({
   activeLinkId: "l1",
   twoFactor: { enabled: false, required: false },
 });
-const rules: OrganizationView["rules"] = { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, crossUnitTraining: "plan", notifyGraduation: true };
+const rules: OrganizationView["rules"] = { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true };
 const coordinator = { name: "Marcos Leão", email: "marcos@academialeao.example", twoFactorEnabled: true };
 const empty: OrganizationView = {
   name: "Academia Alfa",
@@ -442,7 +442,7 @@ describe("OrganizationSettingsPage: canvas, regras e Coordenação (R1, R5 a R8)
 
   it("CA4 (issue 798): a Geral não tem as regras e o PATCH leva as regras atuais da organização", async () => {
     const user = userEvent.setup();
-    const custom = { ...rules, deactivationDays: 45, crossUnitTraining: "denied" } as const;
+    const custom = { ...rules, deactivationDays: 45 } as const;
     setup("COORDINATOR", { ...full, rules: custom });
     await ready();
     for (const label of ["Prazo para Bloquear por Atraso", "Acesso de Ex-aluno ao Histórico", "Guardar Aulas Experimentais sem Matrícula"]) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();

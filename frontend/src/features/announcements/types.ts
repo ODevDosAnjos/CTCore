@@ -39,10 +39,10 @@ export interface AnnouncementEditable {
   sendAt: string;
 }
 
-// Espelha AnnouncementDailyLimit do OpenAPI (RN-COM-07): `organization` só vem para o Coordenador.
+// Espelha AnnouncementDailyLimit do OpenAPI (RN-COM-07): o uso do dia da academia.
 export interface AnnouncementDailyLimit {
-  unit: { id: string; name: string; used: number; limit: number };
-  organization: { used: number; limit: number } | null;
+  used: number;
+  limit: number;
 }
 
 export interface AnnouncementList {

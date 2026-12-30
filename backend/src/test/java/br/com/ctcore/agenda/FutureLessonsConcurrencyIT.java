@@ -147,7 +147,7 @@ class FutureLessonsConcurrencyIT extends FutureLessonsBase {
         LocalDate day = next(FRIDAY, 1), other = next(MONDAY, 1);
         UUID recess = recess(s.t(), day, coord);
         var r = crossing("select 1 from no_class_day where id = ? for update", recess,
-                () -> put(recess, body(other.toString(), other.toString(), "Recesso", s.t().unitId()), coord).getStatus(),
+                () -> put(recess, body(other.toString(), other.toString(), "Recesso"), coord).getStatus(),
                 () -> deactivateTeacher(s.ana(), null, coord).getStatus());
         assertThat(List.of(r.first(), r.second())).containsExactly(200, 200);
         assertThat(row(at(s.klass(), day))).isEqualTo("-|" + day + "|19:00|SCHEDULED|false");

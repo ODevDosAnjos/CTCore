@@ -17,7 +17,6 @@ import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import java.time.Clock;
 import java.time.DateTimeException;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -49,11 +48,7 @@ public class Announcements {
         }
     }
 
-    public record DailyLimit(Unit unit, Org organization) {}
-
-    public record Unit(UUID id, String name, long used, int limit) {}
-
-    public record Org(long used, int limit) {}
+    public record DailyLimit(long used, int limit) {}
 
     public record AnnouncementList(List<Item> items, int page, int size, long total) {}
 
@@ -82,9 +77,11 @@ public class Announcements {
     private final AnnouncementWrite write;
     private final AnnouncementRecipients recipients;
     private final Clock clock;
+    private final AnnouncementTargets targets;
 
     public Announcements(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, AuditService audit, AnnouncementWrite write,
-            AnnouncementRecipients recipients, Clock clock) {
+            AnnouncementRecipients recipients, Clock clock, AnnouncementTargets targets) {
+        this.targets = targets;
         this.write = write;
         this.recipients = recipients;
         this.clock = clock;
@@ -199,7 +196,8 @@ public class Announcements {
         if (who.role() == Role.ADMINISTRATOR) {
             Set<UUID> reach = who.units() == null ? Set.of() : who.units();
             if (reach.isEmpty()) return false;
-            where.append(" and a.unit_id in (:reach)");
+            // Sem unidade no vínculo, nada; com ela, também o que é da academia inteira.
+            where.append(" and (a.unit_id is null or a.unit_id in (:reach))");
             params.put("reach", reach);
         } else if (who.role() == Role.TEACHER) {
             // RN-COM-01: o agendado ainda pode mudar ou ser cancelado; o Professor só o vê depois do envio.
@@ -233,27 +231,14 @@ public class Announcements {
         return recipients.find(org, d, OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).recipients();
     }
 
-    /** RN-COM-07: uso do limite do dia da unidade e, só para o Coordenador, o da organização inteira. Mesmo alcance de {@code list}; só lê. */
-    public DailyLimit dailyLimit(AccountPrincipal who, UUID unitId) {
+    /** RN-COM-07: uso do limite do dia da academia. Só quem envia para ela inteira; só lê. */
+    public DailyLimit dailyLimit(AccountPrincipal who) {
         requireAnnouncements(who);
         return transactions.execute(() -> {
+            if (!targets.reaches(who, null)) throw new AccessDeniedException("Permission denied");
             UUID org = who.organizationId();
-            UUID id = unitId;
-            if (id == null) {
-                List<UUID> own = who.role() == Role.COORDINATOR ? jdbc.sql("select id from unit where organization_id = :org and active").param("org", org).query(UUID.class).list()
-                        : List.copyOf(who.units() == null ? Set.<UUID>of() : who.units());
-                if (own.size() != 1) throw new ApiValidationException("unitId", "obrigatório");
-                id = own.get(0);
-            }
-            String name = jdbc.sql("select name from unit where organization_id = :org and id = :id").param("org", org).param("id", id).query(String.class).optional()
-                    .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            if (permissions.grant(who, Permission.ANNOUNCEMENTS, id) == Access.NONE) throw new AccessDeniedException("Permission denied");
-            Instant now = clock.instant();
-            String zone = write.zoneOf(org, id);
-            Unit unit = new Unit(id, name, write.usedOn(org, id, zone, now.atZone(ZoneId.of(zone)).toLocalDate()), AnnouncementWrite.DAILY_LIMIT);
-            // "Todas as unidades" não tem unidade: vale o fuso padrão, como no insert.
-            Org all = who.role() != Role.COORDINATOR ? null : new Org(write.usedOn(org, null, write.zoneOf(org, null), now.atZone(ZoneId.of(write.zoneOf(org, null))).toLocalDate()), AnnouncementWrite.DAILY_LIMIT);
-            return new DailyLimit(unit, all);
+            String zone = write.zoneOf(org, null);
+            return new DailyLimit(write.usedOn(org, zone, clock.instant().atZone(ZoneId.of(zone)).toLocalDate()), AnnouncementWrite.DAILY_LIMIT);
         });
     }
 
@@ -270,8 +255,7 @@ public class Announcements {
                     + "where a.organization_id = :org and a.id = :id").param("org", org).param("id", id)
                     .query((rs, n) -> new Found(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getBoolean(3), rs.getString(4), rs.getString(5), rs.getString(6)))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            if (permissions.grant(who, Permission.ANNOUNCEMENTS, found.unit()) == Access.NONE
-                    || who.role() == Role.TEACHER && !who.accountId().equals(found.author())) {
+            if (!targets.reaches(who, found.unit()) || who.role() == Role.TEACHER && !who.accountId().equals(found.author())) {
                 throw new AccessDeniedException("Permission denied");
             }
             if (found.sent()) throw new ApiStatusException(ErrorCode.ANNOUNCEMENT_ALREADY_SENT);

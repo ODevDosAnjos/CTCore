@@ -21,7 +21,6 @@ export interface PlanRow {
   name: string;
   valueCents: number;
   weeklyFrequency: PlanFrequency;
-  validOtherUnits: boolean;
   studentsUsing: number;
   status: "ACTIVE" | "INACTIVE";
 }
@@ -76,11 +75,9 @@ export interface PlanInput {
   ageRangeId: string | null;
   valueCents: number;
   weeklyFrequency: PlanFrequency;
-  validOtherUnits: boolean;
   unpaidCharges?: "KEEP" | "ADJUST";
 }
 export interface PlanOptions {
-  crossUnitTraining: "plan" | "allowed" | "denied";
   // classDays: dias distintos de segunda a sábado com turma ativa da modalidade na unidade; limite da frequência (RN-PLA-02).
   units: { id: string; name: string; modalities: (Choice & { classDays: number })[] }[];
   ageRanges: Choice[];

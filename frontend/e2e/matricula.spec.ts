@@ -58,15 +58,14 @@ const addUnit = (page: Page, name: string) => page.evaluate((n) => (globalThis a
 const schedule = (weekday: number) => [{ weekday, startsAt: "19:00", endsAt: "20:00" }];
 const classBody = (unitId: string, weekday: number) => ({ unitId, modalityId: JIU_JITSU, ageRangeId: null, schedule: schedule(weekday), headTeacherId: ANA, assistantIds: [] });
 
-// RN-MAT-01, 15, 20 (#63): matrícula feita pela API, troca de turma e transferência pela ficha do aluno.
-test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", async ({ page }) => {
+// RN-MAT-01, 15 (#63): matrícula feita pela API e troca de turma pela ficha do aluno.
+test("@critical Coordenador troca a turma pela ficha", async ({ page }) => {
   await page.goto("/entrar");
   await page.getByLabel("E-mail").fill("ana@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
 
-  const unit = { id: await addUnit(page, "Unidade Leste") };
   await call(page, "PUT", `/teachers/${ANA}`, {
     name: "Ana Souza",
     email: null,
@@ -74,12 +73,9 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
     bio: null,
     directoryConsent: false,
     consentDeclaredByManagement: false,
-    unitIds: [CENTRO, unit.id],
     modalities: [{ modalityId: JIU_JITSU, levelId: null, degree: 0 }],
   });
   await call(page, "POST", "/classes", classBody(CENTRO, 2));
-  await call(page, "POST", "/classes", classBody(unit.id, 4));
-  await call(page, "POST", "/plans", { unitId: unit.id, modalityId: JIU_JITSU, valueCents: 10000, weeklyFrequency: null, validOtherUnits: false });
   await call(page, "POST", `/students/${ALUNO_ADULTO}/modalities`, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, otherClassIds: [], planId: PLANO_LIVRE }],
   });
@@ -100,20 +96,6 @@ test("@critical Coordenador troca a turma e transfere a modalidade pela ficha", 
   await classDialog.getByRole("button", { name: "Trocar Turma" }).click();
   await expect(classDialog).toHaveCount(0);
   await expect(panel.getByText("Jiu-Jitsu · Ter 19h")).toBeVisible();
-
-  await panel.getByRole("button", { name: /^Ações de Jiu-Jitsu, / }).click();
-  await page.getByRole("menuitem", { name: "Transferir" }).click();
-  const transfer = page.getByRole("dialog", { name: "Transferir Modalidade" });
-  await transfer.getByLabel("Para").selectOption({ label: "Unidade Leste" });
-  await pick(transfer.getByLabel(/^Turma principal na/), "Jiu-Jitsu · Qui 19h");
-  await pick(transfer.getByLabel(/^Plano na/), "Jiu-Jitsu · Livre");
-  // RN-COB-01 (issue 651): sem escolha de dia; a janela mostra o dia da unidade nova.
-  await expect(transfer.getByText("O vencimento passa a ser o dia 10, o dia de vencimento da Unidade Leste.")).toBeVisible();
-  await transfer.getByLabel(/^Motivo/).selectOption("MOVED");
-  await transfer.getByRole("button", { name: "Transferir" }).click();
-  await expect(transfer).toHaveCount(0);
-  await expect(panel.getByText("Unidade Leste")).toBeVisible();
-  await expect(panel.getByText("Dia 10")).toBeVisible();
 });
 
 // RF-MAT-01 (#67, item 659): nova matrícula em quatro etapas, do aluno já cadastrado ao aluno ativo.

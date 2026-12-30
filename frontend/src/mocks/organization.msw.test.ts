@@ -120,7 +120,7 @@ describe("titular fora da organização x OpenAPI (issue 128, D4)", () => {
 });
 
 describe("regras e Coordenador x OpenAPI (RF-ORG-01, RN-ORG-13, CA13)", () => {
-  const rules = (over: Record<string, unknown> = {}) => ({ deactivationDays: 45, formerStudentRetentionMonths: 6, trialRetentionMonths: 3, crossUnitTraining: "denied", notifyGraduation: true, ...over });
+  const rules = (over: Record<string, unknown> = {}) => ({ deactivationDays: 45, formerStudentRetentionMonths: 6, trialRetentionMonths: 3, notifyGraduation: true, ...over });
 
   it("a leitura traz rules e coordinator do contrato e o PATCH com rules grava, valida a faixa e, sem rules, mantém", async () => {
     await login("ana@exemplo.com");
@@ -141,7 +141,6 @@ describe("regras e Coordenador x OpenAPI (RF-ORG-01, RN-ORG-13, CA13)", () => {
       [{ formerStudentRetentionMonths: 0 }, "rules.formerStudentRetentionMonths"],
       [{ formerStudentRetentionMonths: 24 }, "rules.formerStudentRetentionMonths"],
       [{ trialRetentionMonths: 61 }, "rules.trialRetentionMonths"],
-      [{ crossUnitTraining: "x" }, "rules.crossUnitTraining"],
     ] as const) {
       const res = await patch({ name: "Dojo", rules: rules(over) });
       expect(res.status).toBe(400);

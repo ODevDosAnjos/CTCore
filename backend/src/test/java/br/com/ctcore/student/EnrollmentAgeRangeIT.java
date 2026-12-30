@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /**
  * RN-MAT-23 (issue 1281): a faixa etária da turma só avisa. Sem a confirmação do que a gestão viu (turma, idade e faixa), a conclusão, a adição de
- * modalidade, a troca de turma e a transferência dão 409 e nada é gravado; com ela, gravam e a auditoria guarda quem confirmou. Hoje é 16/12/2026.
+ * modalidade e a troca de turma dão 409 e nada é gravado; com ela, gravam e a auditoria guarda quem confirmou. Hoje é 16/12/2026.
  */
 @Import(PortalClock.class)
 class EnrollmentAgeRangeIT extends OrganizationBase {
@@ -94,11 +94,6 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
     private static String change(UUID primary, UUID other, String... confirmations) {
         return "{\"primaryClassId\":\"" + primary + "\",\"otherClassIds\":[" + (other == null ? "" : "\"" + other + "\"") + "],\"ageConfirmations\":["
                 + String.join(",", confirmations) + "]}";
-    }
-
-    private static String transfer(Offer to, UUID primary, UUID other, String... confirmations) {
-        return "{\"unitId\":\"" + to.unit() + "\",\"planId\":\"" + to.plan() + "\",\"primaryClassId\":\"" + primary + "\",\"otherClassIds\":["
-                + (other == null ? "" : "\"" + other + "\"") + "],\"ageConfirmations\":[" + String.join(",", confirmations) + "]}";
     }
 
     private MockHttpServletResponse post(String path, String body, AccountPrincipal who) throws Exception {
@@ -195,21 +190,18 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RN-MAT-23: troca de turma e transferência pedem a confirmação; a turma em que o aluno já treina não pede de novo")
+    @DisplayName("RN-MAT-23: a troca de turma pede a confirmação; a turma em que o aluno já treina não pede de novo")
     void changes() throws Exception {
         var t = tenant();
-        UUID u2 = secondUnit(t);
-        var a = admin(t, t.unitId(), u2);
+        var a = admin(t, t.unitId());
         UUID modality = EnrollmentFixtures.modality(adminJdbc(), t.orgId(), 0);
-        Offer here = offer(t, t.unitId(), modality), there = offer(t, u2, modality);
+        Offer here = offer(t, t.unitId(), modality);
         UUID adult = student(t, ADULT);
         UUID row = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), adult, t.unitId(), "ACTIVE", modality, here.free(), null, null).row();
         String base = "/api/v1/students/" + adult + "/modalities/" + row;
 
         unconfirmed(put(base + "/class", change(here.kids(), null), a), "primaryClassId", KIDS);
         unconfirmed(put(base + "/class", change(here.free(), here.kids()), a), "otherClassIds", KIDS);
-        unconfirmed(post(base + "/transfer", transfer(there, there.kids(), null), a), "primaryClassId", KIDS);
-        unconfirmed(post(base + "/transfer", transfer(there, there.free(), there.kids()), a), "otherClassIds", KIDS);
         assertThat(adminJdbc().queryForObject("select unit_id from enrollment_modality where id = ?", UUID.class, row)).isEqualTo(t.unitId());
         assertThat(adminJdbc().queryForObject("select primary_class_id from enrollment_modality where id = ?", UUID.class, row)).isEqualTo(here.free());
         assertThat(audited("student.class_changed", adult)).isEmpty();
@@ -221,11 +213,6 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
         // Já treina na infantil: passar ela a principal, sem confirmar, é aceito e não leva o campo.
         ok(put(base + "/class", change(here.kids(), null), a), 200);
         assertThat(audited("student.class_changed", adult)).hasSize(2).containsOnlyOnce((String) null);
-
-        ok(post(base + "/transfer", transfer(there, there.kids(), null, confirmation(there.kids(), 36, 0, 12)), a), 200);
-        assertThat(audited("student.modality_transferred", adult)).singleElement()
-                .satisfies(v -> assertThat(json.readTree(v)).isEqualTo(json.readTree("[" + confirmation(there.kids(), 36, 0, 12) + "]")));
-        assertThat(authors("student.modality_transferred", adult)).containsExactly(a.accountId());
     }
 
     @Test
