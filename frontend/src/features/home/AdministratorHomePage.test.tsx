@@ -40,6 +40,7 @@ const unit = (id: string, name: string, over: Partial<AdministratorHomeData["uni
 });
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
   receivedTodayCents: 54000,
+  refundedTodayCents: 0,
   receivedTodayCount: 3,
   dueTodayCents: 80000,
   dueTodayCount: 4,
@@ -207,6 +208,17 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
     expect(within(stat("Vencem Hoje")).getByText(/R\$\s800,00/)).toBeInTheDocument();
     await user.click(within(stat("Vencem Hoje")).getByRole("link", { name: "4 mensalidades" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/cobrancas?quick=DUE_TODAY&type=MONTHLY");
+  });
+
+  it("1265: sem devolução hoje a nota é só a contagem; com ela, o recebido vem líquido (pode ser negativo) e a nota diz o devolvido", async () => {
+    setup();
+    await ready();
+    expect(screen.queryByText(/Devolvido/)).toBeNull();
+    cleanup();
+    setup("ADMINISTRATOR", () => HttpResponse.json(view({ receivedTodayCents: -10000, refundedTodayCents: 15000 })));
+    await ready();
+    expect(stat("Recebido Hoje")).toHaveTextContent(/-R\$\s100,00.*3 pagamentos · Devolvido: R\$\s150,00/);
+    expect(within(stat("Recebido Hoje")).getByRole("link", { name: "3 pagamentos" })).toHaveAttribute("href", "/cobrancas/recebimentos");
   });
 
   it("CA5: situações, contagem sem a cancelada, próxima aula e Abrir Agenda, sem Avisar Turma", async () => {

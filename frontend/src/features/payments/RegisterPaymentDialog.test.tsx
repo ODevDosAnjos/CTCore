@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { SessionProvider } from "@/features/auth/SessionProvider";
+import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
@@ -12,13 +13,15 @@ import { RegisterPaymentDialog } from "./RegisterPaymentDialog";
 const charge = { student: "Marina Teixeira", label: "Jiu-Jitsu · 10/2026", dueOn: "2026-10-10", unitName: "Tijuca" };
 const session = { account: { id: "a", email: "x@x.com", name: "Carla Mendes" }, links: [{ id: "l1", organizationId: "o", organizationName: "Alfa", role: "ADMINISTRATOR", unitIds: [] }], activeLinkId: "l1", twoFactor: { enabled: false, required: false } };
 
-function setup(props: Partial<Parameters<typeof RegisterPaymentDialog>[0]> = {}) {
+function setup(props: Partial<Parameters<typeof RegisterPaymentDialog>[0]> = {}, readOnly: boolean | string = false) {
   server.use(http.get("/api/v1/auth/session", () => HttpResponse.json(session)));
   return render(
     <ThemeProvider>
 <ToastProvider>
       <SessionProvider>
-        <RegisterPaymentDialog chargeId="c1" charge={charge} amountCents={5000} payerEmail="marina.teixeira@email.example" onClose={() => {}} onPaid={() => {}} {...props} />
+        <ReadOnlyContext.Provider value={readOnly}>
+          <RegisterPaymentDialog chargeId="c1" charge={charge} amountCents={5000} payerEmail="marina.teixeira@email.example" onClose={() => {}} onPaid={() => {}} {...props} />
+        </ReadOnlyContext.Provider>
       </SessionProvider>
     </ToastProvider>
 </ThemeProvider>,
@@ -97,6 +100,28 @@ describe("RegisterPaymentDialog (RF-COB-04)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Registrar Pagamento" });
     expect(dialog).not.toHaveTextContent(/Lançado por/);
     expect(dialog).not.toHaveTextContent(/sem taxa/i);
+  });
+
+  it("RN-ASS-28: com a assinatura em Somente leitura o pagamento é registrado", async () => {
+    server.use(http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ id: "p", chargeId: "c1", receipt: { number: 3, code: "ABCDEF0123456789" }, receiptEmail: "SENT" }, { status: 201 })));
+    setup({}, true);
+    const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
+    const submit = dialog.getByRole("button", { name: "Registrar pagamento" });
+    expect(submit).not.toHaveAttribute("aria-disabled");
+    await userEvent.setup().click(submit);
+    expect(await dialog.findByText("Recibo Número 3")).toBeInTheDocument();
+  });
+
+  it("RN-PNL-03: o suporte sem liberação continua sem registrar, com o motivo", async () => {
+    let sent = 0;
+    server.use(http.post("/api/v1/charges/c1/payments", () => ((sent += 1), HttpResponse.json({}, { status: 201 }))));
+    setup({}, "Suporte somente para consulta.");
+    const dialog = within(await screen.findByRole("dialog", { name: "Registrar Pagamento" }));
+    const submit = dialog.getByRole("button", { name: "Registrar pagamento" });
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(submit).toHaveAccessibleDescription("Suporte somente para consulta.");
+    await userEvent.setup().click(submit);
+    expect(sent).toBe(0);
   });
 
   describe("#652 Baixar recibo (D4)", () => {

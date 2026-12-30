@@ -55,7 +55,7 @@ export function BodyEditor({ id, value, onChange, short, ...rest }: { id: string
             </Button>
           </div>
         )}
-        <Textarea {...rest} id={id} ref={ref} rows={short ? 4 : 6} value={value} className="min-h-0 rounded-none border-0 p-3" onChange={(e) => onChange(e.target.value.slice(0, BODY_MAX))} />
+        <Textarea {...rest} id={id} ref={ref} rows={short ? 4 : 6} value={value} embedded className="min-h-0" onChange={(e) => onChange(e.target.value.slice(0, BODY_MAX))} />
       </div>
       <p className={short ? "mt-1 text-right text-xs text-muted-foreground" : "mt-1 text-xs text-muted-foreground"}>{counter}</p>
       <p role="status" className="sr-only">

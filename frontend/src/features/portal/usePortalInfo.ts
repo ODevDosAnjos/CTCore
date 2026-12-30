@@ -71,13 +71,14 @@ export interface PortalInfoData {
 }
 export interface ContactInput {
   phone: string | null;
-  postalCode: string;
-  street: string;
-  number: string;
+  // Opcional, mas todo ou nada (só o complemento é opcional): RN-ALU-01.
+  postalCode: string | null;
+  street: string | null;
+  number: string | null;
   complement: string | null;
-  district: string;
-  city: string;
-  state: string;
+  district: string | null;
+  city: string | null;
+  state: string | null;
   emergencyName: string | null;
   emergencyRelationship: string | null;
   emergencyPhone: string | null;

@@ -2,6 +2,7 @@ package br.com.ctcore.payable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.identity.Role;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -36,11 +37,19 @@ class PayableSummaryIsolationIT extends PayableBase {
         payable(y, "FIXED", 1000L, "2026-12-05", "PAYABLE");
         UUID paidInY = payable(y, "ONE_TIME", 7000L, "2026-12-05", "PAID");
         assertThat(paidInY).isNotNull();
+        UUID student = BillingFixtures.student(adminJdbc(), y.orgId(), y.unitId(), "Aluno Sintético", "2000-01-01");
+        UUID charge = BillingFixtures.oneOff(adminJdbc(), y.orgId(), y.unitId(), student, 5000, "PAID");
+        UUID payment = UUID.randomUUID();
+        adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
+                + "values (?, ?, ?, ?, ?, 5000, 'CASH', 'MANAGEMENT', timestamptz '2026-12-02 15:00:00+00')", payment, y.orgId(), charge, student, y.unitId());
+        BillingFixtures.refund(adminJdbc(), payment, 2000, "PARTIAL", "2026-12-03T15:00:00Z");
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
             var who = staff(x, role);
             var body = ok(send(HttpMethod.GET, "/summary", null, who), 200);
             assertThat(body.get("current").get("toPayCents").asLong()).as(role.toString()).isZero();
             assertThat(body.get("current").get("paidCents").asLong()).isZero();
+            assertThat(body.get("current").get("receivedCents").asLong()).isZero();
+            assertThat(body.get("current").get("refundedCents").asLong()).isZero();
             assertThat(send(HttpMethod.GET, "/summary?unitId=" + y.unitId(), null, who).getStatus()).as(role.toString()).isEqualTo(404);
         }
         assertThat(send(HttpMethod.GET, "/summary?unitId=" + UUID.randomUUID(), null, staff(x, Role.COORDINATOR)).getStatus()).isEqualTo(404);

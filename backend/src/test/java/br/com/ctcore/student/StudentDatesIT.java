@@ -44,6 +44,7 @@ class StudentDatesIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired br.com.ctcore.notification.Notifications notifications;
     @Autowired EmailService emails;
+    @Autowired br.com.ctcore.notification.PortalNotices portalNotices;
     @Autowired ScopedAudit audit;
     @Autowired InviteService invites;
     @MockitoSpyBean Clock clock;
@@ -119,7 +120,7 @@ class StudentDatesIT extends OrganizationBase {
     void majorityNotice() {
         UUID brasilia = student(t.unitId(), "Aluno Brasilia", BIRTH, "2026-01-01T00:00:00Z");
         UUID tokyoStudent = student(tokyo, "Aluno Toquio", BIRTH, "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications, portalNotices);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactly(tokyoStudent)
                 .doesNotContain(brasilia);

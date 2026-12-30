@@ -58,7 +58,7 @@ class SpreadsheetsTest {
     @DisplayName("#1198 CA12: os modelos não pedem o que o sistema gera (nome da turma e do plano) nem o dia de vencimento, que é o da unidade")
     void columns() {
         assertThat(ImportType.STUDENTS.columns()).hasSize(22).doesNotContain("Dia de vencimento").contains("Turma", "Plano");
-        assertThat(ImportType.CLASSES.columns()).containsExactly("Modalidade", "Faixa etária", "Variação", "Dias e horários", "Professor", "Capacidade");
+        assertThat(ImportType.CLASSES.columns()).containsExactly("Modalidade", "Faixa etária", "Variação", "Dias e horários", "Professor");
         assertThat(ImportType.PLANS.columns()).containsExactly("Modalidade", "Faixa etária", "Valor", "Frequência");
     }
 

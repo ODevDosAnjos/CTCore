@@ -238,6 +238,21 @@ class ChargesIT extends OrganizationBase {
     }
 
     @Test
+    @DisplayName("RN-PLA-05: a diferença de reajuste já gravada continua na lista e no filtro por tipo")
+    void oldReadjustmentDifference() {
+        Tenant t = tenant();
+        var c = who(t, Role.COORDINATOR);
+        UUID ana = student(t, t.unitId(), "Ana");
+        charge(t, t.unitId(), ana, "avulsa", "ONE_OFF", "2026-10-03", 0, 100, "OPEN", null, null);
+        charge(t, t.unitId(), ana, "diferenca", "READJUSTMENT_DIFF", "2026-10-02", 0, 100, "OPEN", null, null);
+
+        assertThat(descriptions(list(c, none()))).containsExactlyInAnyOrder("avulsa", "diferenca");
+        var only = list(c, with("type", "READJUSTMENT_DIFF"));
+        assertThat(descriptions(only)).containsExactly("diferenca");
+        assertThat(only.items().get(0).type()).isEqualTo("READJUSTMENT_DIFF");
+    }
+
+    @Test
     @DisplayName("CA9: modalidade, turma ou unidade inexistente ou de outra organização dá 404; valores inválidos dão 400")
     void validation() {
         Tenant t = tenant(), other = tenant();

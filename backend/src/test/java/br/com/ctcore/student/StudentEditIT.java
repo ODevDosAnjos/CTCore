@@ -136,6 +136,60 @@ class StudentEditIT extends OrganizationBase {
         assertThat(edit(t, id, body("Aluno Fictício", CPF), 200).get("emergencyName").isNull()).isTrue();
     }
 
+    private static final List<String> ADDRESS = List.of("postalCode", "street", "number", "complement", "district", "city", "state");
+
+    private String address(String id) {
+        return adminJdbc().queryForObject("select concat_ws('|', coalesce(postal_code, '-'), coalesce(street, '-'), coalesce(number, '-'), coalesce(complement, '-'), "
+                + "coalesce(district, '-'), coalesce(city, '-'), coalesce(state, '-')) from student where id = ?::uuid", String.class, id);
+    }
+
+    @Test
+    @DisplayName("Issue 1292 (RN-ALU-01): salvar o endereço como está não muda nada; parcial não mexe no gravado; tudo em branco apaga e audita só que mudou")
+    void optionalAddress() throws Exception {
+        Tenant t = tenant();
+        ObjectNode stored = body("Aluno Fictício", CPF).put("complement", "Casa 2");
+        String id = student(t, stored);
+        String saved = "01001000|Rua Fictícia|10|Casa 2|Centro|São Paulo|SP";
+        assertThat(address(id)).isEqualTo(saved);
+
+        edit(t, id, stored, 200);
+        assertThat(address(id)).isEqualTo(saved);
+        assertThat(audits(t, "student.updated")).isEmpty();
+
+        assertThat(field(edit(t, id, stored.deepCopy().remove(ADDRESS).put("postalCode", "01001000"), 400))).isEqualTo("street");
+        assertThat(field(edit(t, id, stored.deepCopy().remove(ADDRESS).put("complement", "Casa 2"), 400))).isEqualTo("postalCode");
+        assertThat(address(id)).isEqualTo(saved);
+
+        JsonNode erased = edit(t, id, stored.deepCopy().remove(ADDRESS), 200);
+        for (String f : ADDRESS) assertThat(erased.get(f).isNull()).as(f).isTrue();
+        assertThat(address(id)).isEqualTo("-|-|-|-|-|-|-");
+        var rows = audits(t, "student.updated");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).contains("\"address\": \"alterado\"").doesNotContain("Rua Fictícia").doesNotContain("Casa 2");
+
+        ObjectNode empty = stored.deepCopy();
+        ADDRESS.forEach(f -> empty.put(f, ""));
+        edit(t, id, empty, 200);
+        assertThat(audits(t, "student.updated")).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("Issue 1292: apagar o endereço respeita perfil, sessão e academia: 403, 401 e 404, com o endereço intacto")
+    void eraseAddressIsolation() throws Exception {
+        Tenant t = tenant(), other = tenant();
+        String id = student(t, body("Aluno Alcance", CPF));
+        String saved = address(id);
+        ObjectNode erase = body("Aluno Alcance", CPF).remove(ADDRESS);
+        for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
+            assertThat(send(HttpMethod.PUT, "/" + id, erase, who(t, role)).getStatus()).as(role.name()).isEqualTo(403);
+        }
+        assertThat(send(HttpMethod.PUT, "/" + id, erase, null).getStatus()).isEqualTo(401);
+        assertThat(send(HttpMethod.PUT, "/" + id, erase, admin(t, otherUnit(t))).getStatus()).isEqualTo(404);
+        assertThat(send(HttpMethod.PUT, "/" + id, erase, coordinator(other)).getStatus()).isEqualTo(404);
+        assertThat(address(id)).isEqualTo(saved);
+        assertThat(audits(t, "student.updated")).isEmpty();
+    }
+
     @Test
     @DisplayName("CA5: CPF de outro aluno dá 409 com id, nome e foto; manter o próprio CPF dá 200")
     void cpfExists() throws Exception {

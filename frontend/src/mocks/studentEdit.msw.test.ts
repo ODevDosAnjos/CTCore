@@ -98,4 +98,27 @@ describe("edição do aluno x OpenAPI (RF-ALU-04)", () => {
     const actions = (await (await send("GET", `/students/${ADULT}/history`)).json()).items.map((i: { action: string }) => i.action);
     expect(actions).toEqual(expect.arrayContaining(["student.photo_updated", "student.photo_removed"]));
   });
+
+  it("issue 1292: endereço opcional na edição: parcial 400, ausente apaga, sem endereço não há selo e o contrato aceita nulos", async () => {
+    await login("ana@exemplo.com");
+    const keys = ["postalCode", "street", "number", "complement", "district", "city", "state"];
+    for (const name of ["StudentInput", "StudentUpdate", "NewStudentInput"]) {
+      const schema = openapi.components.schemas[name];
+      for (const k of keys) {
+        expect(schema.required, `${name}.${k}`).not.toContain(k);
+        expect(schema.properties[k].nullable, `${name}.${k}`).toBe(true);
+      }
+    }
+    const noAddress = Object.fromEntries(Object.entries(base).filter(([k]) => !keys.includes(k)));
+    const partial = await send("PUT", `/students/${ADULT}`, { ...noAddress, postalCode: "01001000" });
+    expect(partial.status).toBe(400);
+    expect((await partial.json()).fields[0].field).toBe("street");
+    expect((await (await send("PUT", `/students/${ADULT}`, { ...noAddress, complement: "Apto 2" })).json()).fields[0].field).toBe("postalCode");
+    const erased = await send("PUT", `/students/${ADULT}`, noAddress);
+    expect(erased.status).toBe(200);
+    expect(await erased.json()).toMatchObject(Object.fromEntries(keys.map((k) => [k, null])));
+    // Tem CPF, e-mail e celular: sem o endereço, sem selo de cadastro incompleto.
+    const record = await (await send("GET", `/students/${ADULT}/record`)).json();
+    expect(record.seals).not.toContain("INCOMPLETE_REGISTRATION");
+  });
 });

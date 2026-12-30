@@ -1,5 +1,6 @@
 package br.com.ctcore.payment;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -280,5 +281,29 @@ class PaymentIT extends OrganizationBase {
         assertThat(row.get("unit_id")).isEqualTo(t.unitId());
         String after = (String) row.get("after_data");
         assertThat(after).contains(charge.toString(), "15000", "CARD_MACHINE", "\"receiptNumber\"").doesNotContain("segredo").doesNotContain("observation");
+    }
+
+    @Test
+    @DisplayName("#1288: o pagamento no balcão avisa no portal quem paga, sem o envio do recibo; o menor não recebe")
+    void portalNotice() throws Exception {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        UUID minor = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
+        UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
+        PortalNoticeFixtures.studentAccount(adminJdbc(), minor);
+        PortalNoticeFixtures.guardianLinks(adminJdbc(), minor);
+        UUID payer = adminJdbc().queryForObject("select account_id from guardian where id = ?", UUID.class, guardian);
+        UUID c = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 15000, "OPEN");
+
+        assertThat(send(pay(c, "{\"method\":\"CASH\",\"sendReceipt\":false}"), admin).getStatus()).isEqualTo(201);
+
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "PAYMENT_CONFIRMED")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(payer);
+            assertThat(n.get("student_id")).isEqualTo(minor);
+            assertThat(n.get("ref_id")).isEqualTo(c);
+            assertThat(n.get("title")).isEqualTo("Pagamento confirmado");
+            assertThat((String) n.get("body")).startsWith("Recebemos o pagamento de R$ 150,00 por Dinheiro em ").endsWith(", referente a Kimono. Recibo nº 1.")
+                    .doesNotContain("Pedro");
+        });
     }
 }

@@ -1,6 +1,5 @@
 package br.com.ctcore.billing;
 
-import br.com.ctcore.integration.SmsSender;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.organization.OrganizationBase;
@@ -15,7 +14,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.context.MessageSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** Apoio dos testes de lembretes (#79): relógio fixo em 2026-10-05, alunos com e-mail, cobranças em datas dadas e o histórico. Hoje de referência: 2026-10-05. */
@@ -26,16 +24,16 @@ abstract class ReminderBase extends OrganizationBase {
     @Autowired protected br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired protected OrganizationTransactions transactions;
     @Autowired protected EmailService email;
-    @Autowired protected SmsSender sms;
-    @Autowired protected MessageSource messages;
+    @Autowired protected org.springframework.context.MessageSource messages;
 
-    protected ReminderJob job(String instant) {
-        return job(instant, sms);
+    /** Os avisos do portal (#1288) no mesmo relógio do lembrete. */
+    protected br.com.ctcore.notification.PortalNotices notices(java.time.Clock clock) {
+        return new br.com.ctcore.notification.PortalNotices(jdbc, messages, clock);
     }
 
-    protected ReminderJob job(String instant, SmsSender smsSender) {
+    protected ReminderJob job(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, clock, "https://app.test/"), new BlockWarningSms(jdbc, smsSender, messages, clock), clock);
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, notices(clock), clock, "https://app.test/"), clock);
     }
 
     protected ReminderJob job() {

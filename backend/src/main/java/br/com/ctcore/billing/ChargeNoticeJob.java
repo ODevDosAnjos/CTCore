@@ -3,6 +3,8 @@ package br.com.ctcore.billing;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.subscription.OrganizationsInService;
 import java.sql.Types;
 import java.text.NumberFormat;
@@ -38,16 +40,18 @@ public class ChargeNoticeJob {
     private final JdbcClient jdbc;
     private final OrganizationsInService organizations;
     private final EmailService email;
+    private final PortalNotices notices;
     private final Clock clock;
     private final String baseUrl;
 
-    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, Clock clock,
+    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, PortalNotices notices, Clock clock,
             @Value("${ctcore.app.base-url}") String baseUrl) {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
         this.email = email;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -82,20 +86,22 @@ public class ChargeNoticeJob {
         int claimed = jdbc.sql("update charge set notified_at = :now where id = :id and organization_id = :org and notified_at is null and status = 'OPEN'")
                 .param("now", now).param("id", id).param("org", org).update();
         if (claimed == 0) return 0;
-        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.type, c.amount_cents, c.due_on, c.reference_month, c.description "
+        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description "
                 + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
                 + "where c.id = :id and c.organization_id = :org").param("now", now).param("id", id).param("org", org).query().singleRow();
+        // RF-POR-06 (#1288): o aviso do portal sai também para quem não tem e-mail.
+        notices.toPayer(org, PortalNoticeType.CHARGE_CREATED, notices.text(PortalNoticeType.CHARGE_CREATED, ReminderSender.describe(row.get("description"), row.get("reference_month")),
+                ReminderSender.money(row.get("amount_cents")), ReminderSender.date(row.get("due_on"))), id);
         String to = (String) row.get("email");
         if (to == null || !to.contains("@")) {
             record(org, id, "NO_ADDRESS", null, now);
             return 1;
         }
-        boolean diff = "READJUSTMENT_DIFF".equals(row.get("type"));
         String description = row.get("description") != null ? (String) row.get("description")
                 : row.get("reference_month") != null ? "Mensalidade " + ((java.sql.Date) row.get("reference_month")).toLocalDate().format(DateTimeFormatter.ofPattern("MM/yyyy"))
                 : "Cobrança";
-        UUID message = email.send(org, to.strip(), diff ? EmailTemplate.READJUSTMENT_DIFF : EmailTemplate.CHARGE_CREATED, payLink(baseUrl, id), description,
+        UUID message = email.send(org, to.strip(), EmailTemplate.CHARGE_CREATED, payLink(baseUrl, id), description,
                 NumberFormat.getCurrencyInstance(PT_BR).format(((Number) row.get("amount_cents")).longValue() / 100.0),
                 ((java.sql.Date) row.get("due_on")).toLocalDate().format(DATE));
         boolean skipped = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single());

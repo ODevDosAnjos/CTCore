@@ -20,11 +20,15 @@ export function usePostalCode(cep: string, onFound: (address: PostalAddress, edi
     found.current = onFound;
   });
   const digits = onlyDigits(cep);
+  // O CEP que já estava no campo ao abrir não é consultado: o endereço gravado não muda sozinho.
+  const [opened, setOpened] = useState<string | null>(digits);
+  if (opened !== null && digits !== opened) setOpened(null);
+  const asked = digits.length === 8 && digits !== opened;
   // Sem resultado para estes 8 dígitos ainda: está consultando.
-  const status: PostalStatus = digits.length !== 8 ? "idle" : result?.digits === digits ? result.status : "loading";
+  const status: PostalStatus = !asked ? "idle" : result?.digits === digits ? result.status : "loading";
 
   useEffect(() => {
-    if (digits.length !== 8) return;
+    if (!asked) return;
     let current = true;
     edited.current = new Set();
     const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), LIMIT_MS));
@@ -37,7 +41,7 @@ export function usePostalCode(cep: string, onFound: (address: PostalAddress, edi
     return () => {
       current = false;
     };
-  }, [digits]);
+  }, [digits, asked]);
 
   return { status, edit: (field: string) => edited.current.add(field) };
 }

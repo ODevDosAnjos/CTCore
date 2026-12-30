@@ -104,6 +104,55 @@ class StudentRegistrationIT extends OrganizationBase {
                 .put("emergencyPhone", "11987654321").put("gender", "FEMALE").put("referral", "INSTAGRAM"), who), 201);
     }
 
+    private static final List<String> ADDRESS = List.of("postalCode", "street", "number", "complement", "district", "city", "state");
+
+    private static ObjectNode noAddress(ObjectNode body) {
+        return body.remove(ADDRESS);
+    }
+
+    @Test
+    @DisplayName("Issue 1292 (RN-ALU-01): adulto e menor sem endereço (ausente, nulo ou em branco) são gravados com as colunas nulas, sem address na auditoria")
+    void withoutAddress() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal who = coordinator(t);
+        JsonNode absent = ok(send(HttpMethod.POST, "", noAddress(adult(t, "Aluno Sem Endereço", CPF)), who), 201);
+        for (String field : ADDRESS) assertThat(absent.get(field).isNull()).as(field).isTrue();
+
+        ObjectNode blank = adult(t, "Aluno Em Branco", OTHER_CPF).put("email", "branco@ficticia.example");
+        ADDRESS.forEach(field -> blank.put(field, "  "));
+        blank.putNull("complement");
+        ok(send(HttpMethod.POST, "", blank, who), 201);
+
+        ObjectNode minor = noAddress(adult(t, "Menor Sem Endereço", "")).put("birthDate", LocalDate.now().minusYears(10).toString()).put("email", "").put("phone", "");
+        minor.putArray("guardians").addObject().put("name", "Responsável Fictício").put("cpf", "12345678909").put("email", "resp@ficticia.example")
+                .put("phone", "11987654321");
+        ok(send(HttpMethod.POST, "", minor, who), 201);
+
+        assertThat(adminJdbc().queryForObject("select count(*) from student where postal_code is null and street is null and number is null and complement is null "
+                + "and district is null and city is null and state is null", Long.class)).isEqualTo(3);
+        assertThat(adminJdbc().queryForList("select after_data::text from audit_log where organization_id = ? and action = 'student.created'", String.class, t.orgId()))
+                .hasSize(3).noneMatch(after -> after.contains("address"));
+    }
+
+    @Test
+    @DisplayName("Issue 1292 (RN-ALU-01): endereço parcial dá 400 no primeiro campo que falta e nada é gravado; só o complemento também conta")
+    void partialAddress() throws Exception {
+        Tenant t = tenant();
+        AccountPrincipal who = coordinator(t);
+        var cases = java.util.Map.of(
+                "street", noAddress(adult(t, "Aluno", CPF)).put("postalCode", "01001000"),
+                "postalCode", noAddress(adult(t, "Aluno", CPF)).put("complement", "Apto 2"),
+                "number", adult(t, "Aluno", CPF).put("number", ""),
+                "district", adult(t, "Aluno", CPF).putNull("district"),
+                "city", adult(t, "Aluno", CPF).put("city", " "),
+                "state", adult(t, "Aluno", CPF).put("state", ""));
+        for (var one : cases.entrySet()) {
+            JsonNode error = ok(send(HttpMethod.POST, "", one.getValue(), who), 400);
+            assertThat(error.get("fields").get(0).get("field").asText()).as(one.getValue().toString()).isEqualTo(one.getKey());
+        }
+        assertThat(students()).isZero();
+    }
+
     @Test
     @DisplayName("RN-ALU-05: CA4: CPF repetido dá 409 só com id, nome e foto, também para o Administrador de outra unidade; outra organização cria")
     void cpfExists() throws Exception {

@@ -36,15 +36,13 @@ const klass = (over: Partial<TrainingClass>): TrainingClass => ({
   head: { id: "t1", name: "Rafael Duarte" },
   assistants: [{ id: "t2", name: "Thiago Moreira" }],
   activeStudents: 31,
-  capacity: 30,
-  overCapacity: true,
   status: "ACTIVE",
   withoutActiveHead: false,
   ...over,
 });
 const all = [
   klass({}),
-  klass({ id: "c2", name: "No-Gi Adulto", modality: { id: "m2", name: "No-Gi" }, ageRange: null, assistants: [], capacity: null, activeStudents: 14, overCapacity: false, schedule: [{ weekday: 6, startsAt: "10:00", endsAt: "11:30" }] }),
+  klass({ id: "c2", name: "No-Gi Adulto", modality: { id: "m2", name: "No-Gi" }, ageRange: null, assistants: [], activeStudents: 14, schedule: [{ weekday: 6, startsAt: "10:00", endsAt: "11:30" }] }),
   klass({
     id: "c3",
     name: "Boxe Antigo",
@@ -52,8 +50,6 @@ const all = [
     modality: { id: "m3", name: "Boxe" },
     assistants: [],
     activeStudents: 3,
-    capacity: 20,
-    overCapacity: false,
     schedule: [
       { weekday: 2, startsAt: "07:00", endsAt: "08:30" },
       { weekday: 4, startsAt: "17:00", endsAt: "18:00" },
@@ -187,11 +183,11 @@ describe("ClassesPage", () => {
     expect(within(row).getByText("Seg, Qua e Sex · 19h30–21h")).toBeInTheDocument();
     expect(within(row).getByText("Rafael Duarte")).toBeInTheDocument();
     expect(within(row).getByText("aux. Thiago Moreira")).toBeInTheDocument();
-    expect(within(row).getByText(/^31 \/ 30/)).toBeInTheDocument();
-    expect(within(row).getByText("Acima da Capacidade (31/30)")).toHaveAttribute("data-tone", "warn");
+    expect(within(row).getByText("31")).toBeInTheDocument(); // issue 1282: só o número de alunos, sem limite nem selo
+    expect(within(row).queryByText(/capacidade|limite/i)).toBeNull();
     expect(within(row).getByText("Ativa")).toBeInTheDocument();
     const free = screen.getByText("No-Gi Adulto").closest("tr")!;
-    expect(within(free).getByText("14 · sem limite")).toBeInTheDocument();
+    expect(within(free).getByText("14")).toBeInTheDocument();
     expect(within(free).getByText("—")).toBeInTheDocument();
     expect(within(free).getByText("Sáb · 10h–11h30")).toBeInTheDocument();
     expect(within(free).queryByText(/Acima/)).toBeNull();
@@ -333,11 +329,11 @@ describe("ClassesPage · celular", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(within(card).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(card).getByText("Seg, Qua e Sex · 19h30–21h · Rafael Duarte")).toBeInTheDocument();
-    expect(within(card).getByText(/^31\/30/)).toBeInTheDocument();
-    expect(within(card).getByText("Acima da Capacidade (31/30)")).toBeInTheDocument();
+    expect(within(card).getByText("31 alunos")).toBeInTheDocument();
+    expect(within(card).queryByText(/capacidade|limite/i)).toBeNull();
     expect(within(card).getByRole("link", { name: /^Ver Jiu-Jitsu Adulto · Noite$/i }).getAttribute("href")).toBe("/turmas/c1");
     const free = screen.getByText("No-Gi Adulto").closest("li")!;
-    expect(within(free).getByText("14/—")).toBeInTheDocument();
+    expect(within(free).getByText("14 alunos")).toBeInTheDocument();
     const buttons = screen.getAllByRole("link", { name: /^Nova turma$/i });
     expect(buttons).toHaveLength(1);
     expect(screen.getByRole("search")).toContainElement(buttons[0]);

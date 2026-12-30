@@ -76,7 +76,6 @@ function Form({
   const [chosenFrequency, setFrequency] = useState(plan ? (plan.weeklyFrequency?.toString() ?? "") : "");
   const [other, setOther] = useState(plan?.validOtherUnits ?? false);
   const [unpaid, setUnpaid] = useState<"KEEP" | "ADJUST">("KEEP");
-  const [paidDifference, setPaidDifference] = useState(false);
   const [serverErrors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -113,7 +112,7 @@ function Form({
       valueCents: cents,
       weeklyFrequency: frequency ? (Number(frequency) as PlanFrequency) : null,
       validOtherUnits: options.crossUnitTraining === "plan" && other,
-      ...(plan ? (valueChanged ? { unpaidCharges: unpaid, paidFutureDifference: paidDifference } : {}) : { unitId, modalityId }),
+      ...(plan ? (valueChanged ? { unpaidCharges: unpaid } : {}) : { unitId, modalityId }),
     };
     setBusy(true);
     try {
@@ -307,17 +306,6 @@ function Form({
                 options={[
                   { value: "KEEP", label: t(`${k}impact.unpaidKeep`) },
                   { value: "ADJUST", label: t(`${k}impact.unpaidAdjust`) },
-                ]}
-              />
-            )}
-            {valueChanged && (impactData?.paidFutureCharges ?? 0) > 0 && (
-              <ChoiceCards
-                legend={t(`${k}impact.paid`, { count: impactData?.paidFutureCharges })}
-                value={String(paidDifference)}
-                onChange={(v) => setPaidDifference(v === "true")}
-                options={[
-                  { value: "false", label: t(`${k}impact.paidNone`) },
-                  { value: "true", label: t(`${k}impact.paidCharge`), aside: t(`${k}impact.paidAside`) },
                 ]}
               />
             )}

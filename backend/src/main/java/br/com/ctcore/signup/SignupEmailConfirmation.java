@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * RF-CAD-02: confirmation of the sign-up e-mail by link (no SMS in 1.0, P9). One row per e-mail sent in signup_confirmation (date and IP, only the code hash);
+ * RF-CAD-02: confirmation of the sign-up e-mail by link (the phone is not confirmed). One row per e-mail sent in signup_confirmation (date and IP, only the code hash);
  * a new send voids the older links; resend only 60 s after the last send, at most 3 resends, then 1 hour from the last send (D8). Unknown or expired sign-up: 404 (R7).
  */
 @Component

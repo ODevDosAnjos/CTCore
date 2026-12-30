@@ -16,6 +16,8 @@ export const buttonVariants = cva(
         primary: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
         secondary: "border border-input bg-card text-foreground hover:bg-surface-soft active:bg-accent",
         ghost: "text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/70",
+        // O "Voltar" do portal no celular: o ghost com o texto apagado.
+        ghostMuted: "text-muted-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/70",
         danger: "border border-danger-foreground/40 bg-card text-danger-foreground hover:bg-danger active:bg-danger/80",
         dangerSolid: "bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80",
         accent: "bg-brand text-destructive-foreground hover:bg-brand/90 active:bg-brand/80",

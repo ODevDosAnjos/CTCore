@@ -112,6 +112,34 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
         }
     }
 
+    @Test
+    @DisplayName("RN-LGP-06 (#1288): os avisos do portal do aluno saem; o do irmão fica, também quando o aviso era dos dois")
+    void removesPortalNotices() throws Exception {
+        Tenant t = tenant();
+        Staff admin = new Staff(t, Role.ADMINISTRATOR, t.unitId());
+        UUID student = former(t, null), sibling = former(t, null), account = account("pai@pad.example");
+        UUID own = portalNotice(t, account, student);
+        UUID shared = portalNotice(t, account, student, sibling);
+        UUID other = portalNotice(t, account, sibling);
+
+        var response = anonymize(admin, student);
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        assertThat(adminJdbc().queryForList("select id from portal_notice where organization_id = ?", UUID.class, t.orgId())).containsExactlyInAnyOrder(shared, other)
+                .doesNotContain(own);
+        assertThat(adminJdbc().queryForList("select student_id from portal_notice_recipient where organization_id = ?", UUID.class, t.orgId())).containsOnly(sibling);
+    }
+
+    private UUID portalNotice(Tenant t, UUID account, UUID... students) {
+        UUID id = UUID.randomUUID();
+        adminJdbc().update("insert into portal_notice (id, organization_id, type, category, title, body, created_at) values (?, ?, 'REQUEST_REFUSED', 'REQUEST', 'T', 'Texto livre', now())",
+                id, t.orgId());
+        for (UUID student : students) {
+            adminJdbc().update("insert into portal_notice_recipient (organization_id, notice_id, account_id, student_id) values (?, ?, ?, ?)", t.orgId(), id, account, student);
+        }
+        return id;
+    }
+
     private UUID graduation(Tenant t, UUID student, UUID modality, UUID level, String proof, UUID author, UUID corrects) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, origin, proof_file, has_proof, registered_by_account_id, corrects_id) "

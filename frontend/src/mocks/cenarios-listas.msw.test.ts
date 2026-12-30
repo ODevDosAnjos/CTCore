@@ -80,7 +80,7 @@ describe("cenário dos planos do canvas (#480)", () => {
     const main = await get(`/plans/${byName["Jiu-Jitsu · 3x por semana · Adulto"].id}`);
     expect(main.lastChange.by).toBe("Marcos Leão");
     const impact = await get(`/plans/${byName["Jiu-Jitsu · 3x por semana · Adulto"].id}/value-impact?valueCents=19000`);
-    expect(impact).toEqual({ studentsAffected: 58, effectiveFrom: "NEXT_CHARGE", unpaidCharges: 6, paidFutureCharges: 2 });
+    expect(impact).toEqual({ studentsAffected: 58, effectiveFrom: "NEXT_CHARGE", unpaidCharges: 6 });
     expect((await get("/plans/summary")).benefits.active).toBeGreaterThan(0);
   });
 });

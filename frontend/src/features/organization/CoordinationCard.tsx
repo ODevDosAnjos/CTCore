@@ -31,9 +31,11 @@ export function CoordinationCard({ coordinator, canTransfer, onDone }: { coordin
           <p className="text-sm text-muted-foreground">{t("organization.coordination.none")}</p>
         )}
         {canTransfer && (
-          <Button writes variant="danger" size="sm" className="ml-auto" onClick={() => setOpen(true)}>
-            {t("organization.transfer.open")}
-          </Button>
+          <div className="ml-auto flex">
+            <Button writes variant="danger" size="sm" onClick={() => setOpen(true)}>
+              {t("organization.transfer.open")}
+            </Button>
+          </div>
         )}
       </div>
       {canTransfer && <TransferCoordinationDialog open={open} onClose={() => setOpen(false)} onDone={onDone} />}

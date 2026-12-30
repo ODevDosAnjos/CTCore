@@ -245,7 +245,9 @@ class ChargeRefundIT extends ChargeActionsBase {
 
         JsonNode day = ok(send(HttpMethod.GET, "/billing/daily-receipts?unitId=" + t.unitId() + "&from=2026-12-08", null, admin), 200);
         assertThat(day.get("count").asInt()).isEqualTo(1); // um pagamento só, mesmo com o recibo trocado
-        assertThat(day.get("totalCents").asLong()).isEqualTo(15000); // D13: sem descontar o estorno
+        assertThat(day.get("totalCents").asLong()).isEqualTo(15000); // o que entrou; o estorno vem em separado (issue 1265)
+        assertThat(day.get("refundedCents").asLong()).isEqualTo(5000);
+        assertThat(day.get("netCents").asLong()).isEqualTo(10000);
         JsonNode panel = ok(send(HttpMethod.GET, "/charges/" + id, null, admin), 200);
         assertThat(panel.get("payments")).hasSize(1);
         assertThat(panel.get("payments").get(0).get("receipt").get("code").asText()).isEqualTo(suffixed);

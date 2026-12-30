@@ -182,7 +182,7 @@ class EnrollmentOtherUnitIT extends OrganizationBase {
         adminJdbc().update("insert into graduation_level (id, organization_id, modality_id, position, name, color, max_degree, kids) values (?, ?, ?, 0, 'Branca', '#FFFFFF', 4, false)",
                 level, w.t().orgId(), w.offerB().modality());
 
-        assertThat(ok(warnings(w.student(), w.offerB().klass(), w.adminB()), 200).get("activeStudents").asInt()).isZero();
+        assertThat(ok(warnings(w.student(), w.offerB().klass(), w.adminB()), 200).get("ageOutOfRange").asBoolean(true)).isFalse();
         var stored = ok(proof(w.student(), w.adminB()), 201);
         assertThat(stored.properties()).hasSize(1);
         String origin = ",\"origin\":{\"levelId\":\"" + level + "\",\"degree\":1,\"proofKey\":\"" + stored.get("proofKey").asText() + "\"}";

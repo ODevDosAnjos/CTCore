@@ -12,7 +12,7 @@ public enum ImportType {
             "Plano"),
     OLD_DEBTS("dividas-antigas", "CPF do aluno", "Modalidade", "Referência", "Valor", "Vencimento original"),
     TEACHERS("professores", "Nome", "E-mail", "Telefone", "Modalidades", "Nível", "Grau"),
-    CLASSES("turmas", "Modalidade", "Faixa etária", "Variação", "Dias e horários", "Professor", "Capacidade"),
+    CLASSES("turmas", "Modalidade", "Faixa etária", "Variação", "Dias e horários", "Professor"),
     PLANS("planos", "Modalidade", "Faixa etária", "Valor", "Frequência"),
     GRADUATIONS("historico-de-graduacoes", "CPF do aluno", "Modalidade", "Nível", "Grau", "Data");
 

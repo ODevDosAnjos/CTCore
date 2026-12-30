@@ -27,7 +27,7 @@ const POST = "/api/v1/public/trial/:shortName/requests";
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText(/^Seu nome/), "Visitante Sintético");
-  await user.type(screen.getByLabelText(/^WhatsApp/), "21900000155");
+  await user.type(screen.getByLabelText(/^Celular/), "21900000155");
   await user.click(screen.getByRole("checkbox", { name: "Li e aceito a política de privacidade" }));
 }
 const send = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Pedir Aula Experimental" }));
@@ -106,18 +106,17 @@ describe("TrialPage (RF-AEX-01)", () => {
     await user.click(screen.getByRole("checkbox", { name: "Noite" }));
     await send(user);
     expect(await screen.findByRole("heading", { name: "Pedido Enviado" })).toBeInTheDocument();
-    expect(screen.getByText("A unidade vai chamar você no WhatsApp (21) 90000-0155 sobre a aula de Criança Sintética.")).toBeInTheDocument();
+    expect(screen.getByText("A unidade vai entrar em contato pelo celular (21) 90000-0155 sobre a aula de Criança Sintética.")).toBeInTheDocument();
     expect(body).toEqual({ contactName: "Visitante Sintético", phone: "21900000155", forChild: true, childName: "Criança Sintética", childAge: 9, periods: ["EVENING"], acceptPrivacy: true });
     expect(await axeViolations(document.body)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Enviar outro pedido" }));
     expect(screen.getByLabelText(/^Seu nome/)).toHaveValue("");
   });
 
-  it("CA8: erro de rede ou 5xx mantém o preenchido e oferece o WhatsApp da unidade", async () => {
+  it("CA8: erro de rede ou 5xx mantém o preenchido e mostra o telefone da unidade em texto, sem link do WhatsApp (RNF-42)", async () => {
     const user = userEvent.setup();
     server.use(http.post(POST, () => HttpResponse.error()));
     open("unidade-centro");
-    expect(await screen.findByRole("link", { name: "Prefiro falar no WhatsApp" })).toHaveAttribute("href", expect.stringMatching(/^https:\/\/wa\.me\/5521900000000\?text=/));
     await fill(user);
     await send(user);
     for (const status of [0, 500]) {
@@ -125,10 +124,26 @@ describe("TrialPage (RF-AEX-01)", () => {
         server.use(http.post(POST, () => new HttpResponse(null, { status })));
         await send(user);
       }
-      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível enviar.");
-      expect(screen.getByRole("link", { name: "Prefiro falar no WhatsApp" })).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale com a unidade: (21) 90000-0000.");
       expect(screen.getByLabelText(/^Seu nome/)).toHaveValue("Visitante Sintético");
+      expect(screen.getByLabelText(/^Celular/)).toHaveValue("(21) 90000-0155");
+      expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
     }
+  });
+
+  it("CA8: sem telefone na unidade, a falha avisa sem contato e mantém o preenchido", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v1/public/trial/:shortName", () => HttpResponse.json({ ...trialPage("unidade-centro").body, phone: null })),
+      http.post(POST, () => HttpResponse.error()),
+    );
+    open("unidade-centro");
+    await fill(user);
+    await send(user);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Não foi possível enviar. O que você preencheu está mantido; tente de novo.");
+    expect(alert).not.toHaveTextContent("fale com a unidade");
+    expect(screen.getByLabelText(/^Seu nome/)).toHaveValue("Visitante Sintético");
   });
 
   it("CA5: limite e desafio têm aviso próprio; o erro do servidor vai ao campo", async () => {
@@ -148,17 +163,19 @@ describe("TrialPage (RF-AEX-01)", () => {
     expect(await screen.findByText("Esta modalidade não é oferecida pela unidade.")).toBeInTheDocument();
   });
 
-  it("CA8, CA10: unidade que não recebe mostra o aviso com o contato; sem telefone, sem link", async () => {
+  it("CA8, CA10: unidade que não recebe mostra o aviso com o contato; sem telefone, o aviso vem sem ele", async () => {
     const first = open("unidade-fechada");
     expect(await screen.findByText("Esta unidade não está recebendo pedidos por aqui")).toBeInTheDocument();
     expect(screen.getByText("Fale com a unidade: (21) 90000-0000.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pedir Aula Experimental" })).toBeNull();
     expect(await axeViolations(document.body)).toEqual([]);
+    expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
     first.unmount();
-    server.use(http.get("/api/v1/public/trial/:shortName", () => HttpResponse.json({ ...trialPage("unidade-centro").body, phone: null })));
-    open("unidade-centro");
-    await screen.findByRole("heading", { name: "Aula Experimental Grátis" });
-    expect(screen.queryByRole("link", { name: "Prefiro falar no WhatsApp" })).toBeNull();
+    server.use(http.get("/api/v1/public/trial/:shortName", () => HttpResponse.json({ ...trialPage("unidade-fechada").body, phone: null })));
+    open("unidade-fechada");
+    // A consulta guardada mostra a leitura anterior até a nova chegar.
+    expect(await screen.findByText("Procure a unidade para saber como fazer uma aula.")).toBeInTheDocument();
+    expect(screen.queryByText(/90000-0000/)).toBeNull();
   });
 
   it("CA13: carregando e erro com nova tentativa", async () => {
