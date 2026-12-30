@@ -4,7 +4,7 @@
 
 **Não é regra em vigor.** A regra atual está em `docs/especificacao/`. O agente não constrói nada a partir daqui sem uma issue do dono.
 
-**Onde está o código.** O retrato usado é o commit [`c5ed32ab`](https://github.com/ODevDosAnjos/ctcore/tree/c5ed32ab93543e0356a446a22ae4b1f4569d0787) da `dev`, de 29/12/2026, com tudo ainda funcionando. A issue que fizer a retirada troca esta referência pelo último commit da `dev` antes dela e completa a seção "O que foi retirado". Para ler um arquivo como era: `git show c5ed32ab:<caminho>`.
+**Onde está o código.** O retrato usado é o commit [`bf5de503`](https://github.com/ODevDosAnjos/ctcore/tree/bf5de503b3de49f6d77504192890488c3145ec3a) da `dev`, de 30/12/2026, o último com tudo ainda funcionando. Para ler um arquivo como era: `git show bf5de503:<caminho>`.
 
 ## 1. Por que existia
 
@@ -130,4 +130,11 @@ A tabela `unit` e a coluna `unit_id` **continuam no banco**, com uma linha por a
 
 ## 7. O que foi retirado
 
-A preencher pela issue da retirada: data, PR, último commit com a função e o que mudou em relação a este texto.
+Retirada feita na issue #1268, em 30/12/2026. Último commit da `dev` com a função: `bf5de503`. O PR é o que fecha a issue.
+
+O que mudou em relação às seções anteriores, que descrevem o retrato de 29/12/2026:
+
+- **Limite:** passou de 10 unidades para uma, garantida no banco (RN-ORG-04).
+- **Vaga paga por unidade:** já não existia na retirada (assinatura de preço único, #1266); não há `SeatPeaks` nem `SeatCost` para consultar no commit acima, e as tabelas de vaga da seção 4 são só história.
+- **Contas de recebimento:** ficou uma em uso; as antigas continuam guardadas para pagamentos e estornos pendentes.
+- **Alcance:** as conferências por unidade continuam no servidor; o vínculo recebe a unidade sozinho.

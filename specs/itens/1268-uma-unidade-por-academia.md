@@ -50,7 +50,7 @@ Migração nova: `V159` (V157 e V158 já usadas). A tabela de permissões tem 33
 ## 5. Tarefas
 
 - [x] Etapa 0: contagens, último commit com a função e este arquivo.
-- [ ] Etapa 1: especificação, decisão e histórico.
+- [x] Etapa 1: especificação, decisão e histórico.
 - [ ] Etapa 2: a tela usa sempre a única unidade; saem seletor e "Todas as unidades"; nome da academia no menu; mocks com uma unidade.
 - [ ] Etapa 3: sai listar, criar e desativar unidade; entra `GET /units/current`.
 - [ ] Etapa 4: convite, Auxiliares, professor na gestão e troca de Dono sem unidades.
@@ -77,6 +77,13 @@ D1 a D11 aprovadas pelo usuário em 30/12/2026:
 - D9: o termo diz "Academia:"; nova versão dos Termos de uso sem pedir novo aceite.
 - D10: saem rotas, filtros e escolhas; `unitId` fica como dado interno.
 - D11: Configurações com Academia, Assinatura, Dados e segurança.
+
+Na etapa 1:
+
+- A especificação mantém os nomes dos perfis (Coordenador, Administrador) e das camadas (organização, unidade), com a correspondência para os nomes de tela no glossário; o que é texto de tela muda na etapa 9.
+- A tabela de permissões de `02` é conferida por teste com o código: as linhas "Todas as unidades" e "Unidades" só saem na etapa 8, junto com ele.
+- Com uma unidade, o comunicado "para a academia inteira" passa a poder ser enviado pelo Administrador (antes só pela unidade dele, que agora é a academia). O limite de 20 por dia é um só.
+- Os de-para (`99`) são histórico: ganharam um aviso em vez de ter cada linha reescrita.
 
 ## 7. Telas que este item pode mudar
 
