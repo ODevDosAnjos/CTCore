@@ -296,20 +296,27 @@ class StudentQuickRegistrationIT extends OrganizationBase {
 
 
     @Test
-    @DisplayName("Endereço nulo: a edição continua exigindo endereço e a exportação do titular leva o responsável provisório")
+    @DisplayName("Endereço nulo (issue 1292): a edição não exige endereço, completar os dados tira o selo e a exportação do titular leva o responsável provisório")
     void nullAddressConsumers() throws Exception {
         var t = tenant();
         var c = coordinator(t);
-        var created = ok(post(body(t.unitId(), false, row("Menor Exporta", MINOR).put("guardianName", "Responsavel Dois").put("guardianPhone", "11966665555")), c), 201);
-        UUID id = UUID.fromString(created.at("/students/0/id").asText());
+        var created = ok(post(body(t.unitId(), false, row("Menor Exporta", MINOR).put("guardianName", "Responsavel Dois").put("guardianPhone", "11966665555"),
+                adultRow("Adulto Completa").put("email", "completa@aluno.example")), c), 201);
+        UUID id = UUID.fromString(created.at("/students/0/id").asText()), adult = UUID.fromString(created.at("/students/1/id").asText());
         var edit = MockMvcRequestBuilders.put("/api/v1/students/" + id).contentType("application/json").content("{\"name\":\"Menor Exporta\",\"birthDate\":\"" + MINOR + "\"}");
         var refused = call(edit, c).getResponse();
         assertThat(refused.getStatus()).isEqualTo(400);
-        assertThat(refused.getContentAsString()).contains("postalCode");
+        assertThat(refused.getContentAsString()).contains("birthDate").doesNotContain("postalCode");
+        var complete = call(MockMvcRequestBuilders.put("/api/v1/students/" + adult).contentType("application/json").content("{\"name\":\"Adulto Completa\",\"birthDate\":\""
+                + ADULT + "\",\"cpf\":\"52998224725\",\"email\":\"completa@aluno.example\",\"phone\":\"11987654321\"}"), c).getResponse();
+        assertThat(complete.getStatus()).as(complete.getContentAsString()).isEqualTo(200);
+        var list = ok(call(MockMvcRequestBuilders.get("/api/v1/students").param("seal", "INCOMPLETE_REGISTRATION"), c).getResponse(), 200);
+        assertThat(list.toString()).contains("Menor Exporta").doesNotContain("Adulto Completa");
         var export = call(MockMvcRequestBuilders.get("/api/v1/students/" + id + "/data-export"), c).getResponse();
         assertThat(export.getStatus()).as(export.getContentAsString()).isEqualTo(200);
         assertThat(export.getContentAsString()).contains("Responsavel Dois");
     }
+
     @Test
     @DisplayName("CA18: 200 linhas com matrícula gravam dentro do limite de tempo (meta 10 s, teto 30 s)")
     void twoHundredWithEnrollment() throws Exception {

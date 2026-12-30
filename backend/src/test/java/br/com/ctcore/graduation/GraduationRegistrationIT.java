@@ -1,5 +1,6 @@
 package br.com.ctcore.graduation;
 
+import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.identity.AccountPrincipal;
@@ -339,5 +340,25 @@ class GraduationRegistrationIT extends OrganizationBase {
 
     private int jdbcCount(UUID org) {
         return transactions.provision(org, () -> runtime.sql("select count(*) from student_graduation").query(Integer.class).single());
+    }
+
+    @Test
+    @DisplayName("#1288: com \"Avisar\" marcado a graduação entra no portal de quem acompanha o aluno, sem o nome dele; desmarcado, não")
+    void portalNotice() throws Exception {
+        var w = world();
+        UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), w.student());
+        var coord = coordinator(w);
+        created(with(with(body(w, w.white(), 0), "achievedOn", "2027-01-01"), "notify", false), coord);
+        assertThat(PortalNoticeFixtures.count(adminJdbc())).isZero();
+
+        created(with(body(w, w.white(), 1), "achievedOn", "2027-01-02"), coord);
+
+        String modality = adminJdbc().queryForObject("select name from modality where id = ?", String.class, w.modality());
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "GRADUATION")).singleElement().satisfies(n -> {
+            assertThat(n.get("account_id")).isEqualTo(account);
+            assertThat(n.get("modality_id")).isEqualTo(w.modality());
+            assertThat(n.get("title")).isEqualTo("Nova graduação");
+            assertThat(n.get("body")).isEqualTo("A graduação em " + modality + " foi registrada: Branca, 1º grau, em 02/01/2027.");
+        });
     }
 }

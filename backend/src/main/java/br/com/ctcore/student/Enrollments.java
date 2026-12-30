@@ -590,6 +590,9 @@ public class Enrollments {
         audit.record(AuditEntry.coded(actor, "student.modality_ended", "student", studentId.toString(), unitId, before, after, reason, ip));
         PortalRequests.Saved closed = closing == null ? null : requests.finish(org, closing, "CLOSED", actor, "portal_request.closed", ip);
         requests.closeOpen(org, rowId, actor, ip);
+        // RN-INA-10, RF-POR-06 (#1288): com pedido do portal o desfecho dele é o aviso; sem ele, o da situação.
+        if (closed != null) requests.noticeOf(org, closed);
+        else notice.record(org, studentId, rowId, SituationNotice.Change.ENDED);
         return closed;
     }
 

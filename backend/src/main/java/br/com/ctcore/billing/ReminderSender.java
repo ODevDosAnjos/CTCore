@@ -2,6 +2,8 @@ package br.com.ctcore.billing;
 
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
+import br.com.ctcore.notification.PortalNoticeType;
+import br.com.ctcore.notification.PortalNotices;
 import java.sql.Types;
 import java.text.NumberFormat;
 import java.time.Clock;
@@ -31,13 +33,15 @@ class ReminderSender {
 
     private final JdbcClient jdbc;
     private final EmailService email;
+    private final PortalNotices notices;
     private final Clock clock;
     private final String baseUrl;
 
-    ReminderSender(@Lazy JdbcClient jdbc, EmailService email, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl) {
+    ReminderSender(@Lazy JdbcClient jdbc, EmailService email, PortalNotices notices, Clock clock, @Value("${ctcore.app.base-url}") String baseUrl) {
         this.baseUrl = baseUrl.replaceAll("/+$", "");
         this.jdbc = jdbc;
         this.email = email;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -69,8 +73,10 @@ class ReminderSender {
                 .query(Integer.class).optional().isPresent()) {
             return null;
         }
-        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description "
+        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description, "
+                + Charges.today("u") + " as today "
                 + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
+                + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                 + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
                 + "where c.id = :id and c.organization_id = :org").param("now", OffsetDateTime.now(clock)).param("id", chargeId).param("org", org).query().singleRow();
         String to = (String) row.get("email");
@@ -82,6 +88,11 @@ class ReminderSender {
             result = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single())
                     ? Result.EMAIL_PROBLEM : Result.SENT;
         }
+        // RF-POR-06 (#1288): o aviso do portal é do fato, não do envio.
+        var type = PortalNoticeType.valueOf(template.name());
+        String due = date(row.get("due_on"));
+        String blockFrom = days == null ? null : ((java.sql.Date) row.get("today")).toLocalDate().plusDays(days).format(DATE);
+        notices.toPayer(org, type, notices.text(type, describe(row.get("description"), row.get("reference_month")), money(row.get("amount_cents")), due, blockFrom), chargeId);
         jdbc.sql("insert into charge_reminder (id, organization_id, charge_id, kind, offset_days, channel, status, reason, email_message_id, sent_by_account_id, created_at) "
                 + "values (:id, :org, :c, :k, :o, 'EMAIL', :st, :reason, :m, :by, :now)").param("id", UUID.randomUUID()).param("org", org).param("c", chargeId)
                 .param("k", kind).param("o", offset, Types.INTEGER).param("st", result == Result.SENT ? "SENT" : "SKIPPED")

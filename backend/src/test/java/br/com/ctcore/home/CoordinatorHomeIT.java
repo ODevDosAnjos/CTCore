@@ -9,6 +9,7 @@ import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.OrganizationBase;
 import br.com.ctcore.organization.UnitScope;
+import br.com.ctcore.payment.ReceivedMoney;
 import br.com.ctcore.student.EnrollmentFixtures;
 import br.com.ctcore.student.Students;
 import br.com.ctcore.trainingclass.TrainingClasses;
@@ -38,6 +39,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     @Autowired ObjectMapper json;
     @Autowired Students students;
     @Autowired TrainingClasses classes;
+    @Autowired ReceivedMoney money;
 
     @BeforeEach
     @AfterEach
@@ -48,7 +50,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     private String now = "2026-10-15T12:00:00Z";
 
     private CoordinatorHome.View read(AccountPrincipal who, UUID unitId) {
-        var home = new CoordinatorHome(jdbc, transactions, scope, students, classes, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
+        var home = new CoordinatorHome(jdbc, transactions, scope, students, classes, money, Clock.fixed(Instant.parse(now), ZoneOffset.UTC));
         try (var ignored = OrganizationContext.open(who)) {
             return home.read(who, unitId);
         }
@@ -109,7 +111,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("RF-INI-01 (923): CA1: mês anterior até o mesmo dia, no total e na unidade; estornado não soma; 31/03 corta em 28/02")
+    @DisplayName("RF-INI-01 (923): CA1: mês anterior até o mesmo dia, no total e na unidade; o estornado entra e sai; 31/03 corta em 28/02")
     void previousMonth() {
         var t = tenant();
         UUID s = student(t, t.unitId(), "Ana");
@@ -118,12 +120,14 @@ class CoordinatorHomeIT extends OrganizationBase {
         charge(t, t.unitId(), s, "2026-09-05", 400, "PAID", "2026-09-15T15:00:00Z");
         charge(t, t.unitId(), s, "2026-09-05", 800, "PAID", "2026-09-16T15:00:00Z");
         charge(t, t.unitId(), s, "2026-09-05", 1600, "REFUNDED", "2026-09-10T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(t, 1600), 1600, "TOTAL", "2026-09-12T15:00:00Z");
         var coordinator = who(t, Role.COORDINATOR);
 
         var v = read(coordinator, null);
         assertThat(v.receivedCents()).isEqualTo(100);
         assertThat(v.receivedPreviousCents()).isEqualTo(600);
         assertThat(unit(v, t.unitId()).receivedPreviousCents()).isEqualTo(600);
+        assertThat(v.refundedCents()).isZero();
 
         charge(t, t.unitId(), s, "2026-02-05", 3200, "PAID", "2026-02-28T15:00:00Z");
         charge(t, t.unitId(), s, "2026-03-05", 6400, "PAID", "2026-03-01T15:00:00Z");
@@ -185,9 +189,29 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(u.dueTodayCount()).isEqualTo(1);
         assertThat(u.blockingSoonCount()).isEqualTo(2);
         assertThat(u.overdueCount()).isEqualTo(4);
-        // Aluno sem endereço é cadastro incompleto.
+        // Aluno sem CPF e sem e-mail é cadastro incompleto.
         assertThat(u.incompleteCount()).isEqualTo(1);
         assertThat(u.emailProblemCount()).isZero();
+    }
+
+    @Test
+    @DisplayName("Issue 1292: \"cadastro incompleto\" não conta quem só não tem endereço e bate com o total da lista")
+    void missingAddressIsNotIncomplete() throws Exception {
+        var t = tenant();
+        br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
+        UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia");
+        adminJdbc().update("update student set cpf = '52998224725', email = 'bia@ficticia.example', postal_code = null, street = null, number = null, district = null, "
+                + "city = null, state = null where id = ?", bia);
+        enroll(t, ana, t.unitId(), "ACTIVE", 0);
+        enroll(t, bia, t.unitId(), "ACTIVE", 1);
+
+        var coordinator = who(t, Role.COORDINATOR);
+        var v = read(coordinator, null);
+        assertThat(v.incompleteCount()).isEqualTo(1);
+        assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
+        var list = call(MockMvcRequestBuilders.get("/api/v1/students").param("seal", "INCOMPLETE_REGISTRATION"), coordinator).getResponse();
+        assertThat(list.getStatus()).as(list.getContentAsString()).isEqualTo(200);
+        assertThat(list.getContentAsString()).contains("\"total\":1").contains("Ana").doesNotContain("Bia");
     }
 
     @Test
@@ -203,6 +227,32 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(unit(v, t.unitId()).incompleteCount()).isEqualTo(1);
         assertThat(unit(v, b).incompleteCount()).isEqualTo(1);
         assertThat(v.incompleteCount()).isEqualTo(1);
+    }
+
+    private UUID payment(Tenant t, long amount) {
+        return adminJdbc().queryForObject("select id from payment where organization_id = ? and amount_cents = ?", UUID.class, t.orgId(), amount);
+    }
+
+    @Test
+    @DisplayName("1265: a devolução do mês desconta do recebido da unidade e do total, sem mudar o mês anterior; só com devolução o número fica negativo")
+    void refunds() {
+        var t = tenant();
+        UUID b = addUnit(t, "Zeta");
+        UUID s = student(t, t.unitId(), "Ana"), other = student(t, b, "Bia");
+        charge(t, t.unitId(), s, "2026-09-05", 1000, "PAID", "2026-09-10T15:00:00Z");
+        charge(t, t.unitId(), s, "2026-10-05", 5000, "PAID", "2026-10-06T15:00:00Z");
+        charge(t, b, other, "2026-09-05", 2000, "PAID", "2026-09-10T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(t, 5000), 1500, "PARTIAL", "2026-10-07T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(t, 2000), 2000, "TOTAL", "2026-10-07T15:00:00Z");
+
+        var v = read(who(t, Role.COORDINATOR), null);
+
+        assertThat(v.receivedCents()).isEqualTo(1500);
+        assertThat(v.refundedCents()).isEqualTo(3500);
+        assertThat(v.receivedPreviousCents()).isEqualTo(3000);
+        assertThat(unit(v, t.unitId()).receivedCents()).isEqualTo(3500);
+        assertThat(unit(v, b).receivedCents()).isEqualTo(-2000);
+        assertThat(unit(v, b).receivedPreviousCents()).isEqualTo(2000);
     }
 
     private static CoordinatorHome.UnitView unit(CoordinatorHome.View v, UUID id) {
@@ -319,19 +369,23 @@ class CoordinatorHomeIT extends OrganizationBase {
         charge(a, a.unitId(), sa, "2026-10-01", 1000, "OPEN", null);
         charge(b, b.unitId(), sb, "2026-10-01", 99000, "OPEN", null);
         charge(b, b.unitId(), sb, "2026-10-20", 99000, "IN_REVIEW", null);
+        charge(b, b.unitId(), sb, "2026-10-05", 7000, "PAID", "2026-10-06T15:00:00Z");
+        BillingFixtures.refund(adminJdbc(), payment(b, 7000), 3000, "PARTIAL", "2026-10-07T15:00:00Z");
         request(b, b.unitId(), sb, rowB, "OPEN");
 
         var v = read(who(a, Role.COORDINATOR), null);
         assertThat(v.units()).extracting(CoordinatorHome.UnitView::id).containsExactly(a.unitId());
         assertThat(v.activeStudents()).isEqualTo(1);
         assertThat(v.overdueCents()).isEqualTo(1000);
+        assertThat(v.receivedCents()).isZero();
+        assertThat(v.refundedCents()).isZero();
         assertThat(unit(v, a.unitId()).pendingProofs()).isZero();
         assertThat(unit(v, a.unitId()).openRequests()).isZero();
 
         var response = call(route(null), who(a, Role.COORDINATOR)).getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         JsonNode body = json.readTree(response.getContentAsString());
-        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivedPreviousCents", "monthDueCents", "studentsIn", "studentsOut",
+        assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("activeStudents", "receivedCents", "receivedPreviousCents", "refundedCents", "monthDueCents", "studentsIn", "studentsOut",
                 "overdueCents", "overdueCount", "termPendingCount", "incompleteCount", "emailProblemCount", "units", "deletionRequests");
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
@@ -342,7 +396,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {
             app.setAutoCommit(false);
             sql.execute("select set_config('app.organization_id', '" + a.orgId() + "', true)");
-            for (String table : new String[] {"unit", "enrollment_modality", "charge", "payment", "payment_proof", "portal_request"}) {
+            for (String table : new String[] {"unit", "enrollment_modality", "charge", "payment", "payment_refund", "payment_proof", "portal_request"}) {
                 try (var rows = sql.executeQuery("select count(*) from " + table + " where organization_id = '" + b.orgId() + "'")) {
                     assertThat(rows.next()).isTrue();
                     assertThat(rows.getInt(1)).as(table).isZero();

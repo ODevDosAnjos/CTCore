@@ -46,7 +46,7 @@ let sent: { method: string; url: string; body?: Record<string, unknown> }[];
 let rows: PlanRow[];
 let listCalls: number;
 let impactCalls: string[];
-let impact = { studentsAffected: 58, unpaidCharges: 6, paidFutureCharges: 2 };
+let impact = { studentsAffected: 58, unpaidCharges: 6 };
 let lastChange: PlanDetail["lastChange"] = { at: "2026-09-12T17:30:00Z", by: "Marcos Leão" };
 
 function setup(opts: { cross?: PlanOptions["crossUnitTraining"]; optionsResponse?: () => Response | Promise<Response>; post?: () => Response } = {}) {
@@ -102,7 +102,7 @@ const openEdit = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 beforeEach(() => {
-  impact = { studentsAffected: 58, unpaidCharges: 6, paidFutureCharges: 2 };
+  impact = { studentsAffected: 58, unpaidCharges: 6 };
   lastChange = { at: "2026-09-12T17:30:00Z", by: "Marcos Leão" };
 });
 
@@ -234,7 +234,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(await (await openEdit(user)).findByText("Ainda sem alterações")).toBeInTheDocument();
   });
 
-  it("CA8: valor novo mostra o aviso com os alunos e os dois grupos de escolha com contadores e padrões; as escolhas vão no PUT", async () => {
+  it("CA8, RN-PLA-05: valor novo mostra o aviso com os alunos e só a escolha manter ou ajustar, com contador e padrão; a escolha vai no PUT", async () => {
     const user = userEvent.setup();
     setup();
     const d = await openEdit(user);
@@ -245,20 +245,18 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(impactCalls.at(-1)).toBe("18000");
     const unpaid = within(d.getByRole("group", { name: /^Cobranças já geradas e não pagas \(6\)$/i }));
     expect(unpaid.getByRole("radio", { name: /Manter no valor antigo \(padrão\)/i })).toBeChecked();
-    const paid = within(d.getByRole("group", { name: /^Cobranças de meses futuros já pagas \(2\)$/i }));
-    expect(paid.getByRole("radio", { name: /Não cobrar a diferença \(padrão\)/i })).toBeChecked();
-    expect(paid.getByText("O Aluno É Avisado")).toBeInTheDocument();
+    expect(d.getAllByRole("group")).toHaveLength(1);
+    expect(d.queryByText(/diferença|já pagas/i)).toBeNull();
     expect(d.getByText("Cobrança paga nunca muda. A escolha vai para a auditoria.")).toBeInTheDocument();
     await user.click(unpaid.getByRole("radio", { name: /Ajustar para o valor novo/i }));
-    await user.click(paid.getByRole("radio", { name: /Cobrar “Diferença de Reajuste”/i }));
     await user.click(d.getByRole("button", { name: /^Salvar plano$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(sent[0].body).toMatchObject({ valueCents: 18000, unpaidCharges: "ADJUST", paidFutureDifference: true });
+    expect(sent[0].body).toEqual({ ageRangeId: null, valueCents: 18000, weeklyFrequency: 2, validOtherUnits: false, unpaidCharges: "ADJUST" });
   });
 
-  it("CA8: sem escolha envia KEEP e false; sem cobranças afetadas os grupos não aparecem; um aluno vai ao singular", async () => {
+  it("CA8: sem escolha envia KEEP; sem cobranças em aberto a escolha não aparece; um aluno vai ao singular", async () => {
     const user = userEvent.setup();
-    impact = { studentsAffected: 1, unpaidCharges: 0, paidFutureCharges: 0 };
+    impact = { studentsAffected: 1, unpaidCharges: 0 };
     setup();
     const d = await openEdit(user);
     const value = await d.findByLabelText(/^Novo valor/i);
@@ -268,7 +266,7 @@ describe("PlanFormDialog · editar (R5, R6)", () => {
     expect(d.queryByRole("group")).toBeNull();
     await user.click(d.getByRole("button", { name: /^Salvar plano$/i }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].body).toMatchObject({ valueCents: 18000, unpaidCharges: "KEEP", paidFutureDifference: false });
+    expect(sent[0].body).toEqual({ ageRangeId: null, valueCents: 18000, weeklyFrequency: 2, validOtherUnits: false, unpaidCharges: "KEEP" });
   });
 
   it("CA14: com allowed ou denied não há o controle Sim ou Não e a nota da política aparece", async () => {

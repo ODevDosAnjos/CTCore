@@ -1,9 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
-import type { TFunction } from "i18next";
 import { DocumentTextDialog } from "@/components/DocumentTextDialog";
-import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { formatPhone, isValidPhone, normalizePhone, onlyDigits } from "@/components/fields/masks";
 import { useFormErrors } from "@/components/fields/useFormErrors";
 import { BackAction, EmptyState, ErrorState, LoadingState } from "@/components/states";
@@ -32,9 +30,6 @@ type Sent = { phone: string; childName: string | null };
 
 const PERIODS = ["MORNING", "AFTERNOON", "EVENING"];
 
-/** O botão do WhatsApp da unidade, com o telefone dela (D1). */
-const contact = (t: TFunction, unit: TrialUnit) => ({ phone: unit.phone, label: t("trial.whatsapp"), message: t("trial.whatsappText", { unit: unit.unitName }) });
-
 // RF-AEX-01: página pública da aula experimental grátis, sem sessão e sem moldura.
 export function TrialPage() {
   const { t } = useTranslation();
@@ -61,7 +56,7 @@ export function TrialPage() {
       return (
         <>
           <h1 className="sr-only">{t("trial.title")}</h1>
-          <EmptyState title={t("trial.closedTitle")} text={unit.phone ? t("trial.closedText", { phone: formatPhone(unit.phone) }) : t("trial.closedTextNoPhone")} action={<WhatsAppButton {...contact(t, unit)} />} />
+          <EmptyState title={t("trial.closedTitle")} text={unit.phone ? t("trial.closedText", { phone: formatPhone(unit.phone) }) : t("trial.closedTextNoPhone")} />
         </>
       );
     if (sent)
@@ -248,10 +243,7 @@ function TrialForm({ unit, onSent, onClosed }: { unit: TrialUnit; onSent: (sent:
         </div>
         {notice && (
           <Banner tone="danger">
-            <div className="flex flex-col items-start gap-2">
-              <p>{t(`trial.${notice}`)}</p>
-              {notice === "failed" && <WhatsAppButton {...contact(t, unit)} />}
-            </div>
+            <p>{notice === "failed" && unit.phone ? t("trial.failedWithPhone", { phone: formatPhone(unit.phone) }) : t(`trial.${notice}`)}</p>
           </Banner>
         )}
         <Turnstile onToken={setToken} resetKey={resetKey} />
@@ -259,7 +251,6 @@ function TrialForm({ unit, onSent, onClosed }: { unit: TrialUnit; onSent: (sent:
           {t("trial.submit")}
         </Button>
       </form>
-      {notice !== "failed" && <WhatsAppButton {...contact(t, unit)} />}
       {reading && <PrivacyDialog onClose={() => setReading(false)} />}
     </div>
   );

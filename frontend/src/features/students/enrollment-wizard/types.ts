@@ -146,9 +146,6 @@ export interface ClassWarnings {
   studentAge: number;
   ageRange: { id: string; name: string; minAge: number; maxAge: number | null } | null;
   ageOutOfRange: boolean;
-  capacity: number | null;
-  activeStudents: number;
-  overCapacity: boolean;
 }
 
 // Rascunho da etapa 1 (fica no Wizard para não se perder ao voltar). CPF e celular são só dígitos.

@@ -10,6 +10,7 @@ import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { check, openFilters, pickQuick } from "@/test/filters";
+import { pickReason } from "@/test/reason";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 import type { Payable } from "./types";
 
@@ -38,7 +39,15 @@ const payable = (over: Partial<Payable>): Payable => ({
   recurrenceActive: true,
   paidOn: null,
   method: null,
+  receiptUrl: null,
+  paidBy: null,
+  paidAt: null,
+  cancelReason: null,
+  cancelReasonText: null,
+  canceledBy: null,
+  canceledAt: null,
   createdBy: "Ana Souza",
+  createdAt: "2026-11-30T12:00:00Z",
   ...over,
 });
 const rows = [
@@ -138,13 +147,17 @@ describe("PayablesPage (RF-CPG-02)", () => {
     expect(table.getByText("Cancelada")).toBeInTheDocument();
   });
 
-  it("CA5 e CA9: em Todas as unidades há a coluna Unidade e não há Nova conta nem menu; com uma unidade, é o contrário", async () => {
+  it("CA5 e CA9: em Todas as unidades há a coluna Unidade, não há Nova conta e o menu só traz Ver Histórico; com uma unidade, é o contrário", async () => {
     const user = userEvent.setup();
     setup();
     await screen.findByText("Aluguel do tatame");
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).toContain("Unidade");
     expect(screen.queryByRole("button", { name: /^Nova conta$/i })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Ações de / })).toBeNull();
+    for (const name of ["Aluguel do tatame", "Tatames novos", "Limpeza em duplicidade"]) {
+      await user.click(screen.getByRole("button", { name: `Ações de ${name}` }));
+      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Ver Histórico"]);
+      await user.keyboard("{Escape}");
+    }
     await pickUnit(user, "Tijuca");
     await waitFor(() => expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).not.toContain("Unidade"));
     expect(calls.at(-1)!.get("unitId")).toBe("u1");
@@ -194,19 +207,43 @@ describe("PayablesPage (RF-CPG-02)", () => {
       await user.keyboard("{Escape}");
       return found;
     };
-    expect(await names("Aluguel do tatame")).toEqual(["Pagar", "Editar", "Parar Recorrência", "Cancelar"]);
-    expect(await names("Conta de energia")).toEqual(["Confirmar Valor", "Editar", "Parar Recorrência", "Cancelar"]);
-    expect(await names("Conta de água")).toEqual(["Pagar", "Editar", "Cancelar"]);
-    expect(screen.queryByRole("button", { name: "Ações de Tatames novos" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Ações de Limpeza em duplicidade" })).toBeNull();
+    expect(await names("Aluguel do tatame")).toEqual(["Pagar", "Editar", "Ver Histórico", "Parar Recorrência", "Cancelar"]);
+    expect(await names("Conta de energia")).toEqual(["Confirmar Valor", "Editar", "Ver Histórico", "Parar Recorrência", "Cancelar"]);
+    expect(await names("Conta de água")).toEqual(["Pagar", "Editar", "Ver Histórico", "Cancelar"]);
+    expect(await names("Tatames novos")).toEqual(["Desfazer Pagamento", "Ver Histórico"]);
+    expect(await names("Limpeza em duplicidade")).toEqual(["Ver Histórico"]);
   });
 
-  it("CA10: conta paga com recorrência ativa só tem Parar Recorrência", async () => {
+  it("CA10: conta paga com recorrência ativa: desfazer, histórico e parar a recorrência, nessa ordem", async () => {
     const user = userEvent.setup();
     setup({ units: 1, items: [payable({ id: "p9", description: "Internet", status: "PAID", paidOn: "2026-12-02" })] });
     await screen.findByText("Internet");
     await user.click(screen.getByRole("button", { name: "Ações de Internet" }));
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Parar Recorrência"]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Desfazer Pagamento", "Ver Histórico", "Parar Recorrência"]);
+  });
+
+  it("RN-CPG-07: Desfazer Pagamento abre a janela e recarrega a lista; Ver Histórico abre a gaveta da conta sobre a lista, com os filtros", async () => {
+    const user = userEvent.setup();
+    const posted: unknown[] = [];
+    const paid = payable({ id: "p4", description: "Tatames novos", status: "PAID", paidOn: "2026-12-02", method: "PIX", paidAt: "2026-12-02T15:00:00Z" });
+    server.use(
+      http.post("/api/v1/payables/p4/undo-payment", async ({ request }) => (posted.push(await request.json()), HttpResponse.json(paid))),
+      http.get("/api/v1/payables/p4", () => HttpResponse.json({ ...paid, undonePayments: [] })),
+    );
+    setup({ units: 1, items: [paid] });
+    await screen.findByText("Tatames novos");
+    const before = calls.length;
+    await user.click(screen.getByRole("button", { name: "Ações de Tatames novos" }));
+    await user.click(screen.getByRole("menuitem", { name: "Desfazer Pagamento" }));
+    const dialog = await screen.findByRole("dialog", { name: "Desfazer Pagamento" });
+    await pickReason(user, within(dialog), "PAID_WRONG_ACCOUNT");
+    await user.click(within(dialog).getByRole("button", { name: "Desfazer pagamento" }));
+    await waitFor(() => expect(posted).toEqual([{ paidAt: "2026-12-02T15:00:00Z", reason: "PAID_WRONG_ACCOUNT" }]));
+    await waitFor(() => expect(calls.length).toBeGreaterThan(before));
+
+    await user.click(await screen.findByRole("button", { name: "Ações de Tatames novos" }));
+    await user.click(screen.getByRole("menuitem", { name: "Ver Histórico" }));
+    expect(await screen.findByRole("dialog", { name: "Tatames novos" })).toBeInTheDocument();
   });
 
   it("CA13: Parar recorrência confirma, chama a rota e recarrega a lista", async () => {

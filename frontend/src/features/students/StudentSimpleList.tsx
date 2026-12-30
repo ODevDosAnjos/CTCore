@@ -46,9 +46,9 @@ export function StudentSimpleRow({ s, recordHref, showNoBelt }: { s: SimpleStude
         showNoBelt && <span className="text-sm text-muted-foreground">{t("students.simple.noBelt")}</span>
       )}
       {s.blocked !== undefined && (
-        <Badge tone={s.blocked ? "danger" : "ok"} className="ml-auto">
-          {t(s.blocked ? "students.simple.blocked" : "students.simple.active")}
-        </Badge>
+        <span className="ml-auto flex">
+          <Badge tone={s.blocked ? "danger" : "ok"}>{t(s.blocked ? "students.simple.blocked" : "students.simple.active")}</Badge>
+        </span>
       )}
     </li>
   );
@@ -83,9 +83,11 @@ export function StudentSimpleList({
       ))}
     </ul>
     {!all && state.items.length > LIMIT && (
-      <Button variant="ghost" className="mt-1 min-h-11 self-start" onClick={() => setAll(true)}>
-        {t("students.simple.showAll", { count: state.items.length })}
-      </Button>
+      <div className="mt-1 flex">
+        <Button variant="ghost" className="min-h-11" onClick={() => setAll(true)}>
+          {t("students.simple.showAll", { count: state.items.length })}
+        </Button>
+      </div>
     )}
     {noRecordNotice && <p className="mt-2 text-sm text-muted-foreground">{t("students.simple.noRecord")}</p>}
     </>

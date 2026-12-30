@@ -212,30 +212,24 @@ public class EnrollmentConclusion {
         });
     }
 
-    /** RF-MAT-02, R1 e R2: faixa etária e capacidade da turma, sem gravar nada. A faixa fora impede a matrícula (RN-MAT-23, #659); a capacidade só avisa. */
+    /** RF-MAT-02, R1 e R2: faixa etária da turma, sem gravar nada. A faixa fora impede a matrícula (RN-MAT-23, #659). */
     public ClassWarnings warnings(AccountPrincipal who, UUID studentId, UUID classId) {
         students.requireAccess(who);
         if (classId == null) throw new ApiValidationException("classId", "obrigatório");
         return transactions.execute(() -> {
             UUID org = who.organizationId();
-            var c = jdbc.sql("select c.unit_id, u.timezone, c.capacity, a.id, a.name, a.min_age, a.max_age from training_class c "
+            var c = jdbc.sql("select c.unit_id, u.timezone, a.id, a.name, a.min_age, a.max_age from training_class c "
                     + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id "
                     + "left join age_range a on a.organization_id = c.organization_id and a.id = c.age_range_id where c.organization_id = :org and c.id = :id")
                     .param("org", org).param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), ZoneId.of(rs.getString(2)),
-                            rs.getObject(3), rs.getObject(4) == null ? null : new TrainingClasses.AgeRangeRef(rs.getObject(4, UUID.class), rs.getString(5),
-                                    rs.getInt(6), (Integer) rs.getObject(7))})
+                            rs.getObject(3) == null ? null : new TrainingClasses.AgeRangeRef(rs.getObject(3, UUID.class), rs.getString(4),
+                                    rs.getInt(5), (Integer) rs.getObject(6))})
                     .optional().orElseThrow(EnrollmentConclusion::missing);
             requireManage(who, (UUID) c[0]); // antes do aluno (RN-ALU-06)
             LocalDate birth = students.inOrganization(org, studentId).birthDate();
             int age = Period.between(birth, LocalDate.ofInstant(clock.instant(), (ZoneId) c[1])).getYears();
-            var range = (TrainingClasses.AgeRangeRef) c[3];
-            Integer capacity = (Integer) c[2];
-            int active = classes.activeStudentsOf(classId);
-            boolean in = jdbc.sql("select count(*) from enrollment_modality m where m.organization_id = :org and m.student_id = :s and m.status = 'ACTIVE' "
-                    + "and (m.primary_class_id = :c or exists (select 1 from enrollment_modality_class o where o.organization_id = m.organization_id "
-                    + "and o.modality_row_id = m.id and o.class_id = :c))").param("org", org).param("s", studentId).param("c", classId)
-                    .query(Integer.class).single() > 0;
-            return new ClassWarnings(age, range, ClassWarnings.outOfRange(age, range), capacity, active, ClassWarnings.over(active, in, capacity));
+            var range = (TrainingClasses.AgeRangeRef) c[2];
+            return new ClassWarnings(age, range, ClassWarnings.outOfRange(age, range));
         });
     }
 

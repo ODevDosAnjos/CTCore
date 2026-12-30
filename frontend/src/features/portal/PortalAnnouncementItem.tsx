@@ -10,8 +10,11 @@ export function PortalAnnouncementItem({ item, onOpen }: { item: AnnouncementIte
   const { t } = useTranslation();
   const date = short(item.sentAt);
   const where = item.destination.kind === "CLASS" || item.destination.kind === "CLASSES" ? item.destination.names.join(", ") : item.unit;
-  const support = [item.modality, where, item.author ?? t("format.system"), item.summary].filter(Boolean).join(" · ");
-  const mobile = `${item.modality ?? t("portalAnnouncements.allClasses")} · ${date}`;
+  // O aviso automático não tem autor nem turma: no celular, sem modalidade, vale a categoria.
+  const author = item.origin === "AUTOMATIC" ? null : (item.author ?? t("format.system"));
+  const support = [item.modality, where, author, item.summary].filter(Boolean).join(" · ");
+  const general = item.category ? t(`portalAnnouncements.category.${item.category}`) : t("portalAnnouncements.allClasses");
+  const mobile = `${item.modality ?? general} · ${date}`;
   return (
     <li>
       <button

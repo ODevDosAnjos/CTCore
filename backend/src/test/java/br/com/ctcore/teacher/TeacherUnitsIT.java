@@ -21,7 +21,7 @@ class TeacherUnitsIT extends TeacherPeopleBase {
     }
 
     private Map<String, Object> classBody(UUID unit, UUID modality, UUID head) {
-        return Map.of("unitId", unit, "modalityId", modality, "headTeacherId", head, "capacity", 20, "notifyClass", false,
+        return Map.of("unitId", unit, "modalityId", modality, "headTeacherId", head, "notifyClass", false,
                 "schedule", List.of(Map.of("weekday", 1, "startsAt", "19:00", "endsAt", "20:00")));
     }
 

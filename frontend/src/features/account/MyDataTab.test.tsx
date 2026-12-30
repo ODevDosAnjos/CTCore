@@ -155,6 +155,60 @@ describe("MyDataTab (RF-POR-07)", () => {
     expect(await screen.findByText(/Rua Nova, 1/)).toBeInTheDocument();
   });
 
+  const ADDRESS_KEYS = ["postalCode", "street", "number", "complement", "district", "city", "state"];
+  const openContact = async (data = info()) => {
+    const bodies: Record<string, unknown>[] = [];
+    serve(data);
+    server.use(
+      http.put("/api/v1/portal/students/s1/contact", async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(data.personal);
+      }),
+    );
+    setup();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar Contato" }));
+    const dialog = await screen.findByRole("dialog", { name: "Editar Contato" });
+    const sent = () => Object.fromEntries(ADDRESS_KEYS.map((k) => [k, bodies[0][k]]));
+    const save = () => user.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    return { user, dialog, bodies, sent, save };
+  };
+  const nulls = Object.fromEntries(ADDRESS_KEYS.map((k) => [k, null]));
+
+  it("contato (issue 1292): salvar sem tocar no endereço envia o gravado", async () => {
+    const { bodies, sent, save } = await openContact();
+    await save();
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(sent()).toEqual(info().personal.address);
+  });
+
+  it("contato (issue 1292): Limpar Endereço apaga; parcial não sai da janela", async () => {
+    const { user, dialog, bodies, sent, save } = await openContact();
+    expect(within(dialog).getByText(/ou deixe tudo em branco/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Limpar Endereço" }));
+    expect(within(dialog).getByLabelText("CEP")).toHaveValue("");
+    await user.type(within(dialog).getByLabelText("Complemento"), "Apto 2");
+    await save();
+    expect(within(dialog).getAllByText("Preencha este campo.")).toHaveLength(5);
+    expect(bodies).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Limpar Endereço" }));
+    await save();
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(sent()).toEqual(nulls);
+  });
+
+  it("contato (issue 1292): quem não tem endereço troca só o celular", async () => {
+    const empty = { postalCode: null, street: null, number: null, complement: null, district: null, city: null, state: null };
+    const { user, dialog, bodies, sent, save } = await openContact(info({ personal: { ...info().personal, address: empty } }));
+    expect(within(dialog).queryByRole("button", { name: "Limpar Endereço" })).toBeNull();
+    await user.clear(within(dialog).getByLabelText("Celular"));
+    await user.type(within(dialog).getByLabelText("Celular"), "21977776666");
+    await save();
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0].phone).toBe("21977776666");
+    expect(sent()).toEqual(nulls);
+  });
+
   it("dados: erro 422 do servidor aparece no campo e a janela continua aberta; emergência incompleta nem sai", async () => {
     let calls = 0;
     serve(info());

@@ -28,13 +28,15 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
   today: TODAY,
   since: SINCE,
   totalCents: 41000,
+  refundedCents: 0,
+  netCents: 41000,
   count: 6,
   byMethod: [
-    { method: "PIX_MP", count: 1, totalCents: 10000 },
-    { method: "CREDIT_CARD", count: 1, totalCents: 8000 },
-    { method: "DEBIT_CARD", count: 1, totalCents: 3000 },
-    { method: "BOLETO", count: 1, totalCents: 1800 },
-    { method: "CASH", count: 2, totalCents: 18200 },
+    { method: "PIX_MP", count: 1, totalCents: 10000, refundedCents: 0 },
+    { method: "CREDIT_CARD", count: 1, totalCents: 8000, refundedCents: 0 },
+    { method: "DEBIT_CARD", count: 1, totalCents: 3000, refundedCents: 0 },
+    { method: "BOLETO", count: 1, totalCents: 1800, refundedCents: 0 },
+    { method: "CASH", count: 2, totalCents: 18200, refundedCents: 0 },
   ],
   byRegistrar: [
     { registeredBy: ana, count: 2, totalCents: 18200, byMethod: [{ method: "CASH", count: 2, totalCents: 18200 }] },
@@ -52,6 +54,14 @@ const data = (over: Partial<DailyReceipts> = {}): DailyReceipts => ({
   ],
   ...over,
 });
+
+// Devolvidos R$ 50,00 de um pagamento em dinheiro e R$ 100,00 de uma transferência de outro dia (issue 1265).
+const refunded = () =>
+  data({
+    refundedCents: 15000,
+    netCents: 26000,
+    byMethod: [...data().byMethod.map((m) => (m.method === "CASH" ? { ...m, refundedCents: 5000 } : m)), { method: "TRANSFER", count: 0, totalCents: 0, refundedCents: 10000 }],
+  });
 
 let calls: URLSearchParams[];
 
@@ -176,6 +186,57 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
     expect(within(byRegistrar).getByText("Ana Admin").closest("tr")).toHaveTextContent(/2.*182,00/);
     expect(screen.queryByText("Pagamentos do dia")).toBeNull();
     expect(screen.queryByText("Total recebido")).toBeNull();
+    // Sem devolução no período a tela não fala nela nem ganha total em "Por Quem Criou".
+    expect(screen.queryByText(/Devolvido/)).toBeNull();
+    expect(within(byRegistrar).queryByText("Total")).toBeNull();
+  });
+
+  it("1265: o número grande é o líquido; \"Devolvido\" tem linha própria nas duas tabelas e o meio só com devolução ganha cartão", async () => {
+    setup({ receipts: () => HttpResponse.json(refunded()) });
+    await ready();
+    await screen.findAllByText("Total");
+    expect(screen.getByText("Recebido no período").parentElement).toHaveTextContent(/R\$\s260,00.*6 pagamentos.*Devolvido.*-R\$\s150,00/);
+    expect(screen.getByRole("button", { name: /Dinheiro/ })).toHaveTextContent(/R\$\s182,00.*Devolvido: R\$\s50,00/);
+    expect(screen.getByRole("button", { name: /Transferência/ })).toHaveTextContent(/Devolvido: R\$\s100,00/);
+    const [byMethod, byRegistrar] = screen.getAllByRole("table");
+    // Cabeçalho, quatro meios que receberam, Devolvido e Total.
+    expect(within(byMethod).getAllByRole("row")).toHaveLength(7);
+    expect(within(byMethod).queryByText("Transferência")).toBeNull();
+    expect(within(byMethod).getByText("Devolvido").closest("tr")).toHaveTextContent(/-R\$\s150,00$/);
+    expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/6.*R\$\s260,00$/);
+    expect(within(byRegistrar).getByText("Ana Admin").closest("tr")).toHaveTextContent(/2.*182,00$/);
+    expect(within(byRegistrar).getByText("Devolvido").closest("tr")).toHaveTextContent(/-R\$\s150,00$/);
+    expect(within(byRegistrar).getByText("Total").closest("tr")).toHaveTextContent(/6.*R\$\s260,00$/);
+  });
+
+  it("1265: filtrar pelo meio só com devolução mostra só a saída", async () => {
+    const user = userEvent.setup();
+    setup({ receipts: () => HttpResponse.json(refunded()) });
+    await ready();
+    await user.click(await screen.findByRole("button", { name: /Transferência/ }));
+    const [byMethod, byRegistrar] = screen.getAllByRole("table");
+    expect(within(byMethod).getAllByRole("row")).toHaveLength(3);
+    expect(within(byMethod).getByText("Total").closest("tr")).toHaveTextContent(/0.*-R\$\s100,00$/);
+    expect(within(byRegistrar).queryByText("Ana Admin")).toBeNull();
+  });
+
+  it("1265: período só com devolução não é vazio e mostra o recebido negativo", async () => {
+    setup({ receipts: () => HttpResponse.json(data({ count: 0, totalCents: 0, refundedCents: 5000, netCents: -5000, byMethod: [{ method: "CASH", count: 0, totalCents: 0, refundedCents: 5000 }], byRegistrar: [] })) });
+    await ready();
+    await screen.findAllByText("Total");
+    expect(screen.getByText("Recebido no período").parentElement).toHaveTextContent(/-R\$\s50,00/);
+    expect(screen.queryByText("Nenhum Recebimento Neste Dia")).toBeNull();
+  });
+
+  it("1265: com devolução, a 360 px a linha vira cartão e o axe não acusa violação", async () => {
+    setDeviceNarrow(true);
+    window.innerWidth = 360;
+    const { container } = setup({ receipts: () => HttpResponse.json(refunded()) });
+    await ready();
+    await screen.findAllByText("Total");
+    expect(screen.queryAllByRole("table")).toHaveLength(0);
+    expect(screen.getAllByText("Devolvido", { selector: "p" })).toHaveLength(2);
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("CA7: com todas as unidades pede a unidade; dia vazio, erro com nova tentativa e 403", async () => {

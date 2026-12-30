@@ -23,7 +23,7 @@ Precisa de Docker com Compose, Java 21 (`JAVA_HOME`), Node 24 e `bash` (no Windo
 
 Abra `http://localhost:5173` no Chrome ou no Firefox (o Safari pode recusar o cookie de sessão sem HTTPS; não conferido) e entre com `admin@ctcore.test` / `admin123`. As outras contas estão em [Dados fictícios](dados-ficticios.md); a do Coordenador pede o código das duas etapas.
 
-- **E-mails:** todos chegam em `http://localhost:8025`, inclusive o link de convite e o de nova senha; ao reiniciar, a caixa esvazia. Com a caixa parada, eles esperam na fila e são reenviados por cerca de 2h30. SMS e push não aparecem em lugar nenhum.
+- **E-mails:** todos chegam em `http://localhost:8025`, inclusive o link de convite e o de nova senha; ao reiniciar, a caixa esvazia. Com a caixa parada, eles esperam na fila e são reenviados por cerca de 2h30. Push não aparece em lugar nenhum.
 - **Outra porta para a API:** suba o back-end com `SERVER_PORT=<porta>` e o front com `API_PROXY=http://localhost:<porta>`.
 
 ## Serviços do compose

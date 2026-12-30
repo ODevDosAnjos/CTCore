@@ -6,6 +6,7 @@ import br.com.ctcore.billing.Charges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.organization.UnitScope;
+import br.com.ctcore.payment.ReceivedMoney;
 import br.com.ctcore.student.PortalShell;
 import br.com.ctcore.student.Students;
 import br.com.ctcore.trainingclass.TrainingClasses;
@@ -37,33 +38,27 @@ public class CoordinatorHome {
     /** RF-LGP-03: pedido de exclusão aberto da organização, com os alunos ligados à conta (sem expor a conta). */
     public record DeletionRequest(UUID id, Instant requestedAt, Instant dueAt, List<StudentRef> students) {}
 
-    public record View(long activeStudents, long receivedCents, long receivedPreviousCents, long monthDueCents, long studentsIn, long studentsOut,
+    /** {@code receivedCents} e {@code receivedPreviousCents} já descontam o devolvido; {@code refundedCents} é o do mês corrente (issue 1265). */
+    public record View(long activeStudents, long receivedCents, long receivedPreviousCents, long refundedCents, long monthDueCents, long studentsIn, long studentsOut,
             long overdueCents, long overdueCount, long termPendingCount, long incompleteCount, long emailProblemCount, List<UnitView> units,
             List<DeletionRequest> deletionRequests) {}
 
-    private record Money(long received, long previous, long monthDue, long overdue, long overdueCount, long dueToday, long blockingSoon) {}
+    private record Money(long monthDue, long overdue, long overdueCount, long dueToday, long blockingSoon) {}
 
     private record Flow(long in, long out) {}
 
     private static final String ACTIVE_ROWS = " from enrollment_modality where organization_id = :org and status = 'ACTIVE' and unit_id in (:units)";
 
-    private static final Money NONE = new Money(0, 0, 0, 0, 0, 0, 0);
-
-    private static final String LOCAL_PAID = "(p.paid_at at time zone u.timezone)::date";
-
-    // D4: do dia 1º do mês anterior até a mesma data menos um mês (31/03 corta em 28/02).
-    private static final String PAID_PREVIOUS = "(c.status = 'PAID' and " + LOCAL_PAID + " between (date_trunc('month', " + Charges.today("u")
-            + ") - interval '1 month')::date and (" + Charges.today("u") + " - interval '1 month')::date)";
+    private static final Money NONE = new Money(0, 0, 0, 0, 0);
 
     private static final String MONTH_DUE = "(c.status not in ('CANCELED', 'RENEGOTIATED', 'REFUNDED') and date_trunc('month', c.due_on) = date_trunc('month', "
             + Charges.today("u") + "))";
 
     /**
-     * Issue 112: só as cobranças que entram em algum dos números (aberta, vencimento perto de hoje ou paga do mês anterior para cá), com folga de fuso; sem
-     * isso a situação de cada cobrança já feita seria calculada a cada visita.
+     * Issue 112: só as cobranças que entram em algum dos números (aberta ou de vencimento perto de hoje), com folga de fuso; sem isso a situação de cada
+     * cobrança já feita seria calculada a cada visita. O recebido não sai daqui: é de {@link ReceivedMoney}.
      */
-    private static final String MONEY_ROWS = "(c.status = 'OPEN' or c.due_on between cast(:now as date) - 32 and cast(:now as date) + 32 "
-            + "or (c.status = 'PAID' and p.paid_at >= cast(:now as timestamptz) - interval '64 days'))";
+    private static final String MONEY_ROWS = "(c.status = 'OPEN' or c.due_on between cast(:now as date) - 32 and cast(:now as date) + 32)";
 
     private static final String MONTH_START = "(date_trunc('month', cast(:now as timestamptz) at time zone u.timezone) at time zone u.timezone)";
 
@@ -81,15 +76,17 @@ public class CoordinatorHome {
     private final UnitScope scope;
     private final Students students;
     private final TrainingClasses classes;
+    private final ReceivedMoney received;
     private final Clock clock;
 
     public CoordinatorHome(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, UnitScope scope, Students students,
-            TrainingClasses classes, Clock clock) {
+            TrainingClasses classes, ReceivedMoney received, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.scope = scope;
         this.students = students;
         this.classes = classes;
+        this.received = received;
         this.clock = clock;
     }
 
@@ -99,7 +96,7 @@ public class CoordinatorHome {
         if (!reach.allUnits()) throw new AccessDeniedException("Permission denied");
         List<UnitScope.Reachable> units = unitId == null ? reach.units() : reach.units().stream().filter(u -> u.id().equals(unitId)).toList();
         if (unitId != null && units.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
-        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
+        if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, List.of(), transactions.execute(() -> deletionRequests(who.organizationId())));
         Map<String, Object> params = params(who, units);
         PerUnit per = perUnit(who, units);
         return transactions.execute(() -> {
@@ -107,13 +104,13 @@ public class CoordinatorHome {
             Flow flow = jdbc.sql(FLOW).params(params).query((rs, i) -> new Flow(rs.getLong(1), rs.getLong(2))).single();
             List<UnitView> rows = per.units();
             return new View(distinct, rows.stream().mapToLong(UnitView::receivedCents).sum(), rows.stream().mapToLong(UnitView::receivedPreviousCents).sum(),
-                    per.monthDueCents(), flow.in(), flow.out(), rows.stream().mapToLong(UnitView::overdueCents).sum(),
+                    per.refundedCents(), per.monthDueCents(), flow.in(), flow.out(), rows.stream().mapToLong(UnitView::overdueCents).sum(),
                     rows.stream().mapToLong(UnitView::overdueCount).sum(), per.seals()[0], per.seals()[1], per.seals()[2], rows, deletionRequests(who.organizationId()));
         });
     }
 
-    /** Os números de cada unidade, na ordem recebida, e o previsto do mês somado. */
-    record PerUnit(List<UnitView> units, long monthDueCents, long[] seals) {}
+    /** Os números de cada unidade, na ordem recebida, e o devolvido e o previsto do mês somados. */
+    record PerUnit(List<UnitView> units, long refundedCents, long monthDueCents, long[] seals) {}
 
     private static final long[] NO_SEALS = new long[3];
 
@@ -130,10 +127,12 @@ public class CoordinatorHome {
             Map<UUID, Long> proofs = counts("select unit_id, count(distinct (student_id, sent_at)) from payment_proof where organization_id = :org "
                     + "and status = 'PENDING' and unit_id in (:units) group by unit_id", params);
             Map<UUID, Long> withoutHead = classes.withoutActiveHeadByUnit(who.organizationId(), units.stream().map(UnitScope.Reachable::id).toList());
+            List<UUID> ids = units.stream().map(UnitScope.Reachable::id).toList();
+            Instant now = ((OffsetDateTime) params.get("now")).toInstant();
+            Map<UUID, ReceivedMoney.Sum> month = received.perUnit(who.organizationId(), ids, ReceivedMoney.Window.MONTH, now);
+            Map<UUID, ReceivedMoney.Sum> previous = received.perUnit(who.organizationId(), ids, ReceivedMoney.Window.PREVIOUS_MONTH_TO_DATE, now);
             Map<UUID, Money> money = new HashMap<>();
-            jdbc.sql("select c.unit_id, coalesce(sum(p.amount_cents) filter (where " + Charges.PAID_MONTH + "), 0), "
-                    + "coalesce(sum(p.amount_cents) filter (where " + PAID_PREVIOUS + "), 0), "
-                    + "coalesce(sum(c.amount_cents) filter (where " + MONTH_DUE + "), 0), "
+            jdbc.sql("select c.unit_id, coalesce(sum(c.amount_cents) filter (where " + MONTH_DUE + "), 0), "
                     + "coalesce(sum(c.amount_cents) filter (where " + Charges.SITUATION + " = 'OVERDUE'), 0), count(*) filter (where " + Charges.SITUATION + " = 'OVERDUE'), "
                     + "count(*) filter (where " + Charges.SITUATION + " = 'DUE_TODAY'), count(*) filter (where " + Charges.blockingSoon() + ")" + Charges.FROM
                     + "left join unit_settings us on us.organization_id = c.organization_id and us.unit_id = c.unit_id "
@@ -141,16 +140,18 @@ public class CoordinatorHome {
                     + "where c.organization_id = :org and c.unit_id in (:units) and " + MONEY_ROWS + " group by c.unit_id")
                     .params(params)
                     .query((rs, i) -> money.put(rs.getObject(1, UUID.class),
-                            new Money(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8))))
+                            new Money(rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5), rs.getLong(6))))
                     .list();
             List<UnitView> rows = units.stream().map(u -> {
                 Money m = money.getOrDefault(u.id(), NONE);
                 long[] seal = seals.getOrDefault(u.id(), NO_SEALS);
-                return new UnitView(u.id(), u.name(), active.getOrDefault(u.id(), 0L), m.received(), m.previous(), m.overdue(), m.overdueCount(), m.dueToday(),
+                return new UnitView(u.id(), u.name(), active.getOrDefault(u.id(), 0L), month.getOrDefault(u.id(), ReceivedMoney.Sum.NONE).netCents(),
+                        previous.getOrDefault(u.id(), ReceivedMoney.Sum.NONE).netCents(), m.overdue(), m.overdueCount(), m.dueToday(),
                         proofs.getOrDefault(u.id(), 0L), m.blockingSoon(), requests.getOrDefault(u.id(), 0L), seal[0], seal[1], seal[2],
                         withoutHead.getOrDefault(u.id(), 0L));
             }).toList();
-            return new PerUnit(rows, money.values().stream().mapToLong(Money::monthDue).sum(), seals.getOrDefault(null, NO_SEALS));
+            return new PerUnit(rows, month.values().stream().mapToLong(ReceivedMoney.Sum::refundedCents).sum(), money.values().stream().mapToLong(Money::monthDue).sum(),
+                    seals.getOrDefault(null, NO_SEALS));
         });
     }
 

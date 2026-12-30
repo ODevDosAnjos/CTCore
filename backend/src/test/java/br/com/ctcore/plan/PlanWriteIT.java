@@ -338,16 +338,15 @@ class PlanWriteIT extends OrganizationBase {
         assertThat(body(r).get("weeklyFrequency").isNull()).isTrue();
         assertThat(adminJdbc().queryForObject("select count(*) from plan_value_history where plan_id = ?", Integer.class, id)).isEqualTo(1);
         String noChoices = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.updated'", String.class, t.orgId());
-        assertThat(noChoices).doesNotContain("unpaidCharges", "paidFutureDifference");
+        assertThat(noChoices).doesNotContain("unpaidCharges", "adjustedCharges");
 
         var priced = valid(t.unitId(), jj, 3);
         priced.put("valueCents", 18000);
         priced.put("unpaidCharges", "ADJUST");
-        priced.put("paidFutureDifference", true);
         assertThat(put(id, priced, c).getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForList("select value_cents from plan_value_history where plan_id = ? order by created_at", Long.class, id)).containsExactly(15000L, 18000L);
         String audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.updated' order by occurred_at desc limit 1", String.class, t.orgId());
-        assertThat(audit).contains("18000", "ADJUST", "\"paidFutureDifference\": true");
+        assertThat(audit).contains("18000", "ADJUST").doesNotContain("paidFutureDifference", "createdCharges");
         String old = adminJdbc().queryForObject("select before_data::text from audit_log where organization_id = ? and action = 'plan.updated' order by occurred_at desc limit 1", String.class, t.orgId());
         assertThat(old).contains("15000");
 
@@ -355,7 +354,7 @@ class PlanWriteIT extends OrganizationBase {
         defaults.put("valueCents", 20000);
         assertThat(put(id, defaults, c).getStatus()).isEqualTo(200);
         audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.updated' order by occurred_at desc limit 1", String.class, t.orgId());
-        assertThat(audit).contains("KEEP", "\"paidFutureDifference\": false");
+        assertThat(audit).contains("KEEP");
 
         var bad = valid(t.unitId(), jj, 3);
         bad.put("valueCents", 21000);
@@ -540,6 +539,33 @@ class PlanWriteIT extends OrganizationBase {
             assertThatRefused(sql, "insert into plan_value_history (organization_id, plan_id, value_cents, starts_on) select organization_id, id, 100, now() from plan where organization_id = '" + b.orgId() + "'");
             app.rollback();
         }
+    }
+
+    @Test
+    @DisplayName("RN-PLA-05: tela antiga que ainda envia paidFutureDifference salva o plano; nada é cobrado da mensalidade paga e a chave não vai à auditoria")
+    void oldClientStillSaves() throws Exception {
+        var t = tenant();
+        UUID s = br.com.ctcore.billing.BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01");
+        UUID row = br.com.ctcore.billing.BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 15000);
+        UUID plan = adminJdbc().queryForObject("select plan_id from enrollment_modality where id = ?", UUID.class, row);
+        UUID modality = adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, plan);
+        br.com.ctcore.student.EnrollmentFixtures.classesEverySixDays(adminJdbc(), t.orgId(), modality);
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, plan_cents, amount_cents, status) "
+                + "values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2099-01-01', date '2099-01-10', 15000, 15000, 'PAID')", t.orgId(), t.unitId(), s, row, plan);
+        var body = valid(t.unitId(), modality, 2);
+        body.put("valueCents", 18000);
+        body.put("ageRangeId", adminJdbc().queryForObject("select age_range_id from plan where id = ?", UUID.class, plan));
+        body.put("paidFutureDifference", true);
+
+        var coordinator = who(t, Role.COORDINATOR); // conta de verdade: uma cobrança nova levaria o autor dela
+        adminJdbc().update("insert into account (id, email, status) values (?, ?, 'ACTIVE')", coordinator.accountId(), "coord-" + coordinator.accountId() + "@example.com");
+
+        var r = put(plan, body, coordinator);
+
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
+        assertThat(adminJdbc().queryForObject("select count(*) from charge where organization_id = ?", Integer.class, t.orgId())).isEqualTo(1);
+        String after = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'plan.updated'", String.class, t.orgId());
+        assertThat(after).contains("18000").doesNotContain("paidFutureDifference", "createdCharges");
     }
 
     private static void assertThatRefused(Statement sql, String statement) throws SQLException {

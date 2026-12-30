@@ -55,7 +55,7 @@ class ClassWithoutTeacherIT extends TeacherPeopleBase {
     }
 
     private Map<String, Object> newHead(Setup s, UUID head) {
-        return Map.of("modalityId", s.judo(), "headTeacherId", head, "capacity", 20, "notifyClass", false,
+        return Map.of("modalityId", s.judo(), "headTeacherId", head, "notifyClass", false,
                 "schedule", List.of(Map.of("weekday", 1, "startsAt", "19:00", "endsAt", "20:00")));
     }
 

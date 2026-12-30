@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { currentLocation, history, LocationProbe } from "@/test/location";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
 import type { ChargeRow } from "@/features/charges/types";
+import { ReadOnlyContext } from "@/features/subscription/ReadOnlyContext";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { PermissionsFrame } from "@/test/PermissionsFrame";
@@ -36,7 +37,7 @@ const list = (items: ChargeRow[]) => ({ studentSummary: summarize(items), items,
 let queries: string[];
 let benefitQueries: string[];
 
-function setup(opts: { role?: string; noBenefits?: boolean; charges?: () => Response | Promise<Response> } = {}) {
+function setup(opts: { role?: string; noBenefits?: boolean; charges?: () => Response | Promise<Response>; readOnly?: boolean | string } = {}) {
   queries = [];
   benefitQueries = [];
   const role = opts.role ?? "COORDINATOR";
@@ -67,7 +68,9 @@ function setup(opts: { role?: string; noBenefits?: boolean; charges?: () => Resp
         <LocationProbe />
         <SessionProvider>
           {/* A ficha é tela: no App ela fica na área central (main) da moldura. */}
-          <main><Routes><Route path="/alunos/:id" element={<PermissionsFrame><StudentRecordPage /></PermissionsFrame>} /></Routes></main>
+          <ReadOnlyContext.Provider value={opts.readOnly ?? false}>
+            <main><Routes><Route path="/alunos/:id" element={<PermissionsFrame><StudentRecordPage /></PermissionsFrame>} /></Routes></main>
+          </ReadOnlyContext.Provider>
         </SessionProvider>
       </MemoryRouter>
     </ThemeProvider>,
@@ -201,6 +204,28 @@ describe("aba Financeiro da ficha (RF-COB-02, R14)", () => {
     await within(without).findByText("Jiu-Jitsu · 03/2026");
     expect(within(without).queryByRole("heading", { name: "Benefícios Ativos" })).toBeNull();
     expect(benefitQueries).toEqual([]);
+  });
+
+  const rows = () => HttpResponse.json(list([charge(), paid, charge({ id: "c3", referenceMonth: "2026-01-01", status: "IN_REVIEW" })]));
+  const actions = [/Registrar pagamento: Jiu-Jitsu · 03\/2026/i, /Recibo: Jiu-Jitsu · 02\/2026/, /Abrir: Jiu-Jitsu · 01\/2026/];
+
+  it("RN-ASS-28: em Somente leitura, Registrar pagamento, Recibo e Abrir ficam ativos e o pagamento conclui", async () => {
+    const user = userEvent.setup();
+    server.use(http.post("/api/v1/charges/c1/payments", () => HttpResponse.json({ receipt: { number: 7, code: "ABC" }, receiptEmail: "NOT_REQUESTED" }, { status: 201 })));
+    setup({ charges: rows, readOnly: true });
+    const dialog = await openTab(user);
+    for (const name of actions) expect(await within(dialog).findByRole("button", { name })).not.toHaveAttribute("aria-disabled");
+    await user.click(within(dialog).getByRole("button", { name: actions[0]! }));
+    const pay = await screen.findByRole("dialog", { name: "Registrar Pagamento" });
+    await user.click(within(pay).getByRole("button", { name: "Registrar pagamento" }));
+    expect(await within(pay).findByText("Recibo Número 7")).toBeInTheDocument();
+  });
+
+  it("RN-PNL-03: o suporte sem liberação abre o recibo e a cobrança, mas não registra pagamento", async () => {
+    setup({ charges: rows, readOnly: "Suporte somente para consulta." });
+    const dialog = await openTab();
+    expect(await within(dialog).findByRole("button", { name: actions[0]! })).toHaveAttribute("aria-disabled", "true");
+    for (const name of actions.slice(1)) expect(within(dialog).getByRole("button", { name })).not.toHaveAttribute("aria-disabled");
   });
 
   it("CA20: sem cobranças mostra o estado vazio", async () => {
