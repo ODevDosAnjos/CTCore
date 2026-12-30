@@ -43,7 +43,7 @@ function Body({ teacher, target, onClose, onDone }: { teacher: TeacherDetail; ta
       size="md"
       title={t(`${k}.title`, { unit: target.name })}
       summary={t(`${k}.summary`, { name: teacher.name })}
-      summaryItems={turningOn ? [t("teachers.panel.management.enable.twoStep")] : []}
+      summaryItems={turningOn ? [t("teachers.panel.management.enable.twoStep")] : undefined}
       confirmLabel={t(`${k}.confirmYes`)}
       onConfirm={confirm}
     >
