@@ -63,6 +63,48 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { description: "E-mail ou senha incorretos (INVALID_CREDENTIALS).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS). Trava de e-mail ou de IP: `fields` traz `{field: retryAt, message: <instante ISO-8601 UTC em que a trava acaba>}`, igual para e-mail existente ou não (RN-ACE-10).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/login/code/request:
+    post:
+      summary: Pede um código de entrada por e-mail (RN-ACE-30). Rota pública.
+      description: |
+        A resposta é sempre a mesma frase, e no mesmo tempo, exista a conta ou não: nada da conta é lido antes de responder. Depois, fora do
+        pedido: conta ativa só com vínculos de Aluno ou Responsável recebe o código (6 dígitos, 10 minutos, um uso; pedir outro cancela o
+        anterior); conta com gestão, Professor, equipe da plataforma ou sem vínculo ativo recebe o aviso de que entra com a senha; convite não
+        aceito é reenviado; conta desativada ou e-mail desconhecido não recebe nada.
+        Limites: 3 pedidos por e-mail e 20 por IP em 15 minutos, e 10 por e-mail por dia (TOO_MANY_REQUESTS, 429, sem horário); e-mail ou IP
+        travado por erros responde 429 com o horário em que a trava acaba (RN-ACE-10).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginCodeRequest' } } }
+      responses:
+        '200':
+          description: Pedido recebido.
+          content: { application/json: { schema: { $ref: '#/components/schemas/MessageResponse' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS). Na trava de e-mail ou de IP, `fields` traz `{field: retryAt, message: <instante ISO-8601 UTC>}`.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/login/code:
+    post:
+      summary: Entra com o código recebido por e-mail (RN-ACE-30). Rota pública.
+      description: |
+        A resposta de erro é a mesma para código errado, vencido, usado, cancelado, de conta que não pode usar código e e-mail desconhecido
+        (INVALID_LOGIN_CODE). Cada tentativa é gasta antes da comparação e o código morre depois de 5 erros; os erros contam na trava de 15
+        minutos do e-mail e no limite por IP. Conta com duas etapas ligadas não ganha sessão: recebe `{twoFactorRequired:true, ticket}` e
+        conclui em `POST /auth/login/two-factor`, também em computador confiável (RN-ACE-31).
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/LoginCodeLogin' } } }
+      responses:
+        '200':
+          description: Sessão iniciada (cookie SESSION na resposta) ou, com duas etapas ligadas, o bilhete do segundo passo (sem cookie).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionView'
+                  - $ref: '#/components/schemas/TwoFactorRequired'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { description: "Código inválido ou vencido (INVALID_LOGIN_CODE).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: "Muitas tentativas (TOO_MANY_REQUESTS). Na trava de e-mail ou de IP, `fields` traz `{field: retryAt, message: <instante ISO-8601 UTC>}`.", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/logout:
     post:
       summary: Encerra a sessão atual.
@@ -73,6 +115,10 @@ paths:
   /auth/session:
     get:
       summary: Conta, vínculos e vínculo ativo (RN-ACE-16).
+      description: |
+        RN-ACE-19: conta só com vínculos de Aluno, Responsável ou Professor (fora da equipe da plataforma) tem cookie SESSION de 30 dias
+        (`Max-Age=2592000`), que continua depois de fechar o navegador; as demais, cookie sem duração e sessão de 12 horas. Esta leitura
+        devolve o cookie de novo, com o mesmo token: uma vez por dia de uso para os 30 dias, e sem duração quando a conta deixou de tê-los.
       security: [{ sessionCookie: [] }]
       responses:
         '200':
@@ -7304,6 +7350,18 @@ components:
         email: { type: string }
         password: { type: string, format: password }
         challengeToken: { type: string, description: Desafio invisível (porta ChallengeVerifier). }
+    LoginCodeRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, maxLength: 254 }
+        challengeToken: { type: string, description: Desafio invisível (porta ChallengeVerifier). }
+    LoginCodeLogin:
+      type: object
+      required: [email, code]
+      properties:
+        email: { type: string, maxLength: 254 }
+        code: { type: string, maxLength: 20, description: Os 6 dígitos recebidos por e-mail. }
     AcceptInviteRequest:
       type: object
       required: [password]
@@ -7511,8 +7569,8 @@ components:
         at: { type: string, format: date-time }
         result:
           type: string
-          enum: [SIGNED_IN, WRONG_PASSWORD, WRONG_CODE, LOCKED, SESSION_REPLACED]
-          description: "Entrou, senha errada, código de duas etapas errado, conta travada, sessão encerrada por outro aparelho (RN-ACE-23)."
+          enum: [SIGNED_IN, WRONG_PASSWORD, WRONG_CODE, WRONG_EMAIL_CODE, LOCKED, SESSION_REPLACED]
+          description: "Entrou, senha errada, código de duas etapas errado, código do e-mail errado (RN-ACE-30), conta travada, sessão encerrada por outro aparelho (RN-ACE-23)."
         device: { type: string, description: "Rótulo do aparelho, não o texto bruto do navegador." }
         city: { type: string, nullable: true, description: Cidade aproximada quando conhecida. }
         ip: { type: string, nullable: true, description: "Só o prefixo mascarado: IPv4 sem o último número, IPv6 só o prefixo /48. Nunca o IP inteiro." }
@@ -7744,7 +7802,7 @@ components:
                 required: [at, result]
                 properties:
                   at: { type: string, format: date-time }
-                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED] }
+                  result: { type: string, enum: [SUCCESS, WRONG_PASSWORD, LOCKED, IP_LIMITED, CHALLENGE_FAILED, RESET_REQUEST, WRONG_CODE, SIGNED_IN, SESSION_REPLACED, CODE_REQUEST, WRONG_EMAIL_CODE] }
                   ip: { type: string, nullable: true, description: "Mascarado: IPv4 sem o último número; IPv6 só com o prefixo /48." }
             sessions:
               type: array
@@ -7901,6 +7959,7 @@ components:
             - GUARDIAN_CONFLICT
             - INVALID_TWO_FACTOR_CODE
             - TWO_FACTOR_TICKET_INVALID
+            - INVALID_LOGIN_CODE
             - TWO_FACTOR_SETUP_REQUIRED
             - REAUTH_REQUIRED
             - EMAIL_CHANGE_INVALID

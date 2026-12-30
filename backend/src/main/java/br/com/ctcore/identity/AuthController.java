@@ -37,6 +37,8 @@ class AuthController {
     record TwoFactorLoginRequest(@NotBlank String ticket, @NotBlank String code, Boolean trustComputer) {}
     record AcceptRequest(@NotBlank String password) {}
     record ResetRequest(@NotBlank String email, String challengeToken) {}
+    record LoginCodeRequest(@NotBlank @Size(max = 254) String email, String challengeToken) {}
+    record LoginCodeBody(@NotBlank @Size(max = 254) String email, @NotBlank @Size(max = 20) String code) {}
     record ResetBody(@NotBlank String password) {}
     record ChangePassword(@NotBlank String currentPassword, @NotBlank String newPassword) {}
     record LinkRequest(@NotNull UUID linkId) {}
@@ -126,6 +128,18 @@ class AuthController {
         session.getHeaders().forEach((name, values) -> values.forEach(value -> headers.add(name, value)));
         headers.add(HttpHeaders.SET_COOKIE, TrustedComputerCookie.create(entered.session().accountId(), entered.trustedCode()).toString());
         return ResponseEntity.ok().headers(headers).body(session.getBody());
+    }
+
+    /** RN-ACE-30: the same phrase for any e-mail; the account is only read after the answer is on its way. */
+    @PostMapping("/login/code/request")
+    Map<String, String> requestLoginCode(@Valid @RequestBody LoginCodeRequest r, HttpServletRequest request) {
+        auth.requestLoginCode(r.email(), r.challengeToken(), request.getRemoteAddr(), device(request));
+        return Map.of("message", messages.getMessage("auth.login-code.requested", null, Locale.forLanguageTag("pt-BR")));
+    }
+
+    @PostMapping("/login/code")
+    ResponseEntity<?> loginCode(@Valid @RequestBody LoginCodeBody r, HttpServletRequest request, HttpServletResponse response) {
+        return answer(auth.loginWithCode(r.email(), r.code(), request.getRemoteAddr(), device(request)), request, response);
     }
 
     @PostMapping("/logout")

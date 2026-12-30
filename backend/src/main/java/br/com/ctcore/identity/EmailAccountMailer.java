@@ -46,6 +46,16 @@ public class EmailAccountMailer implements AccountMailer {
     }
 
     @Override
+    public void loginCode(String to, String code) {
+        email.sendUnstored(to, EmailTemplate.LOGIN_CODE, code);
+    }
+
+    @Override
+    public void loginCodeUsePassword(String to) {
+        email.send(to, EmailTemplate.LOGIN_CODE_PASSWORD);
+    }
+
+    @Override
     public void emailChange(String to, String code) {
         email.send(to, EmailTemplate.EMAIL_CHANGE, baseUrl + "/confirmar-email/" + code);
     }

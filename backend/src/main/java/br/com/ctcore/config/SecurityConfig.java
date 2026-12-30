@@ -55,7 +55,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/webhooks/payments").permitAll()
                         // Issue 1005: página de teste do provedor, sem sessão; fora do modo simulado o controller responde 404.
                         .requestMatchers("/api/v1/simulator/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/password-reset",
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/login/two-factor", "/api/v1/auth/login/code",
+                                "/api/v1/auth/login/code/request", "/api/v1/auth/password-reset",
                                 "/api/v1/auth/password-reset/*", "/api/v1/auth/invitations/*/accept",
                                 "/api/v1/public/signup", "/api/v1/public/signup/coupon-check", "/api/v1/public/signup/email/confirm",
                                 "/api/v1/public/signup/*/email/resend", "/api/v1/public/signup/*/payment",

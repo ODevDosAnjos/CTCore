@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Lazy;
@@ -18,7 +19,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-/** Login (RN-ACE-10 to RN-ACE-12), password recovery (RN-ACE-14) and password change (RN-ACE-20). */
+/** Login by password (RN-ACE-10 to RN-ACE-12) and by the code by e-mail (RN-ACE-30), password recovery (RN-ACE-14) and change (RN-ACE-20). */
 @Service
 public class AuthService {
     static final Duration RESET_VALIDITY = Duration.ofHours(1);
@@ -40,6 +41,8 @@ public class AuthService {
     private final MessageSource messages;
     private final TwoFactorService twoFactor;
     private final TrustedComputers trusted;
+    private final LoginCodes codes;
+    private final LoginCodeQueue codeQueue;
     private final Clock clock;
     /** Hash of nothing: the login runs Argon2 against it when the account does not exist, so time does not tell. */
     private final String fakeHash;
@@ -47,7 +50,9 @@ public class AuthService {
     public AuthService(@Lazy JdbcClient jdbc, @Lazy AccountTransactions accountTx, LoginAttempts attempts,
             ChallengeVerifier challenge, PasswordEncoder encoder, PasswordPolicy policy, SessionService sessions,
             InviteService invites, AccountMailer mailer, AccountAudit audit, MessageSource messages, TwoFactorService twoFactor,
-            TrustedComputers trusted, Clock clock) {
+            TrustedComputers trusted, LoginCodes codes, LoginCodeQueue codeQueue, Clock clock) {
+        this.codes = codes;
+        this.codeQueue = codeQueue;
         this.trusted = trusted;
         this.twoFactor = twoFactor;
         this.jdbc = jdbc;
@@ -94,12 +99,7 @@ public class AuthService {
     public LoginOutcome login(String email, String password, String challengeToken, Function<UUID, String> trustedCode, String ip,
             String device) {
         requireChallenge(email, ip, challengeToken);
-        var status = attempts.check(email, ip);
-        if (status != LoginAttempts.Status.OPEN) {
-            String retryAt = attempts.releaseAt(status, email, ip).toString();
-            attempts.record(email, ip, device, status == LoginAttempts.Status.EMAIL_LOCKED ? Result.LOCKED : Result.IP_LIMITED);
-            throw new IdentityException(Code.TOO_MANY_REQUESTS, retryAt);
-        }
+        requireUnlocked(email, ip, device);
         Found account = find(email);
         boolean usable = account != null && account.hash() != null && account.status().equals("ACTIVE");
         boolean matches = encoder.matches(password, usable ? account.hash() : fakeHash);
@@ -107,7 +107,77 @@ public class AuthService {
             attempts.record(email, ip, device, Result.WRONG_PASSWORD);
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
-        return open(account.id(), email, account.hash(), trustedCode, ip, device);
+        return open(account.id(), email, account.hash(), trustedCode, ip, device, () -> true);
+    }
+
+    /** RN-ACE-10: a locked e-mail or IP gets no further, with when it ends; the same for any e-mail. */
+    private void requireUnlocked(String email, String ip, String device) {
+        var status = attempts.check(email, ip);
+        if (status != LoginAttempts.Status.OPEN) {
+            String retryAt = attempts.releaseAt(status, email, ip).toString();
+            attempts.record(email, ip, device, status == LoginAttempts.Status.EMAIL_LOCKED ? Result.LOCKED : Result.IP_LIMITED);
+            throw new IdentityException(Code.TOO_MANY_REQUESTS, retryAt);
+        }
+    }
+
+    /**
+     * RN-ACE-30: asks for a code by e-mail. Nothing here reads the account: the answer and its time are the same for any e-mail, and all
+     * that depends on the account goes to {@link LoginCodeQueue}.
+     */
+    public void requestLoginCode(String email, String challengeToken, String ip, String device) {
+        requireChallenge(email, ip, challengeToken);
+        requireUnlocked(email, ip, device);
+        if (!codes.acceptRequest(email, ip)) {
+            throw new IdentityException(Code.TOO_MANY_REQUESTS, null);
+        }
+        codeQueue.submit(() -> sendLoginCode(email, ip));
+    }
+
+    /** The part of the request that reads the account; runs off the request. */
+    private void sendLoginCode(String email, String ip) {
+        Found account = find(email);
+        if (account == null || account.status().equals("DEACTIVATED")) {
+            return;
+        }
+        if (account.status().equals("INVITED")) {
+            invites.resendToAccount(account.id(), account.email());
+            return;
+        }
+        String code = LoginCodes.digits();
+        // Hashed before the account is locked: Argon2 takes long, and the logins of the account would wait for it.
+        if (codes.issue(account.id(), encoder.encode(code))) {
+            audit.record(account.id(), new AuditActor(AuditActor.Type.ACCOUNT, account.id(), null), ip, "account.login_code_requested");
+            mailer.loginCode(account.email(), code);
+        } else {
+            mailer.loginCodeUsePassword(account.email());
+        }
+    }
+
+    /**
+     * RN-ACE-30: the way in with the code by e-mail. One answer for wrong, expired, used, canceled and unknown; the errors count in the
+     * lock of the e-mail. With two-step on it asks the authenticator, on a trusted computer too.
+     */
+    public LoginOutcome loginWithCode(String email, String code, String ip, String device) {
+        requireUnlocked(email, ip, device);
+        Found account = find(email);
+        // Without an account the same work runs, against an id and a hash of nothing, so time does not tell.
+        UUID accountId = account == null ? UUID.randomUUID() : account.id();
+        LoginCodes.Attempt attempt = codes.reserve(accountId).orElse(null);
+        boolean matches = encoder.matches(code, attempt == null ? fakeHash : attempt.hash());
+        if (attempt == null || !matches) {
+            attempts.record(email, ip, device, Result.WRONG_EMAIL_CODE);
+            if (attempt != null && attempt.number() >= LoginCodes.MAX_FAILURES) {
+                codes.cancel(accountId, attempt.id());
+            }
+            throw new IdentityException(Code.INVALID_LOGIN_CODE, null);
+        }
+        // null: no password was proved now, so the trusted computer does not count and the authenticator is asked (RN-ACE-30, RN-ACE-31).
+        LoginOutcome outcome = open(accountId, email, null, null, ip, device, () -> codes.consume(accountId, attempt.id()));
+        if (outcome.session() == null && outcome.ticket() == null) {
+            throw new IdentityException(Code.INVALID_LOGIN_CODE, null);
+        }
+        audit.record(accountId, new AuditActor(AuditActor.Type.ACCOUNT, accountId, null), ip, "account.login_code_used");
+        return outcome;
     }
 
     /**
@@ -116,13 +186,16 @@ public class AuthService {
      * attempts feed). {@code provenHash}: the hash the password matched; null when the caller has just set or checked it.
      * {@code trustedCode}: how to read this browser's code for the account; null when no password was proved now, and then the code is
      * always asked: after a new password by the link, and for any way in without a password (the e-mail code of issue 1286 passes null).
+     * {@code proof}: what still has to hold inside the transaction that opens the session or the ticket, with the account locked; when
+     * false, nothing opens and the outcome comes with neither.
      */
-    private LoginOutcome open(UUID accountId, String email, String provenHash, Function<UUID, String> trustedCode, String ip, String device) {
+    private LoginOutcome open(UUID accountId, String email, String provenHash, Function<UUID, String> trustedCode, String ip, String device,
+            BooleanSupplier proof) {
         if (twoFactor.enabled(accountId)) {
             String code = trustedCode == null ? null : trustedCode.apply(accountId);
             if (code != null) {
                 SessionService.Created session = sessions.createAfterCode(accountId, provenHash, ip, device, () -> {
-                    if (!trusted.use(accountId, code)) {
+                    if (!proof.getAsBoolean() || !trusted.use(accountId, code)) {
                         return false;
                     }
                     attempts.record(email, ip, Result.SUCCESS);
@@ -133,7 +206,7 @@ public class AuthService {
                     return new LoginOutcome(session, null, 0, false);
                 }
             }
-            return new LoginOutcome(null, newTicket(accountId, provenHash), twoFactor.backupCodesRemaining(accountId), trusted.allowed(accountId));
+            return new LoginOutcome(null, newTicket(accountId, provenHash, proof), twoFactor.backupCodesRemaining(accountId), trusted.allowed(accountId));
         }
         // The two-step may have been turned off, and the password with it, while this one was being checked (RN-ACE-18): create() has the last word.
         if (provenHash != null && jdbc.sql("select count(*) from account where id = :a and password_hash = :h").param("a", accountId).param("h", provenHash)
@@ -141,15 +214,21 @@ public class AuthService {
             attempts.record(email, ip, device, Result.WRONG_PASSWORD);
             throw new IdentityException(Code.INVALID_CREDENTIALS, null);
         }
-        attempts.record(email, ip, Result.SUCCESS);
-        return new LoginOutcome(sessions.create(accountId, provenHash, ip, device, () -> true), null, 0, false);
+        SessionService.Created session = sessions.create(accountId, provenHash, ip, device, () -> {
+            if (!proof.getAsBoolean()) {
+                return false;
+            }
+            attempts.record(email, ip, Result.SUCCESS);
+            return true;
+        });
+        return new LoginOutcome(session, null, 0, false);
     }
 
     /** Accepts the invite (RN-ACE-07) and enters through the same door as the login. */
     public LoginOutcome acceptInvite(String code, String password, Function<UUID, String> trustedCode, String ip, String device) {
         var accepted = invites.accept(code, password, ip);
         // No hash to check again: whatever replaces a password also ends the trust, so a trusted computer no longer counts.
-        return open(accepted.accountId(), accepted.email(), null, trustedCode, ip, device);
+        return open(accepted.accountId(), accepted.email(), null, trustedCode, ip, device, () -> true);
     }
 
     /**
@@ -158,19 +237,24 @@ public class AuthService {
      */
     public record LoginOutcome(SessionService.Created session, String ticket, int backupCodesRemaining, boolean canTrustComputer) {}
 
-    private String newTicket(UUID accountId, String provenHash) {
+    /** Null when the proof does not hold. */
+    private String newTicket(UUID accountId, String provenHash, BooleanSupplier proof) {
         String ticket = Codes.random();
-        accountTx.forAccount(accountId, () -> {
+        return accountTx.forAccount(accountId, () -> {
             // The password may have been replaced while this one was being checked: no ticket is left behind the event that burnt the others.
             if (provenHash != null && jdbc.sql("select id from account where id = :a and password_hash = :h for no key update").param("a", accountId)
                     .param("h", provenHash).query(UUID.class).optional().isEmpty()) {
                 throw new IdentityException(Code.INVALID_CREDENTIALS, null);
             }
-            return jdbc.sql("insert into login_ticket (account_id, token_hash, expires_at, created_at) values (:a, :h, :exp, :now)")
+            trusted.lock(accountId); // the account is always the first lock
+            if (!proof.getAsBoolean()) {
+                return null;
+            }
+            jdbc.sql("insert into login_ticket (account_id, token_hash, expires_at, created_at) values (:a, :h, :exp, :now)")
                     .param("a", accountId).param("h", Codes.hash(ticket)).param("exp", now().plus(TICKET_VALIDITY)).param("now", now())
                     .update();
+            return ticket;
         });
-        return ticket;
     }
 
     /** The session of the second step and, when the person asked to trust the computer, the new code of this browser. */
@@ -290,7 +374,7 @@ public class AuthService {
         String email = (String) row[2];
         mailer.passwordChanged(email);
         // null: the new password just ended every trusted computer, and the code is asked (the screen may trust again from here).
-        LoginOutcome outcome = open(accountId, email, null, null, ip, device);
+        LoginOutcome outcome = open(accountId, email, null, null, ip, device, () -> true);
         if (outcome.ticket() != null) {
             attempts.passwordReplaced(email, ip);
         }

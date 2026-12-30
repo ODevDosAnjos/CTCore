@@ -149,11 +149,46 @@ public class EmailService {
     }
 
     private UUID store(UUID organizationId, String skip, String to, EmailTemplate template, Object... args) {
-        String subject = messages.getMessage(template.key + ".subject", null, PT_BR);
+        return insert(organizationId, skip, to, template, subject(template), body(template, args));
+    }
+
+    private String subject(EmailTemplate template) {
+        return messages.getMessage(template.key + ".subject", null, PT_BR);
+    }
+
+    private String body(EmailTemplate template, Object... args) {
         Object[] safe = Arrays.stream(args).map(a -> HtmlUtils.htmlEscape(String.valueOf(a), "UTF-8")).toArray();
-        String body = EmailLayout.html(messages.getMessage(template.key + ".body", safe, PT_BR),
+        return EmailLayout.html(messages.getMessage(template.key + ".body", safe, PT_BR),
                 template.link ? (String) safe[0] : null, messages.getMessage(template.key + ".button", null, messages.getMessage("mail.button", null, PT_BR), PT_BR));
-        return insert(organizationId, skip, to, template, subject, body);
+    }
+
+    /**
+     * RN-ACE-30 (issue 1286): an account e-mail whose text must not rest in any table, as it carries a code. It is sent from memory, once,
+     * and its row is born with the result and without the text, so nothing retries it. Never throws because of the sender.
+     */
+    public UUID sendUnstored(String to, EmailTemplate template, Object... args) {
+        boolean on = sender.isEnabled();
+        String error = null;
+        if (on) {
+            try {
+                error = sender.send(to, subject(template), body(template, args)) == SendResult.SENT ? null : "NOT_SENT";
+            } catch (RuntimeException e) {
+                error = e.getClass().getSimpleName();
+            }
+        }
+        OffsetDateTime now = now();
+        UUID id = jdbc.sql("insert into email_message (to_email, template, subject, body, status, attempts, last_error, created_at, sent_at) "
+                + "values (:to, :t, :s, null, :st, :n, :e, :now, :sent) returning id")
+                .param("to", to).param("t", template.name()).param("s", subject(template))
+                .param("st", !on ? "DISABLED" : error == null ? "SENT" : "FAILED").param("n", on ? 1 : 0)
+                .param("e", error, java.sql.Types.VARCHAR).param("now", now)
+                .param("sent", on && error == null ? now : null, java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
+                .query(UUID.class).single();
+        if (error != null) {
+            metrics.emailFailure();
+            LOG.warn("email failed id={} template={} attempt=1", id, template);
+        }
+        return id;
     }
 
     private UUID insert(UUID organizationId, String skip, String to, EmailTemplate template, String subject, String body) {
