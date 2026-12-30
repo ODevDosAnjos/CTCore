@@ -2493,10 +2493,6 @@
         "unpaid": "Cobranças Já Geradas e Não Pagas ({{count}})",
         "unpaidKeep": "Manter no Valor Antigo (Padrão)",
         "unpaidAdjust": "Ajustar para o Valor Novo",
-        "paid": "Cobranças de Meses Futuros Já Pagas ({{count}})",
-        "paidNone": "Não Cobrar a Diferença (Padrão)",
-        "paidCharge": "Cobrar “Diferença de Reajuste” Numa Cobrança Separada",
-        "paidAside": "O Aluno É Avisado",
         "note": "Cobrança paga nunca muda. A escolha vai para a auditoria."
       },
       "required": "Campo Obrigatório",

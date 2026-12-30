@@ -50,7 +50,7 @@ class OverdueBlockJobIT extends BlockBase {
     }
 
     @Test
-    @DisplayName("CA2: na véspera nada muda; no dia bloqueia só a modalidade da cobrança, com o prazo da organização; parcela e diferença de reajuste também contam")
+    @DisplayName("CA2: na véspera nada muda; no dia bloqueia só a modalidade da cobrança, com o prazo da organização; parcela também conta e a diferença de reajuste antiga não")
     void onTheDayOnlyThatModality() {
         Tenant t = connected();
         UUID s = adult(t, "duas@aluno.example");
@@ -62,11 +62,11 @@ class OverdueBlockJobIT extends BlockBase {
         type(charge(t, diff, rowD, DUE_TO_BLOCK), "READJUSTMENT_DIFF");
 
         assertThat(block("2026-12-15T15:00:00Z")).isZero();
-        assertThat(block(NOW)).isEqualTo(3);
+        assertThat(block(NOW)).isEqualTo(2);
         assertThat(situation(overdue)).isEqualTo("BLOCKED_OVERDUE");
         assertThat(situation(other)).isEqualTo("ACTIVE");
         assertThat(situation(rowI)).isEqualTo("BLOCKED_OVERDUE");
-        assertThat(situation(rowD)).isEqualTo("BLOCKED_OVERDUE");
+        assertThat(situation(rowD)).isEqualTo("ACTIVE");
 
         Tenant longer = connected();
         adminJdbc().update("update organization_settings set deactivation_days = 40 where organization_id = ?", longer.orgId());
