@@ -48,6 +48,9 @@ class TrustedComputerIT extends AuthBase {
     @Autowired AccountService accounts;
     @Autowired InviteService invites;
     @Autowired HikariDataSource pool;
+    @Autowired AccountTransactions accountTx;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient jdbc;
+    @Autowired TrustedComputerCleanupJob cleanup;
 
     UUID id;
     UUID orgA;
@@ -505,20 +508,161 @@ class TrustedComputerIT extends AuthBase {
     }
 
     @Test
-    @DisplayName("RN-ACE-31, RN-AUD-01: ligar e usar vão para a auditoria de cada academia da conta, sem código, hash ou cookie")
+    @DisplayName("RN-ACE-31, RN-AUD-01: ligar, usar e deixar de confiar vão para a auditoria de cada academia da conta, sem código, hash ou cookie")
     void audited() throws Exception {
         setUpAccount();
         UUID orgB = org("Beta");
         link(id, orgB, "TEACHER", "ACTIVE");
         Cookie computer = trust().computer();
-        entered(signIn(EMAIL, PASSWORD, computer));
+        Cookie session = entered(signIn(EMAIL, PASSWORD, computer));
+        assertThat(forget(computerOf(id), session).getResponse().getStatus()).isEqualTo(204);
 
-        for (String action : List.of("account.computer_trusted", "account.trusted_computer_used")) {
+        for (String action : List.of("account.computer_trusted", "account.trusted_computer_used", "account.computer_untrusted")) {
             assertThat(admin.queryForList("select organization_id from audit_log where action = ?", UUID.class, action)).as(action)
                     .containsExactlyInAnyOrder(orgA, orgB);
         }
         assertThat(admin.queryForList("select row_to_json(a)::text from audit_log a", String.class))
                 .noneMatch(row -> row.contains(computer.getValue()) || row.contains(Codes.hash(computer.getValue())) || row.contains(computer.getName()));
+    }
+
+    private static final String COMPUTERS = "/api/v1/auth/trusted-computers";
+
+    MvcResult computers(Cookie... cookies) throws Exception {
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.get(COMPUTERS);
+        request.cookie(cookies);
+        return send(request, null, null).andReturn();
+    }
+
+    MvcResult forget(Object computer, Cookie... cookies) throws Exception {
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.delete(COMPUTERS + "/" + computer);
+        request.cookie(cookies);
+        return send(request, null, null).andReturn();
+    }
+
+    UUID computerOf(UUID account) {
+        return admin.queryForObject("select id from account_trusted_computer where account_id = ?", UUID.class, account);
+    }
+
+    @Test
+    @DisplayName("RN-ACE-31, RF-ACE-04: a lista traz o aparelho, os prazos e qual é este, e Deixar de Confiar tira só aquele, com o cookie dele")
+    void listAndForget() throws Exception {
+        setUpAccount();
+        Trusted here = trust();
+        Instant created = clock.now;
+        // o mesmo login noutro navegador, que confia sem o cookie do primeiro
+        MvcResult r = call(LOGIN, Map.of("email", EMAIL, "password", PASSWORD, "challengeToken", "t"), NewAccessIT.FIREFOX);
+        MvcResult other = call(STEP2, Map.of("ticket", asksCode(r), "code", nextCode(secret), "trustComputer", true), NewAccessIT.FIREFOX);
+        Cookie session = entered(other);
+        Cookie there = other.getResponse().getCookie(here.computer().getName());
+
+        MvcResult listed = computers(session, here.computer());
+        assertThat(listed.getResponse().getStatus()).isEqualTo(200);
+        var items = body(listed);
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).path("device").asText()).isEqualTo("Firefox em Linux");
+        assertThat(items.get(0).path("current").asBoolean()).isFalse();
+        assertThat(items.get(1).path("device").asText()).isEqualTo("Chrome em Windows");
+        assertThat(items.get(1).path("current").asBoolean()).isTrue();
+        assertThat(OffsetDateTime.parse(items.get(1).path("createdAt").asText()).toInstant()).isEqualTo(created);
+        assertThat(OffsetDateTime.parse(items.get(1).path("expiresAt").asText()).toInstant()).isEqualTo(created.plus(Duration.ofDays(7)));
+        assertThat(items.get(1).path("lastUsedAt").isNull()).isTrue();
+        assertThat(items.get(1).properties()).extracting(Map.Entry::getKey)
+                .containsExactlyInAnyOrder("id", "device", "createdAt", "expiresAt", "lastUsedAt", "current");
+
+        // o de outro navegador: o cookie daqui fica
+        MvcResult forgotten = forget(items.get(0).path("id").asText(), session, here.computer());
+        assertThat(forgotten.getResponse().getStatus()).isEqualTo(204);
+        assertThat(forgotten.getResponse().getHeaders("Set-Cookie")).noneMatch(c -> c.startsWith("TRUSTED_"));
+        asksCode(signIn(EMAIL, PASSWORD, there));
+        Cookie again = entered(signIn(EMAIL, PASSWORD, here.computer()));
+
+        MvcResult mine = forget(items.get(1).path("id").asText(), again, here.computer());
+        assertThat(mine.getResponse().getStatus()).isEqualTo(204);
+        assertThat(mine.getResponse().getHeaders("Set-Cookie"))
+                .anyMatch(c -> c.startsWith(here.computer().getName() + "=;") && c.contains("Max-Age=0") && c.contains("Path=/api/v1/auth"));
+        assertThat(status(again)).as("deixar de confiar não encerra sessão").isEqualTo(200);
+        assertThat(body(computers(again))).isEmpty();
+        asksCode(signIn(EMAIL, PASSWORD, here.computer()));
+        assertThat(count("select count(*) from audit_log where action = 'account.computer_untrusted'")).isEqualTo(2);
+        assertThat(forget(items.get(1).path("id").asText(), again).getResponse().getStatus()).isEqualTo(404);
+        assertThat(count("select count(*) from audit_log where action = 'account.computer_untrusted'")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("RN-ACE-31: o vencido não aparece na lista nem pode ser tirado")
+    void expiredIsNotListed() throws Exception {
+        setUpAccount();
+        Cookie session = trust().session();
+        admin.update("update account_trusted_computer set created_at = '2026-10-01T00:00:00Z', expires_at = '2026-10-08T00:00:00Z'");
+        assertThat(body(computers(session))).isEmpty();
+        assertThat(forget(computerOf(id), session).getResponse().getStatus()).isEqualTo(404);
+        assertThat(rows(id)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RN-ORG-01, RN-ACE-31: sem sessão 401, sem CSRF 403, e em nenhum perfil uma conta vê ou tira o computador de outra academia")
+    void routesStaySeparate() throws Exception {
+        UUID b = account(OTHER);
+        link(b, org("Beta"), "ADMINISTRATOR", "ACTIVE");
+        byte[] otherSecret = enableTwoFactor(b, OTHER);
+        secrets.remove(OTHER);
+        trust(b, OTHER, otherSecret);
+        UUID computerOfB = computerOf(b);
+
+        assertThat(get(COMPUTERS, null).andReturn().getResponse().getStatus()).isEqualTo(401);
+        assertThat(delete(COMPUTERS + "/" + computerOfB, null).andReturn().getResponse().getStatus()).isEqualTo(401);
+
+        UUID orgAlfa = org("Alfa");
+        int n = 0;
+        for (String role : List.of("COORDINATOR", "ADMINISTRATOR", "TEACHER", "STUDENT", "GUARDIAN")) {
+            String email = "p" + n++ + "@x.com";
+            UUID account = account(email);
+            link(account, orgAlfa, role, "ACTIVE");
+            byte[] totp = enableTwoFactor(account, email);
+            secrets.remove(email);
+            Cookie session = trust(account, email, totp).session();
+
+            var items = body(computers(session));
+            assertThat(items).as(role).hasSize(1);
+            assertThat(items.get(0).path("id").asText()).isEqualTo(computerOf(account).toString());
+            assertThat(forget(computerOfB, session).getResponse().getStatus()).as(role).isEqualTo(404);
+            MvcResult noCsrf = mvc.perform(MockMvcRequestBuilders.delete(COMPUTERS + "/" + computerOf(account)).secure(true).cookie(session)).andReturn();
+            assertThat(noCsrf.getResponse().getStatus()).as(role).isEqualTo(403);
+            assertThat(rows(account)).isEqualTo(1);
+        }
+        assertThat(rows(b)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RNF-06, RN-ACE-31: com o escopo de uma conta, o computador de outra não aparece nem muda no banco")
+    void rowLevelSecurity() {
+        UUID a = account(EMAIL), b = account(OTHER);
+        for (UUID each : List.of(a, b)) {
+            admin.update("insert into account_trusted_computer (account_id, code_hash, device, created_at, expires_at) values (?, ?, 'x', ?, ?)",
+                    each, Codes.hash("rls-" + each), at(clock.now), at(clock.now.plus(Duration.ofDays(7))));
+        }
+        accountTx.forAccount(a, () -> {
+            assertThat(jdbc.sql("select account_id from account_trusted_computer").query(UUID.class).list()).containsExactly(a);
+            assertThat(jdbc.sql("delete from account_trusted_computer where account_id = :b").param("b", b).update()).isZero();
+            assertThat(jdbc.sql("update account_trusted_computer set expires_at = expires_at where account_id = :b").param("b", b).update()).isZero();
+            return null;
+        });
+        assertThat(rows(b)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("RN-ACE-31, RN-LGP-06: a limpeza diária apaga só os vencidos, de várias contas, pela função do banco")
+    void cleanupDeletesOnlyExpired() {
+        UUID a = account(EMAIL), b = account(OTHER);
+        for (UUID each : List.of(a, b)) {
+            admin.update("insert into account_trusted_computer (account_id, code_hash, device, created_at, expires_at) values (?, ?, 'x', ?, ?)",
+                    each, Codes.hash("velho-" + each), at(clock.now.minus(Duration.ofDays(8))), at(clock.now.minus(Duration.ofDays(1))));
+            admin.update("insert into account_trusted_computer (account_id, code_hash, device, created_at, expires_at) values (?, ?, 'x', ?, ?)",
+                    each, Codes.hash("novo-" + each), at(clock.now), at(clock.now.plus(Duration.ofDays(7))));
+        }
+        assertThat(cleanup.runOnce()).isEqualTo(2);
+        assertThat(admin.queryForList("select code_hash from account_trusted_computer", String.class))
+                .containsExactlyInAnyOrder(Codes.hash("novo-" + a), Codes.hash("novo-" + b));
     }
 
     private static OffsetDateTime at(Instant instant) {

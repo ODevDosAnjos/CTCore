@@ -476,6 +476,32 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: "Sessão não encontrada (NOT_FOUND).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: "É a sessão em uso (SESSION_CURRENT).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /auth/trusted-computers:
+    get:
+      summary: Computadores confiáveis da própria conta (RN-ACE-31, RF-ACE-04).
+      description: |
+        Só os que ainda valem, o mais novo primeiro. Sem o código, o hash e o nome do cookie. `current` marca o deste navegador, pelo
+        cookie que veio no pedido. A equipe da plataforma recebe a lista vazia.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Computadores confiáveis.
+          content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/TrustedComputer' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/trusted-computers/{id}:
+    delete:
+      summary: Deixa de confiar num computador da própria conta (RN-ACE-31).
+      description: |
+        Não pede senha nem código (só reduz acesso) e não encerra sessão. Se for o deste navegador, apaga o cookie dele. Computador de
+        outra conta, vencido ou inexistente responde 404. Grava `account.computer_untrusted`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: O computador volta a pedir o código. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: "Computador não encontrado (NOT_FOUND).", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /auth/email-preferences:
     get:
       summary: Preferência de e-mail do vínculo ativo (RN-COM-13).
@@ -7468,6 +7494,16 @@ components:
         createdAt: { type: string, format: date-time }
         lastUsedAt: { type: string, format: date-time }
         current: { type: boolean }
+    TrustedComputer:
+      type: object
+      required: [id, device, createdAt, expiresAt, current]
+      properties:
+        id: { type: string, format: uuid }
+        device: { type: string, description: 'Rótulo do navegador ("Chrome em Windows").' }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, description: "7 dias depois de marcado; o uso não renova." }
+        lastUsedAt: { type: string, format: date-time, nullable: true, description: "Última entrada só com a senha; vazio se ainda não usado." }
+        current: { type: boolean, description: "É o deste navegador." }
     AccountActivity:
       type: object
       required: [at, result, device]
@@ -7688,8 +7724,19 @@ components:
                   declaredByManagement: { type: boolean }
         access:
           type: object
-          required: [attempts, sessions]
+          required: [attempts, sessions, trustedComputers]
           properties:
+            trustedComputers:
+              type: array
+              description: Computadores confiáveis da conta (RN-ACE-31), sem o código nem o hash.
+              items:
+                type: object
+                required: [device, createdAt, expiresAt]
+                properties:
+                  device: { type: string }
+                  createdAt: { type: string, format: date-time }
+                  expiresAt: { type: string, format: date-time }
+                  lastUsedAt: { type: string, format: date-time, nullable: true }
             attempts:
               type: array
               items:

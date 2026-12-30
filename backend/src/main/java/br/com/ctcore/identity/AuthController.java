@@ -48,9 +48,11 @@ class AuthController {
     private final EmailPreferences preferences;
     private final AccountActivity activity;
     private final CsrfTokenRepository csrf;
+    private final TrustedComputers trusted;
 
     AuthController(AuthService auth, SessionService sessions, InviteService invites, EmailChangeService emailChanges,
-            MessageSource messages, EmailPreferences preferences, AccountActivity activity, CsrfTokenRepository csrf) {
+            MessageSource messages, EmailPreferences preferences, AccountActivity activity, CsrfTokenRepository csrf, TrustedComputers trusted) {
+        this.trusted = trusted;
         this.csrf = csrf;
         this.activity = activity;
         this.preferences = preferences;
@@ -208,6 +210,23 @@ class AuthController {
     ResponseEntity<Void> endOtherSessions(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request) {
         sessions.endOthers(require(principal).accountId(), principal.sessionId(), request.getRemoteAddr());
         return ResponseEntity.noContent().build();
+    }
+
+    /** RN-ACE-31: the trusted computers of the own account; "current" is the one whose cookie came with the request. */
+    @GetMapping("/trusted-computers")
+    List<TrustedComputers.Item> listTrustedComputers(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request) {
+        UUID account = require(principal).accountId();
+        return trusted.list(account, TrustedComputerCookie.read(request, account));
+    }
+
+    /** Only takes access away, so no password nor code is asked and no session ends. */
+    @DeleteMapping("/trusted-computers/{id}")
+    ResponseEntity<Void> forgetTrustedComputer(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            HttpServletRequest request) {
+        UUID account = require(principal).accountId();
+        boolean here = trusted.forget(account, id, TrustedComputerCookie.read(request, account), request.getRemoteAddr());
+        var answer = ResponseEntity.noContent();
+        return (here ? answer.header(HttpHeaders.SET_COOKIE, TrustedComputerCookie.clear(account).toString()) : answer).build();
     }
 
     record EmailPreferencesRequest(Object announcements) {}

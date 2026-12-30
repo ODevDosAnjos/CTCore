@@ -38,7 +38,8 @@ public class AccountDataExport {
             List<EmailPreference> emailPreferences, List<TeacherDirectory> teacherDirectory) {}
     public record Attempt(OffsetDateTime at, String result, String ip) {}
     public record Session(String device, OffsetDateTime createdAt, OffsetDateTime lastUsedAt, OffsetDateTime endedAt, String ip) {}
-    public record Access(List<Attempt> attempts, List<Session> sessions) {}
+    public record TrustedComputer(String device, OffsetDateTime createdAt, OffsetDateTime expiresAt, OffsetDateTime lastUsedAt) {}
+    public record Access(List<Attempt> attempts, List<Session> sessions, List<TrustedComputer> trustedComputers) {}
     public record File(OffsetDateTime generatedAt, Account account, List<Link> links, Consents consents, Access access) {}
 
     private record Row(String name, String email, String phone, String photo, OffsetDateTime createdAt) {}
@@ -72,7 +73,7 @@ public class AccountDataExport {
             Row account = jdbc.sql("select name, email, phone, photo, created_at from account where id = :a").param("a", id)
                     .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), time(rs, 5)))
                     .single();
-            return new Data(account, links(id), consents(id), new Access(attempts(id, account), sessions(id)));
+            return new Data(account, links(id), consents(id), new Access(attempts(id, account), sessions(id), trustedComputers(id)));
         });
         // The storage is read outside the transaction; a failure other than "not found" fails the whole download.
         Row a = data.account();
@@ -142,6 +143,13 @@ public class AccountDataExport {
                 + "where account_id = :a order by created_at, id").param("a", account)
                 .query((rs, n) -> new Session(DeviceLabel.of(rs.getString(1)), time(rs, 2), time(rs, 3), time(rs, 4),
                         mask(rs.getString(5)))).list();
+    }
+
+    /** RN-ACE-31: never the code of the browser nor its hash. */
+    private List<TrustedComputer> trustedComputers(UUID account) {
+        return jdbc.sql("select device, created_at, expires_at, last_used_at from account_trusted_computer "
+                + "where account_id = :a order by created_at, id").param("a", account)
+                .query((rs, n) -> new TrustedComputer(rs.getString(1), time(rs, 2), time(rs, 3), time(rs, 4))).list();
     }
 
     private static OffsetDateTime time(ResultSet rs, int column) throws SQLException {
