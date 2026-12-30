@@ -180,7 +180,7 @@ class ReminderJobIT extends ReminderBase {
                 ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());
         var logs = captureLogs();
         try {
-            new ReminderJob(transactions, jdbc, organizations, failing, new BlockWarningSms(jdbc, sms, messages, clock), clock).runOnce();
+            new ReminderJob(transactions, jdbc, organizations, failing, clock).runOnce();
         } finally {
             release(logs);
         }

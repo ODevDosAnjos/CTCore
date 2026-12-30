@@ -20,7 +20,6 @@ public class IntegrationProperties implements InitializingBean {
 
     private final Connection payment = new Connection();
     private final Connection email = new Connection();
-    private final Connection sms = new Connection();
     private final Connection push = new Connection();
     private final Connection challenge = new Connection();
     private final Connection map = new Connection();
@@ -29,7 +28,6 @@ public class IntegrationProperties implements InitializingBean {
 
     public Connection getPayment() { return payment; }
     public Connection getEmail() { return email; }
-    public Connection getSms() { return sms; }
     public Connection getPush() { return push; }
     public Connection getChallenge() { return challenge; }
     public Connection getMap() { return map; }
@@ -40,7 +38,6 @@ public class IntegrationProperties implements InitializingBean {
     public void afterPropertiesSet() {
         modeOf("payment", payment);
         modeOf("email", email);
-        modeOf("sms", sms);
         modeOf("push", push);
         modeOf("challenge", challenge);
         modeOf("map", map);

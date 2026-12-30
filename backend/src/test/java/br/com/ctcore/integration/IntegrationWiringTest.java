@@ -11,7 +11,6 @@ import br.com.ctcore.integration.simulated.SimulatedMapLocator;
 import br.com.ctcore.integration.simulated.SimulatedPostalCodeLookup;
 import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
 import br.com.ctcore.integration.simulated.SimulatedPushSender;
-import br.com.ctcore.integration.simulated.SimulatedSmsSender;
 import br.com.ctcore.integration.simulated.SimulatedUsageMetrics;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -21,7 +20,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class IntegrationWiringTest {
 
-    private static final List<String> NAMES = List.of("payment", "email", "sms", "push", "challenge", "map", "metrics");
+    private static final List<String> NAMES = List.of("payment", "email", "push", "challenge", "map", "metrics");
 
     private final ApplicationContextRunner runner =
             new ApplicationContextRunner().withUserConfiguration(ClockConfig.class, IntegrationConfig.class);
@@ -34,12 +33,11 @@ class IntegrationWiringTest {
     void defaultIsOneSimulatedBeanPerPort() {
         runner.run(c -> {
             assertThat(c).hasSingleBean(PaymentGateway.class).hasSingleBean(EmailSender.class)
-                    .hasSingleBean(SmsSender.class).hasSingleBean(PushSender.class)
+                    .hasSingleBean(PushSender.class)
                     .hasSingleBean(ChallengeVerifier.class).hasSingleBean(MapLocator.class)
                     .hasSingleBean(UsageMetrics.class);
             assertThat(c.getBean(PaymentGateway.class)).isInstanceOf(SimulatedPaymentGateway.class);
             assertThat(c.getBean(EmailSender.class)).isInstanceOf(SimulatedEmailSender.class);
-            assertThat(c.getBean(SmsSender.class)).isInstanceOf(SimulatedSmsSender.class);
             assertThat(c.getBean(PushSender.class)).isInstanceOf(SimulatedPushSender.class);
             assertThat(c.getBean(ChallengeVerifier.class)).isInstanceOf(SimulatedChallengeVerifier.class);
             assertThat(c.getBean(MapLocator.class)).isInstanceOf(SimulatedMapLocator.class);
@@ -52,7 +50,6 @@ class IntegrationWiringTest {
         runner.withPropertyValues(allOff()).run(c -> {
             assertThat(c.getBean(PaymentGateway.class).isEnabled()).isFalse();
             assertThat(c.getBean(EmailSender.class).isEnabled()).isFalse();
-            assertThat(c.getBean(SmsSender.class).isEnabled()).isFalse();
             assertThat(c.getBean(PushSender.class).isEnabled()).isFalse();
             assertThat(c.getBean(ChallengeVerifier.class).isEnabled()).isFalse();
             assertThat(c.getBean(MapLocator.class).isEnabled()).isFalse();
@@ -64,7 +61,6 @@ class IntegrationWiringTest {
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).refund("x"));
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).resolveDispute("x", true));
             assertThat(c.getBean(EmailSender.class).send("a@b.c", "s", "b")).isEqualTo(SendResult.NOT_SENT);
-            assertThat(c.getBean(SmsSender.class).send("1", "t")).isEqualTo(SendResult.NOT_SENT);
             assertThat(c.getBean(PushSender.class).send("1", "t", "b")).isEqualTo(SendResult.NOT_SENT);
             assertThat(c.getBean(ChallengeVerifier.class).verify("x")).isTrue();
             assertThat(c.getBean(MapLocator.class).locate("01001000")).isEmpty();
@@ -74,12 +70,12 @@ class IntegrationWiringTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"payment", "email", "sms", "push", "challenge", "map", "metrics"})
+    @ValueSource(strings = {"payment", "email", "push", "challenge", "map", "metrics"})
     void onlyOneOffKeepsTheOthersSimulated(String off) {
         runner.withPropertyValues("ctcore.integrations." + off + ".mode=off").run(c -> {
             boolean[] enabled = {
                     c.getBean(PaymentGateway.class).isEnabled(), c.getBean(EmailSender.class).isEnabled(),
-                    c.getBean(SmsSender.class).isEnabled(), c.getBean(PushSender.class).isEnabled(),
+                    c.getBean(PushSender.class).isEnabled(),
                     c.getBean(ChallengeVerifier.class).isEnabled(), c.getBean(MapLocator.class).isEnabled(),
                     c.getBean(UsageMetrics.class).isEnabled()};
             for (int i = 0; i < NAMES.size(); i++) {
@@ -144,7 +140,7 @@ class IntegrationWiringTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"payment", "email", "sms", "push", "challenge", "map", "metrics"})
+    @ValueSource(strings = {"payment", "email", "push", "challenge", "map", "metrics"})
     void realAndInvalidModesFailStartupNamingKeyAndValues(String name) {
         for (String bad : List.of("real", "xyz")) {
             runner.withPropertyValues("ctcore.integrations." + name + ".mode=" + bad).run(c -> {
