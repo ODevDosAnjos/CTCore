@@ -60,6 +60,7 @@ export function LoginSteps({ resume }: { resume?: Resume }) {
       <TwoFactorStep
         ticket={ticket.ticket}
         backupCodesRemaining={ticket.backupCodesRemaining}
+        canTrustComputer={ticket.canTrustComputer}
         after={ticket.after}
         onDone={(session) => {
           if (resume) {

@@ -1,4 +1,7 @@
+import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
+
+const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 // RN-ACE-17 / RF-ACE-01 (LoginDuasEtapas): senha certa leva ao segundo passo; o código conclui o login.
 test("@critical login com duas etapas: senha, segundo passo, código e área", async ({ page }) => {
@@ -13,6 +16,58 @@ test("@critical login com duas etapas: senha, segundo passo, código e área", a
 
   await page.getByLabel("Código").fill("123456");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+});
+
+// issue 1285 (RN-ACE-31), RNF-56: confiar no computador, entrar só com a senha, ver na lista e deixar de confiar. Sem recarregar: o MSW vive em memória.
+test("@critical confiar neste computador: entra só com a senha até deixar de confiar, dentro da moldura e a 360 px", async ({ page }) => {
+  const enter = async () => {
+    await page.getByLabel("E-mail").fill("duas@exemplo.com");
+    await page.getByLabel("Senha").fill("segredo123");
+    await page.getByRole("button", { name: "Entrar" }).click();
+  };
+  const leave = async () => {
+    await page.getByRole("banner").getByRole("button", { name: /Menu da conta/i }).click();
+    await page.getByRole("menuitem", { name: "Sair da Conta" }).click();
+    await expect(page).toHaveURL(/\/entrar$/);
+  };
+  await page.goto("/entrar");
+  await enter();
+  await page.getByRole("checkbox", { name: "Confiar neste Computador por 7 Dias" }).check();
+  await page.getByLabel("Código").fill("123456");
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await leave();
+
+  await enter();
+  await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: /Menu da conta/i }).click();
+  await page.getByRole("menuitem", { name: "Minha Conta" }).click();
+  const main = page.getByRole("main");
+  await main.getByRole("tab", { name: "Segurança" }).click();
+  await expect(page.getByRole("banner").first()).toBeVisible();
+  const card = main.getByRole("region", { name: "Computadores Confiáveis" });
+  await expect(card.getByText("Este Computador")).toBeVisible();
+  await expect(card.getByText(/^Confiável até \d{2}\/\d{2}\/\d{4}$/)).toBeVisible();
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  // issue 1054: a troca de tabela por lista é feita pelo React; medir antes dela ainda pega as tabelas do desktop.
+  await expect(main.getByRole("list", { name: "Sessões Ativas" })).toBeVisible();
+  await expect(main.getByRole("list", { name: "Atividade Recente" })).toBeVisible();
+  const noScroll = () => page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
+  expect(await noScroll()).toBeLessThanOrEqual(0);
+  await page.addScriptTag({ path: axePath });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await page.evaluate(async () => (await (globalThis as unknown as { axe: { run: () => Promise<{ violations: unknown[] }> } }).axe.run()).violations)).toEqual([]);
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await card.getByRole("button", { name: "Deixar de confiar em Chrome em Windows" }).click();
+  await expect(page.getByText("Este computador vai pedir o código no próximo login.")).toBeVisible();
+  await expect(card.getByText(/Nenhum computador confiável/)).toBeVisible();
+  await leave();
+  await enter();
+  await expect(page.getByLabel("Código")).toBeVisible();
 });
 
 // RN-ACE-24 (#628): o Coordenador exige as duas etapas dos Administradores; o Administrador sem elas configura antes de entrar.
