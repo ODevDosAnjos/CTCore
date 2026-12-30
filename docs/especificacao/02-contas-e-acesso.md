@@ -91,7 +91,10 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Benefícios | ● | U | — |
 | Planos e resumo de benefícios (unidade fora do alcance: vazio, não erro) | ● | U | — |
 | Cobranças e pagamentos | ● | U | — |
-| Estorno, renegociação, cancelar cobrança | ● | U | — |
+| Estorno | ● | U (se liberado) | — |
+| Cancelar cobrança | ● | U (se liberado) | — |
+| Renegociação | ● | U | — |
+| Faturamento (Resumo do mês, relatórios financeiros e recebido no mês) | ● | U (se liberado) | — |
 | Turmas: ver lista e painel, criar, editar e desativar | ● | U | — |
 | Agenda: ver | ● | U | T |
 | Agenda: editar e cancelar aula | ● | U | T* |
@@ -112,6 +115,8 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Importar | ● | U | — |
 | Liberar acesso de suporte | ● | — | — |
 | Exigir duas etapas dos Administradores | ● | — | — |
+
+`(se liberado)`: o Administrador só faz se o Coordenador liberar no vínculo dele (RN-ACE-32). Sem a liberação o botão não aparece e o servidor recusa. (Issue 1287.)
 
 Contas de recebimento e a conta de cada unidade (RN-PAG-01 e 01a, em Configurações › Organização › Recebimento): só o Coordenador; o Administrador vê apenas a situação da conta, em texto, nas unidades dele.
 

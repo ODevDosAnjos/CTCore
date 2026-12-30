@@ -64,16 +64,23 @@ describe("PermissionsTablePage", () => {
     expect(screen.queryByText(/●/)).toBeNull();
   });
 
-  it("CA5: seis grupos por área, na ordem, com 30 linhas", async () => {
+  it("RN-ACE-32: estorno, cancelamento e faturamento dizem que o Administrador só faz se o Coordenador liberar", async () => {
+    setup();
+    await ready();
+    for (const name of [/^Estorno/, /^Cancelar cobrança/, /^Faturamento/]) expect(cells(name)[1].textContent).toBe("Nas Suas Unidadesse o Coordenador liberar");
+    expect(cells(/^Renegociação/)[1].textContent).toBe("Nas Suas Unidades");
+  });
+
+  it("CA5: seis grupos por área, na ordem, com 33 linhas", async () => {
     setup();
     await ready();
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Área ou Ação", "Coordenador", "Administrador", "Professor"]);
     const groups = within(table).getAllByRole("rowgroup").slice(1);
     expect(groups.map((g) => within(g).getAllByRole("row")[0].textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
-    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(30);
+    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(33);
     expect(within(groups[0]).getByRole("rowheader", { name: /^Aulas Experimentais$/i })).toBeInTheDocument();
-    expect(within(groups[1]).getByRole("rowheader", { name: /^Estorno, renegociação, cancelar cobrança$/i })).toBeInTheDocument();
+    for (const name of [/^Estorno$/i, /^Cancelar cobrança$/i, /^Renegociação$/i, /^Faturamento$/i]) expect(within(groups[1]).getByRole("rowheader", { name })).toBeInTheDocument();
     expect(within(groups[2]).getByRole("rowheader", { name: /^Eventos da Agenda$/i })).toBeInTheDocument();
     expect(within(groups[5]).getByRole("rowheader", { name: /^Assinatura e Faturas$/i })).toBeInTheDocument();
   });
@@ -151,7 +158,7 @@ describe("PermissionsTablePage", () => {
     const alunos = await screen.findByRole("heading", { name: /^Alunos$/i, level: 2 });
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
-    expect(screen.getAllByRole("definition")).toHaveLength(30 * 3);
+    expect(screen.getAllByRole("definition")).toHaveLength(33 * 3);
     expect(within(alunos.closest("section")!).getByText("Alunos: Abrir a Ficha")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Desligada nesta unidade$/i })).toBeInTheDocument();
   });

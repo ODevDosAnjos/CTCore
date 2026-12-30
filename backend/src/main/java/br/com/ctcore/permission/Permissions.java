@@ -1,6 +1,7 @@
 package br.com.ctcore.permission;
 
 import br.com.ctcore.identity.AccountPrincipal;
+import br.com.ctcore.identity.AdminKeys;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import java.sql.Array;
@@ -29,13 +30,19 @@ public class Permissions {
         return who != null && who.organizationId() != null && who.role() != null && who.role().management();
     }
 
+    /** RN-ACE-32: the Administrator only has a keyed row when the Owner released the key; the other roles do not depend on keys. */
+    private static boolean released(AccountPrincipal who, Permission permission) {
+        AdminKeys.Key key = PermissionTable.adminKey(permission);
+        return who.role() != Role.ADMINISTRATOR || key == null || who.keys().has(key);
+    }
+
     /** Nível do vínculo na permissão e na unidade (null: operação sem unidade). Fora do alcance, {@link Access#NONE}. */
     public Access grant(AccountPrincipal who, Permission permission, UUID unitId) {
         if (!management(who)) {
             return Access.NONE;
         }
         Grant grant = PermissionTable.grant(who.role(), permission);
-        if (grant.access() == Access.NONE) {
+        if (grant.access() == Access.NONE || !released(who, permission)) {
             return Access.NONE;
         }
         if (unitId == null) {
@@ -71,7 +78,7 @@ public class Permissions {
         boolean teacher = management(who) && who.role() == Role.TEACHER;
         List<Boolean[]> flags = teacher && !who.units().isEmpty() ? flagsOf(who, "unit_id in (:u)", who.units()) : List.of();
         for (Permission p : Permission.values()) {
-            Access access = management(who) ? PermissionTable.grant(who.role(), p).access() : Access.NONE;
+            Access access = management(who) && released(who, p) ? PermissionTable.grant(who.role(), p).access() : Access.NONE;
             int flag = PermissionTable.teacherFlag(p);
             if (teacher && flag >= 0 && flags.stream().noneMatch(f -> f[flag])) {
                 access = Access.NONE;

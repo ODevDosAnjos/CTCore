@@ -956,8 +956,17 @@
       "collections": {
         "label": "Cobranças e Pagamentos"
       },
-      "chargeAdjustments": {
-        "label": "Estorno, Renegociação, Cancelar Cobrança"
+      "refund": {
+        "label": "Estorno"
+      },
+      "chargeCancel": {
+        "label": "Cancelar Cobrança"
+      },
+      "renegotiation": {
+        "label": "Renegociação"
+      },
+      "revenue": {
+        "label": "Faturamento"
       },
       "classes": {
         "label": "Turmas: Ver Lista e Painel, Criar, Editar e Desativar"
@@ -1044,6 +1053,15 @@
       },
       "trial": {
         "TEACHER": "nas turmas dele"
+      },
+      "refund": {
+        "ADMINISTRATOR": "se o Coordenador liberar"
+      },
+      "chargeCancel": {
+        "ADMINISTRATOR": "se o Coordenador liberar"
+      },
+      "revenue": {
+        "ADMINISTRATOR": "se o Coordenador liberar"
       },
       "subscription": {
         "ADMINISTRATOR": "só a faixa de aviso"
