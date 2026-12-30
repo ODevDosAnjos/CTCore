@@ -257,7 +257,7 @@ describe("AnnouncementsPage (RF-COM-01)", () => {
     const dialog = await openFilters(user);
     for (const label of ["Hoje", "Ontem", "7 Dias", "15 Dias", "30 Dias", "Escolher Datas"]) expect(within(dialog).getByRole("button", { name: label })).toBeInTheDocument();
     for (const group of ["Autor", "Modalidade", "Turma", "Tipo"]) expect(within(dialog).getByRole("group", { name: group })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
+    expect(within(dialog).queryByRole("group", { name: "Academia" })).toBeNull();
     expect(options(dialog, "Tipo")).toEqual(["Aula Cancelada", "Evento", "Troca de Professor", "Alteração de Horário", "Recesso", "Aviso Geral", "Outro"]);
     await waitFor(() => expect(options(dialog, "Autor")).toEqual(["Ana", "Vera"]));
     await check(user, dialog, "Autor", "Ana");

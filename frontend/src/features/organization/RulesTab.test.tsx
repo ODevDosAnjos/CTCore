@@ -253,7 +253,7 @@ describe("RulesTab: aba Regras da Academia (issue 798, RF-ORG-01)", () => {
   it("CA8: o Administrador vê tudo desabilitado, com o aviso de leitura e sem Salvar nem Descartar", async () => {
     setup("ADMINISTRATOR");
     await ready();
-    expect(screen.getByText("Só o Coordenador altera as regras de inativação.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Dono altera as regras de inativação.")).toBeInTheDocument();
     for (const input of screen.getAllByRole("textbox")) expect(input).toBeDisabled();
     for (const r of screen.getAllByRole("radio")) expect(r).toBeDisabled();
     for (const name of ["Salvar Regras da Academia", "Descartar"]) expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();

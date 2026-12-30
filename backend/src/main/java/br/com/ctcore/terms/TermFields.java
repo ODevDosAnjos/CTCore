@@ -19,7 +19,7 @@ public final class TermFields {
     static final String MISSING = "não informado";
     /** Textos publicados com campos (D2): a linha que é só rótulo + campo sai, porque o cabeçalho já a traz. */
     private static final Pattern FIELD_LINE = Pattern.compile("(?m)^[ \\t]*(?:[^{}:\\r\\n]{1,40}:[ \\t]*)?\\{(?:" + String.join("|", FIELDS) + ")}[ \\t]*[.;]?[ \\t]*(?:\\r?\\n|$)");
-    private static final Map<String, String> NOUNS = Map.of("unidade", "unidade", "razao_social", "contratante", "cnpj", "CNPJ do contratante",
+    private static final Map<String, String> NOUNS = Map.of("unidade", "academia", "razao_social", "contratante", "cnpj", "CNPJ do contratante",
             "endereco", "endereço do contratante");
 
     /** Valores prontos de uma unidade; {@code missing}: os campos sem dado, que saem "não informado". */
@@ -32,7 +32,7 @@ public final class TermFields {
 
     static String header(UnitValues unit) {
         var v = unit.values();
-        return "Unidade: " + v.get("unidade") + "\nRazão social: " + v.get("razao_social") + "\nCNPJ ou CPF: " + v.get("cnpj") + "\nEndereço: " + v.get("endereco");
+        return "Academia: " + v.get("unidade") + "\nRazão social: " + v.get("razao_social") + "\nCNPJ ou CPF: " + v.get("cnpj") + "\nEndereço: " + v.get("endereco");
     }
 
     static UnitPreview preview(UnitValues unit) {

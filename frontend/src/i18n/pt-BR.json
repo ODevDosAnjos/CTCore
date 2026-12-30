@@ -54,7 +54,7 @@
       "pending": "Pendente",
       "steps": {
         "UNIT_DATA": {
-          "title": "Dados da Unidade",
+          "title": "Dados da Academia",
           "action": "Completar dados"
         },
         "LOGO": {
@@ -90,8 +90,8 @@
           "action": "Informar chave Pix"
         },
         "ADMINISTRATORS": {
-          "title": "Administrador da Unidade",
-          "action": "Convidar Administrador"
+          "title": "Auxiliar da Academia",
+          "action": "Convidar Auxiliar"
         }
       }
     },
@@ -124,8 +124,8 @@
       "lessons": "Aulas de Hoje",
       "openAgenda": "Abrir Agenda",
       "students": "Alunos: {{count}}",
-      "empty": "Nenhuma unidade ativa",
-      "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui."
+      "empty": "Academia inativa",
+      "emptyText": "Quando a academia estiver ativa, o resumo dela aparece aqui."
     },
     "coordinator": {
       "greeting": "Olá, {{name}}",
@@ -148,8 +148,8 @@
       "forecast": "Previsto para 1º de {{month}}",
       "forecastCount_one": "{{count}} mensalidade",
       "forecastCount_other": "{{count}} mensalidades",
-      "empty": "Nenhuma unidade ativa",
-      "emptyText": "Quando houver uma unidade ativa, o resumo dela aparece aqui.",
+      "empty": "Academia inativa",
+      "emptyText": "Quando a academia estiver ativa, o resumo dela aparece aqui.",
       "deletion": {
         "title": "Pedidos de Exclusão de Dados",
         "requested": "Pedido em {{date}}",
@@ -334,7 +334,7 @@
       "required": "Informe os 6 números do código.",
       "invalid": "Código inválido ou vencido. Confira o e-mail mais recente ou peça outro código."
     },
-    "coordinationTransferred": "Coordenação transferida. Você não tem mais acesso à gestão desta organização.",
+    "coordinationTransferred": "Academia transferida para outro Dono. Você não tem mais acesso à gestão dela.",
     "lockedNote": "A trava vale só para este e-mail. Quem já está dentro continua normalmente.",
     "errors": {
       "emailRequired": "Informe o seu e-mail.",
@@ -352,9 +352,9 @@
   },
   "areaUnavailable": {
     "title": "Esta área não está disponível para o seu perfil",
-    "text": "Se você acha que deveria ter acesso, fale com o Administrador da sua unidade.",
+    "text": "Se você acha que deveria ter acesso, fale com o Auxiliar da sua academia.",
     "home": "Ir para o Início",
-    "financeText": "Valores e cobranças ficam com a gestão. Fale com a sua unidade.",
+    "financeText": "Valores e cobranças ficam com a gestão. Fale com a sua academia.",
     "financeHome": "Voltar ao Início",
     "agenda": "Ver Minha Agenda"
   },
@@ -383,8 +383,8 @@
       "portal": "Portal"
     },
     "roles": {
-      "COORDINATOR": "Coordenador",
-      "ADMINISTRATOR": "Administrador",
+      "COORDINATOR": "Dono",
+      "ADMINISTRATOR": "Auxiliar",
       "TEACHER": "Professor",
       "STUDENT": "Aluno",
       "GUARDIAN": "Responsável"
@@ -453,8 +453,8 @@
     },
     "required": {
       "title": "Ative as duas etapas para continuar",
-      "text": "O perfil de Coordenador exige a verificação em duas etapas. Ative para usar o sistema.",
-      "organizationText": "A sua organização exige a verificação em duas etapas dos Administradores. Ative para usar o sistema.",
+      "text": "O perfil de Dono exige a verificação em duas etapas. Ative para usar o sistema.",
+      "organizationText": "A sua academia exige a verificação em duas etapas dos Auxiliares. Ative para usar o sistema.",
       "activate": "Ativar Duas Etapas"
     },
     "replace": {
@@ -510,7 +510,7 @@
     "email": "E-mail",
     "validUntil": "Vale até {{date}}",
     "otherAccount": "Você está conectado como {{current}}. Ao aceitar, este navegador passa para a conta {{invited}}.",
-    "existingNote": "O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.",
+    "existingNote": "O novo vínculo aparece na escolha de academia, ao lado dos que você já tem.",
     "submit": "Criar Senha e Entrar",
     "submitExisting": "Aceitar e Entrar",
     "sending": "Entrando…",
@@ -673,8 +673,8 @@
     "help": "Recarregar mostra os dados atuais. Sobrescrever salva o seu por cima."
   },
   "organization": {
-    "readOnlyData": "Só o Coordenador altera o nome, a marca, as redes e a Coordenação.",
-    "readOnlyRules": "Só o Coordenador altera as regras de inativação.",
+    "readOnlyData": "Só o Dono altera o nome, a marca, as redes e quem é o Dono.",
+    "readOnlyRules": "Só o Dono altera as regras de inativação.",
     "name": "Nome da Academia",
     "nameRequired": "Informe o nome da academia.",
     "nameTooLong": "O nome pode ter até 120 caracteres.",
@@ -685,7 +685,7 @@
     "saved": "Dados salvos.",
     "saveError": "Não foi possível salvar. Confira os campos e tente de novo.",
     "logoLabel": "Logo",
-    "logoAlt": "Logo da Organização",
+    "logoAlt": "Logo da Academia",
     "logoHint": "JPG, PNG ou WebP · cortado em quadrado, 512 px",
     "logoFile": "Arquivo da Logo",
     "logoUpload": "Enviar Logo",
@@ -724,28 +724,28 @@
       "otherDays": "Quantidade de Dias"
     },
     "coordination": {
-      "title": "Coordenação",
-      "line": "Coordenador · {{email}} · duas etapas {{state}}",
+      "title": "Dono",
+      "line": "Dono · {{email}} · duas etapas {{state}}",
       "twoFactorOn": "ativa",
       "twoFactorOff": "inativa",
-      "none": "Esta organização não tem Coordenador ativo."
+      "none": "Esta academia não tem Dono ativo."
     },
     "transfer": {
-      "title": "Transferir Coordenação",
-      "open": "Transferir Coordenação",
-      "intro": "Só existe um Coordenador por organização. Depois da transferência, você perde o acesso à gestão, a menos que marque abaixo que continua como Administrador.",
-      "keep": "Continuar como Administrador",
-      "newCoordinator": "Novo Coordenador",
-      "choose": "Escolha um Administrador",
-      "noneActive": "Nenhum Administrador Ativo",
-      "option": "{{name}} · Administrador",
+      "title": "Transferir para Outro Dono",
+      "open": "Transferir para Outro Dono",
+      "intro": "Só existe um Dono por academia. Depois da transferência, você perde o acesso à gestão, a menos que marque abaixo que continua como Auxiliar.",
+      "keep": "Continuar como Auxiliar",
+      "newCoordinator": "Novo Dono",
+      "choose": "Escolha um Auxiliar",
+      "noneActive": "Nenhum Auxiliar Ativo",
+      "option": "{{name}} · Auxiliar",
       "summaryLabel": "Resumo",
       "summary": {
         "mail": "{{name}} recebe um e-mail e ativa as duas etapas no próximo acesso.",
         "assets": "Assinatura, faturas e “Liberar acesso de suporte” passam para {{name}}.",
-        "stay": "Você continua como Administrador.",
-        "lose": "Você perde o acesso à gestão desta organização e a sessão é encerrada.",
-        "generic": "o novo Coordenador"
+        "stay": "Você continua como Auxiliar.",
+        "lose": "Você perde o acesso à gestão desta academia e a sessão é encerrada.",
+        "generic": "o novo Dono"
       },
       "confirmBefore": "Para confirmar, digite ",
       "word": "TRANSFERIR",
@@ -754,9 +754,9 @@
       "password": "Sua Senha",
       "code": "Código de Duas Etapas",
       "submit": "Transferir",
-      "submitLabel": "Transferir coordenação",
-      "done": "Coordenação transferida.",
-      "emailInvalid": "Escolha um Administrador ativo da organização.",
+      "submitLabel": "Transferir para outro Dono",
+      "done": "Academia transferida para outro Dono.",
+      "emailInvalid": "Escolha um Auxiliar ativo da academia.",
       "confirmationInvalid": "Digite TRANSFERIR para confirmar.",
       "invalidPassword": "Senha incorreta.",
       "invalidCode": "Código incorreto.",
@@ -818,15 +818,15 @@
     }
   },
   "administrators": {
-    "title": "Administradores",
+    "title": "Auxiliares",
     "search": "Nome ou E-mail",
     "menuLabel": "Ações de {{name}}",
     "filter": {
       "status": "Situação",
       "allStatuses": "Ativos e Convites"
     },
-    "noMatchTitle": "Nenhum administrador encontrado",
-    "noMatchText": "Nenhum administrador bate com a busca e os filtros.",
+    "noMatchTitle": "Nenhum auxiliar encontrado",
+    "noMatchText": "Nenhum auxiliar bate com a busca e os filtros.",
     "clearFilters": "Limpar Filtros",
     "person": "Pessoa",
     "actions": "Ações",
@@ -844,16 +844,16 @@
       "ACTIVE": "Ativo",
       "ENDED": "Desativado"
     },
-    "emptyTitle": "Nenhum administrador",
-    "emptyText": "Convide um Administrador para que ele apareça aqui.",
+    "emptyTitle": "Nenhum auxiliar",
+    "emptyText": "Convide um Auxiliar para que ele apareça aqui.",
     "resend": "Reenviar Convite",
     "resendDone": "Convite reenviado.",
     "resendError": "Não foi possível reenviar o convite. Tente de novo mais tarde.",
     "invite": {
       "button": "Convidar",
-      "title": "Convidar Administrador",
+      "title": "Convidar Auxiliar",
       "notice": "O convite vale 7 dias. Se não for aceito, você recebe uma notificação para reenviar.",
-      "noticePermissions": "Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.",
+      "noticePermissions": "Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Auxiliar.",
       "name": "Nome",
       "email": "E-mail",
       "nameRequired": "Informe o nome.",
@@ -861,24 +861,24 @@
       "send": "Enviar Convite",
       "done": "Convite enviado.",
       "errors": {
-        "ALREADY_LINKED": "Esta pessoa já está ligada à organização neste perfil.",
-        "STAFF_LIMIT_REACHED": "A organização atingiu o limite de 200 usuários da gestão.",
+        "ALREADY_LINKED": "Esta pessoa já está ligada à academia neste perfil.",
+        "STAFF_LIMIT_REACHED": "A academia atingiu o limite de 200 usuários da gestão.",
         "FORBIDDEN": "Você não tem permissão para convidar.",
         "generic": "Não foi possível enviar o convite. Tente de novo."
       }
     },
     "panel": {
-      "eyebrow": "Administrador",
-      "role": "Administrador",
-      "notFoundTitle": "Administrador Não Encontrado",
-      "notFoundText": "Este vínculo não existe nesta organização.",
-      "tabsLabel": "Seções do administrador",
+      "eyebrow": "Auxiliar",
+      "role": "Auxiliar",
+      "notFoundTitle": "Auxiliar Não Encontrado",
+      "notFoundText": "Este vínculo não existe nesta academia.",
+      "tabsLabel": "Seções do auxiliar",
       "tab": "Resumo",
       "access": "Acesso"
     },
     "permissions": {
       "title": "O que Está Liberado",
-      "help": "Vale para este Administrador.",
+      "help": "Vale para este Auxiliar.",
       "column": "Liberado",
       "on": "Liberado",
       "off": "Não liberado",
@@ -900,7 +900,7 @@
       }
     },
     "edit": {
-      "title": "Editar Administrador",
+      "title": "Editar Auxiliar",
       "save": "Salvar",
       "donePermissions": "Liberações atualizadas."
     },
@@ -908,9 +908,9 @@
       "button": "Desativar",
       "confirm": "Desativar",
       "title": "Desativar {{name}}",
-      "summary": "Encerra o vínculo da pessoa com esta organização; a conta dela e os acessos em outras organizações continuam. Para voltar, convide o mesmo e-mail de novo.",
-      "summaryPending": "Cancela o convite. A pessoa não chega a ter acesso a esta organização.",
-      "done": "Administrador desativado.",
+      "summary": "Encerra o vínculo da pessoa com esta academia; a conta dela e os acessos em outras academias continuam. Para voltar, convide o mesmo e-mail de novo.",
+      "summaryPending": "Cancela o convite. A pessoa não chega a ter acesso a esta academia.",
+      "done": "Auxiliar desativado.",
       "error": "Não foi possível desativar. Tente de novo."
     }
   },
@@ -929,15 +929,15 @@
     "seals": {
       "all": "Tudo",
       "read": "Só Consulta",
-      "units": "Na Sua Unidade",
+      "units": "Na Sua Academia",
       "classes": "Nas Turmas Dele",
       "none": "Não Acessa"
     },
-    "keyOn": "Ligada Nesta Unidade",
-    "keyOff": "Desligada Nesta Unidade",
+    "keyOn": "Ligada na Academia",
+    "keyOff": "Desligada na Academia",
     "rows": {
       "home": {
-        "label": "Início da Unidade"
+        "label": "Início da Academia"
       },
       "studentsSimple": {
         "label": "Alunos: Lista Simples"
@@ -997,13 +997,13 @@
         "label": "Professores"
       },
       "staffUsers": {
-        "label": "Administradores"
+        "label": "Auxiliares"
       },
       "unitSettings": {
-        "label": "Configurações da Unidade"
+        "label": "Dados e Regras da Academia"
       },
       "orgSettings": {
-        "label": "Configurações da Organização"
+        "label": "Nome, Marca e Redes da Academia"
       },
       "subscription": {
         "label": "Assinatura e Faturas"
@@ -1027,7 +1027,7 @@
         "label": "Liberar Acesso de Suporte"
       },
       "requireAdminTwoFactor": {
-        "label": "Exigir Duas Etapas dos Administradores"
+        "label": "Exigir Duas Etapas dos Auxiliares"
       }
     },
     "notes": {
@@ -1050,26 +1050,25 @@
         "TEACHER": "nas turmas dele"
       },
       "refund": {
-        "ADMINISTRATOR": "se o Coordenador liberar"
+        "ADMINISTRATOR": "se o Dono liberar"
       },
       "chargeCancel": {
-        "ADMINISTRATOR": "se o Coordenador liberar"
+        "ADMINISTRATOR": "se o Dono liberar"
       },
       "revenue": {
-        "ADMINISTRATOR": "se o Coordenador liberar"
+        "ADMINISTRATOR": "se o Dono liberar"
       },
       "subscription": {
         "ADMINISTRATOR": "só a faixa de aviso"
       },
       "reports": {
-        "COORDINATOR": "consolidado",
         "TEACHER": "só o próprio resumo"
       }
     }
   },
   "birthdays": {
-    "messageStudent": "Parabéns, {{name}}! A equipe da unidade {{unit, unit}} deseja a você um feliz aniversário!",
-    "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. A equipe da unidade {{unit, unit}} deseja um feliz aniversário a {{name}}!"
+    "messageStudent": "Parabéns, {{name}}! Desejamos a você um feliz aniversário! Um abraço da equipe {{unit, unit}}.",
+    "messageGuardian": "Olá, {{contact}}! Hoje é aniversário de {{name}}. Desejamos um feliz aniversário a {{name}}! Um abraço da equipe {{unit, unit}}."
   },
   "students": {
     "situation": {
@@ -1625,7 +1624,7 @@
           "activeEmail": "Este e-mail é o login de {{name}}. Só a própria pessoa troca, em Minha conta.",
           "wrongPerson": "Se quem aceitou não é {{name}}, tire o acesso e depois corrija o e-mail.",
           "newEmail": "O convite anterior deixa de valer e um novo vai para este endereço.",
-          "outOfReach": "Este responsável tem aluno fora do seu alcance. Peça ao Coordenador.",
+          "outOfReach": "Este responsável tem aluno fora do seu alcance. Peça ao Dono.",
           "anotherPerson": "Para trocar de pessoa, vincule a nova e desligue esta.",
           "notFound": "Responsável Não Encontrado",
           "notFoundText": "Ele pode ter sido desligado deste aluno.",
@@ -1795,12 +1794,12 @@
       "name": "Nome Completo",
       "email": "E-mail",
       "emailHelp": "Recebe o convite de acesso (vale 7 dias)",
-      "identityLocked": "Peça ao Coordenador para mudar o e-mail ou o CPF.",
+      "identityLocked": "Peça ao Dono para mudar o e-mail ou o CPF.",
       "inviteDropped": "O convite anterior deixa de valer. Depois de salvar, dê o acesso de novo.",
       "phone": "Celular",
       "graduation": "Graduação · {{name}}",
       "modalities": "Modalidades que Ensina",
-      "noModalities": "Nenhuma modalidade ativa na organização.",
+      "noModalities": "Nenhuma modalidade ativa na academia.",
       "modalitiesKept": "Desativada na academia, continua no cadastro: {{names}}.",
       "level": "Nível em {{name}}",
       "levelChoose": "Escolha o Nível",
@@ -1849,7 +1848,7 @@
       "inviteFix": "Corrigir o E-mail",
       "leaves": "O {{modality}} não pode sair do {{name}}",
       "leavesHead": "Titular: {{classes}}",
-      "leavesAssistant": "Auxiliar: {{classes}}",
+      "leavesAssistant": "Professor Auxiliar: {{classes}}",
       "leavesHelp": "Troque o professor dessas turmas antes.",
       "photo": "Foto (Opcional)",
       "photoHint": "Imagem quadrada de 512 x 512 pixels, recortada aqui.",
@@ -1871,7 +1870,7 @@
       "emailRequired": "Informe o e-mail.",
       "phoneRequired": "Informe o celular.",
       "levelRequired": "Escolha o nível",
-      "modalityInUse": "Ele é titular ou auxiliar destas turmas. Troque o professor nelas antes:",
+      "modalityInUse": "Ele é titular ou professor auxiliar destas turmas. Troque o professor nelas antes:",
       "save": "Salvar",
       "error": "Não foi possível salvar. Tente de novo."
     },
@@ -1916,13 +1915,13 @@
         "accessEnds": "O acesso dele como professor é desligado agora. O histórico de aulas e graduações continua. Se ele também é aluno ou responsável, esse acesso continua.",
         "confirmYes": "Sim, inativar",
         "confirmLabel": "Inativar professor",
-        "managementEnds": "Ele também deixa de ser Administrador.",
+        "managementEnds": "Ele também deixa de ser Auxiliar.",
         "managementEndsOf": "O acesso de gestão de {{name}}, que tem o mesmo e-mail deste professor, também acaba. Confira se é a mesma pessoa antes de inativar.",
-        "staysCoordinator": "Ele continua Coordenador da academia.",
+        "staysCoordinator": "Ele continua Dono da academia.",
         "blocked": {
           "INACTIVE": "Este professor já está inativo.",
-          "OUT_OF_REACH": "Só o Coordenador pode inativar este professor.",
-          "MANAGEMENT": "Este professor também faz gestão. Só o Coordenador pode inativá-lo."
+          "OUT_OF_REACH": "Só o Dono pode inativar este professor.",
+          "MANAGEMENT": "Este professor também faz gestão. Só o Dono pode inativá-lo."
         },
         "done": "Professor inativado.",
         "errors": {
@@ -1950,24 +1949,24 @@
         "label": "Também faz gestão",
         "invitePending": "Convite Enviado",
         "needsAccess": "Dê acesso ao professor para ligar.",
-        "readOnly": "Só o Coordenador liga ou desliga.",
+        "readOnly": "Só o Dono liga ou desliga.",
         "enable": {
           "title": "Também faz gestão",
-          "summary": "{{name}} poderá fazer tudo o que um Administrador faz.",
+          "summary": "{{name}} poderá fazer tudo o que um Auxiliar faz.",
           "twoStep": "O professor terá de ativar a verificação em duas etapas.",
-          "noKeys": "Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.",
+          "noKeys": "Começa sem estorno, cancelamento de cobrança e faturamento; libere em Auxiliares.",
           "confirmYes": "Sim, ligar"
         },
         "disable": {
           "title": "Tirar a gestão",
-          "summary": "{{name}} deixa de ser Administrador. O acesso como professor continua.",
+          "summary": "{{name}} deixa de ser Auxiliar. O acesso como professor continua.",
           "confirmYes": "Sim, desligar"
         },
         "done": "Gestão atualizada.",
         "errors": {
-          "FORBIDDEN": "Só o Coordenador pode mudar isto. Nada foi salvo.",
+          "FORBIDDEN": "Só o Dono pode mudar isto. Nada foi salvo.",
           "CONFLICT": "Este professor não está apto a fazer gestão agora. Nada foi salvo.",
-          "STAFF_LIMIT_REACHED": "A organização atingiu o limite de usuários de gestão. Nada foi salvo.",
+          "STAFF_LIMIT_REACHED": "A academia atingiu o limite de usuários de gestão. Nada foi salvo.",
           "NOT_FOUND": "Professor não encontrado. Nada foi salvo.",
           "generic": "Não foi possível mudar a gestão. Nada foi salvo. Tente de novo."
         }
@@ -1984,7 +1983,7 @@
       "noClasses": "Nenhuma turma ainda.",
       "classRoles": {
         "HEAD": "Titular",
-        "ASSISTANT": "Auxiliar",
+        "ASSISTANT": "Professor Auxiliar",
         "SUBSTITUTE": "Substituto"
       },
       "upcoming": "Próximas Aulas",
@@ -2004,8 +2003,8 @@
         "send": "Enviar Convite",
         "done": "Convite enviado.",
         "errors": {
-          "ALREADY_LINKED": "O e-mail deste professor já está ligado a outro cadastro desta organização.",
-          "STAFF_LIMIT_REACHED": "A organização atingiu o limite de 200 usuários da gestão.",
+          "ALREADY_LINKED": "O e-mail deste professor já está ligado a outro cadastro desta academia.",
+          "STAFF_LIMIT_REACHED": "A academia atingiu o limite de 200 usuários da gestão.",
           "FORBIDDEN": "Você não tem permissão para dar acesso a este professor.",
           "CONFLICT": "Este professor não pode receber acesso agora: ele está inativo ou já tem acesso.",
           "generic": "Não foi possível enviar o convite. Tente de novo."
@@ -2024,7 +2023,7 @@
         },
         "management": {
           "title": "Gestão",
-          "hint": "Com a chave ligada, o professor também é Administrador."
+          "hint": "Com a chave ligada, o professor também é Auxiliar."
         }
       },
       "modalityColumn": "Modalidade",
@@ -2063,21 +2062,21 @@
       "teacher": "Professor",
       "choose": "Escolha",
       "visibility": "Quem Vê na Agenda e no Portal",
-      "visibilityAll": "Todas as Turmas da Unidade",
+      "visibilityAll": "Todas as Turmas da Academia",
       "visibilityClass": "Uma Turma",
       "class": "Turma",
       "modalityRequired": "Escolha a modalidade.",
       "teacherRequired": "Escolha o professor.",
       "classRequired": "Escolha a turma.",
       "emptyTitle": "Ainda não dá para criar uma aula avulsa",
-      "emptyText": "A unidade precisa oferecer ao menos uma modalidade e ter ao menos um professor ativo.",
+      "emptyText": "A academia precisa oferecer ao menos uma modalidade e ter ao menos um professor ativo.",
       "save": "Criar",
       "saveLabel": "Criar aula",
       "saving": "Criando…",
       "saved": "Aula criada.",
       "errors": {
         "403": "Você não tem permissão para criar esta aula. Nada foi salvo.",
-        "404": "Unidade ou turma indisponível. Nada foi salvo.",
+        "404": "Academia ou turma indisponível. Nada foi salvo.",
         "422": "Algum dado não pode ser usado. Nada foi salvo.",
         "generic": "Não foi possível criar a aula. Tente de novo. Nada foi salvo."
       },
@@ -2111,10 +2110,10 @@
       "deleteConfirm": "Apagar",
       "panelEyebrow": "Evento",
       "notFoundTitle": "Evento Não Encontrado",
-      "notFoundText": "Este evento não existe nesta organização ou foi apagado.",
+      "notFoundText": "Este evento não existe nesta academia ou foi apagado.",
       "errors": {
         "403": "Você não tem permissão para isto. Nada foi salvo.",
-        "404": "Unidade ou evento indisponível. Nada foi salvo.",
+        "404": "Academia ou evento indisponível. Nada foi salvo.",
         "generic": "Não foi possível concluir. Tente de novo. Nada foi salvo."
       }
     },
@@ -2123,7 +2122,7 @@
       "cancelled": "Aulas Canceladas",
       "started": "O recesso já começou: não dá mais para editar nem desfazer.",
       "notFoundTitle": "Recesso Não Encontrado",
-      "notFoundText": "Este recesso não existe nesta organização ou foi desfeito."
+      "notFoundText": "Este recesso não existe nesta academia ou foi desfeito."
     },
     "cancelReasons": {
       "TEACHER_UNAVAILABLE": "Professor Indisponível",
@@ -2191,7 +2190,7 @@
       "summaryDate": "Data e horário não mudam.",
       "summarySubstitution": "A aula passa a mostrar “Substituição”.",
       "summaryAudit": "A correção vai para a auditoria com o valor antes e depois.",
-      "note": "Correção só para aulas concluídas nos últimos 30 dias, pelo Administrador ou pelo Coordenador.",
+      "note": "Correção só para aulas concluídas nos últimos 30 dias, pelo Auxiliar ou pelo Dono.",
       "save": "Salvar Correção",
       "saved": "Correção salva.",
       "saving": "Salvando…",
@@ -2214,7 +2213,7 @@
       "trials_one": "Esta aula tem {{count}} aula experimental marcada. Decida antes de cancelar.",
       "trials_other": "Esta aula tem {{count}} aulas experimentais marcadas. Decida antes de cancelar.",
       "noticeClass": "Os alunos da turma e os responsáveis recebem um e-mail avisando do cancelamento.",
-      "noticeUnit": "Os alunos da unidade e os responsáveis recebem um e-mail avisando do cancelamento.",
+      "noticeUnit": "Os alunos da academia e os responsáveis recebem um e-mail avisando do cancelamento.",
       "reasonRequired": "Escolha o motivo.",
       "textRequired": "Informe o motivo, em até 200 caracteres.",
       "keep": "Voltar",
@@ -2270,7 +2269,7 @@
       "head": "Titular da Turma",
       "reason": "Motivo:",
       "visibility": "Quem Vê no Portal",
-      "visibilityAll": "Todas as Turmas da Unidade",
+      "visibilityAll": "Todas as Turmas da Academia",
       "students": "Alunos da Turma",
       "trials": "Aulas Experimentais",
       "notify": "Avisar Turma",
@@ -2336,7 +2335,7 @@
       "reason": "Motivo",
       "reasonRequired": "Informe o motivo, com até 120 caracteres.",
       "classes": "Turmas",
-      "classesAll": "Todas as Turmas da Unidade",
+      "classesAll": "Todas as Turmas da Academia",
       "classesSome": "Só Algumas Turmas",
       "classesRequired": "Escolha ao menos uma turma.",
       "preview": "Prévia",
@@ -2354,7 +2353,7 @@
       "errors": {
         "400": "Algum dado está errado. Confira os campos. Nada foi salvo.",
         "403": "Você não tem permissão para isto. Nada foi salvo.",
-        "404": "Unidade ou turma não encontrada. Nada foi salvo.",
+        "404": "Academia ou turma não encontrada. Nada foi salvo.",
         "409": "Já existe recesso neste período, ou o dia já começou. Nada foi salvo.",
         "422": "Alguma turma não pode ser usada. Nada foi salvo.",
         "generic": "Não foi possível salvar. Tente de novo. Nada foi salvo."
@@ -2416,7 +2415,7 @@
     },
     "actions": {
       "failed": "Não foi possível concluir. Nada foi salvo. Tente de novo.",
-      "activateConflict": "Já existe um plano ativo com esta modalidade, frequência e faixa etária nesta unidade. Nada foi salvo.",
+      "activateConflict": "Já existe um plano ativo com esta modalidade, frequência e faixa etária na academia. Nada foi salvo.",
       "activated": "Plano reativado."
     },
     "form": {
@@ -2425,7 +2424,7 @@
       "choose": "Escolha",
       "modality": "Modalidade",
       "modalityRequired": "Escolha a modalidade.",
-      "noModalities": "Esta unidade não oferece modalidades ativas.",
+      "noModalities": "A academia não oferece modalidades ativas.",
       "ageRange": "Faixa Etária",
       "ageRangeNone": "Nenhuma",
       "generatedName": "Nome do Plano",
@@ -2458,7 +2457,7 @@
       "created": "Plano criado.",
       "deactivate": "Desativar",
       "deactivateLabel": "Desativar plano",
-      "conflict": "Já existe um plano ativo com esta modalidade, frequência e faixa etária nesta unidade. Nada foi salvo.",
+      "conflict": "Já existe um plano ativo com esta modalidade, frequência e faixa etária na academia. Nada foi salvo.",
       "error": "Não foi possível salvar. Nada foi salvo. Tente de novo."
     },
     "deactivateDialog": {
@@ -2471,7 +2470,7 @@
       "items": {
         "charges": "Nada muda nas cobranças já geradas.",
         "readonly": "Plano desativado não é editável: para mudar algo, reative antes.",
-        "reactivate": "Você reativa quando quiser, se não houver outro plano ativo com a mesma modalidade, frequência e faixa etária na unidade."
+        "reactivate": "Você reativa quando quiser, se não houver outro plano ativo com a mesma modalidade, frequência e faixa etária na academia."
       },
       "confirm": "Desativar",
       "confirmLabel": "Desativar plano",
@@ -2721,7 +2720,7 @@
       "withoutHead": "{{name}} está inativo. As próximas aulas desta turma estão sem professor.",
       "chooseHead": "Escolher Titular",
       "headLine": "{{name}} (titular)",
-      "assistantLine": "{{name}} (auxiliar)",
+      "assistantLine": "{{name}} (professor auxiliar)",
       "activeStudents": "Alunos Ativos",
       "studentsSummary": "{{primary}} na turma principal · {{other}} como outro horário",
       "noStudents": "Nenhum aluno ativo nesta turma.",
@@ -2795,18 +2794,18 @@
       "notify": "Avisar a Turma",
       "headSwap": "Para salvar, troque o titular",
       "assistantsSearch": "Buscar Professor",
-      "assistantsChosen": "Auxiliares Escolhidos",
+      "assistantsChosen": "Professores Auxiliares Escolhidos",
       "removeAssistant": "Remover {{name}}",
       "head": "Professor Titular",
       "assistants": "Professores Auxiliares",
       "headGone": "{{name}} está inativo. Escolha outro titular.",
       "headCannotTeach": "{{name}} não ensina {{modality}}. Escolha outro professor que a ensine.",
-      "teachersHelp": "Só aparecem professores ativos da unidade que ensinam a modalidade escolhida.",
+      "teachersHelp": "Só aparecem professores ativos da academia que ensinam a modalidade escolhida.",
       "modalityRequired": "Escolha a modalidade.",
       "headRequired": "Escolha o professor titular.",
       "scheduleRequired": "Marque ao menos um dia com horário.",
       "scheduleOrder": "O término deve ser depois do início.",
-      "conflict": "Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi salvo.",
+      "conflict": "Já existe uma turma ativa com este nome na academia. Mude a faixa etária, a variação ou o horário. Nada foi salvo.",
       "error": "Não foi possível salvar. Nada foi salvo. Tente de novo.",
       "save": "Salvar",
       "saveLabel": "Salvar turma"
@@ -2827,7 +2826,7 @@
     "publish": "Salvar e Publicar",
     "fields": {
       "names": {
-        "unidade": "Nome da Unidade",
+        "unidade": "Nome da Academia",
         "razao_social": "Razão Social",
         "cnpj": "CNPJ ou CPF",
         "endereco": "Endereço"
@@ -2849,8 +2848,8 @@
     },
     "header": {
       "title": "Cabeçalho do Termo",
-      "empty": "Nenhuma unidade ativa ao seu alcance para o cabeçalho.",
-      "missing": "Nesta unidade sai como “não informado”: {{fields}}."
+      "empty": "Nenhuma academia ativa ao seu alcance para o cabeçalho.",
+      "missing": "Nesta academia sai como “não informado”: {{fields}}."
     }
   },
   "ageRanges": {
@@ -2903,7 +2902,7 @@
   },
   "modalities": {
     "menuLabel": "Ações de {{name}}",
-    "readOnlyBanner": "Só o Coordenador ativa modalidades e edita a graduação.",
+    "readOnlyBanner": "Só o Dono ativa modalidades e edita a graduação.",
     "catalog": "Catálogo ctcore",
     "counts": {
       "classes_zero": "0 turmas",
@@ -3015,14 +3014,14 @@
     }
   },
   "unitSettings": {
-    "notFoundTitle": "Unidade Não Encontrada",
-    "notFoundText": "Ela não existe nesta organização.",
+    "notFoundTitle": "Academia Não Encontrada",
+    "notFoundText": "Ela não existe ou você não tem acesso a ela.",
     "tabError": "Há erro nesta aba",
     "photos": {
       "title": "Fotos",
       "hint": "JPG, PNG ou WebP de até 5 MB. O corte fica na proporção 4:3.",
       "cover": "Foto de Capa",
-      "coverAlt": "Foto de capa da unidade",
+      "coverAlt": "Foto de capa da academia",
       "coverEmpty": "Sem foto de capa",
       "coverUpload": "Enviar Capa",
       "coverReplace": "Trocar Capa",
@@ -3079,7 +3078,7 @@
     },
     "aboutTitle": "Apresentação",
     "about": "Apresentação",
-    "aboutHelp": "Texto curto sobre a unidade.",
+    "aboutHelp": "Texto curto sobre a academia.",
     "aboutTooLong": "No máximo 300 caracteres.",
     "sections": {
       "data": "Dados Cadastrais",
@@ -3103,14 +3102,14 @@
     "email": "E-mail",
     "emailInvalid": "Confira o e-mail digitado.",
     "dueDayLabel": "Dia de Vencimento",
-    "dueDayHelp": "Todas as mensalidades da unidade vencem neste dia (de 5 a 28). Vale para as próximas; as já geradas não mudam.",
+    "dueDayHelp": "Todas as mensalidades da academia vencem neste dia (de 5 a 28). Vale para as próximas; as já geradas não mudam.",
     "dueDayInvalid": "Use um dia de 5 a 28.",
     "enrollmentFee": "Cobrar Taxa de Matrícula",
-    "enrollmentFeeHelp": "Nasce desligada. Cobrada uma vez por aluno nesta unidade; pode ser isentada com motivo.",
+    "enrollmentFeeHelp": "Nasce desligada. Cobrada uma vez por aluno na academia; pode ser isentada com motivo.",
     "enrollmentFeeValue": "Valor da Taxa",
     "connected": "Conectado",
     "disconnected": "Desconectado",
-    "disconnectedText": "A unidade ainda não tem conta conectada.",
+    "disconnectedText": "A academia ainda não tem conta conectada.",
     "connectedBy": "Conectado em {{date}} por {{name}}.",
     "connectedOn": "Conectado em {{date}}.",
     "lostDisconnected": "A conta foi desconectada em {{date}}.",
@@ -3127,13 +3126,13 @@
     "onlineSwitch": "Aceitar {{method}} online",
     "onlineNone": "Deixe ao menos um meio online ligado.",
     "pixFallback": "Aceitar Pix na Chave Quando o Pagamento Online Estiver Fora",
-    "pixFallbackHelp": "Com a conexão fora do ar, o portal mostra a chave Pix e pede o comprovante. Desligada, o portal mostra só o contato da unidade e não aceita comprovante.",
+    "pixFallbackHelp": "Com a conexão fora do ar, o portal mostra a chave Pix e pede o comprovante. Desligada, o portal mostra só o contato da academia e não aceita comprovante.",
     "whileDisconnected": "Enquanto Estiver Desconectado",
     "disconnectedEffects": {
       "1": "As cobranças continuam sendo geradas.",
-      "2": "O portal esconde cartão e boleto e mostra só a chave Pix da unidade, com “Envie o comprovante”.",
+      "2": "O portal esconde cartão e boleto e mostra só a chave Pix da academia, com “Envie o comprovante”.",
       "3": "Débitos automáticos ficam adiados.",
-      "4": "Ninguém desta unidade é bloqueado por atraso."
+      "4": "Ninguém da academia é bloqueado por atraso."
     },
     "feesTitle": "Pagamento Online",
     "feeMethod": "Meio",
@@ -3143,7 +3142,7 @@
       "creditCard": "Cartão de Crédito",
       "debitCard": "Cartão de Débito"
     },
-    "pixTitle": "Chave Pix da Unidade",
+    "pixTitle": "Chave Pix da Academia",
     "pixType": "Tipo",
     "pixTypes": {
       "CPF": "CPF",
@@ -3207,14 +3206,14 @@
     "links": {
       "portalRequests": {
         "title": "Pedidos pelo Portal",
-        "text": "O que o aluno pode pedir pelo portal. Com o pedido desligado, ele vê o contato da unidade.",
+        "text": "O que o aluno pode pedir pelo portal. Com o pedido desligado, ele vê o contato da academia.",
         "classChange": {
           "label": "Troca de Turma",
           "help": "O aluno pede outra turma da mesma modalidade."
         },
         "newModality": {
           "label": "Nova Modalidade",
-          "help": "O aluno pede para começar uma modalidade oferecida pela unidade."
+          "help": "O aluno pede para começar uma modalidade oferecida pela academia."
         },
         "planChange": {
           "label": "Troca de Plano",
@@ -3236,13 +3235,13 @@
     },
     "saved": "Salvo",
     "saveError": "Não foi possível salvar. Confira os campos e tente de novo.",
-    "teacherText": "O que os Professores desta unidade podem fazer nas turmas deles.",
+    "teacherText": "O que os Professores podem fazer nas turmas deles.",
     "onlineHelp": "Os meios ligados aparecem na página do Mercado Pago. O saldo da conta Mercado Pago aparece sempre.",
     "accountTitle": "Mercado Pago",
-    "accountByCoordinator": "Só o Coordenador muda a conta.",
-    "askCoordinator": "Fale com o Coordenador.",
+    "accountByCoordinator": "Só o Dono muda a conta.",
+    "askCoordinator": "Fale com o Dono.",
     "notUsed": "Sem pagamento online",
-    "notUsedText": "A unidade não usa pagamento online.",
+    "notUsedText": "A academia não usa pagamento online.",
     "pixKeyHelpOffline": "O aluno paga na chave e envia o comprovante."
   },
   "settingsIndex": {
@@ -3406,7 +3405,7 @@
       "students": "Alunos",
       "requests": "Pedidos",
       "teachers": "Professores",
-      "administrators": "Administradores",
+      "administrators": "Auxiliares",
       "collections": "Cobranças",
       "overdue": "Atrasos",
       "upcomingCharges": "Próximas Mensalidades",
@@ -3465,7 +3464,7 @@
     },
     "counts": "{{total}} linhas, {{imported}} importadas, {{errors}} com erro",
     "emptyTitle": "Nenhuma Importação Feita",
-    "emptyText": "As importações desta unidade aparecem aqui.",
+    "emptyText": "As importações da academia aparecem aqui.",
     "undone": "Desfeita em {{date}} por {{name}}",
     "blocked": {
       "PAYMENT": "Não dá para desfazer: já há pagamento",
@@ -3495,11 +3494,11 @@
       "twoFactor": "Duas Etapas"
     },
     "twoFactor": {
-      "label": "Exigir Duas Etapas dos Administradores",
-      "effect": "Quem é Administrador e ainda não usa as duas etapas configura no próximo login, antes de entrar na gestão. Enquanto a exigência valer, nenhum Administrador pode desligá-las.",
+      "label": "Exigir Duas Etapas dos Auxiliares",
+      "effect": "Quem é Auxiliar e ainda não usa as duas etapas configura no próximo login, antes de entrar na gestão. Enquanto a exigência valer, nenhum Auxiliar pode desligá-las.",
       "confirm": {
-        "title": "Exigir duas etapas dos Administradores?",
-        "text": "Os Administradores que ainda não usam as duas etapas são desconectados agora e configuram no próximo login.",
+        "title": "Exigir duas etapas dos Auxiliares?",
+        "text": "Os Auxiliares que ainda não usam as duas etapas são desconectados agora e configuram no próximo login.",
         "actionYes": "Sim, exigir duas etapas"
       },
       "saved": {
@@ -3602,12 +3601,12 @@
     },
     "brand": "Plataforma",
     "roles": {
-      "OWNER": "Dono",
+      "OWNER": "Dono da Plataforma",
       "SUPPORT": "Suporte"
     },
     "menu": {
       "home": "Início",
-      "organizations": "Organizações",
+      "organizations": "Academias",
       "notices": "Avisos e Novidades",
       "suggestions": "Sugestões",
       "coupons": "Cupons",
@@ -3640,9 +3639,9 @@
       },
       "initial": "Texto inicial",
       "reaccept": {
-        "coordinators": "Coordenadores no próximo login",
+        "coordinators": "Donos no próximo login",
         "none": "Não pede",
-        "organization": "Cada organização decide"
+        "organization": "Cada academia decide"
       },
       "edit": "Editar",
       "editName": "Editar {{name}}",
@@ -3657,7 +3656,7 @@
       "published": "Nova versão publicada.",
       "errors": {
         "generic": "Não foi possível publicar. Nada foi salvo.",
-        "forbidden": "Só o Dono publica modelos.",
+        "forbidden": "Só o Dono da plataforma publica modelos.",
         "notFound": "Este modelo não existe.",
         "conflict": "Outra pessoa publicou uma versão deste modelo agora há pouco. Feche a janela e abra de novo. Nada foi salvo.",
         "subject": "Informe um assunto de até 150 caracteres, só com os campos automáticos deste modelo.",
@@ -3674,13 +3673,13 @@
       "emptyText": "As modalidades do catálogo aparecem aqui e valem para todas as academias.",
       "nameLabel": "Nome da modalidade",
       "noGraduation": "Sem graduação",
-      "organizations_zero": "{{count}} organizações usando",
-      "organizations_one": "{{count}} organização usando",
-      "organizations_other": "{{count}} organizações usando",
+      "organizations_zero": "{{count}} academias usando",
+      "organizations_one": "{{count}} academia usando",
+      "organizations_other": "{{count}} academias usando",
       "columns": {
         "name": "Modalidade",
         "graduation": "Graduação Padrão",
-        "organizations": "Organizações Usando",
+        "organizations": "Academias Usando",
         "actions": "Ações"
       },
       "requests": {
@@ -3689,7 +3688,7 @@
         "actionsFor": "Ações do pedido {{name}}",
         "columns": {
           "name": "Modalidade Pedida",
-          "organization": "Organização",
+          "organization": "Academia",
           "note": "Observação",
           "date": "Data",
           "actions": "Ações"
@@ -3732,7 +3731,7 @@
     "suggestions": {
       "title": "Plataforma › Sugestões",
       "columns": {
-        "organization": "Organização",
+        "organization": "Academia",
         "area": "Área",
         "text": "Sugestão",
         "date": "Data",
@@ -3771,7 +3770,7 @@
         "title": "Título",
         "audience": "Para Quem",
         "period": "Período",
-        "email": "E-mail ao Coordenador",
+        "email": "E-mail ao Dono",
         "status": "Situação",
         "date": "Data",
         "area": "Área",
@@ -3779,8 +3778,8 @@
       },
       "period": "{{start}} a {{end}}",
       "audience": {
-        "COORDINATOR": "Coordenador",
-        "ADMINISTRATOR": "Administrador",
+        "COORDINATOR": "Dono",
+        "ADMINISTRATOR": "Auxiliar",
         "TEACHER": "Professor"
       },
       "email": {
@@ -3816,7 +3815,7 @@
           "title": "Título",
           "text": "Texto",
           "audience": "Mostrar para",
-          "important": "Importante: também enviar por e-mail ao Coordenador de cada organização",
+          "important": "Importante: também enviar por e-mail ao Dono de cada academia",
           "startsOn": "Mostrar de",
           "endsOn": "Até"
         },
@@ -3878,16 +3877,16 @@
       }
     },
     "organizations": {
-      "title": "Plataforma › Organizações",
-      "search": "Buscar organização pelo nome",
-      "emptyTitle": "Nenhuma Organização",
-      "emptyText": "Quando houver organizações cadastradas, elas aparecem aqui.",
+      "title": "Plataforma › Academias",
+      "search": "Buscar academia pelo nome",
+      "emptyTitle": "Nenhuma Academia",
+      "emptyText": "Quando houver academias cadastradas, elas aparecem aqui.",
       "noAccessRecord": "Sem registro",
       "columns": {
-        "name": "Organização",
-        "coordinator": "Coordenador",
+        "name": "Academia",
+        "coordinator": "Dono",
         "city": "Cidade",
-        "administrators": "Administradores",
+        "administrators": "Auxiliares",
         "discount": "Desconto",
         "invoice": "Fatura",
         "status": "Assinatura",
@@ -3895,8 +3894,8 @@
         "lastAccess": "Último Acesso",
         "joined": "Entrada"
       },
-      "administratorsCount_one": "{{count}} Administrador",
-      "administratorsCount_other": "{{count}} Administradores",
+      "administratorsCount_one": "{{count}} Auxiliar",
+      "administratorsCount_other": "{{count}} Auxiliares",
       "discountPercent": "{{value}}%",
       "quick": {
         "label": "Situação",
@@ -3934,12 +3933,12 @@
       }
     },
     "organization": {
-      "trail": "Organização",
-      "notFoundTitle": "Organização Não Encontrada",
-      "notFoundText": "Confira o endereço ou volte para a lista de organizações.",
+      "trail": "Academia",
+      "notFoundTitle": "Academia Não Encontrada",
+      "notFoundText": "Confira o endereço ou volte para a lista de academias.",
       "data": {
-        "title": "Dados da Organização",
-        "coordinator": "Coordenador",
+        "title": "Dados da Academia",
+        "coordinator": "Dono",
         "city": "Cidade",
         "document": "Documento do titular",
         "documentKind": {
@@ -3953,22 +3952,22 @@
         "healthy": "Sem motivo de risco"
       },
       "units": {
-        "title": "Unidades",
-        "empty": "Nenhuma unidade cadastrada.",
+        "title": "Cadastro da Academia",
+        "empty": "Cadastro da academia incompleto.",
         "columns": {
-          "name": "Unidade",
+          "name": "Academia",
           "city": "Cidade",
           "state": "Situação",
           "paymentAccount": "Mercado Pago",
-          "administrators": "Administradores"
+          "administrators": "Auxiliares"
         },
         "active": "Ativa",
         "inactive": "Inativa"
       },
       "people": {
         "title": "Equipe",
-        "empty": "Nenhum Coordenador nem Administrador.",
-        "administrators": "Administradores: {{count}}",
+        "empty": "Nenhum Dono nem Auxiliar.",
+        "administrators": "Auxiliares: {{count}}",
         "columns": {
           "name": "Nome",
           "role": "Perfil",
@@ -3976,8 +3975,8 @@
           "lastAccess": "Último Acesso"
         },
         "roles": {
-          "COORDINATOR": "Coordenador",
-          "ADMINISTRATOR": "Administrador"
+          "COORDINATOR": "Dono",
+          "ADMINISTRATOR": "Auxiliar"
         },
         "statuses": {
           "ACTIVE": "Ativo",
@@ -4062,7 +4061,7 @@
           "cancelSubscription": "Cancelar assinatura",
           "refund": "Registrar reembolso",
           "resend": "Reenviar Convite",
-          "transfer": "Transferir coordenação"
+          "transfer": "Transferir para outro Dono"
         },
         "courtesy": {
           "title": "Conceder Cortesia",
@@ -4097,20 +4096,20 @@
         },
         "suspend": {
           "title": "Suspender a Assinatura",
-          "summary": "A organização perde o acesso até a equipe reativar. Os Coordenadores são avisados.",
+          "summary": "A academia perde o acesso até a equipe reativar. O Dono é avisado.",
           "reason": "Motivo",
           "confirm": "Sim, Suspender",
           "done": "Assinatura suspensa."
         },
         "reactivate": {
           "title": "Reativar a Assinatura",
-          "summary": "A situação volta ao que as datas e as faturas dizem. Os Coordenadores são avisados.",
+          "summary": "A situação volta ao que as datas e as faturas dizem. O Dono é avisado.",
           "confirm": "Sim, Reativar",
           "done": "Assinatura reativada."
         },
         "cancelSubscription": {
           "title": "Cancelar a Assinatura",
-          "summary": "O cancelamento é imediato, com exportação dos dados por 30 dias. Os Coordenadores são avisados.",
+          "summary": "O cancelamento é imediato, com exportação dos dados por 30 dias. O Dono é avisado.",
           "reason": "Motivo",
           "confirm": "Sim, Cancelar",
           "done": "Assinatura cancelada."
@@ -4122,24 +4121,24 @@
           "done": "Reembolso registrado."
         },
         "resend": {
-          "title": "Reenviar Convite do Coordenador",
+          "title": "Reenviar Convite do Dono",
           "summary": "O convite anterior é cancelado e um novo vai para o e-mail já cadastrado. No máximo 3 por dia.",
           "confirm": "Sim, Reenviar",
           "done": "Convite reenviado."
         },
         "transfer": {
-          "title": "Transferir a Coordenação",
-          "summary": "O Administrador escolhido vira Coordenador; o Coordenador atual perde o acesso de gestão e as sessões dele terminam.",
-          "person": "Novo Coordenador",
-          "choose": "Escolha um Administrador",
+          "title": "Transferir para Outro Dono",
+          "summary": "O Auxiliar escolhido vira Dono; o Dono atual perde o acesso de gestão e as sessões dele terminam.",
+          "person": "Novo Dono",
+          "choose": "Escolha um Auxiliar",
           "proof": "Comprovação conferida",
           "confirm": "Sim, Transferir",
-          "done": "Coordenação transferida."
+          "done": "Academia transferida para outro Dono."
         },
         "errors": {
           "validation": "Confira os campos e tente de novo.",
           "conflict": "A situação mudou e a ação não vale mais. Recarregue a ficha.",
-          "unprocessable": "A organização não tem documento cadastrado para o reembolso.",
+          "unprocessable": "A academia não tem documento cadastrado para o reembolso.",
           "tooMany": "Limite de 3 reenvios por dia atingido.",
           "notFound": "Não foi encontrado. Recarregue a ficha.",
           "forbidden": "Sem permissão para esta ação.",
@@ -4156,7 +4155,7 @@
         "variationUp": "▲ {{value}} sobre o mês anterior",
         "variationDown": "▼ {{value}} sobre o mês anterior",
         "variationNone": "Sem mês anterior para comparar",
-        "paying": "Organizações pagantes",
+        "paying": "Academias pagantes",
         "movement": "{{signups}} cadastros · {{cancellations}} cancelamentos"
       },
       "funnel": {
@@ -4175,7 +4174,7 @@
       },
       "usage": {
         "title": "Uso do Produto",
-        "activeOrganizations": "Organizações com acesso nos últimos 7 dias",
+        "activeOrganizations": "Academias com acesso nos últimos 7 dias",
         "activeStudents": "Alunos ativos",
         "paidCharges": "Cobranças pagas no mês"
       },
@@ -4216,14 +4215,14 @@
       "effectiveFromHint": "A partir de 30 dias de hoje.",
       "announced": "Aviso enviado em {{date}}.",
       "newTitle": "Programar Novo Preço",
-      "notice": "Ao programar, os Coordenadores de cada organização com assinatura são avisados no sistema e por e-mail.",
+      "notice": "Ao programar, o Dono de cada academia com assinatura é avisado no sistema e por e-mail.",
       "submit": "Programar",
       "close": "Fechar",
       "scheduledDone": "Preço programado.",
       "cancel": {
         "action": "Cancelar preço programado",
         "title": "Cancelar o Preço Programado?",
-        "summary": "O preço que começaria em {{date}} deixa de valer, o atual continua e os Coordenadores são avisados.",
+        "summary": "O preço que começaria em {{date}} deixa de valer, o atual continua e os Donos são avisados.",
         "no": "Não",
         "confirm": "Sim, Cancelar",
         "done": "Preço programado cancelado."
@@ -4249,7 +4248,7 @@
         "validity": "Validade",
         "uses": "Usos",
         "status": "Situação",
-        "organizations": "Organizações",
+        "organizations": "Academias",
         "actions": "Ações"
       },
       "noEnd": "Sem prazo",
@@ -4363,7 +4362,7 @@
     "subscriptionBanner": {
       "label": "Aviso da assinatura",
       "action": "Pagar fatura",
-      "tellCoordinator": "Avise o Coordenador da organização.",
+      "tellCoordinator": "Avise o Dono da academia.",
       "overdue": {
         "title": "Assinatura em Atraso",
         "text": "Regularize o pagamento para evitar a limitação do acesso."
@@ -4383,7 +4382,7 @@
       "text": "{{unit}}: o recebimento online está fora do ar.",
       "action": "Reconectar",
       "label": "Avisos de pagamentos",
-      "askCoordinator": "Fale com o Coordenador"
+      "askCoordinator": "Fale com o Dono"
     },
     "menu": "Menu",
     "openMenu": "Abrir Menu",
@@ -4413,8 +4412,8 @@
       "announcements": "Avisos"
     },
     "roles": {
-      "ADMINISTRATOR": "Administrador",
-      "COORDINATOR": "Coordenador",
+      "ADMINISTRATOR": "Auxiliar",
+      "COORDINATOR": "Dono",
       "TEACHER": "Professor"
     }
   },
@@ -4515,7 +4514,7 @@
       "done": "Conclusão"
     },
     "student": {
-      "intro": "Digite o CPF do aluno: ele é conferido sozinho. Se o aluno já existe na organização, só o nome e a foto aparecem, para você confirmar.",
+      "intro": "Digite o CPF do aluno: ele é conferido sozinho. Se o aluno já existe na academia, só o nome e a foto aparecem, para você confirmar.",
       "cpf": "CPF do Aluno",
       "cpfOptional": "CPF do Aluno (Opcional para Menor)",
       "foundTitle": "Aluno Encontrado",
@@ -4575,8 +4574,8 @@
     },
     "modalities": {
       "intro": "Escolha uma ou mais modalidades.",
-      "emptyTitle": "Nenhuma Unidade Disponível",
-      "emptyText": "Você não alcança nenhuma unidade ativa. Peça acesso a uma unidade para matricular.",
+      "emptyTitle": "Academia Indisponível",
+      "emptyText": "Você não tem acesso a uma academia ativa. Peça acesso para matricular.",
       "item": "Modalidade {{n}}",
       "remove": "Remover",
       "modality": "Modalidade",
@@ -4591,10 +4590,10 @@
       "othersCount": "Selecionados: {{count}}",
       "originHint": "Marcada como de origem, sem aviso ao aluno.",
       "limit": "O aluno pode ter no máximo {{max}} modalidades ativas.",
-      "noModality": "Esta unidade não tem modalidade para este aluno.",
-      "noClass": "Não há turma ativa para esta modalidade na unidade. Crie uma turma e volte.",
+      "noModality": "A academia não tem modalidade para este aluno.",
+      "noClass": "Não há turma ativa para esta modalidade. Crie uma turma e volte.",
       "outOfRange": "fora da faixa etária ({{range}})",
-      "noPlan": "Não há plano ativo para esta modalidade na unidade. Crie um plano e volte.",
+      "noPlan": "Não há plano ativo para esta modalidade. Crie um plano e volte.",
       "benefit": {
         "title": "Benefício (Opcional)",
         "none": "Nenhum",
@@ -4631,7 +4630,7 @@
       "exemptReason": "Motivo da Isenção",
       "exemptReasonHelp": "De 3 a 200 caracteres.",
       "secondCharge": "Segunda Cobrança",
-      "secondOn": "Vence em {{date}}: o dia de vencimento da unidade, com pelo menos 15 dias depois da matrícula."
+      "secondOn": "Vence em {{date}}: o dia de vencimento da academia, com pelo menos 15 dias depois da matrícula."
     },
     "summary": {
       "student": "Aluno",
@@ -4851,7 +4850,7 @@
         "dueOn": "Informe a data de vencimento."
       },
       "failure": {
-        "403": "Você não tem permissão para lançar contas nesta unidade.",
+        "403": "Você não tem permissão para lançar contas nesta academia.",
         "404": "Esta conta não existe mais.",
         "409": "Esta conta mudou e não está mais em aberto. Atualize a lista.",
         "422": "Confira os dados informados. Nada foi salvo.",
@@ -4871,7 +4870,7 @@
       "receiptHint": "Opcional. JPG, PNG, WebP ou PDF, até 5 MB.",
       "fileError": "Envie JPG, PNG, WebP ou PDF de até 5 MB.",
       "failure": {
-        "403": "Você não tem permissão para pagar contas nesta unidade.",
+        "403": "Você não tem permissão para pagar contas nesta academia.",
         "404": "Esta conta não existe mais.",
         "409": "Esta conta mudou e não pode mais ser paga. Atualize a lista.",
         "422": "Confira os dados informados. Nada foi salvo.",
@@ -4904,7 +4903,7 @@
       "paid": "Pago em {{date}} · {{method}}",
       "note": "A conta volta a ficar em aberto. O pagamento e o comprovante ficam no histórico.",
       "failure": {
-        "403": "Você não tem permissão para desfazer pagamentos nesta unidade.",
+        "403": "Você não tem permissão para desfazer pagamentos nesta academia.",
         "404": "Esta conta não existe mais.",
         "409": "Este pagamento já foi desfeito ou mudou. Nada foi salvo. A lista foi atualizada.",
         "422": "Confira os dados informados. Nada foi salvo."
@@ -4937,7 +4936,7 @@
       "due": "vence em {{due}}",
       "note": "A conta cancelada não pode ser paga. O motivo fica na auditoria.",
       "failure": {
-        "403": "Você não tem permissão para cancelar contas nesta unidade.",
+        "403": "Você não tem permissão para cancelar contas nesta academia.",
         "404": "Esta conta não existe mais.",
         "409": "Esta conta mudou e não está mais em aberto. Atualize a lista.",
         "422": "Confira os dados informados. Nada foi salvo.",
@@ -4970,7 +4969,7 @@
       "note": "Avulsa não conta para o bloqueio por atraso.",
       "student": "Aluno",
       "noStudent": "Nenhum aluno encontrado.",
-      "noUnit": "Este aluno não tem matrícula em nenhuma unidade.",
+      "noUnit": "Este aluno não tem matrícula.",
       "description": "Descrição",
       "amount": "Valor",
       "dueOn": "Vencimento",
@@ -4981,7 +4980,7 @@
         "one": "Um aluno",
         "ofClass": "Uma turma",
         "class": "Turma",
-        "noClasses": "Nenhuma turma ativa nesta unidade.",
+        "noClasses": "Nenhuma turma ativa na academia.",
         "emptyClass": "Esta turma não tem alunos ativos.",
         "students": "Alunos",
         "total_zero": "{{count}} cobranças · {{total}}",
@@ -4994,17 +4993,17 @@
         "done_one": "{{count}} cobrança criada.",
         "done_other": "{{count}} cobranças criadas.",
         "errors": {
-          "403": "Você não tem permissão para criar cobranças nesta unidade. Nada foi salvo.",
-          "404": "Algum aluno, turma ou unidade está fora do seu alcance. Nada foi salvo.",
+          "403": "Você não tem permissão para criar cobranças nesta academia. Nada foi salvo.",
+          "404": "Algum aluno ou turma está fora do seu alcance. Nada foi salvo.",
           "409": "Este pedido já tinha sido enviado com outros dados. Confira a lista de cobranças antes de criar de novo.",
-          "422": "Cada aluno precisa de matrícula na unidade e, se menor, de um responsável financeiro. Nada foi salvo."
+          "422": "Cada aluno precisa de matrícula e, se menor, de um responsável financeiro. Nada foi salvo."
         }
       },
       "errors": {
-        "403": "Você não tem permissão para criar cobranças nesta unidade. Nada foi salvo.",
-        "404": "Aluno ou unidade fora do seu alcance. Nada foi salvo.",
+        "403": "Você não tem permissão para criar cobranças nesta academia. Nada foi salvo.",
+        "404": "Aluno fora do seu alcance. Nada foi salvo.",
         "409": "Feche a janela e abra de novo. Nada foi salvo.",
-        "422": "O aluno precisa de matrícula na unidade e, se menor, de um responsável financeiro. Nada foi salvo.",
+        "422": "O aluno precisa de matrícula e, se menor, de um responsável financeiro. Nada foi salvo.",
         "generic": "Não foi possível criar a cobrança. Tente de novo. Nada foi salvo."
       }
     },
@@ -5486,7 +5485,7 @@
       "whoGoesOf": "de {{parts}}",
       "whoGoesOfClass": "da {{parts}}",
       "whoGoesClass": "turma {{name}}",
-      "whoGoesOrganization": "da organização inteira",
+      "whoGoesOrganization": "da academia inteira",
       "selectedStudents_one": "{{count}} aluno selecionado",
       "selectedStudents_other": "{{count}} alunos selecionados",
       "whoReceives_one": "{{count}} pessoa recebe: o aluno ou, se menor, os responsáveis.",
@@ -5566,7 +5565,7 @@
         "period": "[período]",
         "reason": "[motivo]",
         "target": "[turma]",
-        "unit": "[unidade]"
+        "unit": "[academia]"
       },
       "targetPlaceholder": "Escolha o Destino"
     },
@@ -5607,7 +5606,7 @@
       "CLASS": "Turma · {{name}}",
       "CLASSES": "Turmas · {{name}}",
       "MODALITY": "Modalidade · {{name}}",
-      "UNIT": "Unidade · {{name, unit}}",
+      "UNIT": "Toda a Academia",
       "ORGANIZATION": "Academia Inteira",
       "STUDENTS": "Alunos selecionados"
     },
@@ -5615,7 +5614,7 @@
       "CLASS": "Turma {{name}}",
       "CLASSES": "Turmas {{name}}",
       "MODALITY": "Modalidade {{name}}",
-      "UNIT": "Unidade {{name, unit}}",
+      "UNIT": "Toda a Academia",
       "ORGANIZATION": "Academia Inteira",
       "STUDENTS": "Alunos selecionados"
     },
@@ -5656,7 +5655,7 @@
       "subtitle": "Aberto a partir da aula {{day}}, {{date}}",
       "subtitleCancelled": "Aberto a partir da aula cancelada de {{day}}, {{date}}",
       "destClassLabel": "Turma",
-      "destUnitLabel": "Unidade",
+      "destUnitLabel": "Academia",
       "destUnitName": "{{name, unit}}",
       "counter": "{{count}} / 2.000",
       "summaryLabel": "Resumo",
@@ -5714,7 +5713,7 @@
     "title": "Aula Experimental Grátis",
     "free": "A aula é gratuita, sem compromisso.",
     "step1": "Você envia o pedido.",
-    "step2": "A unidade entra em contato com você.",
+    "step2": "A academia entra em contato com você.",
     "step3": "É só chegar.",
     "forWhom": "Para quem é a aula",
     "forMe": "Para mim",
@@ -5739,20 +5738,20 @@
     "phoneInvalid": "Informe um celular com DDD.",
     "childAgeInvalid": "De 1 a 17 anos.",
     "privacyRequired": "Aceite a política de privacidade para enviar.",
-    "modalityInvalid": "Esta modalidade não é oferecida pela unidade.",
+    "modalityInvalid": "Esta modalidade não é oferecida pela academia.",
     "messageInvalid": "Use até 500 caracteres.",
     "failed": "Não foi possível enviar. O que você preencheu está mantido; tente de novo.",
-    "failedWithPhone": "Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale com a unidade: {{phone}}.",
+    "failedWithPhone": "Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale com a academia: {{phone}}.",
     "tooMany": "Muitos envios seguidos. Tente de novo em uma hora.",
     "challenge": "Não foi possível confirmar que é você. Tente enviar de novo.",
     "sentTitle": "Pedido Enviado",
-    "sentText": "A unidade vai entrar em contato pelo celular {{phone}}.",
-    "sentChild": "A unidade vai entrar em contato pelo celular {{phone}} sobre a aula de {{child}}.",
+    "sentText": "A academia vai entrar em contato pelo celular {{phone}}.",
+    "sentChild": "A academia vai entrar em contato pelo celular {{phone}} sobre a aula de {{child}}.",
     "again": "Enviar outro pedido",
-    "closedTitle": "Esta unidade não está recebendo pedidos por aqui",
-    "closedText": "Fale com a unidade: {{phone}}.",
-    "closedTextNoPhone": "Procure a unidade para saber como fazer uma aula.",
-    "notFoundText": "Confira o endereço da unidade e tente de novo.",
+    "closedTitle": "Esta academia não está recebendo pedidos por aqui",
+    "closedText": "Fale com a academia: {{phone}}.",
+    "closedTextNoPhone": "Procure a academia para saber como fazer uma aula.",
+    "notFoundText": "Confira o endereço da academia e tente de novo.",
     "madeWith": "feito com ctcore"
   },
   "payByLink": {
@@ -5782,7 +5781,7 @@
   },
   "publicReceipt": {
     "title": "Recibo Número {{number}}",
-    "unit": "Unidade",
+    "unit": "Academia",
     "reference": "Referência",
     "amount": "Valor",
     "paidAt": "Pago em",
@@ -5834,7 +5833,7 @@
       "valueLine": "Valor da cobrança: {{value}}",
       "methods": {
         "CASH": "Dinheiro",
-        "PIX_KEY": "Pix na Chave da Unidade",
+        "PIX_KEY": "Pix na Chave da Academia",
         "CARD_MACHINE": "Cartão na Maquininha",
         "TRANSFER": "Transferência"
       },
@@ -6038,7 +6037,7 @@
     },
     "receipt": {
       "title": "Recibo",
-      "organization": "Organização",
+      "organization": "Academia",
       "holder": "Titular",
       "document": "CNPJ ou CPF",
       "period": "Período",
@@ -6063,7 +6062,7 @@
       "holderName": "Titular (Razão Social ou Nome)",
       "holderDocument": "CNPJ ou CPF do Titular",
       "billingEmail": "E-mail das Faturas",
-      "billingEmailHint": "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Coordenador.",
+      "billingEmailHint": "Recebe os avisos de fatura gerada, vencimento e atraso. Os de vencimento e atraso também vão ao Dono.",
       "holderInvalid": "Confira o número: o CPF ou CNPJ digitado não é válido.",
       "emailInvalid": "Informe um e-mail válido.",
       "nameTooLong": "O titular pode ter até 160 caracteres.",
@@ -6342,7 +6341,7 @@
       "cropHint": "Arraste a imagem ou use os controles para escolher o quadrado.",
       "cropPreview": "Prévia do corte da foto",
       "dataTitle": "Seus Dados",
-      "dataHint": "O nome, o telefone e a foto são da sua conta e valem em todas as organizações.",
+      "dataHint": "O nome, o telefone e a foto são da sua conta e valem em todas as academias.",
       "name": "Nome",
       "phone": "Telefone",
       "nameError": "Informe o nome, com até 120 caracteres.",
@@ -6400,11 +6399,11 @@
     "notifications": {
       "bell": {
         "title": "Sino da Gestão",
-        "unit": "Notificações da Minha Unidade",
+        "unit": "Notificações da Minha Academia",
         "unitHint": "Pagamentos, comprovantes, pedidos, autocadastros, e-mails com problema",
         "receiveAll": "Receber Tudo",
-        "receiveAllHint": "Receba também o que é da unidade.",
-        "receiveAllLocked": "Só o Coordenador muda. Recebe também o que é da unidade."
+        "receiveAllHint": "Receba também o que é da academia.",
+        "receiveAllLocked": "Só o Dono muda. Recebe também o que é da academia."
       },
       "discard": "Descartar",
       "save": "Salvar",
@@ -6558,7 +6557,7 @@
       },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
-        "text": "A conexão de pagamentos da unidade {{unitName}} não está ativa."
+        "text": "A conexão de pagamentos não está ativa em {{unitName}}."
       },
       "SUBSCRIPTION_OVERDUE": {
         "title": "Assinatura em Atraso",
@@ -6660,7 +6659,7 @@
       "amount": "Valor da Cobrança",
       "sentAt": "Enviado em",
       "sentValue": "{{date}} às {{time}} pelo portal",
-      "key": "Chave da Unidade",
+      "key": "Chave da Academia",
       "block": "Prazo de Bloqueio",
       "blockPaused": "pausado enquanto estiver em conferência",
       "check": "Confira no extrato do banco da {{unit}} se o valor entrou antes de confirmar.",
@@ -6720,7 +6719,7 @@
   },
   "pixProof": {
     "title": "Pix na Chave com Comprovante",
-    "titleMobile": "Pix na Chave da Unidade",
+    "titleMobile": "Pix na Chave da Academia",
     "offline": "O pagamento online está fora do ar. Pague na chave Pix e envie o comprovante.",
     "keyCard": "Chave Pix ({{type}})",
     "keyType": {
@@ -6749,13 +6748,13 @@
     "submitLabel": "Enviar comprovante",
     "done": "Comprovante enviado. A cobrança ficou em conferência.",
     "unavailableTitle": "Pagamento Online Indisponível",
-    "unavailableText": "A unidade {{unit}} não está recebendo pagamentos online neste momento. Fale com a academia pelo contato abaixo para pagar de outra forma.",
-    "contact": "Contato da unidade",
+    "unavailableText": "{{unit}} não está recebendo pagamentos online neste momento. Fale com a academia pelo contato abaixo para pagar de outra forma.",
+    "contact": "Contato da academia",
     "contactLine": {
       "phone": "Telefone: {{value}}",
       "email": "E-mail: {{value}}"
     },
-    "noKeyTitle": "Esta unidade não tem chave Pix cadastrada",
+    "noKeyTitle": "Esta academia não tem chave Pix cadastrada",
     "noKeyText": "Fale com a academia para pagar de outra forma.",
     "charges": "Cobranças Deste Pagamento",
     "badSelectionTitle": "Estas cobranças não podem ser pagas juntas",
@@ -6766,7 +6765,7 @@
       "403": "Você não tem permissão para pagar esta cobrança.",
       "404": "Cobrança não encontrada.",
       "409": "Esta cobrança não está mais aberta. Atualize a tela.",
-      "422": "A unidade não tem chave Pix cadastrada.",
+      "422": "A academia não tem chave Pix cadastrada.",
       "generic": "Não foi possível enviar. Nada foi salvo; tente de novo."
     }
   },
@@ -6793,10 +6792,10 @@
     "notFound": "Cobrança não encontrada",
     "errors": {
       "403": "Você não tem permissão para pagar esta cobrança.",
-      "PAYMENT_ACCOUNT_NOT_CONNECTED": "A unidade não está recebendo pagamentos online neste momento. Fale com a academia.",
+      "PAYMENT_ACCOUNT_NOT_CONNECTED": "A academia não está recebendo pagamentos online neste momento. Fale com ela.",
       "PAYMENT_UNAVAILABLE": "O pagamento online está fora do ar. Tente de novo em alguns minutos.",
       "generic": "Não foi possível iniciar o pagamento. Nada foi cobrado; tente de novo.",
-      "PAYMENT_METHOD_DISABLED": "Os meios de pagamento online foram desligados pela unidade. Fale com a academia."
+      "PAYMENT_METHOD_DISABLED": "Os meios de pagamento online foram desligados pela academia. Fale com ela."
     }
   },
   "portalPaymentConfirmed": {
@@ -6839,7 +6838,7 @@
     "close": "Fechar"
   },
   "portalShell": {
-    "logoAlt": "Logo da Organização",
+    "logoAlt": "Logo da Academia",
     "nav": "Portal",
     "navBottom": "Portal, abas",
     "tabs": {
@@ -6980,7 +6979,7 @@
       "403": "Só o aluno adulto ou o responsável financeiro pode fazer pedidos.",
       "404": "Não encontramos este aluno.",
       "409": "Já existe um pedido igual em aberto.",
-      "PORTAL_REQUEST_DISABLED": "A unidade não recebe este pedido pelo portal. Fale com a academia. Nada foi salvo.",
+      "PORTAL_REQUEST_DISABLED": "A academia não recebe este pedido pelo portal. Fale com ela. Nada foi salvo.",
       "generic": "Não conseguimos enviar. Nada foi salvo; tente de novo."
     }
   },
@@ -7182,8 +7181,8 @@
       "STUDENT_MAJORITY": "Maioridade"
     },
     "role": {
-      "COORDINATOR": "Coordenador",
-      "ADMINISTRATOR": "Administrador",
+      "COORDINATOR": "Dono",
+      "ADMINISTRATOR": "Auxiliar",
       "TEACHER": "Professor"
     },
     "at": "{{date}} às {{time}}",
@@ -7356,7 +7355,7 @@
       "mobileCancel": "Cancelar"
     },
     "units": {
-      "title": "Contato da Unidade",
+      "title": "Contato da Academia",
       "phone": "Telefone",
       "email": "E-mail"
     },
@@ -7510,7 +7509,7 @@
       "message": "Recurso não encontrado ou sem acesso. Nada foi salvo.",
       "steps": {
         "1": "Atualize a página para ver o que você pode acessar.",
-        "2": "Se precisar deste acesso, peça à coordenação da academia."
+        "2": "Se precisar deste acesso, peça ao Dono da academia."
       }
     },
     "NOT_FOUND": {
@@ -7584,24 +7583,24 @@
       }
     },
     "UNIT_MODALITY_IN_USE": {
-      "message": "A unidade não pode deixar de oferecer a modalidade enquanto houver turmas ativas dela. Nada foi salvo.",
+      "message": "A academia não pode deixar de oferecer a modalidade enquanto houver turmas ativas dela. Nada foi salvo.",
       "steps": {
-        "1": "Desative as turmas desta modalidade na unidade.",
+        "1": "Desative as turmas desta modalidade.",
         "2": "Tente de novo."
       }
     },
     "TEACHER_MODALITY_IN_USE": {
-      "message": "O professor é titular ou auxiliar de turmas ativas desta modalidade. Nada foi salvo.",
+      "message": "O professor é titular ou professor auxiliar de turmas ativas desta modalidade. Nada foi salvo.",
       "steps": {
         "1": "Troque o professor nessas turmas ou desative-as.",
         "2": "Tente de novo."
       }
     },
     "MODALITY_NOT_ACTIVE": {
-      "message": "A modalidade não está ativa na organização. Nada foi salvo.",
+      "message": "A modalidade não está ativa na academia. Nada foi salvo.",
       "link": "Ativar a Modalidade",
       "steps": {
-        "1": "Peça à coordenação para ativar a modalidade em Configurações › Academia.",
+        "1": "Peça ao Dono para ativar a modalidade em Configurações › Academia.",
         "2": "Tente de novo."
       }
     },
@@ -7620,7 +7619,7 @@
       }
     },
     "PORTAL_REQUEST_DISABLED": {
-      "message": "A unidade não recebe este pedido pelo portal. Nada foi criado.",
+      "message": "A academia não recebe este pedido pelo portal. Nada foi criado.",
       "steps": {
         "1": "Fale com a academia.",
         "2": "Faça o pedido diretamente na recepção."
@@ -7725,7 +7724,7 @@
       }
     },
     "PIX_KEY_MISSING": {
-      "message": "A unidade não tem chave Pix cadastrada.",
+      "message": "A academia não tem chave Pix cadastrada.",
       "steps": {
         "1": "Pague por outro meio.",
         "2": "Ou fale com a academia."
@@ -7746,14 +7745,14 @@
       }
     },
     "STAFF_LIMIT_REACHED": {
-      "message": "A organização já tem 200 usuários da gestão, o máximo do plano. Nada foi criado.",
+      "message": "A academia já tem 200 usuários da gestão, o máximo do plano. Nada foi criado.",
       "steps": {
         "1": "Desative os usuários que não usam mais o sistema.",
         "2": "Tente de novo."
       }
     },
     "ALREADY_LINKED": {
-      "message": "Esta pessoa já está ligada a esta organização neste perfil. Nada foi criado.",
+      "message": "Esta pessoa já está ligada a esta academia neste perfil. Nada foi criado.",
       "steps": {
         "1": "Procure a pessoa na lista.",
         "2": "Abra o cadastro dela em vez de criar outro."
@@ -7952,10 +7951,10 @@
       }
     },
     "PAYMENT_ACCOUNT_NOT_CONNECTED": {
-      "message": "A unidade ainda não conectou uma conta de pagamento online.",
+      "message": "A academia ainda não conectou uma conta de pagamento online.",
       "link": "Conectar a Conta",
       "steps": {
-        "1": "Peça à coordenação para conectar a conta em Configurações › Academia.",
+        "1": "Peça ao Dono para conectar a conta em Configurações › Academia.",
         "2": "Enquanto isso, use outro meio de pagamento."
       }
     },
@@ -7967,7 +7966,7 @@
       }
     },
     "PAYMENT_METHOD_DISABLED": {
-      "message": "Este meio de pagamento está desligado na unidade.",
+      "message": "Este meio de pagamento está desligado na academia.",
       "steps": {
         "1": "Escolha outro meio de pagamento.",
         "2": "Ou fale com a academia."
@@ -7984,7 +7983,7 @@
       "message": "A assinatura está em somente leitura. Nada foi salvo.",
       "link": "Ver a Assinatura",
       "steps": {
-        "1": "Peça à coordenação para pagar a fatura em aberto.",
+        "1": "Peça ao Dono para pagar a fatura em aberto.",
         "2": "Tente de novo."
       }
     },
@@ -7992,14 +7991,14 @@
       "message": "A assinatura está suspensa.",
       "link": "Ver a Assinatura",
       "steps": {
-        "1": "Peça à coordenação para pagar a fatura em aberto.",
+        "1": "Peça ao Dono para pagar a fatura em aberto.",
         "2": "Tente de novo."
       }
     },
     "SUPPORT_ACCESS_REQUIRED": {
       "message": "O suporte só pode consultar. Nada foi salvo.",
       "steps": {
-        "1": "Peça ao Coordenador para liberar o acesso do suporte em Configurações, em Dados e segurança.",
+        "1": "Peça ao Dono para liberar o acesso do suporte em Configurações, em Dados e segurança.",
         "2": "Tente de novo depois da liberação."
       }
     },
@@ -8013,7 +8012,7 @@
     "SUPPORT_ACTION_FORBIDDEN": {
       "message": "Essa ação não é feita pelo suporte. Nada foi salvo.",
       "steps": {
-        "1": "Peça ao Coordenador da academia para fazer a ação.",
+        "1": "Peça ao Dono da academia para fazer a ação.",
         "2": "Continue o atendimento pelo que o modo suporte permite."
       }
     }
@@ -8161,11 +8160,11 @@
       "lesson_regenerated": "Aulas Geradas de Novo",
       "lesson_taught_anyway": "Aula Mantida em Dia sem Aula",
       "lesson_updated": "Aula Alterada",
-      "link_coordinator_appointed": "Coordenador Nomeado",
+      "link_coordinator_appointed": "Dono Nomeado",
       "link_created": "Vínculo Criado",
       "link_ended": "Vínculo Encerrado",
       "link_restored": "Vínculo Restaurado",
-      "link_permissions_changed": "Liberações do Administrador Alteradas",
+      "link_permissions_changed": "Liberações do Auxiliar Alteradas",
       "link_units_changed": "Unidades do Vínculo Alteradas",
       "modality_activated": "Modalidade Ativada",
       "modality_confirmed": "Modalidade Confirmada",
@@ -8183,16 +8182,16 @@
       "notification_read": "Notificação Lida",
       "notification_read_all": "Notificações Marcadas como Lidas",
       "organization_admin_two_factor_update": "Exigência de Duas Etapas Alterada",
-      "organization_coordination_transferred": "Coordenação Transferida",
+      "organization_coordination_transferred": "Academia Transferida para Outro Dono",
       "onboarding_step_saved": "Etapa do Assistente Salva",
       "onboarding_step_skipped": "Etapa do Assistente Pulada",
       "onboarding_deferred": "Assistente Deixado para Depois",
       "onboarding_concluded": "Assistente Concluído",
-      "organization_created": "Organização Criada",
-      "organization_feature_changed": "Recurso da Organização Alterado",
+      "organization_created": "Academia Criada",
+      "organization_feature_changed": "Recurso da Academia Alterado",
       "organization_logo_remove": "Logo Removido",
       "organization_logo_update": "Logo Trocado",
-      "organization_update": "Dados da Organização Alterados",
+      "organization_update": "Dados da Academia Alterados",
       "payable_amount_confirmed": "Valor de Conta a Pagar Confirmado",
       "payable_canceled": "Conta a Pagar Cancelada",
       "payable_created": "Conta a Pagar Criada",
@@ -8285,15 +8284,15 @@
       "teacher_updated": "Professor Alterado",
       "term_accepted": "Termo Aceito",
       "terms_published": "Termos Publicados",
-      "unit_create": "Unidade Criada",
+      "unit_create": "Dados da Academia Criados",
       "unit_deactivated": "Unidade Desativada",
-      "unit_modality_offered": "Modalidade Ofertada na Unidade",
-      "unit_modality_withdrawn": "Modalidade Retirada da Unidade",
+      "unit_modality_offered": "Modalidade Ofertada na Academia",
+      "unit_modality_withdrawn": "Modalidade Retirada da Academia",
       "unit_payment_account_changed": "Conta de Recebimento da Unidade Trocada",
-      "unit_photo_add": "Foto da Unidade Adicionada",
-      "unit_photo_remove": "Foto da Unidade Removida",
-      "unit_short_name_update": "Dados da Unidade Alterados",
-      "unit_update": "Dados da Unidade Alterados",
+      "unit_photo_add": "Foto da Academia Adicionada",
+      "unit_photo_remove": "Foto da Academia Removida",
+      "unit_short_name_update": "Dados da Academia Alterados",
+      "unit_update": "Dados da Academia Alterados",
       "support_entered": "Entrou em modo suporte",
       "support_left": "Saiu do modo suporte",
       "support_viewed": "Consultou pelo modo suporte",
@@ -8335,7 +8334,7 @@
       "netCents": "Valor Líquido",
       "totalCents": "Valor Total",
       "baseCents": "Valor Base",
-      "seatCents": "Valor por Administrador",
+      "seatCents": "Valor por Auxiliar",
       "enrollmentFeeCents": "Taxa de Matrícula",
       "method": "Forma de Pagamento",
       "dueOn": "Vencimento",
@@ -8408,12 +8407,12 @@
       "secondaryColor": "Segunda Cor",
       "maxDegree": "Grau Máximo",
       "kids": "Infantil",
-      "unitId": "Unidade",
+      "unitId": "Academia",
       "unitIds": "Unidades",
-      "unitName": "Unidade",
-      "registeredUnitId": "Unidade do Cadastro",
+      "unitName": "Academia",
+      "registeredUnitId": "Academia do Cadastro",
       "keptUnitIds": "Unidades Mantidas",
-      "keptAsAdministrator": "Continuou como Administrador",
+      "keptAsAdministrator": "Continuou como Auxiliar",
       "removedUnitIds": "Unidades Retiradas",
       "classIds": "Turmas",
       "primaryClassId": "Turma Principal",
@@ -8432,9 +8431,9 @@
       "guardianId": "Responsável",
       "planId": "Plano",
       "nextPlanId": "Próximo Plano",
-      "coordinatorAccount": "Coordenador",
-      "administratorAccount": "Administrador",
-      "seats": "Vagas de Administrador",
+      "coordinatorAccount": "Dono",
+      "administratorAccount": "Auxiliar",
+      "seats": "Vagas de Auxiliar",
       "role": "Papel",
       "channel": "Canal",
       "channels": "Canais",
@@ -8534,7 +8533,7 @@
       "accountActivated": "Conta Ativada",
       "termNotice": "Aviso do Termo Enviado",
       "lessonsWithoutTeacher": "Aulas sem Professor",
-      "managementEnded": "Gestão Encerrada nas Unidades",
+      "managementEnded": "Gestão Encerrada",
       "removedLessons": "Aulas Removidas",
       "lessonsToNewHead": "Aulas com o Novo Professor",
       "forChild": "Para uma Criança",
@@ -8638,12 +8637,12 @@
       "MP_BALANCE": "Saldo do Mercado Pago",
       "EMAIL": "E-mail",
       "PUSH": "Notificação",
-      "COORDINATOR": "Coordenador",
-      "ADMINISTRATOR": "Administrador",
+      "COORDINATOR": "Dono",
+      "ADMINISTRATOR": "Auxiliar",
       "TEACHER": "Professor",
       "STUDENT": "Aluno",
       "GUARDIAN": "Responsável",
-      "OWNER": "Dono",
+      "OWNER": "Dono da Plataforma",
       "SUPPORT": "Suporte",
       "MANUAL": "Manual",
       "HOLIDAY": "Feriado",
@@ -8673,8 +8672,8 @@
       "CLASSES": "Turmas",
       "CLASS": "Turma",
       "MODALITY": "Modalidade",
-      "UNIT": "Unidade",
-      "ORGANIZATION": "Toda a Organização",
+      "UNIT": "Academia",
+      "ORGANIZATION": "Toda a Academia",
       "STUDENTS": "Alunos",
       "FAMILY": "Família",
       "MAIN": "Principal",
@@ -8771,7 +8770,7 @@
       "TEACHERS": "Professores",
       "PLANS": "Planos",
       "GRADUATIONS": "Histórico de Graduações",
-      "LINK": "Página da Unidade",
+      "LINK": "Página da Academia",
       "TRIAL_REQUEST": "Pedido de Aula Experimental",
       "CLASS_WITHOUT_TEACHER": "Turma sem Professor",
       "RG": "RG",
@@ -8804,7 +8803,7 @@
     "next": "Salvar e Continuar",
     "conclude": "Concluir e Ir para o Início",
     "steps": {
-      "organization": "Organização",
+      "organization": "Academia",
       "modalities": "Modalidades",
       "ageRanges": "Faixas Etárias",
       "plans": "Planos",
@@ -8813,7 +8812,7 @@
       "payment": "Pagamento"
     },
     "organization": {
-      "phone": "Telefone da Unidade",
+      "phone": "Telefone da Academia",
       "invalidPostalCode": "Informe o CEP com 8 dígitos."
     },
     "ageRanges": {
@@ -8839,7 +8838,7 @@
     "payment": {
       "skipped": "Etapas puladas: {{steps}}. Você pode fazê-las depois pelo menu.",
       "pixTitle": "Chave Pix",
-      "pixKey": "Chave Pix da Unidade"
+      "pixKey": "Chave Pix da Academia"
     }
   },
   "support": {
@@ -8851,7 +8850,7 @@
     },
     "enter": "Entrar em Modo Suporte",
     "leave": "Sair do Modo Suporte",
-    "readOnlyReason": "Modo suporte sem liberação: só consulta. O Coordenador pode liberar as alterações.",
+    "readOnlyReason": "Modo suporte sem liberação: só consulta. O Dono pode liberar as alterações.",
     "denied": "A liberação do suporte não está valendo. Nada foi salvo.",
     "reason": {
       "title": "Motivo da Alteração",

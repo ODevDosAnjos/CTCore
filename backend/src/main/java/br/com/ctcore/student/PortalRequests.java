@@ -227,7 +227,7 @@ public class PortalRequests {
                             + "join organization_modality om on om.organization_id = u.organization_id and om.modality_id = um.modality_id and om.active "
                             + "where u.organization_id = :org and u.id = :u and u.active and um.modality_id = :m").param("org", org).param("u", in.targetUnitId())
                             .param("m", in.targetModalityId()).query(Long.class).single() > 0;
-                    if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela unidade");
+                    if (!offered) throw new ApiValidationException("targetModalityId", "modalidade inativa ou não oferecida pela academia");
                     requireEnabled(in.kind(), in.targetUnitId());
                     boolean has = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status <> 'ENDED' and modality_id = :m")
                             .param("org", org).param("s", studentId).param("m", in.targetModalityId()).query(Long.class).single() > 0;
@@ -249,7 +249,7 @@ public class PortalRequests {
                         case "CLASS_CHANGE" -> {
                             if (in.targetClassId() == null) throw new ApiValidationException("targetClassId", "obrigatório");
                             if (in.targetClassId().equals(row[2])) throw new ApiValidationException("targetClassId", "já é a turma atual");
-                            requireSame(org, "training_class", in.targetClassId(), row[0], row[1], "targetClassId", "turma inativa ou de outra unidade ou modalidade");
+                            requireSame(org, "training_class", in.targetClassId(), row[0], row[1], "targetClassId", "turma inativa ou de outra modalidade");
                             if (outOfAge(org, "training_class", row[0], row[1], birth).contains(in.targetClassId())) throw new ApiValidationException("targetClassId", "idade do aluno fora da faixa etária da turma");
                             classId = in.targetClassId();
                             requireNoClosure(rowId);
@@ -257,7 +257,7 @@ public class PortalRequests {
                         case "PLAN_CHANGE" -> {
                             if (in.targetPlanId() == null) throw new ApiValidationException("targetPlanId", "obrigatório");
                             if (in.targetPlanId().equals(row[3])) throw new ApiValidationException("targetPlanId", "já é o plano atual");
-                            requireSame(org, "plan", in.targetPlanId(), row[0], row[1], "targetPlanId", "plano inativo ou de outra unidade ou modalidade");
+                            requireSame(org, "plan", in.targetPlanId(), row[0], row[1], "targetPlanId", "plano inativo ou de outra modalidade");
                             if (outOfAge(org, "plan", row[0], row[1], birth).contains(in.targetPlanId())) throw new ApiValidationException("targetPlanId", "idade do aluno fora da faixa etária do plano");
                             planId = in.targetPlanId();
                             requireNoClosure(rowId);

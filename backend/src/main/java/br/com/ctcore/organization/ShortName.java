@@ -15,7 +15,7 @@ public final class ShortName {
         String base = Normalizer.normalize(name == null ? "" : name, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
                 .toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
         if (base.length() > MAX - 5) base = base.substring(0, MAX - 5).replaceAll("-$", "");
-        if (base.isEmpty()) base = "unidade";
+        if (base.isEmpty()) base = "academia";
         String candidate = base;
         for (int n = 2; taken.test(candidate); n++) candidate = base + "-" + n;
         return candidate;

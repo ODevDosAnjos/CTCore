@@ -83,7 +83,7 @@ describe("ClassPanel (RF-TUR-02)", () => {
     const dialog = document.body;
     expect(within(dialog).getByText("Jiu-Jitsu")).toBeInTheDocument();
     expect(within(dialog).getByText("Adulto · Seg e Qua · 19h–20h")).toBeInTheDocument();
-    expect(within(dialog).getByText("Rafael Duarte (titular) · Thiago Moreira (auxiliar)")).toBeInTheDocument();
+    expect(within(dialog).getByText("Rafael Duarte (titular) · Thiago Moreira (professor auxiliar)")).toBeInTheDocument();
     expect(within(dialog).getByText("Sem Próxima Aula")).toBeInTheDocument();
     expect(within(dialog).getByRole("heading", { name: "Próxima Aula", level: 2 })).toBeInTheDocument();
     expect(within(dialog).queryByText("Nenhum aluno ativo nesta turma.")).toBeNull();

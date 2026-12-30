@@ -128,11 +128,11 @@ public class PlanWrite {
             }
             int unit = jdbc.sql("select count(*) from unit where organization_id = :org and active and id = :id")
                     .param("org", who.organizationId()).param("id", c.unitId()).query(Integer.class).single();
-            if (unit == 0) throw new ApiValidationException("unitId", "escolha uma unidade ativa da organização");
+            if (unit == 0) throw new ApiValidationException("unitId", "escolha uma academia ativa");
             int offered = jdbc.sql("select count(*) from organization_modality o join unit_modality um on um.modality_id = o.modality_id "
                     + "and um.unit_id = :unit and um.offered where o.organization_id = :org and o.modality_id = :m and o.active")
                     .param("org", who.organizationId()).param("unit", c.unitId()).param("m", c.modalityId()).query(Integer.class).single();
-            if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
+            if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela academia");
             requireFrequencyFits(who, c.unitId(), c.modalityId(), c.weeklyFrequency());
             UUID id = UUID.randomUUID();
             String name = generatedName(who, c.modalityId(), c.weeklyFrequency(), c.ageRangeId());
@@ -161,7 +161,7 @@ public class PlanWrite {
         Plans.Row row = transactions.execute(() -> {
             Plans.Row before = plans.get(who, id); // permissão, alcance e 404
             lock(who, id);
-            if (c.unitId() != null && !c.unitId().equals(before.unit().id())) throw new ApiValidationException("unitId", "a unidade não muda");
+            if (c.unitId() != null && !c.unitId().equals(before.unit().id())) throw new ApiValidationException("unitId", "a academia não muda");
             if (c.modalityId() != null && !c.modalityId().equals(before.modality().id())) {
                 throw new ApiValidationException("modalityId", "a modalidade não muda");
             }
@@ -225,7 +225,7 @@ public class PlanWrite {
 
     private void requireFrequencyFits(AccountPrincipal who, UUID unitId, UUID modalityId, Integer freq) {
         if (freq != null && freq > classDays(who, unitId, modalityId)) {
-            throw new ApiValidationException("weeklyFrequency", "maior que os dias da semana com turma da modalidade na unidade");
+            throw new ApiValidationException("weeklyFrequency", "maior que os dias da semana com turma da modalidade na academia");
         }
     }
 
@@ -383,7 +383,7 @@ public class PlanWrite {
         String modality = jdbc.sql("select name from modality where id = :id").param("id", modalityId).query(String.class).single();
         String age = ageRangeId == null ? null : jdbc.sql("select name from age_range where organization_id = :org and id = :id")
                 .param("org", who.organizationId()).param("id", ageRangeId).query(String.class).optional()
-                .orElseThrow(() -> new ApiValidationException("ageRangeId", "escolha uma faixa etária da organização"));
+                .orElseThrow(() -> new ApiValidationException("ageRangeId", "escolha uma faixa etária da academia"));
         return Plans.planName(modality, freq, age);
     }
 

@@ -155,7 +155,7 @@ public class AnnouncementTargets {
                             + "and em.status = 'ACTIVE' and em.unit_id = :u) from student s where s.organization_id = :org and s.id = :id")
                             .param("org", org).param("u", unitId).param("id", ids.get(n)).query((rs, k) -> new Found(rs.getString(1), rs.getBoolean(2))).optional()
                             .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                    if (!f.active()) throw new ApiValidationException("studentIds[" + n + "]", f.name() + ": sem modalidade ativa na unidade");
+                    if (!f.active()) throw new ApiValidationException("studentIds[" + n + "]", f.name() + ": sem modalidade ativa na academia");
                 }
                 return new Destination(kind, null, null, unitId, null, ids);
             }

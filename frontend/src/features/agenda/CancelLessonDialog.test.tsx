@@ -78,7 +78,7 @@ describe("CancelLessonDialog", () => {
 
   it("#1183 CA8: no Evento, o texto fala da turma que o vê ou da unidade", () => {
     const { dialog } = open(lessonFixture({ class: null, visibilityClass: null }));
-    expect(within(dialog).getByText("Os alunos da unidade e os responsáveis recebem um e-mail avisando do cancelamento.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Os alunos da academia e os responsáveis recebem um e-mail avisando do cancelamento.")).toBeInTheDocument();
   });
 
   it("CA4: não há canal WhatsApp na janela (RNF-42)", () => {

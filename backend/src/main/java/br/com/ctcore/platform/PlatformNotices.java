@@ -84,7 +84,7 @@ public class PlatformNotices {
 
     private Clean clean(Body b, boolean creating) {
         String title = text("title", b.title(), 3, 120), text = text("text", b.text(), 5, 500);
-        if (b.audience() == null || b.audience().isEmpty() || !AUDIENCES.containsAll(b.audience())) throw new ApiValidationException("audience", "escolha entre Coordenador, Administrador e Professor");
+        if (b.audience() == null || b.audience().isEmpty() || !AUDIENCES.containsAll(b.audience())) throw new ApiValidationException("audience", "escolha entre Dono, Auxiliar e Professor");
         if (b.important() == null) throw new ApiValidationException("important", "obrigatório");
         if (b.startsOn() == null) throw new ApiValidationException("startsOn", "obrigatório");
         if (b.endsOn() == null) throw new ApiValidationException("endsOn", "obrigatório");

@@ -116,7 +116,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     await user.type(within(dialog).getByLabelText("E-mail *"), "nova@alfa.test");
     await user.type(within(dialog).getByLabelText("Celular *"), "11988887777");
     for (const name of ["Dados", "Modalidades e Graduação", "Acesso"]) expect(within(dialog).getByRole("region", { name })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("region", { name: "Unidades" })).toBeNull();
+    expect(within(dialog).queryByRole("region", { name: "Cadastro da Academia" })).toBeNull();
   });
 
   it("#1200 CA15: o cadastro não pede a apresentação", async () => {
@@ -250,7 +250,7 @@ describe("TeacherNewPage (RF-PRO-03, RNF-59)", () => {
     await fillNew(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: "Salvar e Enviar Convite" }));
     expect(await within(dialog).findByText("O cadastro foi salvo, mas o convite não foi enviado.")).toBeInTheDocument();
-    expect(within(dialog).getByText("A organização atingiu o limite de 200 usuários da gestão.")).toBeInTheDocument();
+    expect(within(dialog).getByText("A academia atingiu o limite de 200 usuários da gestão.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Tentar de Novo" }));
     expect(await screen.findByRole("heading", { name: "Nova Pessoa", level: 1 })).toBeInTheDocument();
     expect(sent.filter((c) => c.url === "/teachers")).toHaveLength(1);

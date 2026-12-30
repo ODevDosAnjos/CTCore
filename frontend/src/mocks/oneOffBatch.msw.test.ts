@@ -90,7 +90,7 @@ describe("cobrança avulsa em grupo x OpenAPI (issue 1279, RN-COB-11)", () => {
     await enroll(ADULT);
     const res = await post(body());
     expect(res.status).toBe(422);
-    expect((await res.json()).fields).toEqual([{ field: "studentIds[1]", message: "aluno sem matrícula nesta unidade" }]);
+    expect((await res.json()).fields).toEqual([{ field: "studentIds[1]", message: "aluno sem matrícula nesta academia" }]);
     expect((await post(body({ studentIds: [ADULT, NOBODY] }))).status).toBe(404);
     expect((await post(body({ unitId: NOBODY }))).status).toBe(404);
     expect(await oneOffs()).toHaveLength(0);

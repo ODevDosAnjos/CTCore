@@ -85,7 +85,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 
 | Área / ação | Coordenador | Administrador | Professor |
 | --- | --- | --- | --- |
-| Início da unidade | ● | U | T |
+| Início da academia | ● | U | T |
 | Alunos: lista simples (nome e ativo ou bloqueado na modalidade) | ● | U | T (sempre, sem chave) |
 | Alunos: abrir a ficha | ● | U | T* (ver ficha do aluno; sem valores, plano, benefício, CPF, endereço nem situação financeira) |
 | Alunos: contatos e emergência | ● | U | T* (ver contatos) |
@@ -105,9 +105,9 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Comunicados (enviar) | ● | U | — |
 | Aulas experimentais | ● | U | T* (ver) |
 | Professores | ● | U | — |
-| Administradores (Pessoas › Administradores) | ● | — | — |
-| Configurações da unidade | ● | U | — |
-| Configurações da organização | ● | ○ | — |
+| Auxiliares (Pessoas › Auxiliares) | ● | — | — |
+| Dados e regras da academia | ● | U | — |
+| Nome, marca e redes da academia | ● | ○ | — |
 | Assinatura e faturas | ● | faixa de aviso | — |
 | Auditoria | ● | U | — |
 | Relatórios | ● | U | o próprio resumo |
@@ -115,7 +115,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Exportação completa | ● | — | — |
 | Importar | ● | U | — |
 | Liberar acesso de suporte | ● | — | — |
-| Exigir duas etapas dos Administradores | ● | — | — |
+| Exigir duas etapas dos Auxiliares | ● | — | — |
 
 `(se liberado)`: o Administrador só faz se o Coordenador liberar no vínculo dele (RN-ACE-32). Sem a liberação o botão não aparece e o servidor recusa. (Issue 1287.)
 

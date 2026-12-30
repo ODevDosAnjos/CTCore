@@ -24,7 +24,7 @@ for (const width of [360, 1440]) {
     await expect(chave).toHaveAttribute("aria-checked", "false");
     await chave.click();
     const dialog = page.getByRole("dialog", { name: "Também faz gestão" });
-    await expect(dialog.getByText(/poderá fazer tudo o que um Administrador faz\./)).toBeVisible();
+    await expect(dialog.getByText(/poderá fazer tudo o que um Auxiliar faz\./)).toBeVisible();
     await expect(dialog.getByText("O professor terá de ativar a verificação em duas etapas.")).toBeVisible();
     await expect(dialog.getByText(/R\$|devol/)).toHaveCount(0);
     await dialog.getByRole("button", { name: "Ligar" }).click();
@@ -52,7 +52,7 @@ test("@critical a pessoa com os dois vínculos troca entre Administrador e Profe
 
   await page.getByRole("button", { name: /Menu da conta/i }).click();
   await page.getByRole("menuitem", { name: "Trocar Academia ou Área" }).click();
-  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(gestao).toBeVisible();
   await expect(portal).toHaveCount(0);

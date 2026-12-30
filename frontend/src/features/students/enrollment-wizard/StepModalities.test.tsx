@@ -159,7 +159,7 @@ describe("etapa 2: cartões (RF-MAT-01)", () => {
     server.use(http.get("/api/v1/units/current", () => HttpResponse.json({ id: CENTRO, name: "Centro", coverUrl: null, paymentAccount: null })));
     await mount();
     expect(await screen.findByLabelText("Modalidade")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Unidade")).toBeNull();
+    expect(screen.queryByLabelText("Academia")).toBeNull();
   });
 });
 

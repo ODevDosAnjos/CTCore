@@ -104,7 +104,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await ready();
     await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(fields()).toEqual(["ann-modality", "ann-class"]);
-    expect(screen.queryByRole("combobox", { name: /^Unidade$/i })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /^Academia$/i })).toBeNull();
     expect(optionNames("Modalidade")).toEqual(["Todas as Modalidades", "Jiu-Jitsu"]);
     expect(optionNames("Turma")).toEqual(["Todas as Turmas", "Jiu-Jitsu Adulto", "Judô Infantil"]);
     await waitFor(() => expect(previews.at(-1)).toMatchObject({ targetKind: "ORGANIZATION" }));
@@ -124,7 +124,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     setup();
     await ready();
     await screen.findByRole("combobox", { name: /^Modalidade$/i });
-    expect(await screen.findByText("Vai para 25 alunos da organização inteira")).toBeInTheDocument();
+    expect(await screen.findByText("Vai para 25 alunos da academia inteira")).toBeInTheDocument();
     server.use(http.post("/api/v1/announcements/preview", async () => { await delay(100); return HttpResponse.json({ recipients: 1, students: 1, adults: 1, guardians: 0, portal: 1, email: 1, channels: ["PORTAL"] }); }));
     await user.selectOptions(field("Modalidade"), "Jiu-Jitsu");
     expect(screen.getByText("Contando…")).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(field("Modalidade")).toHaveValue("ALL");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(await screen.findByText("Vai para 25 alunos da organização inteira")).toBeInTheDocument();
+    expect(await screen.findByText("Vai para 25 alunos da academia inteira")).toBeInTheDocument();
     expect(await screen.findByText("17 de 20 comunicados hoje")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Título"), "Recesso");
     await user.type(screen.getByLabelText("Texto"), "Sem aula.");
@@ -336,7 +336,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await ready();
     await screen.findByRole("combobox", { name: /^Modalidade$/i });
     expect(screen.getByLabelText("Título")).toHaveValue("Hoje não tem Jiu-Jitsu Adulto");
-    expect(screen.getByLabelText("Texto")).toHaveValue("Sem Jiu-Jitsu Adulto em 03/11/2026 às [horário] ([unidade]). {inventado}");
+    expect(screen.getByLabelText("Texto")).toHaveValue("Sem Jiu-Jitsu Adulto em 03/11/2026 às [horário] ([academia]). {inventado}");
   });
 
   it("CA26: o dia sem aula chega pela URL com o período, o motivo e o vínculo ao dia, para a academia inteira", async () => {

@@ -188,7 +188,7 @@ describe("TeachersPage", () => {
     await waitFor(() => expect(options(dialog, "Modalidade")).toEqual(["Jiu-Jitsu", "Judô"]));
     await check(user, dialog, "Modalidade", "Jiu-Jitsu");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
-    expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
+    expect(within(dialog).queryByRole("group", { name: "Academia" })).toBeNull();
     await user.click(within(dialog).getByRole("radio", { name: /^Inativos/ }));
     await waitFor(() => expect(calls.at(-1)!.get("status")).toBe("INACTIVE"));
     await user.type(screen.getByRole("searchbox", { name: "Buscar" }), "joao");

@@ -23,7 +23,7 @@ Decisão do dono de 20/11/2026 (RNF-55). Vale para todo texto que aparece para a
 | Uso | Termo | Não usar |
 | --- | --- | --- |
 | Pessoa deixa de estar ativa (aluno, professor) | Inativar | Desativar |
-| Coisa deixa de valer (turma, plano, unidade, modalidade, Administrador) | Desativar | Inativar |
+| Coisa deixa de valer (turma, plano, modalidade, Auxiliar) | Desativar | Inativar |
 | Modalidade da matrícula ou benefício termina | Encerrar | Cancelar |
 | Cobrança, aula ou comunicado deixa de existir | Cancelar | Excluir |
 | Gravar uma tela ou janela | Salvar | Salvar Alterações, Gravar |
@@ -31,8 +31,11 @@ Decisão do dono de 20/11/2026 (RNF-55). Vale para todo texto que aparece para a
 | Endereço eletrônico | e-mail (E-mail no começo) | email |
 | Reticências | … (um caractere) | ... |
 | Aspas | “ ” | " " |
-| Período sem aula lançado pela unidade | Recesso | Dia sem aula |
-| O que o aluno ou responsável paga à academia (conta da unidade; item de menu Financeiro › Cobranças, decisão 55) | Mensalidade | Assinatura |
+| Período sem aula lançado pela academia | Recesso | Dia sem aula |
+| A empresa que usa o ctcore (issue 1268) | academia | organização, unidade |
+| Quem é dono da academia (perfil `COORDINATOR`) | Dono; no painel da plataforma, Dono da plataforma é outra pessoa | Coordenador, Coordenação |
+| Quem ajuda o Dono na gestão (perfil `ADMINISTRATOR`) | Auxiliar; nas turmas, Professor Auxiliar | Administrador |
+| O que o aluno ou responsável paga à academia (conta da academia; item de menu Financeiro › Cobranças, decisão 55) | Mensalidade | Assinatura |
 | O que a academia paga ao ctcore (conta da plataforma; Configurações › Assinatura) | Assinatura | Mensalidade, Plano do ctcore |
 | O que a academia paga a terceiros (aluguel, energia, professor) | Conta a pagar (Financeiro › Contas a pagar) | Despesa, Mensalidade |
 

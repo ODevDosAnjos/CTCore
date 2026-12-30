@@ -13,7 +13,7 @@ import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
-// RF-PNL-14 (#1176): recuperar o acesso de uma conta, a partir de Plataforma › Organizações.
+// RF-PNL-14 (#1176): recuperar o acesso de uma conta, a partir de Plataforma › Academias.
 const OPEN = "Recuperar Acesso de uma Conta";
 const session = (role: "OWNER" | "SUPPORT"): SessionView => ({
   account: { id: "00000000-0000-0000-0000-0000000000a1", email: "plataforma@exemplo.com", name: "Vitor Lima" },
@@ -100,7 +100,7 @@ describe("Recuperar acesso de uma conta (RF-PNL-14)", () => {
     setup();
     await search(user, "duas@exemplo.com");
     const d = within(await dialog());
-    expect(await d.findByText(/Coordenador · Academia Alfa/)).toBeInTheDocument();
+    expect(await d.findByText(/Dono · Academia Alfa/)).toBeInTheDocument();
     expect(d.getByText("Ana Lima")).toBeInTheDocument();
     expect(d.getByText(/As duas etapas e a senha deixam de valer/)).toBeInTheDocument();
     expect(d.getByText(/Não anote o número nem guarde a imagem/)).toBeInTheDocument();

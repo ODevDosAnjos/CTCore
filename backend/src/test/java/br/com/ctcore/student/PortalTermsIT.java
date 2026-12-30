@@ -90,9 +90,9 @@ class PortalTermsIT extends PortalTermBase {
         UUID north = unit(t, "Norte", "Norte Ltda", "11222333000181", "Rua Norte, 1"), south = unit(t, "Sul", "Sul Ltda", "11444777000161", "Rua Sul, 2");
         UUID accN = account("norte@portal.example"), accS = account("sul@portal.example");
         UUID a = enrolledAt(t, "Aluno Norte", accN, north), b = enrolledAt(t, "Aluno Sul", accS, south);
-        var expected = java.util.Map.of(a, "Unidade: Norte\nRazão social: Norte Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Norte, 1, Cidade Fictícia, CEP 20000-000\n\n"
+        var expected = java.util.Map.of(a, "Academia: Norte\nRazão social: Norte Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Norte, 1, Cidade Fictícia, CEP 20000-000\n\n"
                 + "Contratante: Norte | Norte Ltda | 11.222.333/0001-81 | Rua Norte, 1, Cidade Fictícia, CEP 20000-000.",
-                b, "Unidade: Sul\nRazão social: Sul Ltda\nCNPJ ou CPF: 11.444.777/0001-61\nEndereço: Rua Sul, 2, Cidade Fictícia, CEP 20000-000\n\n"
+                b, "Academia: Sul\nRazão social: Sul Ltda\nCNPJ ou CPF: 11.444.777/0001-61\nEndereço: Rua Sul, 2, Cidade Fictícia, CEP 20000-000\n\n"
                         + "Contratante: Sul | Sul Ltda | 11.444.777/0001-61 | Rua Sul, 2, Cidade Fictícia, CEP 20000-000.");
         for (var entry : java.util.Map.of(a, accN, b, accS).entrySet()) {
             var who = portal(t, entry.getValue(), Role.STUDENT);
@@ -125,7 +125,7 @@ class PortalTermsIT extends PortalTermBase {
 
         var model = term(who);
         assertThat(model.get("version").asInt()).isZero();
-        assertThat(model.get("body").asText()).contains("Unidade: Filial", "Razão social: Titular Fictício", "CNPJ ou CPF: 529.982.247-25", "Endereço: Rua Filial, 3")
+        assertThat(model.get("body").asText()).contains("Academia: Filial", "Razão social: Titular Fictício", "CNPJ ou CPF: 529.982.247-25", "Endereço: Rua Filial, 3")
                 .doesNotContain("{", "Razão Que Não Sai");
 
         adminJdbc().update("update organization set holder_name = null, holder_document = null where id = ?", t.orgId());

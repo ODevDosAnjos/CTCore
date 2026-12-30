@@ -67,12 +67,12 @@ describe("ManagementShell", () => {
     server.use(http.get("/api/v1/portal-requests", () => HttpResponse.json({ items: [], total: 3 })));
     window.innerWidth = 1440;
     setup("COORDINATOR");
-    expect(await screen.findByText("Gestão · Coordenador")).toBeInTheDocument();
+    expect(await screen.findByText("Gestão · Dono")).toBeInTheDocument();
     expect(screen.getByText("Alfa")).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: "Operação" }));
     await waitFor(() => expect(screen.getByRole("link", { name: "Pedidos" })).toHaveTextContent("3"));
     const conta = screen.getByRole("button", { name: /Menu da conta/i });
-    expect(conta).toHaveTextContent("Coordenador");
+    expect(conta).toHaveTextContent("Dono");
     await userEvent.setup().click(conta);
     expect(screen.getByRole("menuitem", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
   });

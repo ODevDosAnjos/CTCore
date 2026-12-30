@@ -697,7 +697,7 @@ const termUnit = (id: string) => {
     id,
     name: u.name,
     values,
-    header: `Unidade: ${values.unidade}\nRazão social: ${values.razao_social}\nCNPJ ou CPF: ${values.cnpj}\nEndereço: ${values.endereco}`,
+    header: `Academia: ${values.unidade}\nRazão social: ${values.razao_social}\nCNPJ ou CPF: ${values.cnpj}\nEndereço: ${values.endereco}`,
     missing: TERM_FIELDS.filter((_, i) => !raw[i]),
   };
 };
@@ -1357,7 +1357,7 @@ const teacherTaken = (contact: { cpf: string | null; email: string | null }, cur
     const other = mockTeachers.find((t) => t !== current && t.status === "ACTIVE" && same(teacherContacts[t.id]?.[field], value));
     if (!other) return [];
     const reached = activeRole() === "COORDINATOR" || other.units.some((u) => u.id === ADMIN_UNIT);
-    return [{ field, message: reached ? `${what} já é de ${other.name}. Edite o cadastro que já existe.` : `${what} já é de outro professor da academia. Peça ao Coordenador para incluir a sua unidade no cadastro dele.` }];
+    return [{ field, message: reached ? `${what} já é de ${other.name}. Edite o cadastro que já existe.` : `${what} já é de outro professor da academia. Peça ao Dono para ajustar o cadastro dele.` }];
   });
   return fields.length ? error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", fields) : undefined;
 };
@@ -1721,7 +1721,7 @@ const dayPlan = (b: DayBody, fixedUnit: string | undefined, full: boolean) => {
   for (const id of classIds) {
     const k = mockClasses.find((c) => c.id === id);
     if (!k) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (k.status !== "ACTIVE" || k.unitId !== unitId) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "classIds", message: "escolha turmas ativas da unidade" }]);
+    if (k.status !== "ACTIVE" || k.unitId !== unitId) return error(422, "UNPROCESSABLE", "Os dados estão corretos, mas a regra não permite esta operação.", [{ field: "classIds", message: "escolha turmas ativas da academia" }]);
   }
   return { today, unitId, classIds };
 };
@@ -2100,7 +2100,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   for (const m of asked) {
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
+    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra modalidade");
     let monthly = plan.valueCents;
     if (m.benefit) {
       const { type, value } = m.benefit;
@@ -2126,7 +2126,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
     if (ask?.feeExempt) {
       const bad = reasonCheck("FEE_EXEMPT", ask.feeExemptReason, ask.feeExemptReasonText, { codeField: "feeExemptReason", textField: "feeExemptReasonText" });
       if (bad) return rule(bad.field, bad.message);
-      if (!settings.enrollmentFeeEnabled) return rule("feeExemptReason", "a unidade não cobra taxa de matrícula");
+      if (!settings.enrollmentFeeEnabled) return rule("feeExemptReason", "a academia não cobra taxa de matrícula");
       if (standard > 0) {
         fee = 0;
         reason = reasonStored(ask.feeExemptReason, ask.feeExemptReasonText);
@@ -2186,14 +2186,14 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
     const klass = mockClasses.find((c) => c.id === m.primaryClassId);
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!unit || !klass || !plan) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (klass.unitId !== m.unitId || klass.modalityId !== m.modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra unidade ou modalidade");
+    if (klass.unitId !== m.unitId || klass.modalityId !== m.modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra modalidade");
     for (const other of m.otherClassIds ?? []) {
       const c = mockClasses.find((x) => x.id === other);
       if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (other === m.primaryClassId || c.unitId !== m.unitId || c.modalityId !== m.modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra unidade ou modalidade, ou igual à principal");
+      if (other === m.primaryClassId || c.unitId !== m.unitId || c.modalityId !== m.modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra modalidade, ou igual à principal");
     }
     unconfirmed.push(...unconfirmedAge(found.birthDate, m.primaryClassId, m.otherClassIds ?? [], m.ageConfirmations));
-    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
+    if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra modalidade");
     rows.push({ id: crypto.randomUUID(), unitId: m.unitId!, modalityId: m.modalityId!, primaryClassId: m.primaryClassId!, otherClassIds: [...new Set(m.otherClassIds ?? [])], planId: m.planId!, nextPlanId: null, status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null });
   }
   if (unconfirmed.length) return ageRefusal(unconfirmed);
@@ -2309,11 +2309,11 @@ const modalityRowFor = (studentId: string, rowId: string, ending = false) => {
 const checkClasses = (unitId: string, modalityId: string, primaryId: string, otherIds: string[]) => {
   const klass = mockClasses.find((c) => c.id === primaryId);
   if (!klass) return error(404, "NOT_FOUND", "Não encontrado.");
-  if (klass.unitId !== unitId || klass.modalityId !== modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra unidade ou modalidade");
+  if (klass.unitId !== unitId || klass.modalityId !== modalityId || klass.status !== "ACTIVE") return rule("primaryClassId", "turma inativa ou de outra modalidade");
   for (const other of otherIds) {
     const c = mockClasses.find((x) => x.id === other);
     if (!c) return error(404, "NOT_FOUND", "Não encontrado.");
-    if (other === primaryId || c.unitId !== unitId || c.modalityId !== modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra unidade ou modalidade, ou igual à principal");
+    if (other === primaryId || c.unitId !== unitId || c.modalityId !== modalityId || c.status !== "ACTIVE") return rule("otherClassIds", "turma inativa, de outra modalidade, ou igual à principal");
   }
   return null;
 };
@@ -2874,8 +2874,8 @@ const financeBatch = (ids: string[], field = "ids", pix = true) => {
   if (found.some((c) => !c)) return error(404, "NOT_FOUND", "Não encontrado.");
   const charges = found as NonNullable<(typeof found)[number]>[];
   if (charges.some((c) => c.status !== "OPEN")) return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
-  if (new Set(charges.map((c) => c.unitId)).size > 1) return rule(field, "escolha cobranças da mesma unidade");
-  if (pix && !financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+  if (new Set(charges.map((c) => c.unitId)).size > 1) return rule(field, "escolha cobranças da mesma academia");
+  if (pix && !financeKey(charges[0])) return error(422, "PIX_KEY_MISSING", "A academia não tem chave Pix.");
   return charges;
 };
 // RN-PAG-17 (issue 98): online só com a unidade conectada e algum meio ligado (senão o portal cai no Pix na chave); o saldo vai sempre junto (RN-PAG-04).
@@ -2936,9 +2936,9 @@ const portalPay = (b: { id?: unknown; chargeIds?: unknown }) => {
   const charges = financeBatch(Array.isArray(b.chargeIds) ? b.chargeIds.map(String) : [], "chargeIds", false);
   if (charges instanceof Response) return charges;
   const unitId = charges[0].unitId;
-  if (unitDetail(unitId).settings.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A unidade não está conectada para pagamentos online.");
+  if (unitDetail(unitId).settings.paymentAccount !== "CONNECTED") return error(422, "PAYMENT_ACCOUNT_NOT_CONNECTED", "A academia não está conectada para pagamentos online.");
   const methods = portalMethods(unitId);
-  if (methods.length === 0) return error(422, "PAYMENT_METHOD_DISABLED", "Nenhum meio de pagamento está ligado na unidade.");
+  if (methods.length === 0) return error(422, "PAYMENT_METHOD_DISABLED", "Nenhum meio de pagamento está ligado na academia.");
   const attempt: PortalAttempt = {
     id: b.id,
     status: "CREATED",
@@ -4270,7 +4270,7 @@ export const routes: Route[] = [
       }
       const target = (email ?? "").trim().toLowerCase();
       if (target !== TRANSFER_TARGET && !staff.some((x) => x.role === "ADMINISTRATOR" && x.status === "ACTIVE" && x.email === target)) {
-        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "informe um Administrador ativo da organização" }]);
+        return error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field: "email", message: "informe um Auxiliar ativo da academia" }]);
       }
       if (!keepAsAdministrator) {
         loggedIn = false;
@@ -6114,7 +6114,7 @@ export const routes: Route[] = [
       for (const r of body.replacements ?? []) {
         const klass = mockClasses.find((c) => c.id === r.classId && c.status === "ACTIVE" && c.head === found.id);
         const next = mockTeachers.find((t) => t.id === r.teacherId && t.id !== found.id && t.status === "ACTIVE");
-        if (!klass || !next || !next.units.some((u) => u.id === klass.unitId) || !next.modalities.some((m) => m.id === klass.modalityId)) return teacherBad("replacements", "escolha uma turma dele e um professor ativo da unidade que ensine a modalidade");
+        if (!klass || !next || !next.units.some((u) => u.id === klass.unitId) || !next.modalities.some((m) => m.id === klass.modalityId)) return teacherBad("replacements", "escolha uma turma dele e um professor ativo da academia que ensine a modalidade");
         swaps.push([klass, next.id]);
       }
       swaps.forEach(([klass, next]) => (klass.head = next));
@@ -6157,7 +6157,7 @@ export const routes: Route[] = [
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const email = body.email!.trim();
       if (email === "existente@exemplo.com" || staff.some((s) => s.email === email && s.role === "ADMINISTRATOR" && s.status !== "ENDED")) {
-        return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta organização neste perfil.");
+        return error(409, "ALREADY_LINKED", "Esta pessoa já está ligada a esta academia neste perfil.");
       }
       const row = { linkId: crypto.randomUUID(), name: body.name!.trim(), email, role: "ADMINISTRATOR", unitIds: [academyUnit()!.id], lastAccessAt: null as string | null, status: "PENDING", self: false, resends: 0, permissions: NO_KEYS };
       staff = [...staff, row];
@@ -7287,7 +7287,7 @@ export const routes: Route[] = [
         if (studentAnonymizedAt[s.id]) {
           failures.push({ field, message: "cadastro anonimizado" });
           stale = true;
-        } else if (!rows.length) failures.push({ field, message: "aluno sem matrícula nesta unidade" });
+        } else if (!rows.length) failures.push({ field, message: "aluno sem matrícula nesta academia" });
         else if (klass && !inClass) {
           failures.push({ field, message: `${s.name}: não está mais nesta turma` });
           stale = true;
@@ -7354,7 +7354,7 @@ export const routes: Route[] = [
       if (current && !m.nextPlanId) return rule("planId", "já é o plano atual");
       const plan = mockPlans.find((p) => p.id === body.planId);
       if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
-      if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra unidade ou modalidade");
+      if (plan.unitId !== m.unitId || modalityCatalog[plan.modalityIndex].id !== m.modalityId || plan.status !== "ACTIVE") return rule("planId", "plano inativo ou de outra modalidade");
       m.nextPlanId = current ? null : body.planId;
       approveApplied(linked);
       logStudent(found.student.id, "student.plan_changed", body.reason?.trim() || null, reasonStored(body.reason, body.reasonText).reasonText);
@@ -8236,7 +8236,7 @@ export const routes: Route[] = [
       if (kind !== "NEW_MODALITY" && !row) return studentBad("modalityRowId", "modalidade ativa do aluno");
       // RN-MAT-16a: chave desligada na unidade do pedido (a da modalidade; na nova modalidade, a de destino), 409 sem gravar.
       const switchedOff = (unitId: string) => !!PORTAL_SWITCH_OF[kind] && units.some((u) => u.id === unitId) && !unitDetail(unitId).settings.portalRequests[PORTAL_SWITCH_OF[kind]];
-      const disabled = () => error(409, "PORTAL_REQUEST_DISABLED", "A unidade não recebe este pedido pelo portal.");
+      const disabled = () => error(409, "PORTAL_REQUEST_DISABLED", "A academia não recebe este pedido pelo portal.");
       if (row && switchedOff(row.unitId)) return disabled();
       const draft: MockPortalRequest = {
         id: crypto.randomUUID(), kind, status: "OPEN", studentId: student.id, unitId: row?.unitId ?? b.targetUnitId ?? "", modalityRowId: row?.id ?? null, targetClassId: null, targetPlanId: null,
@@ -8358,7 +8358,7 @@ export const routes: Route[] = [
       if (c instanceof Response) return c;
       if (c.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
       const pixKey = unitPixKey(c.unitId);
-      if (!pixKey) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+      if (!pixKey) return error(422, "PIX_KEY_MISSING", "A academia não tem chave Pix.");
       return HttpResponse.json({ chargeId: c.id, ...pixDelivery(c.unitId, pixKey), amountCents: c.amountCents, dueOn: c.dueOn, unit: units.find((u) => u.id === c.unitId)?.name ?? "" });
     },
   },
@@ -8379,7 +8379,7 @@ export const routes: Route[] = [
       if (part[2].length > 5 * 1024 * 1024) return rule("file", "até 5 MB");
       if (!PROOF_TYPES.includes(part[1])) return rule("file", "use JPG, PNG, WebP ou PDF");
       if (c.status !== "OPEN") return error(409, "CHARGE_NOT_PAYABLE", "Esta cobrança não pode receber pagamento.");
-      if (!unitPixKey(c.unitId)) return error(422, "PIX_KEY_MISSING", "A unidade não tem chave Pix.");
+      if (!unitPixKey(c.unitId)) return error(422, "PIX_KEY_MISSING", "A academia não tem chave Pix.");
       if (!pixAvailable(c.unitId)) return pixUnavailable();
       const proof: MockPaymentProof = { id: crypto.randomUUID(), chargeId: c.id, studentId: c.studentId, unitId: c.unitId, sentAt: new Date().toISOString(), status: "PENDING", contentType: part[1], refusalReason: null, decidedAt: null };
       mockProofsSent.push(proof);

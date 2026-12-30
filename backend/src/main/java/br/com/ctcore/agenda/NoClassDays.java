@@ -146,7 +146,7 @@ public class NoClassDays {
                 String row = jdbc.sql("select unit_id, status from training_class where id = :id and organization_id = :org")
                         .param("id", c).param("org", who.organizationId()).query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2))
                         .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                if (!row.equals(u.id() + "|ACTIVE")) throw unprocessable("classIds", "escolha turmas ativas da unidade");
+                if (!row.equals(u.id() + "|ACTIVE")) throw unprocessable("classIds", "escolha turmas ativas da academia");
             }
         }
         return new Plan(u, start, end, reason, why, classIds);

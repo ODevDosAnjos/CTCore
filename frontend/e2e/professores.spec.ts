@@ -140,7 +140,7 @@ test("@critical Coordenador inativa um professor que também faz gestão", async
   await expect(page.getByTestId("toast-live").getByText("Gestão atualizada.")).toBeVisible();
   await pick(page, "Inativar");
   const dialog = page.getByRole("dialog", { name: "Inativar Ana Souza" });
-  await expect(dialog.getByText(/também deixa de ser Administrador/)).toBeVisible();
+  await expect(dialog.getByText(/também deixa de ser Auxiliar/)).toBeVisible();
   await dialog.getByLabel("Motivo *").selectOption("RESIGNED");
   await dialog.getByRole("button", { name: "Inativar professor" }).click();
   await expect(page.getByTestId("toast-live").getByText("Professor inativado.")).toBeVisible();

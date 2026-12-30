@@ -250,7 +250,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
       http.get("/api/v1/students/s3/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "m5" })]))),
     );
     setup(previewOf(), undefined, {});
-    expect(screen.queryByLabelText("Unidade")).toBeNull();
+    expect(screen.queryByLabelText("Academia")).toBeNull();
     expect(screen.getByLabelText("Modalidade")).toBeDisabled();
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "da");
     await user.click(await screen.findByRole("button", { name: /Beto Lima/ }));

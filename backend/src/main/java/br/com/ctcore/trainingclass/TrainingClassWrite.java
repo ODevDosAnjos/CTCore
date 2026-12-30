@@ -135,7 +135,7 @@ public class TrainingClassWrite {
             }
             int unit = jdbc.sql("select count(*) from unit where organization_id = :org and active and id = :id")
                     .param("org", who.organizationId()).param("id", c.unitId()).query(Integer.class).single();
-            if (unit == 0) throw new ApiValidationException("unitId", "escolha uma unidade ativa da organização");
+            if (unit == 0) throw new ApiValidationException("unitId", "escolha uma academia ativa");
             checkReferences(who, c, c.unitId());
             String name = generatedName(who, c);
             refuseTakenName(who, c.unitId(), name, null);
@@ -213,7 +213,7 @@ public class TrainingClassWrite {
                 .param("id", classId).param("org", who.organizationId())
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class))).single();
         if (!activeTeachers(who, row.unit(), row.modality(), Set.of(newHeadId))) {
-            throw new ApiValidationException("replacements", "escolha um professor ativo da unidade que ensine a modalidade");
+            throw new ApiValidationException("replacements", "escolha um professor ativo da academia que ensine a modalidade");
         }
         jdbc.sql("update training_class set head_teacher_id = :head where id = :id and organization_id = :org")
                 .param("head", newHeadId).param("id", classId).param("org", who.organizationId()).update();
@@ -262,16 +262,16 @@ public class TrainingClassWrite {
         int offered = jdbc.sql("select count(*) from organization_modality o join unit_modality um on um.modality_id = o.modality_id "
                 + "and um.unit_id = :unit and um.offered where o.organization_id = :org and o.modality_id = :m and o.active")
                 .param("org", who.organizationId()).param("unit", unit).param("m", c.modalityId()).query(Integer.class).single();
-        if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela unidade");
+        if (offered == 0) throw new ApiValidationException("modalityId", "escolha uma modalidade ativa oferecida pela academia");
         if (c.ageRangeId() != null && jdbc.sql("select count(*) from age_range where organization_id = :org and id = :id")
                 .param("org", who.organizationId()).param("id", c.ageRangeId()).query(Integer.class).single() == 0) {
             throw new ApiValidationException("ageRangeId", "faixa etária inválida");
         }
         if (!activeTeachers(who, unit, c.modalityId(), Set.of(c.headId()))) {
-            throw new ApiValidationException("headTeacherId", "escolha um professor ativo da unidade que ensine a modalidade");
+            throw new ApiValidationException("headTeacherId", "escolha um professor ativo da academia que ensine a modalidade");
         }
         if (!c.assistants().isEmpty() && !activeTeachers(who, unit, c.modalityId(), c.assistants())) {
-            throw new ApiValidationException("assistantIds", "escolha professores ativos da unidade que ensinem a modalidade");
+            throw new ApiValidationException("assistantIds", "escolha professores ativos da academia que ensinem a modalidade");
         }
     }
 

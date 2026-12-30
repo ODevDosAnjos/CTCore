@@ -62,7 +62,7 @@ public class CoordinationTransfer {
         requireConfirmation(confirmation);
         String wanted = targetEmail == null ? "" : targetEmail.strip().toLowerCase(Locale.ROOT);
         Target target = transactions.execute(() -> find(who, wanted));
-        if (target == null) throw new ApiValidationException("email", "informe um Administrador ativo da organização");
+        if (target == null) throw new ApiValidationException("email", "informe um Auxiliar ativo da academia");
         guard.consume(who, CriticalAction.TRANSFER_COORDINATION, reauthToken);
         String organizationName = transactions.execute(() -> swap(who, target, keepAsAdministrator, ip));
         email.sendUnfiltered(who.organizationId(), target.email(), EmailTemplate.COORDINATION_TRANSFERRED, organizationName);
@@ -85,7 +85,7 @@ public class CoordinationTransfer {
                     where l.organization_id = :org and l.role = 'ADMINISTRATOR' and l.status = 'ACTIVE' and a.status = 'ACTIVE' and a.id = :target and a.id <> :self""")
                     .param("org", org).param("target", targetAccountId).param("self", coordinator)
                     .query((rs, n) -> new Target(rs.getObject("id", UUID.class), rs.getObject("account_id", UUID.class), rs.getString("email"))).optional()
-                    .orElseThrow(() -> new ApiValidationException("accountId", "informe um Administrador ativo da organização"));
+                    .orElseThrow(() -> new ApiValidationException("accountId", "informe um Auxiliar ativo da academia"));
             endManagement(org, coordinator);
             becomes(org, found.accountId(), found.linkId(), "COORDINATOR");
             audit.record(new AuditEntry(actor, "organization.coordination_transferred", "organization", org.toString(), null,
@@ -114,7 +114,7 @@ public class CoordinationTransfer {
         UUID demoted = keep ? becomes(org, who.accountId(), mine, "ADMINISTRATOR") : null;
         boolean targetStillAdministrator = jdbc.sql("select count(*) from account_link where id = :id and organization_id = :org and role = 'ADMINISTRATOR' and status = 'ACTIVE'")
                 .param("id", target.linkId()).param("org", org).query(Integer.class).single() == 1;
-        if (!targetStillAdministrator) throw new ApiValidationException("email", "informe um Administrador ativo da organização");
+        if (!targetStillAdministrator) throw new ApiValidationException("email", "informe um Auxiliar ativo da academia");
         if (!keep) endManagement(org, who.accountId());
         becomes(org, target.accountId(), target.linkId(), "COORDINATOR");
         if (keep) {

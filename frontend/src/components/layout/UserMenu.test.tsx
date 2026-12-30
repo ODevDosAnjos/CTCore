@@ -8,7 +8,7 @@ const setup = (onLogout?: () => void, switchLink?: boolean) =>
   render(
     <ThemeProvider>
       <MemoryRouter>
-        <UserMenu name="Ana Souza" roleLabel="Coordenador" onLogout={onLogout} switchLink={switchLink} />
+        <UserMenu name="Ana Souza" roleLabel="Dono" onLogout={onLogout} switchLink={switchLink} />
       </MemoryRouter>
     </ThemeProvider>,
   );
@@ -20,7 +20,7 @@ describe("UserMenu", () => {
     setup(onLogout);
     const botao = screen.getByRole("button", { name: /Ana Souza/ });
     expect(botao).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText("Coordenador")).toBeInTheDocument();
+    expect(screen.getByText("Dono")).toBeInTheDocument();
     await user.click(botao);
     expect(screen.getByRole("menuitem", { name: "Minha Conta" })).toHaveAttribute("href", "/conta");
     await user.click(screen.getByRole("menuitem", { name: "Sair da Conta" }));

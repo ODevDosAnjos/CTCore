@@ -252,7 +252,7 @@ describe("DailyReceiptsPage (RF-COB-08, #479)", () => {
   // A faixa da moldura também tem "Tentar de Novo": as buscas ficam na área central.
   const noUnitContent = () => {
     const main = within(screen.getByRole("main"));
-    expect(main.queryByRole("combobox", { name: "Unidade" })).toBeNull();
+    expect(main.queryByRole("combobox", { name: "Academia" })).toBeNull();
     expect(main.queryByRole("button", { name: "Hoje" })).toBeNull();
     expect(calls).toHaveLength(0);
   };

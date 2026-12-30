@@ -112,7 +112,7 @@ export const platformAdminId = (id: string) => `a${id.slice(-4)}`;
 
 export function platformOrganizationDetail(id: string): { status: number; body: Record<string, unknown> } {
   const found = organizations.find((o) => o.id === id);
-  if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Organização não encontrada." } };
+  if (!found) return { status: 404, body: { code: "NOT_FOUND", message: "Academia não encontrada." } };
   const p = platformPatchOf(id);
   const organization = { ...found, units: undefined, incomplete: undefined };
   const n = organizations.indexOf(found) + 1;

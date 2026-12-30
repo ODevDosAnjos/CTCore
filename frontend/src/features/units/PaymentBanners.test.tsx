@@ -35,10 +35,10 @@ describe("PaymentBanners (RF-PAG-01)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("CA13: o Administrador lê Fale com o Coordenador, sem link", async () => {
+  it("CA13: o Administrador lê Fale com o Dono, sem link", async () => {
     current(unit("DISCONNECTED"));
     show(false);
-    expect(await screen.findByText("Fale com o Coordenador")).toBeInTheDocument();
+    expect(await screen.findByText("Fale com o Dono")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 

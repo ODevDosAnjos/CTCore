@@ -36,44 +36,43 @@
     "texto": "Matrícula, agenda, graduações e cobrança com Pix, cartão e boleto. O aluno paga pelo portal e a mensalidade dá baixa sozinha.",
     "recursosTitulo": "Tudo o que a academia precisa",
     "recursos": [
-      { "titulo": "Cobrança que dá baixa sozinha", "texto": "Pix, cartão e boleto pela conta de pagamento da sua unidade. O aluno vê um total só, igual em todos os meios." },
-      { "titulo": "Matrícula em minutos", "texto": "Uma ficha por aluno, várias modalidades e unidades. Responsáveis, termo de matrícula e portal do aluno." },
+      { "titulo": "Cobrança que dá baixa sozinha", "texto": "Pix, cartão e boleto pela conta de pagamento da sua academia. O aluno vê um total só, igual em todos os meios." },
+      { "titulo": "Matrícula em minutos", "texto": "Uma ficha por aluno, várias modalidades. Responsáveis, termo de matrícula e portal do aluno." },
       { "titulo": "Agenda e turmas", "texto": "Grade da semana, substituições, feriados e aula avulsa. O aluno vê tudo no portal." },
       { "titulo": "Graduações", "texto": "Linha do tempo por modalidade, com o sistema de faixas que você ajusta. Quem decide é o mestre." },
-      { "titulo": "Avisos sem grupo bagunçado", "texto": "Comunicados por turma ou unidade, com prévia de quem recebe." },
-      { "titulo": "Números que importam", "texto": "Recebido, atraso, evasão e conversão de aula experimental, por unidade ou somados." }
+      { "titulo": "Avisos sem grupo bagunçado", "texto": "Comunicados por turma ou para a academia toda, com prévia de quem recebe." },
+      { "titulo": "Números que importam", "texto": "Recebido, atraso, evasão e conversão de aula experimental." }
     ],
     "precoTitulo": "Um preço simples, sem surpresa",
-    "precoTexto": "Um valor único por organização, com todas as unidades e toda a equipe incluídas. Alunos, responsáveis e professores não pagam.",
+    "precoTexto": "Um valor único por academia, com toda a equipe incluída. Alunos, responsáveis e professores não pagam.",
     "precoLink": "Ver preços"
   },
   "funcionalidades": {
     "titulo": "Funcionalidades · ctcore",
-    "descricao": "Conheça o que o ctcore faz: alunos e matrícula, cobranças e pagamentos, agenda e turmas, portal do aluno e várias unidades.",
+    "descricao": "Conheça o que o ctcore faz: alunos e matrícula, cobranças e pagamentos, agenda e turmas, portal do aluno.",
     "h1": "Funcionalidades",
     "texto": "Uma visão de cada área da gestão da academia.",
     "areas": [
-      { "titulo": "Alunos e matrícula", "texto": "Ficha única na organização, matrícula em etapas, responsáveis, termo assinado no portal e selos que mostram o que falta.", "tags": ["Nova matrícula", "Responsáveis", "Autocadastro"] },
+      { "titulo": "Alunos e matrícula", "texto": "Ficha única na academia, matrícula em etapas, responsáveis, termo assinado no portal e selos que mostram o que falta.", "tags": ["Nova matrícula", "Responsáveis", "Autocadastro"] },
       { "titulo": "Cobranças e pagamentos", "texto": "Mensalidade por modalidade, geração automática, lembretes cordiais, renegociação em até 6 parcelas e recibo com código de conferência.", "tags": ["Pix", "Cartão", "Boleto", "Recibo"] },
       { "titulo": "Agenda, turmas e aula experimental", "texto": "Grade da semana, substituições, dias sem aula e um link público para pedidos de aula experimental.", "tags": ["Agenda", "Turmas", "Aula experimental", "QR code"] },
-      { "titulo": "Portal do aluno", "texto": "O aluno paga, vê a agenda, os avisos e a carteirinha. Instalável no celular, sem loja de apps.", "tags": ["Carteirinha", "Toda a família", "App instalável"] },
-      { "titulo": "Várias unidades", "texto": "Cada unidade recebe na própria conta de pagamento. O Coordenador vê tudo somado.", "tags": ["Todas as unidades", "Relatório consolidado"] }
+      { "titulo": "Portal do aluno", "texto": "O aluno paga, vê a agenda, os avisos e a carteirinha. Instalável no celular, sem loja de apps.", "tags": ["Carteirinha", "Toda a família", "App instalável"] }
     ]
   },
   "precos": {
     "titulo": "Preços · ctcore",
-    "descricao": "Um valor mensal único por organização, com todas as unidades e toda a equipe incluídas. Alunos não pagam.",
+    "descricao": "Um valor mensal único por academia, com toda a equipe incluída. Alunos não pagam.",
     "h1": "Preços",
-    "texto": "Um valor único por organização. Unidades, equipe e alunos não mudam o valor.",
+    "texto": "Um valor único por academia. Equipe e alunos não mudam o valor.",
     "baseNome": "Assinatura",
     "baseUnidade": "por mês",
-    "baseTexto": "Inclui a organização, todas as unidades e toda a equipe.",
+    "baseTexto": "Inclui a academia e toda a equipe.",
     "incluidoTitulo": "Tudo incluído",
     "incluido": [
       "Gestão e portal do aluno",
-      "Todas as unidades e toda a equipe no mesmo valor",
+      "Toda a equipe no mesmo valor",
       "Alunos, responsáveis e professores sem custo, em qualquer quantidade",
-      "Cobrança online com Pix, cartão e boleto pela conta de cada unidade",
+      "Cobrança online com Pix, cartão e boleto pela conta da academia",
       "Aula experimental e autocadastro com link e QR code",
       "Suporte por e-mail em até 1 dia útil"
     ],
@@ -104,7 +103,7 @@
     "versao": "Versão 2 · em vigor desde 29/12/2026",
     "secoes": [
       { "titulo": "1. O que é o ctcore", "texto": "Uma plataforma de gestão para academias de artes marciais, com portal para alunos e responsáveis." },
-      { "titulo": "2. Assinatura", "texto": "Cobrada todo mês: um valor único por organização, com toda a equipe incluída, conforme a página de preços." },
+      { "titulo": "2. Assinatura", "texto": "Cobrada todo mês: um valor único por academia, com toda a equipe incluída, conforme a página de preços." },
       { "titulo": "3. Reembolso", "texto": "Reembolso integral se pedido em até 7 dias do primeiro pagamento, uma vez por CNPJ ou CPF." },
       { "titulo": "4. Cancelamento", "texto": "Vale até o fim do ciclo pago. Depois, a exportação fica disponível por 30 dias." }
     ]

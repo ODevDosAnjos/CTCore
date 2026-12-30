@@ -50,7 +50,7 @@ describe("BrandCard (R2)", () => {
 
   it("CA2: com logo mostra a miniatura, Trocar logo e Remover logo", () => {
     show({ ...view, logoUrl: "data:image/png;base64,AAAA" });
-    expect(screen.getByRole("img", { name: "Logo da Organização" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Logo da Academia" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Trocar Logo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remover Logo" })).toBeInTheDocument();
   });
@@ -63,7 +63,7 @@ describe("BrandCard (R2)", () => {
 
   it("o nome é obrigatório e, somente leitura, não há botões de logo", () => {
     show(view, false);
-    expect(screen.getByLabelText(/^Nome da organização/i)).toBeDisabled();
+    expect(screen.getByLabelText(/^Nome da Academia/i)).toBeDisabled();
     expect(screen.queryByRole("button", { name: /logo/ })).not.toBeInTheDocument();
   });
 });

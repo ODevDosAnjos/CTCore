@@ -167,7 +167,7 @@ public class LessonWrite {
             String modality = jdbc.sql("select m.name from modality m join organization_modality o on o.modality_id = m.id and o.organization_id = :org "
                     + "and o.active join unit_modality um on um.modality_id = m.id and um.unit_id = :unit and um.offered where m.id = :m")
                     .param("org", org).param("unit", in.unitId()).param("m", in.modalityId()).query(String.class).optional()
-                    .orElseThrow(() -> unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela unidade"));
+                    .orElseThrow(() -> unprocessable("modalityId", "escolha uma modalidade ativa oferecida pela academia"));
             String title = adhocTitle(modality, date);
             future.lock(org); // a inativação do professor em curso termina antes da conferência
             checkTeacher(org, in.teacherId(), in.modalityId());
@@ -176,7 +176,7 @@ public class LessonWrite {
                         .param("id", in.visibilityClassId()).param("org", org)
                         .query((rs, n) -> rs.getObject(1, UUID.class) + "|" + rs.getString(2) + "|" + rs.getObject(3, UUID.class))
                         .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-                if (!cls.equals(in.unitId() + "|ACTIVE|" + in.modalityId())) throw unprocessable("visibilityClassId", "escolha uma turma ativa da unidade e da modalidade");
+                if (!cls.equals(in.unitId() + "|ACTIVE|" + in.modalityId())) throw unprocessable("visibilityClassId", "escolha uma turma ativa da academia e da modalidade");
             }
             UUID id = UUID.randomUUID();
             jdbc.sql("insert into lesson (id, organization_id, unit_id, class_id, lesson_date, starts_at, ends_at, teacher_id, substitute, title, "

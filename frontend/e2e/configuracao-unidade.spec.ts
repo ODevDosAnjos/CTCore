@@ -146,14 +146,14 @@ test("@critical configurações da unidade: horário, apresentação e foto de c
   await page.getByLabel("Arquivo da Foto").first().setInputFiles({ name: "capa.png", mimeType: "image/png", buffer: png });
   const dialog = page.getByRole("dialog", { name: "Cortar a Foto" });
   await dialog.getByRole("button", { name: "Usar Este Corte" }).click();
-  await expect(page.getByRole("img", { name: "Foto de capa da unidade" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Foto de capa da academia" })).toBeVisible();
 
   await open(page, "/");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, UNIT);
   await expect(page.getByLabel("Fim do período 2 de Segunda")).toHaveValue("22:00");
   await expect(page.getByLabel("Apresentação", { exact: true })).toHaveValue("Dojo com tatame de 200 m².");
-  await expect(page.getByRole("img", { name: "Foto de capa da unidade" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Foto de capa da academia" })).toBeVisible();
   await expect(page.getByText("Fechado", { exact: true })).toHaveCount(6);
 
   await page.setViewportSize({ width: 360, height: 740 });
@@ -171,7 +171,7 @@ test("@critical tabela de permissões: selos, estado das chaves e volta à aba R
 
   const ficha = page.getByRole("row", { name: /^Alunos: abrir a ficha/i });
   await expect(ficha.getByText("Tudo", { exact: true })).toBeVisible();
-  await expect(ficha.getByRole("link", { name: "Desligada Nesta Unidade" })).toBeVisible();
+  await expect(ficha.getByRole("link", { name: "Desligada na Academia" })).toBeVisible();
   // issue 904: comunicados deixou de ser chave da unidade, então a linha não tem selo nem link de estado
   const comunicados = page.getByRole("row", { name: /^Comunicados/ });
   await expect(comunicados).toBeVisible();

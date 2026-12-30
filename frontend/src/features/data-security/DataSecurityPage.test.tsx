@@ -29,7 +29,7 @@ const open = (url = "/configuracoes/dados-e-seguranca?aba=duas-etapas") => {
     </ThemeProvider>,
   );
 };
-const toggle = () => screen.findByRole("switch", { name: "Exigir Duas Etapas dos Administradores" });
+const toggle = () => screen.findByRole("switch", { name: "Exigir Duas Etapas dos Auxiliares" });
 
 describe("Dados e segurança › Duas etapas (#628)", () => {
   beforeEach(() => login("ana@exemplo.com"));
@@ -116,14 +116,14 @@ describe("Dados e segurança › Duas etapas (#628)", () => {
     await login("admin@exemplo.com");
     open("/alunos");
     expect(await screen.findByRole("heading", { name: "Ative as duas etapas para continuar" })).toBeInTheDocument();
-    expect(screen.getByText("A sua organização exige a verificação em duas etapas dos Administradores. Ative para usar o sistema.")).toBeInTheDocument();
+    expect(screen.getByText("A sua academia exige a verificação em duas etapas dos Auxiliares. Ative para usar o sistema.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Agora Não" })).not.toBeInTheDocument();
   });
 
   it("CA5: o Coordenador obrigado segue com o texto do perfil", async () => {
     await login("coord@exemplo.com");
     open("/alunos");
-    expect(await screen.findByText("O perfil de Coordenador exige a verificação em duas etapas. Ative para usar o sistema.")).toBeInTheDocument();
+    expect(await screen.findByText("O perfil de Dono exige a verificação em duas etapas. Ative para usar o sistema.")).toBeInTheDocument();
   });
 
   it("CA7: em Minha conta, o Administrador obrigado com as duas etapas ligadas não vê Desligar", async () => {

@@ -141,7 +141,7 @@ class OneOffBatchIT extends OneOffBatchBase {
         assertThat(r.get("fields").get(0).get("field").asText()).isEqualTo("studentIds[1]");
         assertThat(r.get("fields").get(0).get("message").asText()).isEqualTo("Bia Braga: menor sem responsável financeiro");
         assertThat(r.get("fields").get(1).get("field").asText()).isEqualTo("studentIds[2]");
-        assertThat(r.get("fields").get(1).get("message").asText()).isEqualTo("aluno sem matrícula nesta unidade");
+        assertThat(r.get("fields").get(1).get("message").asText()).isEqualTo("aluno sem matrícula nesta academia");
         assertThat(unprocessable.getContentAsString()).doesNotContain("Nome Que Nao Sai");
         nothingStored();
 

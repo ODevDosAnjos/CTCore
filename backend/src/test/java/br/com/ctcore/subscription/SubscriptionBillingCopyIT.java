@@ -70,7 +70,7 @@ class SubscriptionBillingCopyIT extends SubscriptionBase {
         assertThat(subjects(t, BILLING)).containsExactly(DUE_FIRST);
         assertThat(subjects(t, address(who))).containsExactly(DUE_FIRST);
         assertThat(bodies(t, BILLING).get(0)).contains("da academia Synthetic " + t.orgId(), "no valor de R$ 150,00, vence em 25/06/2026.",
-                "O pagamento é feito pelo Coordenador", "E-mail das Faturas da academia.").doesNotContain("Para pagar, entre no CTCore");
+                "O pagamento é feito pelo Dono", "E-mail das Faturas da academia.").doesNotContain("Para pagar, entre no CTCore");
         twiceOn("2026-06-24");
         twiceOn("2026-06-26");
         assertThat(subjects(t, BILLING)).containsExactlyInAnyOrder(DUE_FIRST, DUE_FIRST, OVERDUE);

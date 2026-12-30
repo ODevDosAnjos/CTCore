@@ -96,7 +96,7 @@ describe("Somente leitura (RF-ASS-05)", () => {
   it("CA8/R6: o Administrador vê o aviso sem Pagar fatura e o botão segue desabilitado", async () => {
     setup("ADMINISTRATOR", "/cobrancas", { view: admin("READ_ONLY") });
     const region = await screen.findByRole("region", { name: "Aviso da assinatura" });
-    expect(region).toHaveTextContent("Avise o Coordenador da organização.");
+    expect(region).toHaveTextContent("Avise o Dono da academia.");
     expect(screen.queryByRole("link", { name: "Pagar fatura" })).not.toBeInTheDocument();
     expect(await newCharge()).toHaveAttribute("aria-disabled", "true");
   });

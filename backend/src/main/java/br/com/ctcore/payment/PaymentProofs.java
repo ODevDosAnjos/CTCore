@@ -184,7 +184,7 @@ public class PaymentProofs {
     private List<Charge> payableAll(AccountPrincipal who, List<UUID> sorted, boolean lock, String field) {
         if (lock) ChargeLocks.lock(jdbc, who.organizationId(), sorted);
         List<Charge> all = sorted.stream().map(id -> payable(who, id, lock)).toList();
-        if (all.stream().map(Charge::unitId).distinct().count() > 1) throw rule(field, "cobranças de unidades diferentes");
+        if (all.stream().map(Charge::unitId).distinct().count() > 1) throw rule(field, "cobranças de academias diferentes");
         return all;
     }
 

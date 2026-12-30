@@ -45,7 +45,7 @@ describe("PlatformDocumentsPage (RF-PNL-07)", () => {
     expect(await screen.findAllByRole("button", { name: /^Editar / })).toHaveLength(11);
     expect(screen.getAllByText("01/09/2026")).toHaveLength(3);
     expect(screen.getAllByText("Texto inicial")).toHaveLength(8);
-    expect(screen.getAllByText("Coordenadores no próximo login")).toHaveLength(2);
+    expect(screen.getAllByText("Donos no próximo login")).toHaveLength(2);
     expect(await axeViolations(document.body)).toEqual([]);
   });
 

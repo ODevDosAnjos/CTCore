@@ -5,7 +5,7 @@ import { axeViolations } from "@/test/axe";
 import { setDeviceNarrow, setDevicePrefersDark } from "@/test/device";
 import { setupAdmin, user } from "./administratorsTestKit";
 
-const heading = () => screen.findByRole("heading", { name: "Editar Administrador", level: 1 });
+const heading = () => screen.findByRole("heading", { name: "Editar Auxiliar", level: 1 });
 const keys = () => screen.findByRole("switch", { name: "Estornar" });
 const save = () => screen.getByRole("button", { name: "Salvar" });
 
@@ -57,7 +57,7 @@ describe("AdministratorEditPage", () => {
 
   it("CA6 e CA10: inexistente mostra não encontrado; sem poder gerir ou 403 mostra sem permissão", async () => {
     const a = setupAdmin({ path: "/administradores/zzz/editar" });
-    expect(await screen.findByRole("heading", { name: "Administrador Não Encontrado" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Auxiliar Não Encontrado" })).toBeInTheDocument();
     a.unmount();
     const b = setupAdmin({ path: "/administradores/k1/editar", rows: [user({ canManage: false })] });
     expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();

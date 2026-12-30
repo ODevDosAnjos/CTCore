@@ -55,7 +55,7 @@ async function scenario(page: Page) {
   await page.getByLabel("E-mail").fill("varios@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+  await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   // Ativar a modalidade e ofertá-la na unidade é do Coordenador; a conta do aluno volta a ser a do login da tela.
   await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
@@ -78,7 +78,7 @@ async function scenario(page: Page) {
   await call(page, "POST", `/portal/students/${ALUNO_ADULTO}/requests`, { kind: "PLAN_CHANGE", modalityRowId: row, targetPlanId: plan.id });
   await call(page, "POST", `/portal/students/${ALUNO_ADULTO}/requests`, { kind: "NEW_MODALITY", targetUnitId: CENTRO, targetModalityId: NOVA });
 
-  await chooseLink(page, /Academia Alfa Gestão · Administrador/);
+  await chooseLink(page, /Academia Alfa Gestão · Auxiliar/);
   await open(page, "/operacao/pedidos");
   await expect(page.getByRole("heading", { name: "Pedidos", level: 1 })).toBeVisible();
 }
@@ -133,7 +133,7 @@ test.describe("aprovar pedido sem sair da tela a 360 px", () => {
       await approve(page, "Nova Modalidade");
       const wizard = page.getByRole("dialog", { name: "Nova Matrícula" });
       await expect(wizard.getByText(/Etapa 2 de 4/)).toBeVisible();
-      await expect(wizard.getByLabel("Unidade")).toHaveCount(0); // RF-MAT-01: com uma unidade só o campo não aparece
+      await expect(wizard.getByLabel("Academia")).toHaveCount(0); // RF-MAT-01: com uma unidade só o campo não aparece
       await expect(wizard.getByLabel("Modalidade", { exact: true })).toHaveValue(NOVA);
       await expect(wizard.getByRole("button", { name: "Voltar" }).filter({ hasText: "Voltar" })).toBeDisabled(); // a seta da janela também se chama Voltar
       expect(await noOverflow(page)).toBe(true);

@@ -93,12 +93,12 @@ public class PayableWrite {
         int found = jdbc.sql("select count(*) from teacher t join teacher_unit tu on tu.organization_id = t.organization_id and tu.teacher_id = t.id "
                 + "where t.organization_id = :org and t.id = :teacher and tu.unit_id = :unit and t.status = 'ACTIVE'")
                 .param("org", who.organizationId()).param("teacher", teacherId).param("unit", unitId).query(Integer.class).single();
-        if (found == 0) throw PayableRules.rule("teacherId", "professor ativo da unidade");
+        if (found == 0) throw PayableRules.rule("teacherId", "professor ativo da academia");
     }
 
     public Payable create(AccountPrincipal who, Input input, String ip) {
         payables.requireManager(who);
-        if (input.unitId() == null) throw PayableRules.rule("unitId", "escolha uma unidade");
+        if (input.unitId() == null) throw PayableRules.rule("unitId", "escolha a academia");
         Input in = PayableRules.clean(input);
         return transactions.execute(() -> {
             // 404 para unidade de outra organização; 403 para unidade fora do alcance do Administrador.

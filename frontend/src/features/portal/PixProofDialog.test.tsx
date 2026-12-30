@@ -102,7 +102,7 @@ describe("PixProofDialog (RF-COB-05)", () => {
   it("CA16: unidade sem chave, cobrança que não está aberta, erro com nova tentativa e sem permissão", async () => {
     pixGet(() => HttpResponse.json({ code: "PIX_KEY_MISSING", message: "m", fields: [], traceId: "t" }, { status: 422 }));
     const first = view();
-    expect(await screen.findByText("Esta unidade não tem chave Pix cadastrada")).toBeInTheDocument();
+    expect(await screen.findByText("Esta academia não tem chave Pix cadastrada")).toBeInTheDocument();
     first.unmount();
 
     pixGet(() => HttpResponse.json({ code: "CHARGE_NOT_PAYABLE", message: "m", fields: [], traceId: "t" }, { status: 409 }));
@@ -155,7 +155,7 @@ describe("PixProofDialog (RF-COB-05)", () => {
           </ToastProvider>
         </ThemeProvider>,
       );
-      const dialog = within(await screen.findByRole("dialog", { name: /^Pix na Chave da Unidade$/i }));
+      const dialog = within(await screen.findByRole("dialog", { name: /^Pix na Chave da Academia$/i }));
       expect(await dialog.findByText("Chave Pix (CNPJ)")).toBeInTheDocument();
       expect(dialog.getByText("Muay Thai · out/2026 e Jiu-Jitsu · out/2026")).toBeInTheDocument();
       expect(dialog.getByText("Resumo")).toBeInTheDocument();

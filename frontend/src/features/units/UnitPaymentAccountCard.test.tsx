@@ -10,7 +10,7 @@ describe("UnitPaymentAccountCard (RN-PAG-01a)", () => {
     const view = show(make());
     expect(screen.getByText("Matriz")).toBeInTheDocument();
     expect(screen.getByText("Conectado em 01/12/2026 por Ana Souza.")).toBeInTheDocument();
-    expect(screen.getByText("Só o Coordenador muda a conta.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Dono muda a conta.")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(await axeViolations(view.container)).toEqual([]);
@@ -18,7 +18,7 @@ describe("UnitPaymentAccountCard (RN-PAG-01a)", () => {
 
   it("CA13: conta caída manda falar com o Coordenador", () => {
     show(make({ status: "TOKEN_EXPIRED", by: null }));
-    expect(screen.getByText("Fale com o Coordenador.")).toBeInTheDocument();
+    expect(screen.getByText("Fale com o Dono.")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 

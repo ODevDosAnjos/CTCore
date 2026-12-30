@@ -115,7 +115,7 @@ class TeacherDuplicateIT extends TeacherPeopleBase {
         UUID ana = teacher(t, "Ana Lima", email(), b);
         cpf(ana, CPF);
         String hidden = body(create(withCpf("Caio", email(), CPF, t.unitId()), administrator(t, t.unitId())), 409).toString();
-        assertThat(hidden).contains("Coordenador").doesNotContain("Ana Lima", "Zona Sul");
+        assertThat(hidden).contains("Dono").doesNotContain("Ana Lima", "Zona Sul");
         assertThat(body(create(withCpf("Caio", email(), CPF, b), administrator(t, b)), 409).toString()).contains("Ana Lima");
     }
 

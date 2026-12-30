@@ -84,7 +84,7 @@ describe("EditAnnouncementPage (RN-COM-06, issue 1112)", () => {
     expect(await title()).toHaveValue("Seminário");
     expect(screen.getByRole("heading", { name: "Editar Comunicado", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: /^Menu Principal$/i, hidden: true })).toBeInTheDocument();
-    expect(screen.queryByRole("combobox", { name: "Unidade" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Academia" })).toBeNull();
     expect(combo("Modalidade")).toHaveValue("m1");
     expect(combo("Turma")).toHaveValue("k1");
     expect(screen.getByDisplayValue("Sábado às 10h.")).toBeInTheDocument();

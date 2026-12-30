@@ -63,9 +63,9 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
     expect(rows(d)).toEqual([
       ["Nome", "Aluno Antigo", "Aluno Fictício"],
       ["Telefone", "Informado", "Alterado"],
-      ["Unidades", "Unidade Norte", "Unidade Centro, Unidade Norte"],
+      ["Cadastro da Academia", "Unidade Norte", "Unidade Centro, Unidade Norte"],
     ]);
-    expect(d).toHaveTextContent("Ana (Coordenador)");
+    expect(d).toHaveTextContent("Ana (Dono)");
     expect(within(d).queryByText("Motivo")).toBeNull();
     await user.click(within(d).getByRole("button", { name: "Fechar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -142,7 +142,7 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
       ["Valor", "10%", "R$ 5,00"],
       ["Forma de Pagamento", "Pix na Chave", "Imagem PNG"],
       ["Horários", empty, "Seg 19h00-20h00"],
-      ["Destinatários", "Unidade: Unidade Centro", "Turma"],
+      ["Destinatários", "Academia: Unidade Centro", "Turma"],
       ["Ciclos", "3", "Sem Prazo"],
       ["Cobranças em Aberto", empty, "Ajustar para o Valor Novo"],
       ["Regras", empty, "Treino entre Unidades: Depende do Plano"],
@@ -188,7 +188,7 @@ describe("Painel do registro de auditoria (RF-AUD-02)", () => {
     expect(rows(d)).toEqual([
       ["Tipo", empty, "Dívidas Antigas"],
       ["Aulas sem Professor", empty, "3"],
-      ["Gestão Encerrada nas Unidades", empty, "Unidade Centro"],
+      ["Gestão Encerrada", empty, "Unidade Centro"],
     ]);
   });
 

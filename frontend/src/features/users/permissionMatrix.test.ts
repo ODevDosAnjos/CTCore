@@ -72,7 +72,7 @@ describe("permissionMatrix", () => {
     const seals = (id: string) => MATRIX.find((r) => r.id === id)!.grants.map((g) => t.seals[sealOf(g)]);
     expect(seals("staffUsers")).toEqual(["Tudo", "Não Acessa", "Não Acessa"]);
     expect(seals("orgSettings")).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
-    expect(seals("agendaView")).toEqual(["Tudo", "Na Sua Unidade", "Nas Turmas Dele"]);
+    expect(seals("agendaView")).toEqual(["Tudo", "Na Sua Academia", "Nas Turmas Dele"]);
     expect(seals("subscription")[1]).toBe("Não Acessa");
     expect(t.notes.subscription.ADMINISTRATOR).toBe("só a faixa de aviso");
     expect(seals("reports")[2]).toBe("Nas Turmas Dele");

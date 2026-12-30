@@ -106,7 +106,7 @@ describe("TrialPage (RF-AEX-01)", () => {
     await user.click(screen.getByRole("checkbox", { name: "Noite" }));
     await send(user);
     expect(await screen.findByRole("heading", { name: "Pedido Enviado" })).toBeInTheDocument();
-    expect(screen.getByText("A unidade vai entrar em contato pelo celular (21) 90000-0155 sobre a aula de Criança Sintética.")).toBeInTheDocument();
+    expect(screen.getByText("A academia vai entrar em contato pelo celular (21) 90000-0155 sobre a aula de Criança Sintética.")).toBeInTheDocument();
     expect(body).toEqual({ contactName: "Visitante Sintético", phone: "21900000155", forChild: true, childName: "Criança Sintética", childAge: 9, periods: ["EVENING"], acceptPrivacy: true });
     expect(await axeViolations(document.body)).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Enviar outro pedido" }));
@@ -124,7 +124,7 @@ describe("TrialPage (RF-AEX-01)", () => {
         server.use(http.post(POST, () => new HttpResponse(null, { status })));
         await send(user);
       }
-      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale com a unidade: (21) 90000-0000.");
+      expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível enviar. O que você preencheu está mantido; tente de novo ou fale com a academia: (21) 90000-0000.");
       expect(screen.getByLabelText(/^Seu nome/)).toHaveValue("Visitante Sintético");
       expect(screen.getByLabelText(/^Celular/)).toHaveValue("(21) 90000-0155");
       expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
@@ -142,7 +142,7 @@ describe("TrialPage (RF-AEX-01)", () => {
     await send(user);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Não foi possível enviar. O que você preencheu está mantido; tente de novo.");
-    expect(alert).not.toHaveTextContent("fale com a unidade");
+    expect(alert).not.toHaveTextContent("fale com a academia");
     expect(screen.getByLabelText(/^Seu nome/)).toHaveValue("Visitante Sintético");
   });
 
@@ -160,13 +160,13 @@ describe("TrialPage (RF-AEX-01)", () => {
     expect(await screen.findByText(/Não foi possível confirmar que é você/)).toBeInTheDocument();
     fail(400, "VALIDATION_ERROR", [{ field: "modalityId", message: "x" }]);
     await send(user);
-    expect(await screen.findByText("Esta modalidade não é oferecida pela unidade.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta modalidade não é oferecida pela academia.")).toBeInTheDocument();
   });
 
   it("CA8, CA10: unidade que não recebe mostra o aviso com o contato; sem telefone, o aviso vem sem ele", async () => {
     const first = open("unidade-fechada");
-    expect(await screen.findByText("Esta unidade não está recebendo pedidos por aqui")).toBeInTheDocument();
-    expect(screen.getByText("Fale com a unidade: (21) 90000-0000.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta academia não está recebendo pedidos por aqui")).toBeInTheDocument();
+    expect(screen.getByText("Fale com a academia: (21) 90000-0000.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pedir Aula Experimental" })).toBeNull();
     expect(await axeViolations(document.body)).toEqual([]);
     expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
@@ -174,7 +174,7 @@ describe("TrialPage (RF-AEX-01)", () => {
     server.use(http.get("/api/v1/public/trial/:shortName", () => HttpResponse.json({ ...trialPage("unidade-fechada").body, phone: null })));
     open("unidade-fechada");
     // A consulta guardada mostra a leitura anterior até a nova chegar.
-    expect(await screen.findByText("Procure a unidade para saber como fazer uma aula.")).toBeInTheDocument();
+    expect(await screen.findByText("Procure a academia para saber como fazer uma aula.")).toBeInTheDocument();
     expect(screen.queryByText(/90000-0000/)).toBeNull();
   });
 

@@ -115,7 +115,7 @@ describe("Operação › Graduações (RF-GRA-01)", () => {
     const table = await screen.findByRole("table");
     await waitFor(() => expect(requests.length).toBeGreaterThan(0));
     expect(requests.at(-1)!.has("unitId")).toBe(false);
-    expect(within(table).queryByRole("columnheader", { name: "Unidade" })).not.toBeInTheDocument();
+    expect(within(table).queryByRole("columnheader", { name: "Academia" })).not.toBeInTheDocument();
     await user.click(within(await screen.findByRole("table")).getByText("Adulto Noite"));
     expect(address()).toBe("/alunos/s1");
   });

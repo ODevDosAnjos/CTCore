@@ -49,7 +49,7 @@ describe("InvitePage", () => {
     expect(email).toHaveAttribute("autocomplete", "username");
     expect(screen.getByLabelText("Nome")).toHaveValue("Nova Pessoa");
     expect(screen.getByText("Convite da Academia Alfa · vale até 31/12/2026")).toBeInTheDocument();
-    expect(screen.getByText("Administrador na Academia Alfa")).toBeInTheDocument();
+    expect(screen.getByText("Auxiliar na Academia Alfa")).toBeInTheDocument();
     expect(screen.getByText("convite de Ana")).toBeInTheDocument();
     expect(screen.queryByText(/Unidade Centro/)).toBeNull();
   });
@@ -156,7 +156,7 @@ describe("InvitePage", () => {
     expect(screen.queryByRole("list", { name: "Regras da Senha" })).toBeNull();
     expect(screen.getByText("Você já tem conta no ctcore com este e-mail.")).toBeInTheDocument();
     expect(screen.getByText(/^convite de Ana · vale até \d{2}\/\d{2}\/\d{4}$/)).toBeInTheDocument();
-    expect(screen.getByText("O novo vínculo aparece na escolha de organização, ao lado dos que você já tem.")).toBeInTheDocument();
+    expect(screen.getByText("O novo vínculo aparece na escolha de academia, ao lado dos que você já tem.")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toHaveAttribute("readonly");
     expect(screen.getByRole("link", { name: "Esqueci Minha Senha" })).toHaveAttribute("href", "/esqueci-senha");
     await user.click(screen.getByRole("button", { name: "Mostrar" }));

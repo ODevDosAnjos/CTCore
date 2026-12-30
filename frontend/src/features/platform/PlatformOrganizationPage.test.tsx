@@ -11,7 +11,7 @@ import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
-// RF-PNL-03: Plataforma › Organizações › Nome, dentro da moldura da plataforma.
+// RF-PNL-03: Plataforma › Academias › Nome, dentro da moldura da plataforma.
 const staff: SessionView = {
   account: { id: "a", email: "plataforma@x.example", name: "Vitor Lima" },
   links: [],
@@ -65,18 +65,18 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     setup(ID(1));
     await ready("Team Rocha");
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
-    expect(within(nav).getByRole("link", { name: "Organizações" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Academias" })).toHaveAttribute("aria-current", "page");
     const trail = screen.getAllByRole("navigation", { name: "Você Está em" })[0];
     expect(within(trail).getByText("Team Rocha")).toHaveAttribute("aria-current", "page");
-    expect(within(trail).getByRole("link", { name: "Organizações" })).toBeInTheDocument();
+    expect(within(trail).getByRole("link", { name: "Academias" })).toBeInTheDocument();
 
-    expect(block("Dados da Organização").getByText("CNPJ 12.345.678/0001-99")).toBeInTheDocument();
-    expect(block("Dados da Organização").getByText("Marcos Rocha")).toBeInTheDocument();
+    expect(block("Dados da Academia").getByText("CNPJ 12.345.678/0001-99")).toBeInTheDocument();
+    expect(block("Dados da Academia").getByText("Marcos Rocha")).toBeInTheDocument();
     expect(block("Primeiros Passos").getByText("5 de 10")).toBeInTheDocument();
     expect(block("Primeiros Passos").queryByRole("link")).not.toBeInTheDocument();
-    expect(block("Unidades").getAllByRole("row")).toHaveLength(4);
+    expect(block("Cadastro da Academia").getAllByRole("row")).toHaveLength(4);
     const people = block("Equipe");
-    expect(people.getByText("Administradores: 2")).toBeInTheDocument();
+    expect(people.getByText("Auxiliares: 2")).toBeInTheDocument();
     expect(people.getByText("Convite pendente")).toBeInTheDocument();
     expect(people.getByText("Sem registro")).toBeInTheDocument();
     expect(block("Assinatura").getByText("Ativa")).toBeInTheDocument();
@@ -92,8 +92,8 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
   it("blocos sem dado mostram a mensagem de vazio deles e o selo de risco traz os motivos", async () => {
     setup(ID(7));
     await ready("Nova Academia");
-    expect(block("Unidades").getByText("Nenhuma unidade cadastrada.")).toBeInTheDocument();
-    expect(block("Dados da Organização").getByText("Sem registro")).toBeInTheDocument();
+    expect(block("Cadastro da Academia").getByText("Cadastro da academia incompleto.")).toBeInTheDocument();
+    expect(block("Dados da Academia").getByText("Sem registro")).toBeInTheDocument();
     expect(block("Assinatura").getByText("Sem assinatura.")).toBeInTheDocument();
     expect(block("Desconto e Cupom").getByText("Nenhum desconto ativo.")).toBeInTheDocument();
     expect(block("Desconto e Cupom").getByText("Nenhum cupom usado.")).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     setup(ID(5));
     await ready("Fight Club Norte");
     expect(screen.getByText("Em risco")).toBeInTheDocument();
-    expect(block("Dados da Organização").getByText("Gestão sem acesso há 14 dias · Alunos ativos caíram 20% em 2 ciclos")).toBeInTheDocument();
+    expect(block("Dados da Academia").getByText("Gestão sem acesso há 14 dias · Alunos ativos caíram 20% em 2 ciclos")).toBeInTheDocument();
   });
 
   it("na lista o nome abre a ficha e voltar pela trilha mantém busca e ordem", async () => {
@@ -115,8 +115,8 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     await ready("Ação Marcial Sul");
     expect(screen.getByTestId("where")).toHaveTextContent(/^\/plataforma\/organizacoes\/00000000-0000-0000-0000-0000000e0003\?q=acao&ordem=-joinedAt$/);
     const trail = screen.getAllByRole("navigation", { name: "Você Está em" })[0];
-    await user.click(within(trail).getByRole("link", { name: "Organizações" }));
-    await screen.findByRole("heading", { name: "Plataforma › Organizações", level: 1 });
+    await user.click(within(trail).getByRole("link", { name: "Academias" }));
+    await screen.findByRole("heading", { name: "Plataforma › Academias", level: 1 });
     expect(screen.getByTestId("where")).toHaveTextContent("/plataforma/organizacoes?q=acao&ordem=-joinedAt");
   });
 
@@ -134,7 +134,7 @@ describe("PlatformOrganizationPage (RF-PNL-03)", () => {
     expect(await screen.findByText(/não tem acesso|sem permissão|Sem Acesso/i)).toBeInTheDocument();
     unmount();
     setup("/plataforma/organizacoes/00000000-0000-0000-0000-000000000000");
-    expect(await screen.findByText("Organização Não Encontrada")).toBeInTheDocument();
+    expect(await screen.findByText("Academia Não Encontrada")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Voltar à Lista" })).toBeInTheDocument();
     expect(screen.getAllByRole("navigation", { name: "Menu Principal" })[0]).toBeInTheDocument();
   });

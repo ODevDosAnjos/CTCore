@@ -68,7 +68,7 @@ public class PayableSummaries {
             YearMonth since = scope.stream().map(u -> YearMonth.from(u.createdAt().atZoneSameInstant(ZoneId.of(u.timezone())))).min(Comparator.naturalOrder()).orElseThrow();
             YearMonth wanted = month == null || month.isBlank() ? current : parse(month);
             if (wanted.isAfter(current)) throw PayableRules.rule("month", "não pode ser futuro");
-            if (wanted.isBefore(since)) throw PayableRules.rule("month", "anterior à criação da unidade");
+            if (wanted.isBefore(since)) throw PayableRules.rule("month", "anterior à criação da academia");
             List<UUID> ids = scope.stream().map(Unit::id).toList();
             YearMonth before = wanted.minusMonths(1);
             return new Summary(wanted.toString(), current.toString(), since.toString(), totals(who.organizationId(), ids, wanted),

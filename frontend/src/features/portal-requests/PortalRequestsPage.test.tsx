@@ -104,7 +104,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await screen.findAllByText("Aluno Adulto Fictício");
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     expect(calls.at(-1)!.has("unitId")).toBe(false);
-    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
+    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Academia$/i })).toBeNull();
   });
 
   it("CA1, CA3, CA4, CA5: cabeçalho, abas, colunas, detalhe, prazo e ações", async () => {
@@ -160,7 +160,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     await user.click(within(dialog).getByRole("radio", { name: /^Encerramento\s*1$/ }));
     await waitFor(() => expect(calls.at(-1)!.get("kind")).toBe("CLOSURE"));
     expect(within(dialog).getByRole("radio", { name: /^Todos\s*4$/ })).toBeInTheDocument();
-    expect(within(dialog).queryByRole("group", { name: "Unidade" })).toBeNull();
+    expect(within(dialog).queryByRole("group", { name: "Academia" })).toBeNull();
   });
 
   it("issue 799 CA9: marca dois, recusa com um motivo para os dois e a seleção zera", async () => {

@@ -18,7 +18,7 @@ describe("AdministratorPanel", () => {
     const u = userEvent.setup();
     setupAdmin({ path: "/administradores/k1?q=br", rows: [user()] });
     await heading();
-    expect(screen.queryByRole("heading", { level: 2, name: "Unidades" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "Cadastro da Academia" })).not.toBeInTheDocument();
     expect(screen.getAllByText("Ativo").length).toBeGreaterThan(0);
     expect(screen.getByText("bruno@alfa.test")).toBeInTheDocument();
     expect(screen.queryByText("Unidade Centro")).not.toBeInTheDocument();
@@ -27,7 +27,7 @@ describe("AdministratorPanel", () => {
     expect(await menuItems(u)).toEqual(["Desativar"]);
     expect(document.body.textContent).not.toMatch(/R\$/);
     const trail = screen.getByRole("navigation", { name: "Você Está em" });
-    expect(within(trail).getByRole("link", { name: "Administradores" })).toHaveAttribute("href", "/administradores?q=br");
+    expect(within(trail).getByRole("link", { name: "Auxiliares" })).toHaveAttribute("href", "/administradores?q=br");
   });
 
   it("RN-ACE-32: a ficha diz o que está liberado e o que não está", async () => {
@@ -84,13 +84,13 @@ describe("AdministratorPanel", () => {
     await u.click(within(dialog).getByRole("button", { name: "Desativar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls).toEqual([{ method: "DELETE", path: "deactivate" }]);
-    expect(screen.getByTestId("toast-live")).toHaveTextContent("Administrador desativado.");
+    expect(screen.getByTestId("toast-live")).toHaveTextContent("Auxiliar desativado.");
   });
 
   it("CA6: vínculo inexistente mostra não encontrado; 403 sem permissão; erro com Tentar de novo", async () => {
     const u = userEvent.setup();
     const a = setupAdmin({ path: "/administradores/zzz" });
-    expect(await screen.findByRole("heading", { name: "Administrador Não Encontrado" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Auxiliar Não Encontrado" })).toBeInTheDocument();
     a.unmount();
     const b = setupAdmin({ path: "/administradores/k1", read: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
@@ -104,7 +104,7 @@ describe("AdministratorPanel", () => {
   it("CA11: o Administrador (não Coordenador) vê sem permissão, pois o servidor responde 403", async () => {
     setupAdmin({ path: "/administradores/k1", role: "ADMINISTRATOR", read: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     expect(await screen.findByText("Esta área não está disponível para o seu perfil")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Administradores" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Auxiliares" })).toBeNull();
   });
 
   it.each([

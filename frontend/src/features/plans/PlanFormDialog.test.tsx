@@ -165,14 +165,14 @@ describe("PlanFormDialog · novo plano (R7)", () => {
 
   it("CA9: 400 do servidor mostra o erro no campo e a janela continua aberta", async () => {
     const user = userEvent.setup();
-    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "ageRangeId", message: "escolha uma faixa etária da organização" }] }, { status: 400 }) });
+    setup({ post: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "ageRangeId", message: "escolha uma faixa etária da academia" }] }, { status: 400 }) });
     await screen.findByText("Jiu-Jitsu · 2x por semana");
     await user.click(await screen.findByRole("button", { name: /^Novo plano$/i }));
     const d = within(await dialog());
     await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
-    const field = await d.findByText("Escolha uma faixa etária da organização.");
+    const field = await d.findByText("Escolha uma faixa etária da academia.");
     expect(d.getByLabelText("Faixa Etária")).toHaveAccessibleDescription(field.textContent!);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
@@ -186,7 +186,7 @@ describe("PlanFormDialog · novo plano (R7)", () => {
     await user.selectOptions(await d.findByLabelText(/^Modalidade/), "m1");
     await user.type(d.getByLabelText(/^Valor mensal/i), "10000");
     await user.click(d.getByRole("button", { name: /^Criar plano$/i }));
-    expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com esta modalidade, frequência e faixa etária nesta unidade. Nada foi salvo.");
+    expect(await d.findByRole("alert")).toHaveTextContent("Já existe um plano ativo com esta modalidade, frequência e faixa etária na academia. Nada foi salvo.");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

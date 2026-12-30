@@ -388,7 +388,7 @@ for (const scheme of ["light", "dark"] as const) test(`@critical Administrador m
   await page.getByLabel("E-mail").fill("varios@exemplo.com");
   await page.getByLabel("Senha").fill("segredo123");
   await page.getByRole("button", { name: "Entrar" }).click();
-  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   // Outra unidade e o aluno dela são do Coordenador; a conta volta a ser a do login da tela.
   await call(page, "POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });

@@ -91,10 +91,10 @@ describe("StudentsPage", () => {
     await screen.findByText("Ana Souza");
     await waitFor(() => expect(calls.at(-1)!.get("modalityId")).toBe("m1"));
     expect(calls.at(-1)!.has("unitId")).toBe(false);
-    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
+    expect(within(await openFilters(userEvent.setup())).queryByRole("group", { name: /^Academia$/i })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /^Academia$/i })).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: /^Colunas$/i }));
-    expect(screen.queryByRole("checkbox", { name: /^Unidade$/i })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /^Academia$/i })).toBeNull();
     expect(screen.getByRole("checkbox", { name: /^Turma$/i })).toBeInTheDocument();
   });
 
@@ -366,7 +366,7 @@ describe("StudentsPage", () => {
     setup("COORDINATOR", undefined, "b");
     await screen.findByText("Ana Souza");
     for (const name of ["Aluno", "Modalidades e Faixa", "Situação", "Financeiro", "Idade"]) expect(screen.getByRole("columnheader", { name })).toBeInTheDocument();
-    for (const name of ["Unidade", "Turma", "Faixa Etária", "Cadastrado em", "Graduação", "Modalidades e Turmas"]) expect(screen.queryByRole("columnheader", { name })).toBeNull();
+    for (const name of ["Academia", "Turma", "Faixa Etária", "Cadastrado em", "Graduação", "Modalidades e Turmas"]) expect(screen.queryByRole("columnheader", { name })).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Colunas$/i }));
     await user.click(screen.getByRole("checkbox", { name: /^Turma$/i }));
     expect(screen.getByRole("columnheader", { name: /^Turma$/i })).toBeInTheDocument();
@@ -586,7 +586,7 @@ describe("StudentsPage", () => {
     server.use(
       http.post("/api/v1/students/class-change", async ({ request }) => {
         sent.push(await request.json());
-        if (fail) return HttpResponse.json({ code: "VALIDATION_ERROR", message: "m", traceId: "t", fields: [{ field: "studentIds[1]", message: "João Pereira: sem a modalidade ativa na unidade da turma" }] }, { status: 400 });
+        if (fail) return HttpResponse.json({ code: "VALIDATION_ERROR", message: "m", traceId: "t", fields: [{ field: "studentIds[1]", message: "João Pereira: sem a modalidade ativa na academia" }] }, { status: 400 });
         return HttpResponse.json({ changed: 1, unchanged: 1 });
       }),
     );
@@ -598,7 +598,7 @@ describe("StudentsPage", () => {
     const dialog = await screen.findByRole("dialog", { name: "Trocar de Turma" });
     await user.selectOptions(await within(dialog).findByRole("combobox", { name: /Turma/ }), "k2");
     await user.click(within(dialog).getByRole("button", { name: "Trocar de Turma" }));
-    expect(await within(dialog).findByText("João Pereira: sem a modalidade ativa na unidade da turma")).toBeInTheDocument();
+    expect(await within(dialog).findByText("João Pereira: sem a modalidade ativa na academia")).toBeInTheDocument();
     fail = false;
     await user.click(within(dialog).getByRole("button", { name: "Trocar de Turma" }));
     expect(await screen.findByText("1 aluno trocou de turma. 1 já estava na turma.")).toBeInTheDocument();

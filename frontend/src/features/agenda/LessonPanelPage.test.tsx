@@ -218,7 +218,7 @@ describe("LessonPanelPage", () => {
     let notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
     expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
     expect(within(notice).getByLabelText("Título")).toHaveValue("Aula Avulsa");
-    const unit = within(notice).getByRole("combobox", { name: /^Unidade$/i });
+    const unit = within(notice).getByRole("combobox", { name: /^Academia$/i });
     expect(unit).toBeDisabled();
     expect(unit).toHaveValue("u1");
     unmount();

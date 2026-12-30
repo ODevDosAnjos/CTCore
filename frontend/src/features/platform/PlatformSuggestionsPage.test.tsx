@@ -71,7 +71,7 @@ describe("PlatformSuggestionsPage (RF-PNL-13)", () => {
     await screen.findByText("Academia Alfa");
     const nav = screen.getAllByRole("navigation", { name: "Menu Principal" })[0];
     expect(within(nav).getByRole("link", { name: "Sugestões" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Organização", "Área", "Sugestão", "Data", "Situação"]);
+    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Academia", "Área", "Sugestão", "Data", "Situação"]);
     const alfa = within(rowOf("Academia Alfa"));
     expect(alfa.getByText("Financeiro")).toBeInTheDocument();
     expect(alfa.getByText("Relatório de inadimplência por unidade.")).toBeInTheDocument();

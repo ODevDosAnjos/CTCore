@@ -43,7 +43,7 @@ describe("UnitPaymentsTab (R4)", () => {
     expect(screen.getByText("Desconectado")).toBeInTheDocument();
     const effects = screen.getByRole("heading", { name: "Enquanto Estiver Desconectado" }).closest("section")!;
     expect(effects.querySelectorAll("li")).toHaveLength(4);
-    expect(effects).toHaveTextContent("Ninguém desta unidade é bloqueado por atraso.");
+    expect(effects).toHaveTextContent("Ninguém da academia é bloqueado por atraso.");
   });
 
   it("CA9: conectado mostra Conectado e nenhum cartão de consequências", () => {

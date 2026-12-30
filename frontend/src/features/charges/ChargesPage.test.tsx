@@ -114,7 +114,7 @@ describe("ChargesPage (RF-COB-01)", () => {
     expect(screen.getByRole("columnheader", { name: /^Criado por$/i })).toBeInTheDocument();
     expect(within(row).getByText("Bia Admin")).toBeInTheDocument();
     expect(within(row).queryByText("Centro")).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: /^Unidade$/i })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /^Academia$/i })).toBeNull();
     const other = tableRow("João Pereira");
     expect(within(other).getByText("Paga")).toBeInTheDocument();
     expect(within(other).getByText(/^Pix/)).toBeInTheDocument();
@@ -250,7 +250,7 @@ describe("ChargesPage (RF-COB-01)", () => {
       await screen.findAllByText("Ana Souza");
       const dialog = await openFilters(user);
       const check = (group: string, option: string) => user.click(within(within(dialog).getByRole("group", { name: group })).getByRole("checkbox", { name: option }));
-      expect(within(dialog).queryByRole("group", { name: /^Unidade$/i })).toBeNull();
+      expect(within(dialog).queryByRole("group", { name: /^Academia$/i })).toBeNull();
       await user.click(within(dialog).getByRole("button", { name: /^7 dias$/i }));
       await check("Situação", "Paga");
       await check("Situação", "Em Atraso");

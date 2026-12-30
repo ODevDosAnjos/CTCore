@@ -25,7 +25,7 @@ const item = (over: Partial<AnnouncementItem>): AnnouncementItem => ({
   pinned: false,
   unread: false,
   destination: { kind: "ORGANIZATION", names: [] },
-  author: "Coordenação",
+  author: "Dono",
   pinnedUntil: null,
   summary: "",
   modality: null,
@@ -112,7 +112,7 @@ describe("PortalAnnouncementsPage (RF-POR-06)", () => {
     expect(within(first).getByText("Muay Thai · Muay Thai Adulto · Bianca Torres · Sem treino")).toBeInTheDocument();
     expect(within(first).getByText("06/10", { selector: "span.shrink-0" })).toBeInTheDocument();
     expect(within(last).queryByText("Não Lido")).not.toBeInTheDocument();
-    expect(within(last).getByText("Coordenação")).toBeInTheDocument();
+    expect(within(last).getByText("Dono")).toBeInTheDocument();
     expect(within(last).queryByText(/Tijuca/)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Enviado em|Para:|Por Coord|presen|frequ|progress|R$/i);
   });

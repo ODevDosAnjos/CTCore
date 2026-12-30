@@ -58,7 +58,7 @@ Migração nova: `V160` (V157 e V158 já usadas; V159 é da #1315, que entra ant
 - [x] Etapa 6: conta de recebimento única e chave "Usar pagamento online".
 - [x] Etapa 7: área Academia, redirecionamentos, nome único e modalidades.
 - [x] Etapa 8: saem filtros, colunas e consolidado; permissões; relatórios, Início e painel. **Não compilado, lint e tipos pendentes.**
-- [ ] Etapa 9: troca de nomes.
+- [x] Etapa 9: troca de nomes. **Não compilado, lint e tipos pendentes.**
 - [ ] Etapa 10: testes com segunda unidade convertidos, seed, `referencia.sql` e a trava no banco.
 - [ ] Etapa 11: imagens, e2e, fumaça e fechamento do histórico.
 
@@ -156,6 +156,17 @@ Na etapa 8:
 
 Limitação conhecida (aceita pelo coordenador; levar ao corpo do PR): a conta de recebimento trocada que cair não gera aviso nem pode ser reconectada pela tela; os pagamentos pendentes dela esperam.
 
+Na etapa 9:
+
+- Nas telas, mensagens do servidor e e-mails: "Coordenador" vira "Dono", "Administrador" vira "Auxiliar", "organização" e "unidade" viram "academia", frase a frase. A tabela antes e depois foi entregue ao coordenador para revisão. Os códigos internos (`COORDINATOR`, `unit`, `{unidade}`) não mudam.
+- D6: "Dono da Plataforma" no painel, "Professor Auxiliar" nas turmas e "Transferir para Outro Dono".
+- As duas linhas de configurações da tabela de permissões ficariam com o mesmo nome: passam a "Dados e Regras da Academia" e "Nome, Marca e Redes da Academia", na tela e na especificação `02`.
+- Aniversário: a mensagem termina em "Um abraço da equipe {nome}", para não depender do gênero do nome da academia. Pelo mesmo motivo, "desconectado em {nome}".
+- Ficam com o nome antigo os rótulos da auditoria de funções que saíram (histórico legível) e os sinônimos da busca, que ninguém vê. `i18n/nomesAntigos.test.ts` guarda a lista e reprova o resto.
+- O site público perde o cartão "Várias unidades".
+- D9: o cabeçalho do termo passa a "Academia: …"; termos já aceitos guardam o texto da época. O endereço público gerado de um nome sem letras passa a `academia`.
+- A especificação continua dizendo Coordenador, Administrador, organização e unidade nas regras (glossário de `00`); mudam só a tabela de permissões e o guia de textos.
+
 ## 7. Telas que este item pode mudar
 
 A issue muda a moldura (topo do menu lateral e do celular), então a lista é ampla:
@@ -173,4 +184,4 @@ Casos visuais que saem: `configuracoes-unidades`, `configuracoes-unidade-nova`, 
 
 Os testes ficam para o CI do PR. Local: `lint`, `typecheck` e `test-compile` até a etapa 7.
 
-Da etapa 8 em diante a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.
+Da etapa 8 em diante (etapa 9 também) a máquina ficou só para trabalho leve: **não compilado, lint e tipos pendentes** até ser liberado. Só leitura, busca e `numeracao.sh`.

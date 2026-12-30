@@ -123,7 +123,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     }
     expect(sent).toEqual([]);
 
-    expect(within(dialog).queryByLabelText("Unidade")).toBeNull();
+    expect(within(dialog).queryByLabelText("Academia")).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
     await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     await user.type(within(dialog).getByLabelText("Professores Auxiliares"), "joão");
@@ -185,7 +185,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na unidade. Mude a faixa etária, a variação ou o horário. Nada foi salvo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na academia. Mude a faixa etária, a variação ou o horário. Nada foi salvo.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeInTheDocument();
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
@@ -198,7 +198,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     setup({ path: "/turmas/c1" });
     const dialog = await openEdit(user);
     expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Jiu-Jitsu Adulto");
-    expect(within(dialog).queryByRole("combobox", { name: "Unidade" })).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: "Academia" })).toBeNull();
     expect(within(dialog).getByRole("heading", { name: "Editar Turma" })).toHaveClass("uppercase");
     expect(within(dialog).getByLabelText("Variação")).toHaveValue("");
     expect(within(dialog).getByText(/Última alteração em .* por Ana/)).toBeInTheDocument();

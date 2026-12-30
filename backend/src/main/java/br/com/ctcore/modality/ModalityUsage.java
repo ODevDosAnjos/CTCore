@@ -11,7 +11,7 @@ public interface ModalityUsage {
 
     int activeStudents(UUID modalityId);
 
-    /** Turmas ativas como "turma (unidade)", em ordem de nome. */
+    /** Nomes das turmas ativas, em ordem de nome. */
     java.util.List<String> activeClassNames(UUID modalityId);
 
     /** Turmas ativas e alunos distintos com a modalidade ativa na matrícula (#63, R12). */

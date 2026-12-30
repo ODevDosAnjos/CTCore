@@ -182,7 +182,7 @@ public class PortalPayments {
             all.add(c);
         }
         if (all.stream().map(Charge::unitId).distinct().count() > 1) {
-            throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, "cobranças de unidades diferentes")));
+            throw new ApiStatusException(ErrorCode.UNPROCESSABLE, List.of(new ApiError.Field(field, "cobranças de academias diferentes")));
         }
         return all;
     }

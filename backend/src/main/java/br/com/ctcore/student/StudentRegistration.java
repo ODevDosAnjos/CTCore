@@ -144,7 +144,7 @@ public class StudentRegistration {
     Students.Detail insert(AccountPrincipal who, Clean c, String ip, List<StudentGuardians.Mail> mails) {
         boolean unitOk = jdbc.sql("select count(*) from unit where organization_id = :org and id = :id and active").param("org", who.organizationId())
                 .param("id", c.unitId()).query(Long.class).single() > 0;
-        if (!unitOk) throw new ApiValidationException("registeredUnitId", "unidade inválida");
+        if (!unitOk) throw new ApiValidationException("registeredUnitId", "academia inválida");
         if (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(c.unitId()))) {
             throw new AccessDeniedException("Permission denied");
         }

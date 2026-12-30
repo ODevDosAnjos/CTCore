@@ -312,7 +312,7 @@ public class AnnouncementWrite {
                 .orElseThrow(() -> new ApiValidationException("noClassDayId", "dia sem aula não encontrado"));
         UUID of = unit != null ? unit : Organizations.academyUnit(jdbc, org).orElse(null);
         if (!"Ainda não avisado".equals(row[1]) || !row[0].equals(of)) {
-            throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("noClassDayId", "o dia já foi avisado ou é de outra unidade")));
+            throw new ApiStatusException(ErrorCode.CONFLICT, List.of(new ApiError.Field("noClassDayId", "o dia já foi avisado ou não é desta academia")));
         }
     }
 

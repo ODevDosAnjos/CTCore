@@ -17,7 +17,7 @@ function setup(activeId = "cob", extra: Partial<React.ComponentProps<typeof AppL
           groups={groups}
           activeId={activeId}
           org="Alfa"
-          roleLabel="Administrador"
+          roleLabel="Auxiliar"
           bell={<button type="button">Sino</button>}
           userMenu={<button type="button">Conta</button>}
           {...extra}

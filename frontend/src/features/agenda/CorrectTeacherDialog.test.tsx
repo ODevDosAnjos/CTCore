@@ -40,7 +40,7 @@ describe("CorrectTeacherDialog", () => {
     expect(within(dialog).getByText("Jiu-Jitsu Kids · Terça, 10/03/2026 · concluída")).toBeInTheDocument();
     expect(within(dialog).queryByLabelText("Data")).toBeNull();
     expect(within(dialog).queryByLabelText("Início")).toBeNull();
-    for (const s of ["Data e horário não mudam.", 'A aula passa a mostrar “Substituição”.', "A correção vai para a auditoria com o valor antes e depois.", "Correção só para aulas concluídas nos últimos 30 dias, pelo Administrador ou pelo Coordenador."]) expect(within(dialog).getByText(s)).toBeInTheDocument();
+    for (const s of ["Data e horário não mudam.", 'A aula passa a mostrar “Substituição”.', "A correção vai para a auditoria com o valor antes e depois.", "Correção só para aulas concluídas nos últimos 30 dias, pelo Auxiliar ou pelo Dono."]) expect(within(dialog).getByText(s)).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText("Professor que Deu a Aula"), "t2");
     await user.click(within(dialog).getByRole("button", { name: "Salvar Correção" }));
     expect(await within(dialog).findByText("Informe o motivo da correção.")).toBeInTheDocument();

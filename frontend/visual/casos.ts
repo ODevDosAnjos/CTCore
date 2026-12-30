@@ -262,7 +262,7 @@ export const casos: Caso[] = [
   { nome: "pedido-aprovar-plano", rota: "/operacao/pedidos?kind=PLAN_CHANGE", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] button:has-text('Sim, trocar de plano')" },
   { nome: "pedido-aprovar-modalidade", rota: "/operacao/pedidos?kind=NEW_MODALITY", perfil: ana, pedidosAprovar: true, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Aprovar", papel: "menuitem" }], aguardar: "[role=dialog] :text('Não há turma ativa')" },
   { nome: "pedidos-aviso", rota: "/operacao/pedidos", perfil: ana, passos: [{ clicar: "Ações do pedido de" }, { clicar: "Recusar", papel: "menuitem" }, { escolher: ["Motivo da recusa *", "Sem vaga"] }, { clicar: "Recusar pedido" }] }, // #777: o aviso de sucesso aberto depois de recusar o primeiro pedido (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
-  // Comunicados (#491): lista, formulário, janelas de cancelar e da organização inteira, faixa do limite e os dois de celular (390 px)
+  // Comunicados (#491): lista, formulário, janelas de cancelar e da academia inteira, faixa do limite e os dois de celular (390 px)
   { nome: "comunicados", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "lista" },
   { nome: "comunicados-novo", rota: "/operacao/comunicados/novo?classId=00000000-0000-0000-0000-000000000c91&type=CANCELED_CLASS&date=2026-10-15&time=19:00", perfil: ana, comunicadosCanvas: "novo" },
   { nome: "comunicados-cancelar", rota: "/operacao/comunicados", perfil: ana, comunicadosCanvas: "curta", passos: [{ clicar: "Ações do comunicado" }, { clicar: "Cancelar", papel: "menuitem" }], aguardar: "[role=dialog]" },
@@ -384,7 +384,7 @@ export const casos: Caso[] = [
   // issue 118: janela de Excluir minha conta (canvas PortalExcluir) e, no segundo caso, a mesma janela com os erros de confirmação e senha
   { nome: "conta-aluno-excluir", rota: "/conta?aba=privacidade", perfil: aluno, passos: [{ clicar: "Excluir Minha Conta" }], aguardar: "#delete-account" },
   { nome: "conta-aluno-excluir-celular", rota: "/conta?aba=privacidade", perfil: aluno, passos: [{ clicar: "Excluir Minha Conta" }, { clicar: "Pedir Exclusão" }], aguardar: "#delete-account" },
-  { nome: "configuracoes-transferir-coordenacao", rota: "/configuracoes/academia", perfil: "duas@exemplo.com", organizacaoCanvas: true, passos: [{ clicar: "Transferir coordenação" }, { escolher: ["Novo Coordenador", "Carla Mendes"] }, { preencher: ["Sua senha", "segredo123"] }] },
+  { nome: "configuracoes-transferir-coordenacao", rota: "/configuracoes/academia", perfil: "duas@exemplo.com", organizacaoCanvas: true, passos: [{ clicar: "Transferir para outro Dono" }, { escolher: ["Novo Dono", "Carla Mendes"] }, { preencher: ["Sua senha", "segredo123"] }] },
   { nome: "administrador-ficha", rota: "/administradores/00000000-0000-0000-0000-0000000004b1", perfil: ana, usuariosCanvas: true }, // #902: ficha no modelo, sem custo (Carla Mendes, ativa)
   { nome: "administrador-ficha-pendente", rota: "/administradores/00000000-0000-0000-0000-0000000004b3", perfil: ana, usuariosCanvas: true }, // #902: convite pendente (Paula Ribeiro), com Reenviar convite no "⋯"
   { nome: "administrador-editar", rota: "/administradores/00000000-0000-0000-0000-0000000004b1/editar", perfil: ana, usuariosCanvas: true }, // #902: edição, com as liberações

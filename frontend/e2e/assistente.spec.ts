@@ -31,7 +31,7 @@ for (const scheme of ["light", "dark"] as const) {
       await accessible(page);
       await page.getByRole("button", { name: "Pular" }).click();
     }
-    await expect(page.getByLabel("Chave Pix da Unidade")).toBeVisible();
+    await expect(page.getByLabel("Chave Pix da Academia")).toBeVisible();
     await noSideScroll(page);
     await accessible(page);
 

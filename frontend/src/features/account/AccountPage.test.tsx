@@ -590,7 +590,7 @@ describe("AccountPage: lista do celular (CA12, #762 CA2)", () => {
     await setup("COORDINATOR", { enabled: true, required: true, enabledAt: "2026-08-12T15:00:00Z" }, "/conta?aba=sessoes");
     await ready();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Coordenador").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Dono").length).toBeGreaterThan(0);
     expect(screen.queryByText("Coordenador · Centro")).not.toBeInTheDocument();
     expect(screen.getByText("Ligada")).toBeInTheDocument();
     expect(screen.getByText(/alterada há \d+ meses?/)).toBeInTheDocument();
@@ -716,11 +716,11 @@ describe("AccountPage: Perfil, Meus vínculos (#762 CA5)", () => {
     const items = within(within(panel).getByRole("list", { name: /^Meus vínculos$/i })).getAllByRole("listitem");
     expect(items.map((i) => i.querySelector("p")?.textContent)).toEqual(["Alfa", "Beta", "Gama", "Delta", "Épsilon"]);
     expect(items.map(fields)).toEqual([
-      ["Papel: Administrador", "Desde: 10/02/2026"],
+      ["Papel: Auxiliar", "Desde: 10/02/2026"],
       ["Papel: Responsável", "Alunos Ligados: Ana Fictícia e Beto Fictício", "Desde: 10/02/2026"],
       ["Papel: Professor"],
       ["Papel: Aluno", "Desde: 10/02/2026"],
-      ["Papel: Coordenador", "Desde: 10/02/2026"],
+      ["Papel: Dono", "Desde: 10/02/2026"],
     ]);
     expect(within(panel).getAllByRole("button").map((b) => b.textContent)).toEqual(["Trocar Academia ou Área"]);
     expect(within(panel).queryByRole("link")).not.toBeInTheDocument();

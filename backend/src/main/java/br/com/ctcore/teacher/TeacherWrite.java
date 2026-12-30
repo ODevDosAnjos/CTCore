@@ -302,7 +302,7 @@ public class TeacherWrite {
         try {
             return what + " já é de " + teachers.find(who, other).name() + ". Edite o cadastro que já existe.";
         } catch (ApiStatusException e) {
-            return what + " já é de outro professor da academia. Peça ao Coordenador para incluir a sua unidade no cadastro dele.";
+            return what + " já é de outro professor da academia. Peça ao Dono para ajustar o cadastro dele.";
         }
     }
 

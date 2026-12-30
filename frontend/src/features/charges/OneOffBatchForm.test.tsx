@@ -145,7 +145,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     await user.click(create());
     await user.click(create());
     hold.release();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Algum aluno, turma ou unidade está fora do seu alcance. Nada foi salvo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Algum aluno ou turma está fora do seu alcance. Nada foi salvo.");
     expect(sent).toHaveLength(1);
     expect(reads).toBe(1);
   });
@@ -180,7 +180,7 @@ describe("Nova cobrança avulsa em grupo (issue 1279)", () => {
     const user = userEvent.setup();
     setup({ classes: json({ items: [], page: 1, size: 100, total: 0 }) });
     await toClass(user);
-    expect(await screen.findByText("Nenhuma turma ativa nesta unidade.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma turma ativa na academia.")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: /Turma/ })).not.toBeInTheDocument();
   });
 

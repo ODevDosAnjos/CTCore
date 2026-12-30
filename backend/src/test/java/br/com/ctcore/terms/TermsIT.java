@@ -138,10 +138,10 @@ class TermsIT extends OrganizationBase {
         assertThat(view.get("units").findValuesAsText("name")).containsExactly("Com CNPJ", "Sem CNPJ", "Sem Razão", "Unit");
         assertThat(view.get("current").get("body").asText()).doesNotContain("{");
         assertThat(byName(view, "Com CNPJ").get("header").asText()).isEqualTo(
-                "Unidade: Com CNPJ\nRazão social: Alfa Sede Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 10, Rio de Janeiro, CEP 20000-000");
+                "Academia: Com CNPJ\nRazão social: Alfa Sede Ltda\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 10, Rio de Janeiro, CEP 20000-000");
         assertThat(byName(view, "Com CNPJ").get("missing")).isEmpty();
         assertThat(byName(view, "Sem CNPJ").get("header").asText())
-                .isEqualTo("Unidade: Sem CNPJ\nRazão social: Titular Fictício\nCNPJ ou CPF: 529.982.247-25\nEndereço: Niterói");
+                .isEqualTo("Academia: Sem CNPJ\nRazão social: Titular Fictício\nCNPJ ou CPF: 529.982.247-25\nEndereço: Niterói");
         var noName = byName(view, "Sem Razão");
         assertThat(noName.get("header").asText()).contains("Razão social: não informado", "Endereço: não informado");
         assertThat(noName.get("missing").toString()).isEqualTo("[\"razao_social\",\"endereco\"]");

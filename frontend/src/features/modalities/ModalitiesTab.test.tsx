@@ -195,7 +195,7 @@ describe("ModalitiesTab", () => {
     setup("ADMINISTRATOR");
     await ready();
     expect(screen.queryByText(/Catálogo da organização · só consulta/)).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("Só o Coordenador ativa modalidades e edita a graduação.");
+    expect(screen.getByRole("status")).toHaveTextContent("Só o Dono ativa modalidades e edita a graduação.");
     const table = screen.getByRole("table", { name: /^Modalidades da Academia$/i });
     const boxe = within(table).getByRole("row", { name: /Boxe/ });
     expect(boxe).toHaveTextContent("Ligada · 19 níveis");

@@ -126,7 +126,7 @@ describe("PlansPage · tela (RF-PLA-01, RF-PLA-02, RN-PLA-07)", () => {
     setup();
     const table = within(await screen.findByRole("table"));
     const headers = table.getAllByRole("columnheader");
-    expect(headers.map((h) => h.textContent)).not.toContain("Unidade");
+    expect(headers.map((h) => h.textContent)).not.toContain("Academia");
     const row = table.getByText("Jiu-Jitsu · Livre").closest("tr")!;
     const cells = within(row).getAllByRole("cell");
     expect(within(row).queryByText("Tijuca")).toBeNull();

@@ -185,7 +185,7 @@ test.describe("pagamento pelo portal a 360 px", () => {
     await page.getByLabel("Senha").fill("segredo123");
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page).toHaveURL(new RegExp(`cobranca=${SECOND_CHARGE}`));
-    const dialog = page.getByRole("dialog", { name: "Pix na Chave da Unidade" });
+    const dialog = page.getByRole("dialog", { name: "Pix na Chave da Academia" });
     await expect(dialog.getByText(/R\$\s50,00/).first()).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });

@@ -388,17 +388,17 @@ describe("DeactivateTeacherDialog (RF-PRO-04)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await pick(user, "Inativar");
     const again = await screen.findByRole("dialog");
-    expect(await within(again).findByText("Só o Coordenador pode inativar este professor.")).toBeInTheDocument();
+    expect(await within(again).findByText("Só o Dono pode inativar este professor.")).toBeInTheDocument();
     expect(within(again).getByRole("button", { name: "Inativar professor" })).toBeDisabled();
     expect(deactivated).toBe(0);
   });
 
   it.each([
-    ["CA1: a gestão que acaba", { endsManagement: true }, /Ele também deixa de ser Administrador\./, true],
+    ["CA1: a gestão que acaba", { endsManagement: true }, /Ele também deixa de ser Auxiliar\./, true],
     ["CA7: achado só pelo e-mail, de quem é o acesso", { endsManagement: true, managementName: "Caio Lima" }, /de Caio Lima, que tem o mesmo e-mail deste professor, também acaba\. Confira se é a mesma pessoa/, true],
-    ["CA4: o Coordenador continua", { coordinator: true }, /Ele continua Coordenador da academia\./, true],
-    ["CA6: quem também faz gestão", { blockedBy: "MANAGEMENT" }, /também faz gestão\. Só o Coordenador/, false],
-    ["quem dá aula fora do alcance", { blockedBy: "OUT_OF_REACH" }, /Só o Coordenador pode inativar este professor\./, false],
+    ["CA4: o Coordenador continua", { coordinator: true }, /Ele continua Dono da academia\./, true],
+    ["CA6: quem também faz gestão", { blockedBy: "MANAGEMENT" }, /também faz gestão\. Só o Dono/, false],
+    ["quem dá aula fora do alcance", { blockedBy: "OUT_OF_REACH" }, /Só o Dono pode inativar este professor\./, false],
     ["já inativo", { blockedBy: "INACTIVE" }, /Este professor já está inativo\./, false],
   ])("issue 1184, %s", async (_n, extra, text, allowed) => {
     const user = userEvent.setup();
@@ -600,9 +600,9 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     expect(sw()).toHaveAttribute("aria-checked", "false");
     await user.click(sw());
     const dialog = await screen.findByRole("dialog", { name: "Também faz gestão" });
-    expect(within(dialog).getByText(/poderá fazer tudo o que um Administrador faz\./)).toBeInTheDocument();
+    expect(within(dialog).getByText(/poderá fazer tudo o que um Auxiliar faz\./)).toBeInTheDocument();
     expect(within(dialog).getByText("O professor terá de ativar a verificação em duas etapas.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere em Administradores.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere em Auxiliares.")).toBeInTheDocument();
     expect(within(dialog).queryByText(/R\$|devol/)).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Também faz gestão" })).toBeNull());
@@ -635,7 +635,7 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     await user.click(sw());
     const dialog = await screen.findByRole("dialog", { name: "Tirar a gestão" });
     await user.click(within(dialog).getByRole("button", { name: "Sim, desligar" }));
-    expect(await within(dialog).findByText("A organização atingiu o limite de usuários de gestão. Nada foi salvo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("A academia atingiu o limite de usuários de gestão. Nada foi salvo.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Não" }));
     expect(sw()).toHaveAttribute("aria-checked", "true");
   });
@@ -644,7 +644,7 @@ describe("ManagementSwitchDialog (RN-ACE-27)", () => {
     await open(detail({ access: "ACTIVE", management: row(true, false, false) }), "ADMINISTRATOR");
     expect(sw()).toBeDisabled();
     expect(sw()).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("Só o Coordenador liga ou desliga.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Dono liga ou desliga.")).toBeInTheDocument();
   });
 
   it("CA4: convite pendente mostra Convite enviado ao lado da chave ligada", async () => {
@@ -702,7 +702,7 @@ describe("issue 954: cartão Acessos e graduações", () => {
     expect(within(card).getByRole("heading", { level: 3, name: "Portal do Professor" })).toBeInTheDocument();
     expect(within(card).getByText("Acesso ativo.")).toBeInTheDocument();
     expect(within(card).getByRole("heading", { level: 3, name: "Gestão" })).toBeInTheDocument();
-    expect(within(card).getByText("Com a chave ligada, o professor também é Administrador.")).toBeInTheDocument();
+    expect(within(card).getByText("Com a chave ligada, o professor também é Auxiliar.")).toBeInTheDocument();
     expect(within(card).queryByText(/vaga|por mês/i)).toBeNull();
     expect(screen.queryByRole("heading", { level: 2, name: "Gestão" })).toBeNull();
     expect(screen.queryByText(/acesso ativo$/)).toBeNull();

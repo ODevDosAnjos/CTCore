@@ -52,7 +52,7 @@ describe("ficha do aluno: aba Histórico (RF-ALU-03)", () => {
       entry("student.created", ago(500)),
     ]);
     expect(await screen.findByText("Dados Pessoais Alterados")).toBeInTheDocument();
-    expect(screen.getByText("Carla Mendes · Administrador")).toBeInTheDocument();
+    expect(screen.getByText("Carla Mendes · Auxiliar")).toBeInTheDocument();
     expect(screen.getByText("Sistema")).toBeInTheDocument();
     expect(screen.getByText("Motivo: telefone novo")).toBeInTheDocument();
     expect(screen.queryByText("Cadastro do Aluno")).toBeNull();

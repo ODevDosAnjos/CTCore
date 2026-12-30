@@ -98,7 +98,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     await loaded();
     expect(screen.getByRole("link", { name: "Próximas Mensalidades", current: "page" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
     expect([...calls.at(-1)!.keys()]).toEqual([]);
-    expect(screen.queryByRole("combobox", { name: /^Unidade$/i })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /^Academia$/i })).toBeNull();
   });
 
   it("CA6: três cartões e a tabela por dia; diferença menor e igual", async () => {

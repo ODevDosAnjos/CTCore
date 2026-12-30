@@ -234,7 +234,7 @@ describe("AgendaPage", () => {
     await ready();
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     expect(calls.at(-1)!.has("unitId")).toBe(false);
-    expect(screen.queryByLabelText("Unidade")).toBeNull();
+    expect(screen.queryByLabelText("Academia")).toBeNull();
   });
 
   it("CA7: a 360 px mostra o dia de hoje, os botões trocam o dia, as setas andam a semana mantendo o dia e Hoje volta", async () => {

@@ -123,8 +123,8 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
   });
 
   it.each([
-    [422, "O aluno precisa de matrícula na unidade"],
-    [404, "Aluno ou unidade fora do seu alcance"],
+    [422, "O aluno precisa de matrícula"],
+    [404, "Aluno fora do seu alcance"],
     [409, "Feche a janela e abra de novo"],
   ])("erro %s aparece em texto, a janela continua aberta e os dados ficam", async (status, text) => {
     const user = userEvent.setup();
@@ -166,7 +166,7 @@ describe("janela Nova cobrança avulsa (RN-COB-11, CA11, CA12, CA15)", () => {
     setup({ modalities: [] });
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "mar");
     await user.click(await screen.findByRole("button", { name: /^Maria Lima$/i }));
-    expect(await screen.findByText("Este aluno não tem matrícula em nenhuma unidade.")).toBeInTheDocument();
+    expect(await screen.findByText("Este aluno não tem matrícula.")).toBeInTheDocument();
     server.use(http.get("/api/v1/students/:id/enrollment", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
     await user.click(screen.getByRole("button", { name: /Trocar/ }));
     await user.type(screen.getByLabelText("Buscar aluno pelo nome (mínimo 2 letras)"), "ma");

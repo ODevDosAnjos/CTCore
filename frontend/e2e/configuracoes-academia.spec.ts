@@ -47,7 +47,7 @@ test("@critical configurações da academia: Coordenador edita e Administrador s
   await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
-  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, "/configuracoes/academia");
   await expect(page.getByRole("heading", { name: "Academia", level: 1 })).toBeVisible();
@@ -119,7 +119,7 @@ test("@critical academia, aba Regras: abrir pelo endereço, editar, salvar, volt
   await page.evaluate('fetch("/api/v1/auth/logout", { method: "POST" })');
   await page.goto("/entrar");
   await loginAs(page, "varios@exemplo.com");
-  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, "/configuracoes/academia?aba=regras");
   await expect(page.getByRole("radio", { name: "30 dias" })).toBeDisabled();
@@ -135,7 +135,7 @@ test("@critical termos: cabeçalho sem seletor de unidade e publicar o corpo", a
 
   const header = page.getByTestId("terms-header");
   await expect(header).toContainText("Unidade: Unidade Centro");
-  await expect(page.getByLabel("Unidade", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Academia", { exact: true })).toHaveCount(0);
 
   await page.getByLabel("Texto do Termo").fill("Contratante deste termo de matrícula.");
   await page.getByLabel(/Só para Novos Alunos/).check();
@@ -153,18 +153,18 @@ test("@critical transferir coordenação: caixa desmarcada, continuar como Admin
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/academia");
-  await page.getByRole("button", { name: "Transferir Coordenação" }).click();
-  const dialog = page.getByRole("dialog", { name: "Transferir coordenação" });
-  await dialog.getByLabel("Novo Coordenador").selectOption({ label: "Bruno · Administrador" });
+  await page.getByRole("button", { name: "Transferir para Outro Dono" }).click();
+  const dialog = page.getByRole("dialog", { name: "Transferir para outro Dono" });
+  await dialog.getByLabel("Novo Dono").selectOption({ label: "Bruno · Auxiliar" });
   await expect(dialog.getByRole("checkbox")).toHaveCount(1);
-  const keep = dialog.getByRole("checkbox", { name: "Continuar como Administrador" });
+  const keep = dialog.getByRole("checkbox", { name: "Continuar como Auxiliar" });
   await expect(keep).not.toBeChecked();
   await expect(dialog.getByText(/R\$|custo/i)).toHaveCount(0);
   await keep.check();
   await dialog.getByLabel("Digite TRANSFERIR").fill("TRANSFERIR");
   await dialog.getByLabel("Sua Senha").fill("segredo123");
-  await dialog.getByRole("button", { name: "Transferir Coordenação" }).click();
-  await expect(page.getByText("Coordenação transferida.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Transferir para Outro Dono" }).click();
+  await expect(page.getByText("Academia transferida para outro Dono.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Academia", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation").first()).toBeVisible();
 });

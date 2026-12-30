@@ -142,7 +142,7 @@ public class StudentQuickRegistration {
                 || (who.role() == Role.ADMINISTRATOR && (who.units() == null || !who.units().contains(unitId)))) {
             throw new AccessDeniedException("Permission denied");
         }
-        if (!(Boolean) found[1]) throw new ApiValidationException("unitId", "unidade inválida");
+        if (!(Boolean) found[1]) throw new ApiValidationException("unitId", "academia inválida");
         return (ZoneId) found[0];
     }
 

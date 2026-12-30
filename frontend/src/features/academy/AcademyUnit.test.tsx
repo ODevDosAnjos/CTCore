@@ -494,7 +494,7 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
 
   it("issue 1200 CA6: unidade que não existe diz isso, sem Tentar de Novo; fora do alcance segue sem permissão", async () => {
     setup("COORDINATOR", { read: () => HttpResponse.json({ code: "NOT_FOUND" }, { status: 404 }) });
-    expect(await screen.findByRole("heading", { name: "Unidade Não Encontrada" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Academia Não Encontrada" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Tentar de Novo" })).toBeNull();
     cleanup();
     queryClient.clear();
@@ -793,7 +793,7 @@ describe("Academia: fotos, horário e apresentação da unidade (issue 627)", ()
     const confirm = within(dialog).getByRole("button", { name: /^Usar Este Corte$/i });
     await waitFor(() => expect(confirm).toBeEnabled());
     await user.click(confirm);
-    expect(await screen.findByRole("img", { name: /^Foto de capa da unidade$/i })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: /^Foto de capa da academia$/i })).toBeInTheDocument();
     expect(photoCalls).toEqual(["PUT cover"]);
     expect(screen.getByRole("button", { name: /^Trocar capa$/i })).toBeInTheDocument();
   });

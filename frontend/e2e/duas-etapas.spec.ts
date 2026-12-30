@@ -91,7 +91,7 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   await expect(page.getByRole("tab", { name: "Auditoria", selected: true })).toBeVisible();
   await page.getByRole("tab", { name: "Duas Etapas" }).click();
 
-  const required = page.getByRole("switch", { name: "Exigir Duas Etapas dos Administradores" });
+  const required = page.getByRole("switch", { name: "Exigir Duas Etapas dos Auxiliares" });
   await required.click();
   await page.getByRole("dialog").getByRole("button", { name: "Exigir Duas Etapas" }).click();
   await expect(required).toBeChecked();
@@ -102,7 +102,7 @@ test("@critical exigir duas etapas dos Administradores: o Coordenador liga e o A
   await login("admin@exemplo.com");
 
   await expect(page.getByRole("heading", { name: "Ative as duas etapas para continuar" })).toBeVisible();
-  await expect(page.getByText("A sua organização exige a verificação em duas etapas dos Administradores.")).toBeVisible();
+  await expect(page.getByText("A sua academia exige a verificação em duas etapas dos Auxiliares.")).toBeVisible();
   await expect(nav).toHaveCount(0);
   await page.getByRole("button", { name: "Ativar Duas Etapas" }).click();
   const dialog = page.getByRole("dialog");

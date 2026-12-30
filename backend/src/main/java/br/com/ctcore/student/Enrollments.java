@@ -251,11 +251,11 @@ public class Enrollments {
     private Resolved validate(UUID org, ModalityInput m, LocalDate birth) {
         boolean unitActive = jdbc.sql("select active from unit u where u.organization_id = :org and u.id = :id")
                 .param("org", org).param("id", m.unitId()).query(Boolean.class).optional().orElseThrow(Enrollments::missing);
-        if (!unitActive) throw rule("unitId", "unidade desativada");
+        if (!unitActive) throw rule("unitId", "academia desativada");
         boolean offered = jdbc.sql("select count(*) from organization_modality om join unit_modality um on um.organization_id = om.organization_id "
                 + "and um.modality_id = om.modality_id where om.organization_id = :org and om.modality_id = :mod and om.active and um.unit_id = :unit and um.offered")
                 .param("org", org).param("mod", m.modalityId()).param("unit", m.unitId()).query(Long.class).single() > 0;
-        if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela unidade");
+        if (!offered) throw rule("modalityId", "modalidade inativa ou não oferecida pela academia");
         List<OutOfAge> outOfAge = new ArrayList<>();
         Set<UUID> others = validateClasses(org, m, birth, outOfAge);
         validatePlan(org, m.unitId(), m.modalityId(), m.planId());
@@ -311,7 +311,7 @@ public class Enrollments {
                 .param("id", planId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
                 .optional().orElseThrow(Enrollments::missing);
         if (!unitId.equals(plan[0]) || !modalityId.equals(plan[1]) || !"ACTIVE".equals(plan[2])) {
-            throw rule("planId", "plano inativo ou de outra unidade ou modalidade");
+            throw rule("planId", "plano inativo ou de outra modalidade");
         }
     }
 
@@ -320,7 +320,7 @@ public class Enrollments {
                 .param("id", classId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3)})
                 .optional().orElseThrow(Enrollments::missing);
         if (!m.unitId().equals(c[0]) || !m.modalityId().equals(c[1]) || !"ACTIVE".equals(c[2])) {
-            throw rule(field, "turma inativa ou de outra unidade ou modalidade");
+            throw rule(field, "turma inativa ou de outra modalidade");
         }
     }
 
@@ -429,7 +429,7 @@ public class Enrollments {
                 var row = jdbc.sql("select id, primary_class_id from enrollment_modality where organization_id = :org and student_id = :s and status = 'ACTIVE' "
                         + "and unit_id = :u and modality_id = :m order by id limit 1").param("org", org).param("s", student).param("u", unit).param("m", modality)
                         .query((rs, k) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)}).optional()
-                        .orElseThrow(() -> new ApiValidationException(at, name + ": sem a modalidade ativa na unidade da turma"));
+                        .orElseThrow(() -> new ApiValidationException(at, name + ": sem a modalidade ativa na academia"));
                 if (in.classId().equals(row[1])) continue;
                 List<String> before = otherIds(org, row[0]);
                 Map<String, Object> age = null;

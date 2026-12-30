@@ -123,7 +123,7 @@ public class TeacherPay {
         int found = jdbc.sql("select count(*) from teacher_unit tu join unit u on u.organization_id = tu.organization_id and u.id = tu.unit_id "
                 + "where tu.organization_id = :org and tu.teacher_id = :teacher and tu.unit_id = :unit and u.active")
                 .param("org", org).param("teacher", teacher).param("unit", in.unitId(), java.sql.Types.OTHER).query(Integer.class).single();
-        if (found == 0) throw new ApiValidationException("remuneration.unitId", "escolha uma unidade ativa do professor");
+        if (found == 0) throw new ApiValidationException("remuneration.unitId", "escolha a academia do professor");
         return in;
     }
 

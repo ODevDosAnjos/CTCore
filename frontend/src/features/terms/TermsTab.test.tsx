@@ -29,7 +29,7 @@ let posts: { kind: string; body: { body: string; reaccept: boolean } }[];
 const unitPreview = (id: string, name: string, legalName: string | null) => ({
   id,
   name,
-  header: `Unidade: ${name}\nRazão social: ${legalName ?? "não informado"}\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 1`,
+  header: `Academia: ${name}\nRazão social: ${legalName ?? "não informado"}\nCNPJ ou CPF: 11.222.333/0001-81\nEndereço: Rua Fictícia, 1`,
   missing: legalName ? [] : ["razao_social"],
 });
 const UNITS = [unitPreview("u1", "Centro", "Centro Ltda")];
@@ -152,13 +152,13 @@ describe("TermsTab", () => {
     expect(header()).toHaveTextContent("Razão social: Centro Ltda");
     expect(header().compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/sai como “não informado”/)).toBeNull();
-    expect(screen.queryByLabelText("Unidade")).toBeNull();
+    expect(screen.queryByLabelText("Academia")).toBeNull();
   });
 
   it("920 CA7: dado em branco no cabeçalho traz o aviso", async () => {
     setup("COORDINATOR", { get: () => HttpResponse.json({ ...view("COORDINATOR"), units: [unitPreview("u1", "Centro", null)] }) });
     expect(await screen.findByTestId("terms-header")).toHaveTextContent("Razão social: não informado");
-    expect(screen.getByText("Nesta unidade sai como “não informado”: Razão Social.")).toBeInTheDocument();
+    expect(screen.getByText("Nesta academia sai como “não informado”: Razão Social.")).toBeInTheDocument();
   });
 
   it("920 CA8: chaves recusadas pelo servidor aparecem como aviso", async () => {
@@ -175,13 +175,13 @@ describe("TermsTab", () => {
   it("920 CA10: o Administrador vê cabeçalho e texto em leitura, sem editor, botão nem escolha", async () => {
     const first = setup("ADMINISTRATOR", { initial: [v1] });
     expect(await screen.findByText(v1.body)).toBeInTheDocument();
-    expect(header()).toHaveTextContent("Unidade: Centro");
+    expect(header()).toHaveTextContent("Academia: Centro");
     expect(screen.queryByLabelText("Texto do Termo")).toBeNull();
     expect(screen.queryByRole("button", { name: /Publicar/ })).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
     first.unmount();
     setup("ADMINISTRATOR", { get: () => HttpResponse.json({ ...view("ADMINISTRATOR"), units: [] }) });
-    expect(await screen.findByText("Nenhuma unidade ativa ao seu alcance para o cabeçalho.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhuma academia ativa ao seu alcance para o cabeçalho.")).toBeInTheDocument();
   });
 
   it("CA9: carregando, erro com nova tentativa e sem permissão", async () => {

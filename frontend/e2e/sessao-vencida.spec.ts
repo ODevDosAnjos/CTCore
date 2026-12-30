@@ -70,7 +70,7 @@ test("@critical painel: a janela preenchida continua depois das duas etapas, e s
 
 test("conta com vários vínculos volta ao vínculo de antes, sem escolher de novo", async ({ page }) => {
   await login(page, "varios@exemplo.com");
-  await page.getByRole("button", { name: /Academia Alfa Gestão · Administrador/ }).click();
+  await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(nav).toBeVisible();
   await expire(page);

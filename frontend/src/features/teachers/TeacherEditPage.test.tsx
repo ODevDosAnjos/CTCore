@@ -26,7 +26,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     expect(within(trilha()).getByRole("link", { name: /^Professores$/i })).toHaveAttribute("href", "/professores");
     expect(within(trilha()).getByText("Editar Professor")).toHaveAttribute("aria-current", "page");
     for (const title of ["Dados", "Modalidades e Graduação", "Acesso"]) expect(screen.getByRole("region", { name: title })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Unidades" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Cadastro da Academia" })).toBeNull();
     expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Cancelar$/i })).toBeInTheDocument();
     expect(name).toHaveValue("Ana Souza");
@@ -93,7 +93,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
       ),
     );
     await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
-    expect(await screen.findByText(/Ele é titular ou auxiliar destas turmas/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Ele é titular ou professor auxiliar destas turmas/i)).toBeInTheDocument();
     expect(screen.getByText(/^Jiu-Jitsu Adulto$/i)).toBeInTheDocument();
     expect(screen.getByText(/^Jiu-Jitsu Kids$/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Editar Professor$/i, level: 1 })).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe("TeacherEditPage (RF-PRO-03, RNF-59, issue 660)", () => {
     await user.click(screen.getByRole("checkbox", { name: /^Jiu-Jitsu$/i }));
     expect(screen.getByText("O Jiu-Jitsu não pode sair do Ana")).toBeInTheDocument();
     expect(screen.getByText("Titular: Jiu-Jitsu Adulto · Manhã e Jiu-Jitsu Kids")).toBeInTheDocument();
-    expect(screen.getByText("Auxiliar: Jiu-Jitsu Adulto · Noite")).toBeInTheDocument();
+    expect(screen.getByText("Professor Auxiliar: Jiu-Jitsu Adulto · Noite")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Salvar$/i })).toBeDisabled();
     expect(sent).toEqual([]);
     await user.click(screen.getByRole("checkbox", { name: /^Jiu-Jitsu$/i }));
@@ -270,7 +270,7 @@ describe("TeacherEditPage, acesso e cadastro (issue 1184)", () => {
     const user = await editing({ canChangeIdentity: false, email: null }, "ADMINISTRATOR");
     expect(screen.getByLabelText("E-mail *")).toHaveAttribute("readonly");
     expect(screen.getByLabelText("CPF (Opcional)")).toHaveAttribute("readonly");
-    expect(screen.getByText("Peça ao Coordenador para mudar o e-mail ou o CPF.")).toBeInTheDocument();
+    expect(screen.getByText("Peça ao Dono para mudar o e-mail ou o CPF.")).toBeInTheDocument();
     await user.click(save());
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ method: "PUT", body: { email: null, cpf: null } });

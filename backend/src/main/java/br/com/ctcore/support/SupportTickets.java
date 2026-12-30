@@ -40,7 +40,7 @@ public class SupportTickets {
     /** Path only: a query could carry a person's name. */
     private static final Pattern SCREEN = Pattern.compile("/[A-Za-z0-9/_-]{0,199}");
     private static final Pattern ERROR_CODE = Pattern.compile("[A-Za-z0-9-]{1,64}");
-    private static final Map<Role, String> ROLES = Map.of(Role.COORDINATOR, "Coordenador", Role.ADMINISTRATOR, "Administrador", Role.TEACHER, "Professor");
+    private static final Map<Role, String> ROLES = Map.of(Role.COORDINATOR, "Dono", Role.ADMINISTRATOR, "Auxiliar", Role.TEACHER, "Professor");
 
     public record Body(String screen, String errorCode, String message) {}
 

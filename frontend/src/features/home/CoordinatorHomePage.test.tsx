@@ -238,7 +238,7 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
 
   it("CA9: organização sem unidade ativa mostra o vazio", async () => {
     setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: [] }));
-    expect(await screen.findByText("Nenhuma unidade ativa")).toBeInTheDocument();
+    expect(await screen.findByText("Academia inativa")).toBeInTheDocument();
   });
 
   it("CA9: 403 mostra o sem permissão", async () => {

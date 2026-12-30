@@ -16,7 +16,7 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await page.evaluate(`history.pushState({}, "", "/administradores"); dispatchEvent(new PopStateEvent("popstate"))`);
-  await expect(page.getByRole("heading", { name: "Administradores", level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Auxiliares", level: 1, exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Convidar" }).click();
   const invite = page.getByRole("dialog");
@@ -31,7 +31,7 @@ test("@critical Coordenador convida um Administrador e desativa outro", async ({
   await page.getByRole("menuitem", { name: "Desativar" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Desativar" }).click();
-  await expect(page.getByTestId("toast-live").getByText("Administrador desativado.")).toBeVisible();
+  await expect(page.getByTestId("toast-live").getByText("Auxiliar desativado.")).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Bruno" })).toHaveCount(0);
 });
 
@@ -43,7 +43,7 @@ test("@critical Coordenador abre a ficha do Administrador e a edição", async (
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await page.evaluate(`history.pushState({}, "", "/administradores"); dispatchEvent(new PopStateEvent("popstate"))`);
-  await expect(page.getByRole("heading", { name: "Administradores", level: 1, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Auxiliares", level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Custo" })).toHaveCount(0);
   await expect(page.getByRole("main").getByText(/R\$/)).toHaveCount(0);
 
@@ -54,9 +54,9 @@ test("@critical Coordenador abre a ficha do Administrador e a edição", async (
 
   await page.getByRole("row").filter({ hasText: "Bruno" }).getByText("bruno@alfa.test").click();
   await expect(page.getByRole("heading", { name: "Bruno", level: 1 })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Administradores" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Você Está em" }).getByRole("link", { name: "Auxiliares" })).toBeVisible();
   await page.getByRole("button", { name: "Editar" }).click();
-  await expect(page.getByRole("heading", { name: "Editar Administrador", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Editar Auxiliar", level: 1 })).toBeVisible();
   // A edição só tem as liberações (issue 1268) e não fala em valor: o preço da assinatura é um só.
   await expect(page.getByRole("switch", { name: "Estornar" })).toBeVisible();
   await expect(page.getByRole("main").getByRole("checkbox")).toHaveCount(0);

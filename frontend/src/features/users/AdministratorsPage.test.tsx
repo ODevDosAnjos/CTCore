@@ -79,7 +79,7 @@ function setup(role = "COORDINATOR", read: () => Response | Promise<Response> = 
 }
 
 const ready = async () => {
-  const heading = await screen.findByRole("heading", { name: "Administradores", level: 1 });
+  const heading = await screen.findByRole("heading", { name: "Auxiliares", level: 1 });
   await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   return heading;
 };
@@ -119,7 +119,7 @@ describe("AdministratorsPage", () => {
     await ready();
     await u.click(within(card("Bruno")).getByText("bruno@alfa.test"));
     expect(await screen.findByRole("heading", { name: "Bruno", level: 1 })).toBeInTheDocument();
-    await u.click(within(screen.getByRole("navigation", { name: "Você Está em" })).getByRole("link", { name: "Administradores" }));
+    await u.click(within(screen.getByRole("navigation", { name: "Você Está em" })).getByRole("link", { name: "Auxiliares" }));
     await ready();
     expect(screen.getByRole("searchbox", { name: "Buscar" })).toHaveValue("bruno");
   });
@@ -171,7 +171,7 @@ describe("AdministratorsPage", () => {
     const { unmount } = setup("COORDINATOR", () => (++n === 1 ? HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 }) : HttpResponse.json([])));
     expect(screen.getByRole("status")).toHaveTextContent("Carregando");
     await user.click(await screen.findByRole("button", { name: "Tentar de Novo" }));
-    expect(await screen.findByRole("heading", { name: "Nenhum administrador" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhum auxiliar" })).toBeInTheDocument();
     unmount();
     setup("COORDINATOR", () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }));
     expect(await screen.findByRole("heading", { name: "Você Não Tem Acesso" })).toBeInTheDocument();
@@ -251,12 +251,12 @@ describe("AdministratorsPage", () => {
     setup();
     await ready();
     await u.click(screen.getByRole("button", { name: "Convidar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Convidar Administrador" });
+    const dialog = await screen.findByRole("dialog", { name: "Convidar Auxiliar" });
     expect(within(dialog).queryByRole("checkbox")).toBeNull();
     expect(within(dialog).queryByText(/R\$|faturas?\b|cobrad/)).toBeNull();
     expect(within(dialog).queryByRole("radio")).toBeNull();
     expect(within(dialog).getByText(/O convite vale 7 dias/)).toBeInTheDocument();
-    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Administrador.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Começa sem estorno, cancelamento de cobrança e faturamento; libere ao editar o Auxiliar.")).toBeInTheDocument();
   });
 
   it("CA8: Desativar de vínculo ativo diz que encerra o vínculo, não a conta, sem falar em valor; pendente cancela o convite", async () => {
@@ -265,7 +265,7 @@ describe("AdministratorsPage", () => {
     await ready();
     await rowAction(u, card("Bruno"), /^Ações de/, /Desativar/);
     let dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Encerra o vínculo da pessoa com esta organização; a conta dela/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Encerra o vínculo da pessoa com esta academia; a conta dela/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/devolução|R\$/)).toBeNull();
     await u.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     await rowAction(u, card("Carla"), /^Ações de/, /Desativar/);
@@ -278,7 +278,7 @@ describe("AdministratorsPage", () => {
     const u = userEvent.setup();
     rows = [];
     setup();
-    expect(await screen.findByRole("heading", { name: "Nenhum administrador" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nenhum auxiliar" })).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Convidar" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

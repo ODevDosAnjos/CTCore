@@ -90,11 +90,11 @@ describe("ChooseLink", () => {
     const dlg = await screen.findByRole("heading", { name: TITLE });
     expect(screen.getAllByRole("listitem")).toHaveLength(5);
     for (const name of [
-      /Alfa Gestão · Administrador/,
+      /Alfa Gestão · Auxiliar/,
       /Alfa Portal · Aluno/,
       /Beta Portal · Responsável/,
       /Beta Gestão · Professor/,
-      /Beta Gestão · Coordenador/,
+      /Beta Gestão · Dono/,
     ]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
@@ -121,7 +121,7 @@ describe("ChooseLink", () => {
     setup();
     await user.click(
       await screen.findByRole("button", {
-        name: /Alfa Gestão · Administrador/,
+        name: /Alfa Gestão · Auxiliar/,
       }),
     );
     await waitFor(() =>
@@ -142,7 +142,7 @@ describe("ChooseLink", () => {
     expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
     await openSwitch(user);
     expect(
-      screen.getByRole("button", { name: /Alfa Gestão · Administrador/ }),
+      screen.getByRole("button", { name: /Alfa Gestão · Auxiliar/ }),
     ).toHaveAttribute("aria-current", "true");
     expect(
       screen.getByRole("button", { name: /Alfa Portal/ }),
@@ -280,10 +280,10 @@ describe("ChooseLink", () => {
     });
     await openSwitch(user);
     const coordinator = screen.getByRole("button", {
-      name: /Alfa Gestão · Coordenador/,
+      name: /Alfa Gestão · Dono/,
     });
     const administrator = screen.getByRole("button", {
-      name: /Alfa Gestão · Administrador/,
+      name: /Alfa Gestão · Auxiliar/,
     });
     expect(coordinator).toHaveAttribute("aria-current", "true");
     expect(administrator).not.toHaveAttribute("aria-current");
@@ -291,7 +291,7 @@ describe("ChooseLink", () => {
     await waitFor(() => expect(puts).toEqual([{ linkId: "a1" }]));
     await openSwitch(user);
     await user.click(
-      screen.getByRole("button", { name: /Alfa Gestão · Coordenador/ }),
+      screen.getByRole("button", { name: /Alfa Gestão · Dono/ }),
     );
     await waitFor(() =>
       expect(puts).toEqual([{ linkId: "a1" }, { linkId: "c1" }]),
@@ -313,7 +313,7 @@ describe("ChooseLinkPage: dados do canvas (R12, D2, D6)", () => {
     });
     await screen.findByRole("heading", { name: TITLE });
     expect(screen.getByText(/Olá, Carla\./)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Academia Leão Gestão · Administrador Último acesso em 02\/10\/2026/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Academia Leão Gestão · Auxiliar Último acesso em 02\/10\/2026/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Dojô Kaizen Gestão · Professor Nunca entrou/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sair" })).toBeInTheDocument();
     expect(screen.getByLabelText("Lembrar Esta Escolha Neste Aparelho")).not.toBeChecked();

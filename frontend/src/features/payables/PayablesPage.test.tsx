@@ -153,7 +153,7 @@ describe("PayablesPage (RF-CPG-02)", () => {
   it("CA5 e CA9: sem coluna Unidade, há Nova conta e a consulta não leva unidade", async () => {
     setup();
     await screen.findByText("Aluguel do tatame");
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).not.toContain("Unidade");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent?.trim())).not.toContain("Academia");
     expect(calls.at(-1)!.has("unitId")).toBe(false);
     expect(screen.getByRole("button", { name: /^Nova conta$/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Ações de Aluguel do tatame$/ })).toBeInTheDocument();

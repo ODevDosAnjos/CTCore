@@ -66,7 +66,7 @@ test.describe("início do portal a 360 px", () => {
     await expect(page.getByText("Vencida", { exact: true })).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await page.getByRole("button", { name: "Pagar Mensalidade em atraso" }).click();
-    await expect(page.getByRole("dialog", { name: "Pix na Chave da Unidade" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Pix na Chave da Academia" })).toBeVisible();
     expect(await noOverflow(page)).toBe(true);
   });
 });

@@ -363,7 +363,7 @@ describe("issue 1178: corrigir os dados e tirar o acesso do responsável (RN-RSP
     expect(within(dialog).getByLabelText("E-mail")).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText("Nome")).not.toHaveAttribute("readonly");
     expect(within(dialog).getByText("Este responsável tem mais 1 aluno. A mudança vale para todos.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Este responsável tem aluno fora do seu alcance. Peça ao Coordenador.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Este responsável tem aluno fora do seu alcance. Peça ao Dono.")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Tirar Acesso" })).toBeNull();
   });
 

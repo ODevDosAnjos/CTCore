@@ -278,7 +278,7 @@ describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
     await user.selectOptions(within(dialog).getByLabelText(/^Motivo/), "FINANCIAL");
     server.use(http.post("/api/v1/portal/students/:id/requests", () => HttpResponse.json({ code: "PORTAL_REQUEST_DISABLED", message: "x" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: /^Enviar Pedido$/i }));
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("A unidade não recebe este pedido pelo portal. Fale com a academia. Nada foi salvo.");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("A academia não recebe este pedido pelo portal. Fale com ela. Nada foi salvo.");
   });
 
   it("CA12: 409 mostra o aviso na janela e não fecha; 403 mostra a mensagem do servidor", async () => {

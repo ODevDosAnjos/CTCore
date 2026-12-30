@@ -278,7 +278,7 @@ describe("AdministratorHomePage (RF-INI-02)", () => {
 
   it("CA11: sem unidade no alcance mostra o vazio", async () => {
     setup("ADMINISTRATOR", () => HttpResponse.json(view({ units: [], lessonsToday: [] })));
-    expect(await screen.findByText("Nenhuma unidade ativa")).toBeInTheDocument();
+    expect(await screen.findByText("Academia inativa")).toBeInTheDocument();
   });
 
   it("CA11: 403 mostra o sem permissão", async () => {

@@ -165,14 +165,14 @@ describe("Academia: dados da organização (RF-ORG-01)", () => {
     try {
       setup("COORDINATOR");
       await ready();
-      expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("img", { name: /^Logo da Academia$/i })).not.toBeInTheDocument();
       await user.upload(screen.getByLabelText("Arquivo da Logo"), new File(["x"], "logo.png", { type: "image/png" }));
       const confirm = await screen.findByRole("button", { name: /^Usar Este Corte$/i });
       await waitFor(() => expect(confirm).toBeEnabled());
       await user.click(confirm);
       expect(await screen.findByText("Logo atualizada.")).toBeInTheDocument();
       expect(writes).toEqual([{ method: "PUT" }]);
-      expect(screen.getByRole("img", { name: /^Logo da Organização$/i })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: /^Logo da Academia$/i })).toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
@@ -193,18 +193,18 @@ describe("Academia: dados da organização (RF-ORG-01)", () => {
     await user.click(within(again).getByRole("button", { name: /^Sim, remover a logo$/i }));
     expect(await screen.findByText("Logo removida.")).toBeInTheDocument();
     expect(writes).toEqual([{ method: "DELETE" }]);
-    expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^Logo da Academia$/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Enviar Logo$/i })).toBeInTheDocument();
   });
 
   it("CA17: o Administrador vê os dados com campos desabilitados e sem salvar, enviar nem remover", async () => {
     setup("ADMINISTRATOR", full);
     await ready();
-    expect(screen.getByText("Só o Coordenador altera o nome, a marca, as redes e a Coordenação.")).toBeInTheDocument();
+    expect(screen.getByText("Só o Dono altera o nome, a marca, as redes e quem é o Dono.")).toBeInTheDocument();
     for (const label of [/^Nome da academia/i]) {
       expect(screen.getByLabelText(label)).toBeDisabled();
     }
-    for (const name of ["Salvar Marca e Redes", "Descartar", "Enviar Logo", "Trocar Logo", "Remover Logo", "Transferir Coordenação"]) {
+    for (const name of ["Salvar Marca e Redes", "Descartar", "Enviar Logo", "Trocar Logo", "Remover Logo", "Transferir para Outro Dono"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
     expect(screen.queryByLabelText("Arquivo da Logo")).not.toBeInTheDocument();
@@ -240,7 +240,7 @@ describe("Academia: dados da organização (RF-ORG-01)", () => {
   it("CA18: organização sem logo mostra o envio", async () => {
     setup("COORDINATOR");
     await ready();
-    expect(screen.queryByRole("img", { name: /^Logo da Organização$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /^Logo da Academia$/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Enviar Logo$/i })).toBeInTheDocument();
   });
 
@@ -419,27 +419,27 @@ describe("Academia: canvas, regras e Coordenação (R1, R5 a R8)", () => {
     setup("COORDINATOR", full);
     await ready();
     expect(screen.queryByText("Marca e regras que valem para todas as unidades · só o Coordenador altera")).not.toBeInTheDocument();
-    for (const name of ["Marca", "Coordenação"]) expect(screen.getByRole("heading", { name, level: 2 })).toBeInTheDocument();
+    for (const name of ["Marca", "Dono"]) expect(screen.getByRole("heading", { name, level: 2 })).toBeInTheDocument();
     for (const gone of ["Dados da organização", "Logo", "Regras da organização", "Cobrança", "Alunos", "Aulas Experimentais"]) expect(screen.queryByRole("heading", { name: gone })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("E-mail do novo Coordenador")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("E-mail do novo Dono")).not.toBeInTheDocument();
   });
 
   it("CA7: o cartão mostra o Coordenador com as duas etapas e o botão só para o Coordenador", async () => {
     setup("COORDINATOR", full);
     await ready();
     expect(screen.getByText("Marcos Leão")).toBeInTheDocument();
-    expect(screen.getByText("Coordenador · marcos@academialeao.example · duas etapas ativa")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Transferir Coordenação$/i })).toBeInTheDocument();
+    expect(screen.getByText("Dono · marcos@academialeao.example · duas etapas ativa")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Transferir para Outro Dono$/i })).toBeInTheDocument();
   });
 
   it("CA7: duas etapas inativa e sem Coordenador ativo; o Administrador vê o cartão sem o botão", async () => {
     const first = setup("ADMINISTRATOR", { ...full, coordinator: { ...coordinator, twoFactorEnabled: false } });
     await ready();
-    expect(screen.getByText("Coordenador · marcos@academialeao.example · duas etapas inativa")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Transferir Coordenação$/i })).not.toBeInTheDocument();
+    expect(screen.getByText("Dono · marcos@academialeao.example · duas etapas inativa")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Transferir para Outro Dono$/i })).not.toBeInTheDocument();
     first.unmount();
     setup("ADMINISTRATOR", { ...full, coordinator: null });
-    expect(await screen.findByText("Esta organização não tem Coordenador ativo.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta academia não tem Dono ativo.")).toBeInTheDocument();
   });
 
   it("CA4 (issue 798): a Geral não tem as regras e o PATCH leva as regras atuais da organização", async () => {

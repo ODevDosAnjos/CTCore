@@ -473,7 +473,7 @@ describe("ChargePanel (RF-COB-02)", () => {
     expect(dialog.getByLabelText("Enviar Recibo por E-mail")).toBeChecked();
     expect(dialog.getByText(/Para ana@example.test · recibo da Centro/)).toBeInTheDocument();
     expect(dialog.queryByText(/Lançado por/)).toBeNull();
-    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Unidade$/i }));
+    await user.click(dialog.getByRole("radio", { name: /^Pix na Chave da Academia$/i }));
     await user.type(dialog.getByLabelText("Observação (Opcional)"), "No balcão");
     expect(dialog.getByText("9 de 200 caracteres")).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: /^Registrar Pagamento$/i }));

@@ -159,7 +159,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     const notice = await screen.findByRole("dialog", { name: /^Avisar Turma$/i }, { timeout: 5000 });
     expect(await within(notice).findByLabelText("Tipo", undefined, { timeout: 5000 })).toHaveValue("EXTRA_CLASS");
     expect(within(notice).getByLabelText("Título")).toHaveValue("Evento");
-    const dest = within(notice).getByRole("combobox", { name: /^Unidade$/i });
+    const dest = within(notice).getByRole("combobox", { name: /^Academia$/i });
     expect(dest).toBeDisabled();
     expect(dest).toHaveValue("u1");
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
@@ -274,7 +274,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     const retry = await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    expect(await within(dialog).findByLabelText(/^Todas as turmas da unidade/i)).toBeChecked();
+    expect(await within(dialog).findByLabelText(/^Todas as turmas da academia/i)).toBeChecked();
     expect(within(dialog).queryByLabelText("Uma Turma")).toBeNull();
   });
 
@@ -282,7 +282,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     const user = userEvent.setup();
     setup({ role: "TEACHER", classes: () => HttpResponse.json({ code: "FORBIDDEN" }, { status: 403 }) });
     const dialog = await open(user);
-    expect(await within(dialog).findByLabelText(/^Todas as turmas da unidade/i)).toBeChecked();
+    expect(await within(dialog).findByLabelText(/^Todas as turmas da academia/i)).toBeChecked();
     expect(within(dialog).queryByLabelText("Uma Turma")).toBeNull();
   });
 
@@ -338,7 +338,7 @@ describe("RF-AGE-04: Nova aula avulsa", () => {
     const user = userEvent.setup();
     setup({ path: "/agenda/aulas/av1" });
     await screen.findByRole("heading", { name: /^Seminário de quedas$/i, level: 2 });
-    expect(screen.getByText("Todas as Turmas da Unidade")).toBeInTheDocument();
+    expect(screen.getByText("Todas as Turmas da Academia")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Ações de / }));
     await user.click(await screen.findByRole("menuitem", { name: /^Editar aula$/i }));
     const dialog = await screen.findByRole("dialog", { name: /^Editar Aula$/i });

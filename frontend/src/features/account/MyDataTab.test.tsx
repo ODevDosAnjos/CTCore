@@ -489,7 +489,7 @@ describe("MyDataTab (RF-POR-07)", () => {
     serve(info({ reduced: true, trainings: [], plans: [], graduation: [] }));
     setup("/conta?aba=meus-dados", true);
     await screen.findByRole("heading", { name: "Dados Pessoais" });
-    expect(screen.getByRole("heading", { name: "Contato da Unidade" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Contato da Academia" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Preferências de E-mail" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Termos" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Conta e Dados" })).not.toBeInTheDocument(); // CA10
