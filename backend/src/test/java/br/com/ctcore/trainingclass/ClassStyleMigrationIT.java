@@ -72,7 +72,7 @@ class ClassStyleMigrationIT extends PostgresIT {
     void movesVariation() {
         var config = Flyway.configure().initSql(SIDE_SCHEMA).dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .schemas("v163_check").createSchemas(true).locations("classpath:db/migration");
-        config.target("162").load().migrate();
+        config.target("160").load().migrate(); // a anterior que já existe aqui; V161 (#1269) e V162 (#1274) entram antes no merge
         Academy a = academy(), other = academy();
 
         Map<UUID, String> expected = new LinkedHashMap<>();
