@@ -158,4 +158,19 @@ class OverdueBlockJobIT extends BlockBase {
         new OverdueBlockJob(tx, null, inService, null, null, null, Clock.systemUTC()).run();
         Mockito.verify(tx, Mockito.times(2)).execute(any());
     }
+
+    @Test
+    @DisplayName("Issue 1289: os bloqueios da mesma pessoa na mesma rodada vão num e-mail só, com uma linha por modalidade e o caminho do Financeiro")
+    void onePersonOneEmail() {
+        Tenant t = connected();
+        UUID s = adult(t, "juntos@aluno.example");
+        charge(t, s, setup(t, s, 0).row(), DUE_TO_BLOCK);
+        charge(t, s, setup(t, s, 1).row(), DUE_TO_BLOCK);
+
+        assertThat(block(NOW)).isEqualTo(2);
+
+        assertThat(mails("MODALITY_BLOCKED", "juntos@aluno.example")).isEqualTo(1);
+        var message = adminJdbc().queryForMap("select subject from email_message where template = 'MODALITY_BLOCKED' and to_email = 'juntos@aluno.example'");
+        assertThat(message.get("subject")).isEqualTo("Modalidades bloqueadas");
+    }
 }

@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -275,6 +277,7 @@ public class PaymentConfirmations {
         String method = recordedMethod(p.method().name());
         // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta, ou de login apagado (RN-LGP-05), usa o pagador da cobrança, como no balcão.
         Starter starter = starter(a.id());
+        Map<String, List<String>> receipts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
                 .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
             UUID chargeId = link.getKey();
@@ -293,9 +296,8 @@ public class PaymentConfirmations {
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
                 after.add(() -> payments.notifyReactivated(org, done));
-                // RF-PAG-06 (issue 102, D2): um e-mail por recibo, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
                 String to = starter.email() != null ? starter.email() : done.email();
-                after.add(() -> mailer.send(org, to, done.registered().receipt().code()));
+                receipts.computeIfAbsent(Objects.toString(to, ""), k -> new ArrayList<>()).add(done.registered().receipt().code());
             } else if ("PAID".equals(status)) {
                 openCase(org, a, p, chargeId, link.getValue(), "DUPLICATE", after);
             } else {
@@ -303,6 +305,8 @@ public class PaymentConfirmations {
                 openCase(org, a, p, chargeId, link.getValue(), "UNMATCHED", after);
             }
         }
+        // RF-PAG-06 (issues 102 e 1289): um e-mail por pessoa com os recibos do pagamento, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
+        receipts.forEach((to, codes) -> after.add(() -> mailer.send(org, to, codes)));
     }
 
     /** RN-PAG-10 (issue 1173): a data que o provedor informa, entre a criação do link e agora; sem ela, ou no futuro, vale a hora da baixa. */
@@ -414,8 +418,21 @@ public class PaymentConfirmations {
                 .param("a", a.id()).query(String.class).single();
         String method = recordedMethod(refusedMethod);
         publishRefused(org, a, method, references);
+        if (toldToday(a.id())) return;
         String link = payLinkWithoutAccount(org, a.id());
         after.add(() -> mailer.refused(org, to, link, a.amountCents(), method, references));
+    }
+
+    /**
+     * RN-COM-11 (issue 1289): o e-mail de recusa vai uma vez por cobrança e dia (no fuso da unidade): se todas as cobranças desta tentativa já tiveram outra
+     * recusada hoje, fica só o portal.
+     */
+    private boolean toldToday(UUID attempt) {
+        return jdbc.sql("select not exists (select 1 from payment_attempt_charge mine join payment_attempt pa on pa.id = mine.attempt_id "
+                + "join unit u on u.id = pa.unit_id where mine.attempt_id = :a and not exists (select 1 from payment_attempt_charge other "
+                + "join payment_attempt o on o.id = other.attempt_id where other.charge_id = mine.charge_id and o.id <> :a and o.status = 'REFUSED' "
+                + "and (o.resolved_at at time zone u.timezone)::date = (cast(:now as timestamptz) at time zone u.timezone)::date))")
+                .param("a", attempt).param("now", OffsetDateTime.now(clock)).query(Boolean.class).single();
     }
 
     /** Issue 1290 (D8): quem pagou sem login recebe o link que não pede login; nulo quando há uma conta ativa por trás da tentativa (portal). */

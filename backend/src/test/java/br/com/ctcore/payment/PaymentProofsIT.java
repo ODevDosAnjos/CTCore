@@ -17,8 +17,8 @@ import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.storage.FileStorage;
 import br.com.ctcore.student.PortalRequestBaseAccess;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.reset;
@@ -406,10 +406,11 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
         var mail = adminJdbc().queryForMap("select to_email from email_message where template = 'PROOF_REFUSED'");
         assertThat(mail.get("to_email")).isEqualTo("doze@portal.example");
-        verify(email).sendText(any(), eq("doze@portal.example"), eq(EmailTemplate.PROOF_REFUSED), anyString(), contains("Valor diferente do combinado"));
+        verify(email).sendContent(any(), eq("doze@portal.example"), eq(EmailTemplate.PROOF_REFUSED), anyString(),
+                argThat(c -> c.text().contains("Valor diferente do combinado") && c.button().label().equals("Abrir o Financeiro") && c.button().url().endsWith("/portal/financeiro")));
         // CA11: e-mail que falha não desfaz a recusa.
         var again = send(f, png(500));
-        doThrow(new IllegalStateException("smtp")).when(email).sendText(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), anyString());
+        doThrow(new IllegalStateException("smtp")).when(email).sendContent(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), any());
         assertThat(as(admin, () -> proofs.refuse(admin, again.id(), "NOT_RECEIVED", null, IP)).status()).isEqualTo("REFUSED");
         assertThat(chargeStatus(f.charge())).isEqualTo("OPEN");
         assertThat(count("select count(*) from audit_log where action = 'payment_proof.refused' and entity_id = ?", sent.id().toString())).isEqualTo(1);
@@ -443,7 +444,7 @@ class PaymentProofsIT extends PortalRequestBaseAccess {
         PortalNoticeFixtures.link(adminJdbc(), t.orgId(), f.account(), "STUDENT");
         var sent = send(f, png(500));
         var admin = manager(t, Role.ADMINISTRATOR, t.unitId());
-        doThrow(new IllegalStateException("smtp")).when(email).sendText(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), anyString());
+        doThrow(new IllegalStateException("smtp")).when(email).sendContent(any(), anyString(), eq(EmailTemplate.PROOF_REFUSED), anyString(), any());
 
         as(admin, () -> proofs.refuse(admin, sent.id(), "OTHER", "Valor diferente do combinado", IP));
 

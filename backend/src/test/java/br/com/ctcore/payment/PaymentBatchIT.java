@@ -263,4 +263,23 @@ class PaymentBatchIT extends PaymentBatchBase {
         assertThat(sentTo(bounced)).isZero();
         assertThat(adminJdbc().queryForObject("select status from email_message where to_email = ?", String.class, address)).isEqualTo("SENT");
     }
+
+    @Test
+    @DisplayName("Issue 1289: no lote, as cobranças da mesma pessoa viram um e-mail só na fila, e a contagem continua sendo de recibos")
+    void queuesOneEmailPerPerson() throws Exception {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        Item first = open(t, "Duda Duas", 15000);
+        UUID student = adminJdbc().queryForObject("select student_id from charge where id = ?", UUID.class, first.charge());
+        Item second = new Item(charge(t, t.unitId(), student, 5000, "OPEN"), 5000);
+        String address = "junto-" + first.charge() + "@aluno.example";
+        email(student, address);
+
+        var r = ok(post(body(UUID.randomUUID(), ",\"sendReceipt\":true", first, second), admin), 201);
+
+        assertThat(r.get("receipts").get("queued").asInt()).isEqualTo(2);
+        assertThat(count("select count(*) from email_message where template = 'PAYMENT_CONFIRMED'")).isEqualTo(1);
+        emails.run();
+        assertThat(sentTo(address)).isEqualTo(1);
+    }
 }

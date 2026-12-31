@@ -191,6 +191,6 @@ public class ManualDeactivation {
     }
 
     private void notify(UUID org, List<Row> rows, SituationNotice.Change change) {
-        rows.forEach(r -> notice.send(org, r.student(), r.id(), change));
+        notice.send(org, rows.stream().map(r -> new SituationNotice.Line(r.student(), r.id())).toList(), change);
     }
 }
