@@ -2,6 +2,8 @@ package br.com.ctcore.billing;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
 
 /**
  * RN-COB-02, RN-MAT-05 e RN-MAT-22: que período cada cobrança cobre e quando nasce a próxima. Funções puras. {@code periodEnd} e {@code coveredUntil} são o
@@ -13,6 +15,13 @@ public final class EnrollmentSchedule {
 
     /** A cobrança que nasce já ({@code null} quando não há o que cobrar agora) e de onde segue a modalidade. */
     public record Result(Slice first, LocalDate nextPeriodStart, LocalDate nextDueOn) {}
+
+    /** O período que uma mensalidade cobre: de {@code start} até a véspera de {@code end}. */
+    public record Period(LocalDate start, LocalDate end) {
+        boolean contains(LocalDate day) {
+            return !day.isBefore(start) && day.isBefore(end);
+        }
+    }
 
     private EnrollmentSchedule() {}
 
@@ -36,6 +45,29 @@ public final class EnrollmentSchedule {
     public static Result deferred(LocalDate today, int day, LocalDate coveredUntil) {
         LocalDate from = covers(coveredUntil, today) ? coveredUntil : today;
         return new Result(null, from, DueDates.firstOnOrAfter(from, day));
+    }
+
+    /**
+     * RN-INA-05 e RN-PLA-10: a volta de quem foi bloqueado. Hoje já coberto (mensalidade viva, ou cobrado adiante sem nada cancelado hoje), não há o que
+     * cobrar. Senão, só os dias de hoje até o próximo vencimento (ou até o período vivo que comece antes), com vencimento hoje; no próprio dia do vencimento,
+     * o mês inteiro.
+     *
+     * @param nextPeriodStart até onde a modalidade já foi cobrada
+     * @param live períodos das mensalidades do aluno na modalidade que não foram canceladas nem devolvidas
+     * @param voided períodos das canceladas e devolvidas, que não cobrem dia nenhum
+     */
+    public static Result onReturn(LocalDate today, int day, LocalDate nextPeriodStart, List<Period> live, List<Period> voided) {
+        var current = live.stream().filter(p -> p.contains(today)).map(Period::end).max(Comparator.naturalOrder());
+        if (current.isPresent() || (nextPeriodStart.isAfter(today) && voided.stream().noneMatch(p -> p.contains(today)))) {
+            LocalDate from = current.filter(end -> end.isAfter(nextPeriodStart)).orElse(nextPeriodStart);
+            return new Result(null, from, DueDates.firstOnOrAfter(from, day));
+        }
+        LocalDate due = DueDates.firstOnOrAfter(today.plusDays(1), day);
+        LocalDate end = live.stream().map(Period::start).filter(start -> start.isAfter(today) && start.isBefore(due)).min(Comparator.naturalOrder()).orElse(due);
+        boolean fullMonth = end.equals(due) && DueDates.firstOnOrAfter(today, day).equals(today);
+        Slice slice = new Slice(today, end, today, fullMonth ? 1 : 0, fullMonth ? 0 : (int) ChronoUnit.DAYS.between(today, end));
+        LocalDate from = live.stream().map(Period::end).filter(last -> last.isAfter(end)).max(Comparator.naturalOrder()).orElse(end);
+        return new Result(slice, from, DueDates.firstOnOrAfter(from, day));
     }
 
     /** A mensalidade comum que vence em {@code dueOn}: um mês a partir do vencimento, mais os dias desde o fim do período anterior. */

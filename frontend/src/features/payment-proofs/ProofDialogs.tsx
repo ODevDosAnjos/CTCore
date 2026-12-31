@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { useToast } from "@/components/ui/toast";
+import { PaymentReturnNotice } from "@/features/payments/ReturnNotice";
 import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { formatCurrency } from "@/lib/format";
 import type { PaymentProof } from "./types";
@@ -35,6 +36,7 @@ export function ConfirmProofDialog({ proof, onClose, onDone }: Props) {
       {() => (
         <>
           <p className="break-words text-sm font-medium">{t("paymentProofs.confirm.who", { student: proof.studentName, reference: proof.reference, amount: formatCurrency(proof.amountCents) })}</p>
+          <PaymentReturnNotice chargeIds={[proof.chargeId]} />
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" className="size-5" checked={sendReceipt} onChange={(e) => setSendReceipt(e.target.checked)} />
             {t("paymentProofs.confirm.sendReceipt")}

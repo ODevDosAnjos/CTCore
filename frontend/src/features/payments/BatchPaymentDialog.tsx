@@ -9,6 +9,7 @@ import { ModalityDialog } from "@/features/students/ModalityPickers";
 import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { formatCurrency } from "@/lib/format";
 import { PaymentFields } from "./PaymentFields";
+import { PaymentReturnNotice } from "./ReturnNotice";
 import { localDay, paidAtFor, registerPayments, type PaymentBatchResult, type PaymentMethod } from "./usePayment";
 
 const k = "payments.batch.";
@@ -86,6 +87,7 @@ export function BatchPaymentDialog({ charges, onClose, onDone, onStale }: { char
                 ))}
               </ul>
             </div>
+            <PaymentReturnNotice chargeIds={charges.map((c) => c.id)} showStudent />
             <PaymentFields
               method={method}
               onMethod={setMethod}

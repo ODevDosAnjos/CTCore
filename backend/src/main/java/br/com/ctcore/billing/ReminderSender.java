@@ -43,7 +43,7 @@ class ReminderSender {
     record Sent(Map<UUID, Result> results, int emails) {}
 
     private record Row(UUID id, String to, long cents, LocalDate dueOn, LocalDate createdOn, LocalDate today, boolean mailedToday, String description,
-            java.sql.Date referenceMonth, String reference, String student, String modality) {}
+            java.sql.Date referenceMonth, Integer onlyDays, String reference, String student, String modality) {}
 
     /** A cobrança no e-mail: o modelo mais sério dela e, havendo aviso de bloqueio, a data anunciada. */
     private record Line(Row row, EmailTemplate template, LocalDate blockOn) {}
@@ -85,9 +85,14 @@ class ReminderSender {
         return NumberFormat.getCurrencyInstance(PT_BR).format(((Number) cents).longValue() / 100.0);
     }
 
-    static String describe(Object description, Object referenceMonth) {
-        return description != null ? (String) description
-                : referenceMonth != null ? "Mensalidade " + ((java.sql.Date) referenceMonth).toLocalDate().format(MONTH) : "Cobrança";
+    /** A coluna {@code only_days} das consultas de aviso (alias {@code c}): os dias da mensalidade que só cobra dias (RN-PLA-10). */
+    static final String ONLY_DAYS = "case when c.type = 'MONTHLY' and c.full_months = 0 then c.prorated_days end as only_days";
+
+    static String describe(Object description, Object referenceMonth, Object onlyDays) {
+        if (description != null) return (String) description;
+        if (referenceMonth == null) return "Cobrança";
+        String days = onlyDays == null ? "" : " · " + onlyDays + (((Number) onlyDays).intValue() == 1 ? " dia" : " dias");
+        return "Mensalidade " + ((java.sql.Date) referenceMonth).toLocalDate().format(MONTH) + days;
     }
 
     /**
@@ -144,7 +149,7 @@ class ReminderSender {
         return jdbc.sql("select c.id, " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, (c.created_at at time zone u.timezone)::date as created_on, "
                 + Charges.today("u") + " as today, exists (select 1 from charge_reminder t where t.organization_id = c.organization_id and t.charge_id = c.id "
                 + "and t.channel = 'EMAIL' and t.status = 'SENT' and (t.created_at at time zone u.timezone)::date = " + Charges.today("u") + ") as mailed_today, "
-                + "c.description, c.reference_month, " + PortalFinance.REFERENCE + " as reference, s.name as student, md.name as modality "
+                + "c.description, c.reference_month, " + ONLY_DAYS + ", " + PortalFinance.REFERENCE + " as reference, s.name as student, md.name as modality "
                 + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id" + PortalFinance.JOIN
                 + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
@@ -152,7 +157,7 @@ class ReminderSender {
                 .param("now", OffsetDateTime.now(clock)).param("org", org).param("ids", ids)
                 .query((rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getString("email"), rs.getLong("amount_cents"), rs.getObject("due_on", LocalDate.class),
                         rs.getObject("created_on", LocalDate.class), rs.getObject("today", LocalDate.class), rs.getBoolean("mailed_today"), rs.getString("description"),
-                        rs.getDate("reference_month"), rs.getString("reference"), rs.getString("student"), rs.getString("modality"))).list();
+                        rs.getDate("reference_month"), rs.getObject("only_days", Integer.class), rs.getString("reference"), rs.getString("student"), rs.getString("modality"))).list();
     }
 
     private static Line line(Row row, List<Item> items) {
@@ -226,7 +231,11 @@ class ReminderSender {
 
     /** "Ana · Jiu-Jitsu · mai/2026": o primeiro nome do aluno e o nome da cobrança, o mesmo do recibo. */
     private static String reference(Row row) {
-        String name = row.reference() == null || row.reference().isBlank() ? describe(row.description(), row.referenceMonth()) : row.reference();
+        String what = describe(row.description(), row.referenceMonth(), row.onlyDays());
+        String name;
+        // RN-PLA-10 (#1276): a cobrança só dos dias segue dizendo "Mensalidade MM/aaaa · N dias".
+        if (row.onlyDays() != null) name = row.modality() == null ? what : row.modality() + " · " + what;
+        else name = row.reference() == null || row.reference().isBlank() ? what : row.reference();
         return firstName(row) + " · " + name;
     }
 
@@ -238,7 +247,7 @@ class ReminderSender {
     private void publish(UUID org, Line line) {
         Row row = line.row();
         var type = PortalNoticeType.valueOf(line.template().name());
-        String what = describe(row.description(), row.referenceMonth());
+        String what = describe(row.description(), row.referenceMonth(), row.onlyDays());
         String due = row.dueOn().format(DATE);
         var text = type == PortalNoticeType.CHARGE_CREATED ? notices.text(type, what, money(row.cents()), due)
                 : notices.text(type, what, money(row.cents()), due, line.blockOn() == null ? null : line.blockOn().format(DATE));

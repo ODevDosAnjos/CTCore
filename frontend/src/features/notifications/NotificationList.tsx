@@ -16,6 +16,7 @@ function Row({ n, onOpen }: { n: AppNotification; onOpen: (n: AppNotification) =
   const { icon: Icon, tone } = NOTIFICATION_LOOK[n.type];
   const text = t(`notifications.types.${n.type}.text`, {
     studentName: String(p.studentName ?? ""),
+    modalities: String(p.modalities ?? t("notifications.someModality")),
     personName: String(p.personName ?? ""),
     name: String(p.name ?? ""),
     className: String(p.className ?? ""),

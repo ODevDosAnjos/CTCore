@@ -278,6 +278,8 @@ public class PaymentConfirmations {
         // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta, ou de login apagado (RN-LGP-05), usa o pagador da cobrança, como no balcão.
         Starter starter = starter(a.id());
         Map<String, List<String>> receipts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        List<Payments.Done> settled = new ArrayList<>();
+        after.add(() -> payments.notifyReactivated(org, settled));
         for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
                 .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
             UUID chargeId = link.getKey();
@@ -295,7 +297,7 @@ public class PaymentConfirmations {
                 closeCases(a, chargeId, "SETTLED");
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
-                after.add(() -> payments.notifyReactivated(org, done));
+                settled.add(done);
                 String to = starter.email() != null ? starter.email() : done.email();
                 receipts.computeIfAbsent(Objects.toString(to, ""), k -> new ArrayList<>()).add(done.registered().receipt().code());
             } else if ("PAID".equals(status)) {

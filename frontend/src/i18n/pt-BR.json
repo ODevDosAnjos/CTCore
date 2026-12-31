@@ -1094,7 +1094,8 @@
         "doneBatch_one": "{{count}} aluno inativado.",
         "doneBatch_other": "{{count}} alunos inativados.",
         "unchanged_one": "{{count}} sem mudança.",
-        "unchanged_other": "{{count}} sem mudança."
+        "unchanged_other": "{{count}} sem mudança.",
+        "replaced": "A mensalidade em aberto que ainda não começou é cancelada."
       },
       "reactivate": {
         "title": "Reativar {{student}}",
@@ -1105,7 +1106,18 @@
         "email": "O aviso da reativação aparece no portal do aluno ou do responsável.",
         "done": "Modalidade reativada.",
         "overdue_one": "Há {{count}} cobrança vencida ({{total}}). A reativação não a quita.",
-        "overdue_other": "Há {{count}} cobranças vencidas ({{total}}). A reativação não as quita."
+        "overdue_other": "Há {{count}} cobranças vencidas ({{total}}). A reativação não as quita.",
+        "days_zero": "{{count}} dias, até {{until}}: {{value}}, vence hoje.",
+        "days_one": "{{count}} dia, até {{until}}: {{value}}, vence hoje.",
+        "days_other": "{{count}} dias, até {{until}}: {{value}}, vence hoje.",
+        "fullMonth": "Mensalidade até {{until}}: {{value}}, vence hoje.",
+        "covered": "Já cobrada até {{until}}: nada a cobrar agora.",
+        "noCharge": "Nada a cobrar agora.",
+        "charge": "A volta cria uma cobrança de {{value}}, com vencimento hoje, que vai por e-mail.",
+        "nothing": "A volta não cria cobrança agora.",
+        "errors": {
+          "409": "A cobrança da volta mudou desde que a janela abriu. Confira o valor e confirme de novo."
+        }
       }
     },
     "bulk": {
@@ -4532,6 +4544,7 @@
     "INSTALLMENT_AGREEMENT": "Acordo de Parcelamento",
     "VALUE_CORRECTION": "Correção de Valor",
     "DUE_DATE_CHANGE": "Mudança de Vencimento",
+    "STUDENT_BLOCKED": "Modalidade Bloqueada",
     "PROMOTION": "Promoção",
     "RETURNING_STUDENT": "Aluno que Voltou",
     "PARTNERSHIP": "Parceria ou Convênio",
@@ -5985,6 +5998,18 @@
       "receiptCode": "Código de conferência: {{code}}",
       "notPayable": "Esta cobrança não pode receber pagamento (já paga ou cancelada).",
       "error": "Não foi possível registrar o pagamento. Nada foi salvo. Tente de novo."
+    },
+    "return": {
+      "now": "{{who}} volta hoje.",
+      "onPayment": "Com o pagamento confirmado, {{who}} volta.",
+      "of": "{{modality}} de {{student}}",
+      "days_zero": "Nasce uma cobrança de {{value}} pelos {{count}} dias até {{until}}.",
+      "days_one": "Nasce uma cobrança de {{value}} pelo {{count}} dia até {{until}}.",
+      "days_other": "Nasce uma cobrança de {{value}} pelos {{count}} dias até {{until}}.",
+      "fullMonth": "Nasce a mensalidade de {{value}}, até {{until}}.",
+      "covered": "Já cobrada até {{until}}: nada a cobrar.",
+      "noCharge": "Sem cobrança.",
+      "unknown": "Não foi possível conferir se alguma modalidade volta com este pagamento. O pagamento pode ser registrado assim mesmo."
     }
   },
   "portalRequests": {
@@ -6677,7 +6702,7 @@
       },
       "MODALITY_REACTIVATED": {
         "title": "Modalidade Reativada",
-        "text": "O pagamento reativou a modalidade de {{studentName}}."
+        "text": "O pagamento reativou {{modalities}} de {{studentName}}."
       },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
@@ -6715,7 +6740,8 @@
         "title": "Aviso da Plataforma",
         "text": "A plataforma publicou um aviso importante."
       }
-    }
+    },
+    "someModality": "a modalidade"
   },
   "format": {
     "empty": "—",
@@ -8692,7 +8718,8 @@
       "canSeeRevenue": "Vê o Faturamento",
       "onlinePayment": "Pagamento Online",
       "payables": "Contas a Pagar",
-      "overdue-block": "Bloqueio por Atraso"
+      "overdue-block": "Bloqueio por Atraso",
+      "blockFrom": "Prazo do Bloqueio Desde"
     },
     "values": {
       "WELCOME": "Boas-vindas",
@@ -8924,7 +8951,8 @@
       "CNH": "CNH",
       "PASSPORT": "Passaporte",
       "financial": "Financeiro",
-      "other": "Outro Valor"
+      "other": "Outro Valor",
+      "REACTIVATION": "Volta do Bloqueio"
     },
     "record": {
       "title": "Registro de Auditoria",

@@ -31,8 +31,9 @@ public class PortalPayments {
     public record Item(UUID chargeId, UUID studentId, String studentName, String referenceLabel, LocalDate dueOn, long amountCents,
             boolean paymentUnderReview) {}
 
-    /** {@code pendingBoleto}: já há boleto gerado e a vencer para alguma das cobranças (R9: avisar para não pagar duas vezes). */
-    public record Options(boolean online, Unit unit, long totalCents, List<Item> charges, PortalFinance.Boleto pendingBoleto) {}
+    /** {@code returns} (#1276): as modalidades bloqueadas que o pagamento traz de volta. {@code pendingBoleto}: já há boleto gerado e a vencer para alguma das cobranças (R9: avisar para não pagar duas vezes). */
+    public record Options(boolean online, Unit unit, long totalCents, List<Item> charges, PortalFinance.Boleto pendingBoleto,
+            List<br.com.ctcore.billing.ReturnCharges.ReturnLine> returns) {}
 
     /**
      * O que a tela mostra na volta da página do provedor (R14). Issue 1187, só no portal: {@code UNDER_REVIEW}, dinheiro que entrou e não deu baixa, no todo ou em parte
@@ -65,15 +66,17 @@ public class PortalPayments {
     private final PortalTerms terms;
     private final PaymentAttempts attempts;
     private final PaymentGateway gateway;
+    private final br.com.ctcore.deactivation.Reactivation reactivation;
     private final Clock clock;
 
     public PortalPayments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, PortalTerms terms, PaymentAttempts attempts, PaymentGateway gateway,
-            Clock clock) {
+            br.com.ctcore.deactivation.Reactivation reactivation, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.terms = terms;
         this.attempts = attempts;
         this.gateway = gateway;
+        this.reactivation = reactivation;
         this.clock = clock;
     }
 
@@ -84,7 +87,7 @@ public class PortalPayments {
             List<Charge> all = payable(who, sorted);
             UUID org = who.organizationId();
             return new Options(online(org, all.get(0).unitId()), new Unit(all.get(0).unitId(), all.get(0).unit()), all.stream().mapToLong(c -> c.item().amountCents()).sum(),
-                    all.stream().map(Charge::item).toList(), pendingBoleto(org, sorted));
+                    all.stream().map(Charge::item).toList(), pendingBoleto(org, sorted), reactivation.ifPaid(org, sorted));
         });
     }
 

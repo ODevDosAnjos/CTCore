@@ -2423,6 +2423,23 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /charges/return-preview:
+    get:
+      summary: O que volta, e quanto nasce, se estas cobranças forem pagas agora (RN-INA-05, RN-PLA-10).
+      description: |
+        `ids` com 1 a 100 cobranças sem repetir. Uma linha por modalidade bloqueada que o pagamento traria de volta; vazio quando ninguém volta. Exige Cobranças e inadimplência
+        completo na unidade de cada uma: sem a permissão, 403; cobrança de outra organização, fora do alcance ou inexistente, 404. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: ids, in: query, required: true, style: form, explode: false, schema: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } } }
+      responses:
+        '200':
+          description: Quem volta.
+          content: { application/json: { schema: { type: object, required: [returns], properties: { returns: { type: array, items: { $ref: '#/components/schemas/ReturnLine' } } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /charges/{id}:
     get:
       summary: Painel da cobrança (RF-COB-02). Coordenador e Administrador da unidade.
@@ -2481,16 +2498,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/reactivation:
+    get:
+      summary: O que a reativação de cada modalidade bloqueada vai cobrar (RN-INA-05, RN-PLA-10). Coordenador e Administrador da unidade.
+      description: |
+        Uma linha por modalidade bloqueada nas unidades que a pessoa gerencia: a cobrança dos dias até o próximo vencimento, ou o motivo de nada ser cobrado. `totalCents` é a soma,
+        que volta no `POST`. Só lê; não audita.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: A conta.
+          content: { application/json: { schema: { $ref: '#/components/schemas/ReactivationPreview' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       summary: Reativa modalidades bloqueadas, mesmo com débito (RN-INA-06, RN-INA-07). Coordenador e Administrador da unidade.
       description: |
-        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, tudo ou nada, e o prazo de bloqueio das cobranças delas recomeça hoje. A bloqueada pela gestão só a partir de 2 dias depois do bloqueio, no fuso da unidade (422 em `modalityRowIds`, com a data). `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated`; o aviso fica no portal, sem e-mail (RN-COM-11).
+        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, tudo ou nada, e o prazo de bloqueio das cobranças que já existiam recomeça hoje. A bloqueada pela gestão só a partir de 2 dias depois do bloqueio, no fuso da unidade (422 em `modalityRowIds`, com a data). A volta cobra os dias de hoje até o próximo vencimento, com vencimento hoje (RN-PLA-10): `totalCents` é a soma que a prévia mostrou para as modalidades pedidas, e diferente da de agora é 409, sem gravar nada. `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated` (com `chargeId`) e `charge.created`; o aviso fica no portal, com os dias cobrados, sem e-mail de reativação (RN-COM-11); a cobrança nova segue a regra das demais.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ModalitySituationInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/ReactivationInput' } } }
       responses:
         '200':
           description: A matrícula atualizada.
@@ -2649,7 +2681,7 @@ paths:
       description: |
         De 1 a 100 cobranças sem repetir (400 em `items`), cada uma com o `amountCents` que a pessoa confirmou. Meio, data e observação seguem as regras de
         `/charges/{id}/payments`. Tudo ou nada (RNF-13): um pagamento e um recibo por cobrança, com o número seguido de cada unidade, e a mesma auditoria do
-        pagamento de uma só; a reativação (RN-INA-05) roda a cada baixa. Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404 do lote
+        pagamento de uma só; a reativação (RN-INA-05) roda a cada baixa e pode criar a cobrança dos dias até o próximo vencimento (RN-PLA-10). Cobrança inexistente, de outra organização ou de unidade fora do alcance: 404 do lote
         inteiro, sem dizer qual. Os demais problemas vêm todos de uma vez em `items[n]` (posição na lista enviada): cobrança que não está em aberto é
         409 `CHARGE_NOT_PAYABLE` e valor diferente do confirmado é 409 `CONFLICT` (se houver os dois, `CHARGE_NOT_PAYABLE`). Idempotente (RNF-12): `requestId`
         obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem pagar, avisar nem auditar de novo; o mesmo `requestId` com outro corpo, ou de outra
@@ -11326,6 +11358,34 @@ components:
         modalityRowIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
         reason: { type: string }
         reasonText: { type: string, nullable: true }
+    ReactivationInput:
+      type: object
+      required: [modalityRowIds, reason, totalCents]
+      properties:
+        modalityRowIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+        reason: { type: string }
+        reasonText: { type: string, nullable: true }
+        totalCents: { type: integer, format: int64, description: A soma que a prévia mostrou para as modalidades pedidas. }
+    ReactivationPreview:
+      type: object
+      required: [lines, totalCents]
+      properties:
+        lines: { type: array, items: { $ref: '#/components/schemas/ReturnLine' } }
+        totalCents: { type: integer, format: int64 }
+    ReturnLine:
+      type: object
+      required: [modalityRowId, studentName, modality, outcome, fullMonth, days, until, amountCents, dueOn, nextDueOn]
+      properties:
+        modalityRowId: { type: string, format: uuid }
+        studentName: { type: string }
+        modality: { type: string }
+        outcome: { type: string, enum: [CHARGED, COVERED, FREE, NOT_CHARGED], description: 'CHARGED: nasce cobrança. COVERED: os dias já estão cobrados. FREE: valor zero. NOT_CHARGED: os dias não são cobrados (encerramento pedido ou academia sem acesso).' }
+        fullMonth: { type: boolean, description: 'Volta no próprio dia do vencimento: o mês inteiro.' }
+        days: { type: integer, minimum: 0 }
+        until: { type: string, format: date, description: 'O primeiro dia que a conta já não cobre (o próximo vencimento, ou o começo de um período já cobrado).' }
+        amountCents: { type: integer, format: int64, minimum: 0 }
+        dueOn: { type: string, format: date, nullable: true, description: 'Só em CHARGED: o dia da volta.' }
+        nextDueOn: { type: string, format: date }
     StudentInactivationBatchInput:
       type: object
       required: [studentIds, reason]
@@ -11951,8 +12011,9 @@ components:
               dueOn: { type: string, format: date }
     PaymentOptions:
       type: object
-      required: [online, unit, totalCents, charges, pendingBoleto]
+      required: [online, unit, totalCents, charges, pendingBoleto, returns]
       properties:
+        returns: { type: array, description: 'RN-INA-05: as modalidades bloqueadas que o pagamento traz de volta, com o que nasce.', items: { $ref: '#/components/schemas/ReturnLine' } }
         online: { type: boolean, description: 'Falso com o provedor desligado, a unidade não conectada ou nenhum meio ligado (RN-PAG-17).' }
         pendingBoleto: { allOf: [{ $ref: '#/components/schemas/PendingBoleto' }], nullable: true }
         unit:

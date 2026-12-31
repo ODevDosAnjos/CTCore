@@ -1,3 +1,4 @@
+import type { ReturnLine } from "@/features/payments/ReturnNotice";
 import type { BenefitRow } from "@/features/benefits/useBenefits";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
@@ -40,7 +41,9 @@ export const changePlan = (id: string, rowId: string, planId: string, reason: { 
 export const endModality = (id: string, rowId: string, body: { reason: string; reasonText?: string; note?: string; charges?: ChargeDecision[] }) => api<Enrollment>(`${row(id, rowId)}/end`, { method: "POST", body });
 type SituationBody = { modalityRowIds: string[]; reason: string; reasonText?: string };
 export const inactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/inactivation`, { method: "POST", body });
-export const reactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/reactivation`, { method: "POST", body });
+export const reactivateModalities = (id: string, body: SituationBody & { totalCents: number }) => api<Enrollment>(`/students/${id}/reactivation`, { method: "POST", body });
+// RN-PLA-10: o que a volta de cada modalidade bloqueada cobra; a soma das marcadas volta na gravação (409 se mudou).
+export const useReactivationPreview = (id: string) => useResource<{ lines: ReturnLine[]; totalCents: number }>(`/students/${id}/reactivation`);
 export const inactivateStudents = (body: { studentIds: string[]; reason: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/inactivation", { method: "POST", body });
 export const useEndPreview = (id: string, rowId: string) => useResource<EndPreview>(`${row(id, rowId)}/end-preview`);
 // Dia de vencimento do aluno (RN-MAT-03): a prévia só é pedida com um dia válido e diferente do atual.

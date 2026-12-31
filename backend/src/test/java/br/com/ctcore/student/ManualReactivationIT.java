@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Import;
 @Import(PortalClock.class)
 class ManualReactivationIT extends BlockBase {
     private int reactivate(AccountPrincipal who, UUID student, UUID row) throws Exception {
-        return send(who, "POST", "/students/" + student + "/reactivation", "{\"modalityRowIds\":[\"" + row + "\"],\"reason\":\"AGREEMENT\"}");
+        return send(who, "POST", "/students/" + student + "/reactivation", "{\"modalityRowIds\":[\"" + row + "\"],\"reason\":\"AGREEMENT\",\"totalCents\":0}");
     }
 
     private void blockedAt(UUID row, String instant) {
@@ -59,7 +59,7 @@ class ManualReactivationIT extends BlockBase {
         for (String recent : new String[] {"2026-12-16T12:00:00Z", "2026-12-15T12:00:00Z"}) {
             blockedAt(row, recent);
             var response = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/students/" + s + "/reactivation")
-                    .contentType("application/json").content("{\"modalityRowIds\":[\"" + row + "\"],\"reason\":\"AGREEMENT\"}"), coordinator).getResponse();
+                    .contentType("application/json").content("{\"modalityRowIds\":[\"" + row + "\"],\"reason\":\"AGREEMENT\",\"totalCents\":0}"), coordinator).getResponse();
             assertThat(response.getStatus()).as(recent).isEqualTo(422);
             assertThat(response.getContentAsString()).contains("a partir de 1");
             assertThat(situation(row)).isEqualTo("BLOCKED_MANAGEMENT");

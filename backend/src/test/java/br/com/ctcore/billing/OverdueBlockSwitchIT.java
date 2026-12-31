@@ -40,6 +40,7 @@ class OverdueBlockSwitchIT extends ReminderBase {
     @Autowired Permissions permissions;
     @Autowired SituationNotice notice;
     @Autowired UnpaidAlerts alerts;
+    @Autowired BlockedCharges blockedCharges;
 
     private OverdueBlockFunction function() {
         return new OverdueBlockFunction(jdbc, transactions, permissions, audit, Clock.fixed(Instant.parse(NOON), ZoneOffset.UTC));
@@ -50,7 +51,7 @@ class OverdueBlockSwitchIT extends ReminderBase {
     }
 
     private int block(String day) {
-        return new OverdueBlockJob(transactions, jdbc, organizations, audit, notice, alerts, Clock.fixed(Instant.parse(at(day)), ZoneOffset.UTC)).runOnce();
+        return new OverdueBlockJob(transactions, jdbc, organizations, audit, notice, alerts, blockedCharges, Clock.fixed(Instant.parse(at(day)), ZoneOffset.UTC)).runOnce();
     }
 
     private void switchOn(Tenant t) {
@@ -197,6 +198,51 @@ class OverdueBlockSwitchIT extends ReminderBase {
 
         assertThat(floor(on)).isEqualTo("2026-10-11");
         assertThat(floor(off)).isNull();
+    }
+
+    @Test
+    @DisplayName("Access restored to an academy that has no unit yet does not fail: today is the one of São Paulo")
+    void restartWithoutUnit() {
+        UUID org = UUID.randomUUID();
+        adminJdbc().update("insert into organization (id, name) values (?, 'No unit')", org);
+        adminJdbc().update("insert into organization_settings (organization_id) values (?) on conflict do nothing", org);
+        OverdueBlockFixtures.on(org);
+        transactions.provision(org, () -> {
+            function().onAccessRestored(new AccessRestored(org));
+            return null;
+        });
+
+        assertThat(adminJdbc().queryForObject("select block_starts_on::text from organization_settings where organization_id = ?", String.class, org)).isEqualTo("2026-10-11");
+    }
+
+    @Test
+    @DisplayName("Turning off shows who is blocked, who was warned and who has 2 unpaid months, each student once and only of the academy")
+    void pendingWhenTurningOff() {
+        Tenant t = connected(), other = connected();
+        OverdueBlockFixtures.on(t.orgId());
+        monthly(t, adult(t, "pending-blocked@example.com"), "2026-08-10");
+        assertThat(block("2026-10-05")).isEqualTo(1);
+        monthly(t, adult(t, "pending-warned@example.com"), "2026-09-10");
+        job(NOON).runOnce();
+        UUID unpaid = adult(t, "pending-unpaid@example.com");
+        UUID first = monthly(t, unpaid, "2026-07-10"), second = monthly(t, unpaid, "2026-08-10");
+        adminJdbc().update("update charge set full_months = 1 where id in (?, ?)", first, second);
+
+        assertThat(pending(t)).containsExactly("BLOCKED_STUDENTS=1", "WARNED_STUDENTS=1", "UNPAID_STUDENTS=1");
+        assertThat(pending(other)).isEmpty();
+
+        OverdueBlockFixtures.off(t.orgId());
+        transactions.provision(t.orgId(), () -> {
+            function().switchedOff(t.orgId());
+            return null;
+        });
+        block("2026-10-06");
+        assertThat(inAlert(unpaid)).isEqualTo(1);
+        assertThat(alertsOf(t)).isZero(); // the window already told: no bell notification
+    }
+
+    private List<String> pending(Tenant t) {
+        return transactions.provision(t.orgId(), () -> function().pending(t.orgId())).stream().map(g -> g.kind() + "=" + g.count()).toList();
     }
 
     @Test
