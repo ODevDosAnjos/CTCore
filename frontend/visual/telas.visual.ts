@@ -346,7 +346,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         };
         override({ method: "get", path: "/announcements/templates", status: 200, body: { templates } });
         const preview = cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
-        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL", "EMAIL"] } });
+        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL"] } }); // como o servidor: só tem e-mail o comunicado "Importante" (RN-COM-11)
       }, comunicadosCanvas);
     }
     if (termoCanvas) {
@@ -825,7 +825,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // só serve para evitar a rolagem errada no clique: com a página ainda crescendo, a rolagem automática fica menor e o fundo do print oscila (#530)
   if (passos.length > 0) await assentar(page, perfil);
   // Minha conta (#490, #762): o conteúdo da aba pedida
-  if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
+  if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados Importantes$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
   let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
