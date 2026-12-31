@@ -189,7 +189,7 @@ public class Enrollments {
         // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje, ou no dia informado se já treina (RN-MAT-26); quem já é aluno mantém o dia que tem.
         LocalDate today = LocalDate.ofInstant(clock.instant(), unitZone(org, inputs.get(0).unitId()));
         int dueDay = active.isEmpty() ? DueDates.dayOf(paidUntil != null ? paidUntil : today) : existing.orElseThrow().dueDay();
-        boolean marked = paidUntil != null;
+        boolean marked = paidUntil != null; // a coluna diz como o aluno entrou: só a matrícula nova ou o retorno a gravam
         boolean reopened = false;
         UUID enrollmentId;
         if (existing.isEmpty()) {
@@ -202,8 +202,6 @@ public class Enrollments {
                 reopened = true; // RN-MAT-19: a mesma matrícula volta; o selo Novo passa a contar de reopened_at (D8)
                 jdbc.sql("update enrollment set reopened_at = :now, due_day = :day, already_training = :marked where organization_id = :org and id = :id")
                         .param("now", now).param("day", dueDay).param("marked", marked).param("org", org).param("id", enrollmentId).update();
-            } else if (marked) {
-                jdbc.sql("update enrollment set already_training = true where organization_id = :org and id = :id").param("org", org).param("id", enrollmentId).update();
             }
         }
         UUID registered = resolved.get(0).input.unitId();

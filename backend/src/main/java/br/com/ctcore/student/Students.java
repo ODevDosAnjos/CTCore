@@ -399,7 +399,7 @@ public class Students {
                     + "and to_char(s.birth_date, 'MMDD') = '0229' and extract(day from (date_trunc('year', " + TODAY + ") + interval '2 months' - interval '1 day')) = 28))";
             // RF-ALU-02, D8: até 30 dias (dia 30 incluso) da matrícula mais recente, contados no fuso da unidade de cadastro.
             case NEW -> "exists (select 1 from enrollment e where e.organization_id = s.organization_id and e.student_id = s.id "
-                    + "and (greatest(e.enrolled_at, coalesce(e.reopened_at, e.enrolled_at)) at time zone u.timezone)::date >= " + TODAY + " - 30)";
+                    + "and not e.already_training and (greatest(e.enrolled_at, coalesce(e.reopened_at, e.enrolled_at)) at time zone u.timezone)::date >= " + TODAY + " - 30)";
             // RF-BEN-02, D10: bolsa (percentual) ativa e dentro da validade, numa modalidade ativa; desconto em reais não conta.
             case SCHOLARSHIP -> "exists (select 1 from benefit b join enrollment_modality em on em.organization_id = b.organization_id and em.id = b.enrollment_modality_id "
                     + "where b.organization_id = s.organization_id and b.student_id = s.id and b.type = 'PERCENT' and b.status = 'ACTIVE' and em.status = 'ACTIVE' "

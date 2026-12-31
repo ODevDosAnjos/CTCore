@@ -290,7 +290,7 @@ public class EnrollmentConclusion {
                     transactions.execute(() -> students.byCpf(who.organizationId(), clean.cpf())).orElseThrow(() -> e));
         }
         guardians.send(who.organizationId(), guardianMails);
-        return afterCommit(who, done.studentId(), done, mail, seen[0]);
+        return afterCommit(who, done.studentId(), done, mail, seen[0], req.marked());
     }
 
     /** R4: grava tudo ou nada; a segunda chamada com a mesma modalidade é 409 e não muda nada. */
@@ -310,19 +310,19 @@ public class EnrollmentConclusion {
             return concluded;
         });
         if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
-        return afterCommit(who, studentId, done, mail, seen[0]);
+        return afterCommit(who, studentId, done, mail, seen[0], req.marked());
     }
 
-    /** Os e-mails saem depois do commit: boas-vindas e, para o adulto, o convite. */
-    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail, Students.Detail student) {
+    /** Os e-mails saem depois do commit: boas-vindas e, para o adulto, o convite. Quem já treina não recebe boas-vindas, só o convite (RN-MAT-26). */
+    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail, Students.Detail student, boolean alreadyTraining) {
         String unitName = done.summary().units().get(0).unitName(); // D6: a primeira unidade da matrícula
         if (mail[1] == null) {
-            if (student.minor()) welcome.send(who.organizationId(), studentId, student.name(), unitName, true, null); // o convite dos responsáveis saiu no cadastro
+            if (student.minor() && !alreadyTraining) welcome.send(who.organizationId(), studentId, student.name(), unitName, true, null); // o convite dos responsáveis saiu no cadastro
             return done;
         }
         try {
             invites.sendInvite(who.organizationId(), mail[0], mail[1]);
-            welcome.send(who.organizationId(), studentId, student.name(), unitName, false, mail[0]);
+            if (!alreadyTraining) welcome.send(who.organizationId(), studentId, student.name(), unitName, false, mail[0]);
             return new Concluded(studentId, done.enrollment(), done.summary(), done.termPending(), "SENT", done.charges());
         } catch (RuntimeException e) { // R8: a matrícula já está gravada; a falha fica no log (sem e-mail nem código)
             LOG.warn("Student invite e-mail was not sent after enrollment: {}", e.getClass().getSimpleName());

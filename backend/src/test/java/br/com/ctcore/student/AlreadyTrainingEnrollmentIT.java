@@ -134,7 +134,7 @@ class AlreadyTrainingEnrollmentIT extends ScheduleBase {
         assertThat(preview.at("/forecast/charges/0/proratedDays").asInt()).isEqualTo(22);
         assertThat(preview.at("/forecast/totalCents").asLong()).isEqualTo(27733);
         enrollment(s, "conclude", body, who, 201);
-        assertThat(enrollmentRow(s)).isEqualTo("true 12");
+        assertThat(enrollmentRow(s)).as("quem entrou pelo sistema continua como entrou").isEqualTo("false 12");
         assertThat(monthly(s, second.modality())).isEmpty();
         CLOCK.day("2027-05-02");
         generate(t);
