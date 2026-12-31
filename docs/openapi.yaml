@@ -4593,6 +4593,10 @@ paths:
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
         Turma fora da faixa etária (RN-MAT-23) não é erro da linha: a conferência a devolve em `ageWarning` e a gravação sem o mesmo valor em `ageConfirmation`
         responde 409 `AGE_RANGE_NOT_CONFIRMED` com `rows[i].classId`, depois dos erros e da duplicidade.
+        RN-MAT-26: linha matriculada pode levar `alreadyTraining` ("Já treina aqui") com `nextDueOn`, de hoje a 31 dias à frente (`rows[i].nextDueOn`);
+        a marca ou a data numa linha sem modalidade é erro (`rows[i].alreadyTraining`). A conferência devolve em `forecast` o que cada linha faz
+        nascer, e a gravação exige `confirmedCharges` com a quantidade e o total do lote inteiro (zero quando nada nasce): sem ele ou com outro número,
+        409 `CHARGES_NOT_CONFIRMED` e nada é gravado.
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
         Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4611,7 +4615,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE, `fields` com `rows[i]`) ou faixa etária sem confirmação (AGE_RANGE_NOT_CONFIRMED, `rows[i].classId`). Nada é gravado.
+          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE, `fields` com `rows[i]`), faixa etária sem confirmação (AGE_RANGE_NOT_CONFIRMED, `rows[i].classId`) ou cobranças não confirmadas (CHARGES_NOT_CONFIRMED). Nada é gravado.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa uma ou mais linhas (UNPROCESSABLE); `fields` traz `rows[i].<campo>`. Nada é gravado.
@@ -5004,7 +5008,10 @@ paths:
         RN-PLA-10), os dias (`proratedDays`) e o próximo vencimento (`nextDueOn`). Por unidade: o dia de vencimento do aluno (RN-MAT-03), a data da
         primeira cobrança (hoje no fuso da unidade, com 5 dias de tolerância), taxa de matrícula (0 se a unidade não cobra, se o aluno já teve modalidade
         ali sem ser retorno, ou se isentada), total cobrado agora e a data e o valor da próxima mensalidade (`secondDueOn`, RN-MAT-22; `secondDueOn`
-        enviado é ignorado; `secondChargeCents` 0 quando nada há a gerar, RN-COB-04). Exige `STUDENT_MANAGE` em cada unidade do pedido (403), conferido antes de qualquer resposta que dependa do aluno; o aluno pode ser de qualquer unidade da organização (RN-ALU-06) e a prévia só traz valores, taxa e débito das unidades do pedido. Aluno, unidade, turma ou plano de outra
+        enviado é ignorado; `secondChargeCents` 0 quando nada há a gerar, RN-COB-04). `forecast` diz quantas cobranças vão nascer, quando e quanto
+        (RN-MAT-26). Com `alreadyTraining` ("Já treina aqui"), nada é cobrado agora, nem taxa: `nextDueOn` é o próximo vencimento informado, de hoje
+        a 31 dias à frente no fuso da unidade (422 `nextDueOn`; também sem a marca), e a isenção de taxa é recusada (422 `feeExemptReason`). Aluno
+        sem matrícula passa a vencer no dia informado; quem já tem dia o mantém, e a data informada vale como "pago até". Exige `STUDENT_MANAGE` em cada unidade do pedido (403), conferido antes de qualquer resposta que dependa do aluno; o aluno pode ser de qualquer unidade da organização (RN-ALU-06) e a prévia só traz valores, taxa e débito das unidades do pedido. Aluno, unidade, turma ou plano de outra
         organização, 404. Turma principal ou outro horário fora da faixa etária da turma (idade do aluno hoje, no fuso da unidade da turma; RN-MAT-23) não recusa a prévia: vem em `ageWarnings`, para a gestão confirmar antes de concluir. Isenção sem motivo da lista (PROMOTION, RETURNING_STUDENT, PARTNERSHIP, COURTESY ou OTHER; 422 `feeExemptReason`), com OTHER sem `feeExemptReasonText` de 3 a 200 (422 `feeExemptReasonText`) ou em unidade sem taxa, 422 `feeExemptReason`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -5056,7 +5063,10 @@ paths:
         e-mail (`NO_EMAIL`) e e-mail que já é da conta de outra pessoa da academia (`EMAIL_IN_USE`, RN-ACE-28, sem dizer de quem) também não. `termPending` é sempre `true`: o aceite do termo é da #85. Repetir a conclusão: 409 pela modalidade já ativa,
         sem mudar nada. Grava `student.enrolled` (ou `student.enrollment_reopened`), `student.modality_added`, `benefit.granted`,
         `student.origin_graduation_registered`, `enrollment.fee_exempted` e, ao ligar a conta do adulto, `student.access_granted`, sem CPF, e-mail nem chave de arquivo. A conclusão apaga o rascunho da
-        matrícula do aluno na mesma transação (RN-MAT-24).
+        matrícula do aluno na mesma transação (RN-MAT-24). RN-MAT-26: `confirmedCharges` é a quantidade e o total que a prévia mostrou em `forecast`;
+        o servidor refaz a conta e, se faltar ou for diferente, responde 409 `CHARGES_NOT_CONFIRMED` sem gravar nada. Com `alreadyTraining`, nenhuma
+        cobrança nasce aqui: a tarefa diária cria a primeira mensalidade 10 dias antes do vencimento, a partir do dia seguinte (RN-COB-02), e o e-mail
+        de boas-vindas não sai (só o convite do portal).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -5072,7 +5082,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: O aluno já tem uma das modalidades ativas (CONFLICT) ou a faixa etária não foi confirmada (AGE_RANGE_NOT_CONFIRMED).
+          description: O aluno já tem uma das modalidades ativas (CONFLICT), a faixa etária não foi confirmada (AGE_RANGE_NOT_CONFIRMED) ou as cobranças não foram confirmadas como a prévia mostrou (CHARGES_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -5181,7 +5191,8 @@ paths:
       summary: Cria o aluno e conclui a matrícula numa transação só (RF-MAT-01, RN-MAT-24). Coordenador e Administrador.
       description: |
         Tudo ou nada: aluno (unidade de cadastro = unidade da primeira modalidade), responsáveis, modalidades, benefício, graduação de origem e a
-        primeira cobrança; apaga o rascunho do CPF. Validações e convites como em `POST /students` e `POST /students/{id}/enrollment/conclude`.
+        primeira cobrança; apaga o rascunho do CPF. Validações, confirmação das cobranças (`confirmedCharges`, RN-MAT-26) e convites como em
+        `POST /students` e `POST /students/{id}/enrollment/conclude`.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -5195,7 +5206,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE), conflito de responsável ou faixa etária não confirmada (AGE_RANGE_NOT_CONFIRMED).
+          description: CPF já cadastrado (STUDENT_CPF_EXISTS), possível duplicidade sem CPF (STUDENT_POSSIBLE_DUPLICATE), conflito de responsável, faixa etária não confirmada (AGE_RANGE_NOT_CONFIRMED) ou cobranças não confirmadas (CHARGES_NOT_CONFIRMED).
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa o pedido (UNPROCESSABLE); `fields` traz o campo. Nada é gravado.
@@ -8068,6 +8079,7 @@ components:
             - PAYABLE_AMOUNT_NOT_CONFIRMED
             - PAYABLE_PAYMENT_CHANGED
             - AGE_RANGE_NOT_CONFIRMED
+            - CHARGES_NOT_CONFIRMED
             - RECURRENCE_NOT_ACTIVE
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND
@@ -11437,7 +11449,37 @@ components:
       properties:
         modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+        alreadyTraining: { type: boolean, nullable: true, description: 'RN-MAT-26, "Já treina aqui": vale para a matrícula inteira.' }
+        nextDueOn: { type: string, format: date, nullable: true, description: 'Próximo vencimento informado; obrigatório com a marca e recusado sem ela.' }
+        confirmedCharges: { $ref: '#/components/schemas/ConfirmedCharges' }
         portalRequestId: { type: string, format: uuid, nullable: true, description: "Pedido aberto de nova modalidade do aluno (RN-MAT-16): na mesma transação da matrícula ele vira `APPROVED`; a unidade e a modalidade pedidas devem estar entre as matriculadas (422 em `portalRequestId`). Inexistente, de outra organização ou fora do alcance, 404; já decidido ou expirado, 409 `REQUEST_NOT_OPEN`." }
+    ConfirmedCharges:
+      type: object
+      nullable: true
+      description: 'RN-MAT-26: o que a tela mostrou antes de salvar. Sem ele a gravação responde 409 `CHARGES_NOT_CONFIRMED`; a prévia o ignora.'
+      required: [count, totalCents]
+      properties:
+        count: { type: integer, minimum: 0 }
+        totalCents: { type: integer, format: int64, minimum: 0 }
+    ChargeForecastItem:
+      type: object
+      required: [type, unitId, modalityId, dueOn, bornOn, proratedDays, amountCents]
+      properties:
+        type: { type: string, enum: [MONTHLY, ENROLLMENT_FEE] }
+        unitId: { type: string, format: uuid }
+        modalityId: { type: string, format: uuid, nullable: true, description: Nulo na taxa. }
+        dueOn: { type: string, format: date }
+        bornOn: { type: string, format: date, nullable: true, description: 'Dia em que a tarefa diária cria a cobrança; nulo quando nasce na conclusão.' }
+        proratedDays: { type: integer, minimum: 0 }
+        amountCents: { type: integer, format: int64, minimum: 1 }
+    ChargeForecast:
+      type: object
+      description: 'RN-MAT-26: as cobranças que vão nascer com o pedido. Cobrança sem valor não entra.'
+      required: [count, totalCents, charges]
+      properties:
+        count: { type: integer, minimum: 0 }
+        totalCents: { type: integer, format: int64, minimum: 0 }
+        charges: { type: array, items: { $ref: '#/components/schemas/ChargeForecastItem' } }
     EnrollmentPreviewModality:
       type: object
       required: [unitId, modalityId, planId, planName, planCents, discountCents, monthlyCents, firstCents, proratedDays, nextDueOn]
@@ -11493,8 +11535,9 @@ components:
         totalCents: { type: integer, format: int64, minimum: 0 }
     EnrollmentPreview:
       type: object
-      required: [modalities, units, openDebt, ageWarnings]
+      required: [modalities, units, openDebt, ageWarnings, forecast]
       properties:
+        forecast: { $ref: '#/components/schemas/ChargeForecast' }
         modalities: { type: array, items: { $ref: '#/components/schemas/EnrollmentPreviewModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentPreviewUnit' } }
         openDebt: { $ref: '#/components/schemas/OpenDebt' }
@@ -11554,6 +11597,8 @@ components:
         birthDate: { type: string, format: date }
         modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+        alreadyTraining: { type: boolean, nullable: true }
+        nextDueOn: { type: string, format: date, nullable: true }
     NewEnrollmentRequest:
       type: object
       required: [student, modalities]
@@ -11561,6 +11606,9 @@ components:
         student: { $ref: '#/components/schemas/NewStudentInput' }
         modalities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/EnrollmentConclusionModality' } }
         units: { type: array, items: { $ref: '#/components/schemas/EnrollmentConclusionUnit' } }
+        alreadyTraining: { type: boolean, nullable: true, description: 'RN-MAT-26, "Já treina aqui".' }
+        nextDueOn: { type: string, format: date, nullable: true }
+        confirmedCharges: { $ref: '#/components/schemas/ConfirmedCharges' }
     GuardianLookup:
       type: object
       required: [name, email, phone, address]
@@ -11641,6 +11689,8 @@ components:
         planId: { type: string, format: uuid, nullable: true }
         confirmDuplicate: { type: boolean, description: "Marca \"É outra pessoa\": aceita a duplicidade desta linha." }
         ageConfirmation: { $ref: '#/components/schemas/AgeConfirmation' }
+        alreadyTraining: { type: boolean, nullable: true, description: 'RN-MAT-26, "Já treina aqui"; só em linha com modalidade, turma e plano.' }
+        nextDueOn: { type: string, format: date, nullable: true, description: 'Próximo vencimento; obrigatório com a marca e recusado sem ela.' }
     QuickRegistrationInput:
       type: object
       required: [unitId, rows]
@@ -11648,6 +11698,7 @@ components:
         unitId: { type: string, format: uuid }
         dryRun: { type: boolean, description: "Só confere, sem gravar nada." }
         rows: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/QuickRegistrationRow' } }
+        confirmedCharges: { $ref: '#/components/schemas/ConfirmedCharges' }
     QuickRegistrationCheck:
       type: object
       required: [rows]
@@ -11677,6 +11728,7 @@ components:
                   photoUrl: { type: string, nullable: true }
               duplicateOfRow: { type: integer, minimum: 0, description: Primeira linha do lote com o mesmo nome e nascimento. }
               ageWarning: { allOf: [{ $ref: '#/components/schemas/AgeConfirmation' }], description: 'RN-MAT-23: a turma da linha está fora da faixa etária; não é erro. Devolvido em `ageConfirmation` na gravação.' }
+              forecast: { allOf: [{ $ref: '#/components/schemas/ChargeForecast' }], description: 'RN-MAT-26: o que a linha matriculada faz nascer; ausente sem modalidade ou com erro.' }
     QuickRegistrationCreated:
       type: object
       required: [created, students]
@@ -12086,7 +12138,7 @@ components:
         today: { type: string, format: date, description: Data do dia no fuso da unidade de cadastro. }
         generatedAt: { type: string, format: date-time }
         timezone: { type: string, example: America/Sao_Paulo }
-        memberSince: { type: string, format: date, nullable: true, description: "Data da primeira matrícula do aluno, no fuso da unidade de cadastro; nula sem matrícula." }
+        memberSince: { type: string, format: date, nullable: true, description: "Data da primeira matrícula do aluno, no fuso da unidade de cadastro; nula sem matrícula e para quem entrou com \"Já treina aqui\" (RN-MAT-26)." }
         modalities:
           type: array
           items:

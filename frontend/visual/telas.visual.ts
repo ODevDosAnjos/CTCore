@@ -767,10 +767,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const post = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", {
+        const sent = {
           modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
           units: [],
-        });
+        };
+        // RN-MAT-26: a conclusão leva o total que a prévia mostrou
+        const preview = (await (await post("/students/00000000-0000-0000-0000-000000000701/enrollment/preview", sent)).json()) as { forecast?: { count: number; totalCents: number } };
+        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", { ...sent, confirmedCharges: preview.forecast });
         // 409: o cenário do MSW (#449) já matriculou o aluno nesta modalidade
         if (!r.ok && r.status !== 409) throw new Error(`matrícula do caso: ${r.status} ${await r.text()}`);
         // "ver ficha do aluno" ligada na unidade da turma (no padrão ela vem desligada)
@@ -854,6 +857,17 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // animação infinita (ex.: o spinner do botão em carregamento) nunca termina: o Playwright já a congela no print, então só as finitas contam
   await page.waitForFunction(`[...document.images].every((i) => i.complete && i.naturalWidth > 0) && !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().iterations !== Infinity)`);
   await page.evaluate("document.fonts.ready");
+  // o clique que troca de tela (ex.: "Concluir matrícula") rola a página, e o menu fixo pode ficar desenhado com o resto dessa rolagem, 1 px acima, conforme a carga:
+  // sem rolagem nenhuma, o menu sai da tela por um quadro e é desenhado de novo no lugar certo
+  await page.evaluate(`(async () => {
+    const menu = document.querySelector("aside");
+    if (!menu || window.scrollY > 0 || [...menu.querySelectorAll("*")].some((e) => e.scrollTop > 0)) return;
+    const quadro = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    menu.style.visibility = "hidden";
+    await quadro();
+    menu.style.visibility = "";
+    await quadro();
+  })()`);
   // a barra de troca de tela (400 ms) não pode entrar no print: esperar ela sumir correu com a barra que ainda ia aparecer (CI), então ela fica escondida
   // o fade de abertura (0 s no reduzir movimento) deixa a camada promovida e o texto sai com outro antialiasing conforme a carga (CI): sem animação nenhuma o print é estável
   await page.addStyleTag({ content: '[role="region"][aria-label="Carregando a tela"] { visibility: hidden !important; } *, *::before, *::after { animation: none !important; }' });

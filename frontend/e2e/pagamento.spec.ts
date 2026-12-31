@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { acaoDaGaveta } from "./support/gaveta";
+import { confirmed } from "./support/concluding";
 
 const CENTRO = "00000000-0000-0000-0000-000000000021";
 const JIU_JITSU = "00000000-0000-0000-0000-000000000103";
@@ -41,10 +42,10 @@ test("@critical Registrar pagamento no balcão", async ({ page }) => {
 
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, {
+  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, await confirmed(page, ALUNO_ADULTO, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, planId: PLANO_LIVRE, dueDay: 5 }],
     units: [{ unitId: CENTRO }],
-  })) as { charges: { id: string }[] };
+  }))) as { charges: { id: string }[] };
 
   await page.setViewportSize({ width: 360, height: 740 });
   await open(page, `/cobrancas/${done.charges[0].id}`);
@@ -81,10 +82,10 @@ test("@critical Estornar parcial e depois o resto", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, {
+  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, await confirmed(page, ALUNO_ADULTO, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, planId: PLANO_LIVRE, dueDay: 5 }],
     units: [{ unitId: CENTRO }],
-  })) as { charges: { id: string }[] };
+  }))) as { charges: { id: string }[] };
   const id = done.charges[0].id;
   await call(page, "POST", `/charges/${id}/payments`, { method: "CASH" });
 

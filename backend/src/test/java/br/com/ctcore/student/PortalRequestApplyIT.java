@@ -147,7 +147,9 @@ class PortalRequestApplyIT extends PortalRequestBase {
     }
 
     private MockHttpServletResponse conclude(AccountPrincipal who, UUID student, String body) throws Exception {
-        return call(MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/conclude").contentType("application/json").content(body), who).getResponse();
+        String url = "/api/v1/students/" + student + "/enrollment/";
+        var preview = call(MockMvcRequestBuilders.post(url + "preview").contentType("application/json").content(body), who).getResponse();
+        return call(MockMvcRequestBuilders.post(url + "conclude").contentType("application/json").content(Confirmations.body(body, preview)), who).getResponse();
     }
 
     /** Modalidade `kind` oferecida na unidade, com turma e plano ativos. */

@@ -154,7 +154,9 @@ class EnrollmentDraftIT extends OrganizationBase {
                 plan, t.orgId(), t.unitId(), m, EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), plan), "P" + plan, "p" + plan);
         String body = "{\"modalities\":[{\"unitId\":\"" + t.unitId() + "\",\"modalityId\":\"" + m + "\",\"primaryClassId\":\"" + klass + "\",\"otherClassIds\":[],"
                 + "\"planId\":\"" + plan + "\"}],\"units\":[]}";
-        var concluded = call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/enrollment/conclude").contentType("application/json").content(body), c).getResponse();
+        var preview = call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/enrollment/preview").contentType("application/json").content(body), c).getResponse();
+        var concluded = call(MockMvcRequestBuilders.post("/api/v1/students/" + s + "/enrollment/conclude").contentType("application/json")
+                .content(Confirmations.body(body, preview)), c).getResponse();
         assertThat(concluded.getStatus()).as(concluded.getContentAsString()).isEqualTo(201);
         assertThat(get(CPF, c).getStatus()).isEqualTo(404);
         assertThat(put(draft(CPF, "MODALITIES", "{}"), c).getStatus()).isEqualTo(409);

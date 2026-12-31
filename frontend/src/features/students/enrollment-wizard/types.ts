@@ -36,6 +36,33 @@ export interface ConclusionRequest {
   modalities: ConclusionModality[];
   units: ConclusionUnit[];
   portalRequestId?: string;
+  /** "Já treina aqui" (RN-MAT-26): vale para a matrícula inteira. */
+  alreadyTraining?: boolean;
+  nextDueOn?: string;
+  confirmedCharges?: ConfirmedCharges;
+}
+export interface ConfirmedCharges {
+  count: number;
+  totalCents: number;
+}
+export interface ForecastItem {
+  type: "MONTHLY" | "ENROLLMENT_FEE";
+  unitId: string;
+  modalityId: string | null;
+  dueOn: string;
+  /** Dia em que a tarefa diária cria a cobrança; nulo quando nasce na conclusão. */
+  bornOn: string | null;
+  proratedDays: number;
+  amountCents: number;
+}
+/** As cobranças que vão nascer com o pedido (RN-MAT-26). */
+export interface ChargeForecast extends ConfirmedCharges {
+  charges: ForecastItem[];
+}
+/** A marca e o próximo vencimento, como ficam no assistente e no rascunho. */
+export interface Training {
+  on: boolean;
+  date: string;
 }
 export interface PreviewModality {
   unitId: string;
@@ -76,6 +103,7 @@ export interface EnrollmentPreview {
   openDebt: OpenDebt;
   /** Turmas escolhidas fora da faixa etária; a conclusão pede a confirmação de cada uma (RN-MAT-23). */
   ageWarnings: AgeConfirmation[];
+  forecast: ChargeForecast;
 }
 export interface EnrollmentCharge {
   id: string;
@@ -144,6 +172,7 @@ export interface SavedDraft {
   student?: StudentDraft;
   modalities: ModalityDraft[];
   units: Drafts;
+  training?: Training;
 }
 export interface EnrollmentDraft {
   step: DraftStep;

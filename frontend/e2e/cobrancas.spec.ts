@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
+import { confirmed } from "./support/concluding";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const violations = async (page: Page) => {
@@ -37,7 +38,8 @@ async function enroll(page: Page): Promise<string> {
       },
     ],
   ];
-  for (const [method, path, body] of calls) {
+  for (const [method, path, sent] of calls) {
+    const body = path.endsWith("/conclude") ? await confirmed(page, path.split("/")[2], sent as object) : sent;
     const { status, json } = await page.evaluate(
       async ([m, p, b]) => {
         const r = await fetch(`/api/v1${p}`, { method: m as string, headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -19,7 +19,18 @@ const session = (role: string): SessionView => ({
   twoFactor: { enabled: false, required: false },
 });
 
-let sent: { dryRun: boolean; rows: unknown[] }[];
+let sent: { dryRun: boolean; rows: unknown[]; confirmedCharges?: { count: number; totalCents: number } }[];
+
+/** Como o servidor: a linha com matrícula traz o que criaria; quem já treina paga depois, o novo paga agora. */
+const checksOf = (rows: unknown[]) =>
+  (rows as { modalityId?: string; alreadyTraining?: boolean }[]).map((r, index) => {
+    const charge = r.alreadyTraining
+      ? { type: "MONTHLY", unitId: "u1", modalityId: "m1", dueOn: "2026-11-12", bornOn: "2026-11-02", proratedDays: 22, amountCents: 27733 }
+      : { type: "MONTHLY", unitId: "u1", modalityId: "m1", dueOn: "2026-10-21", bornOn: null, proratedDays: 0, amountCents: 16000 };
+    return { index, errors: [], ...(r.modalityId ? { forecast: { count: 1, totalCents: charge.amountCents, charges: [charge] } } : {}) };
+  });
+/** Os textos com dinheiro têm espaço inseparável. */
+const clean = (s: string | null) => (s ?? "").replace(/\s/g, " ");
 
 function setup(role = "COORDINATOR", unit: { id: string; name: string } | null = { id: "u1", name: "Centro" }) {
   sent = [];
@@ -34,10 +45,10 @@ function setup(role = "COORDINATOR", unit: { id: string; name: string } | null =
     http.get("/api/v1/plans", () => HttpResponse.json({ items: [{ id: "p1", name: "Livre" }], page: 1, size: 100, total: 1 })),
     http.get("/api/v1/students", () => HttpResponse.json({ items: [], page: 1, size: 25, total: 0, counts: { active: 0, former: 0, overdue: 0 } })),
     http.post("/api/v1/students/quick-registration", async ({ request }) => {
-      const body = (await request.json()) as { dryRun: boolean; rows: unknown[] };
+      const body = (await request.json()) as (typeof sent)[number];
       sent.push(body);
       return body.dryRun
-        ? HttpResponse.json({ rows: body.rows.map((_, index) => ({ index, errors: [] })) })
+        ? HttpResponse.json({ rows: checksOf(body.rows) })
         : HttpResponse.json({ created: body.rows.length, students: body.rows.map((_, i) => ({ id: `n${i}`, name: `Aluno ${i}` })) }, { status: 201 });
     }),
   );
@@ -60,7 +71,7 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     const user = userEvent.setup();
     setup();
     const lines = Array.from({ length: 50 }, (_, i) => `Aluno ${String.fromCharCode(65 + (i % 26))}${i}\t05/03/1990\t${i === 2 ? "123" : "92991234567"}`);
-    lines[49] += "\t\t\t\tJiu-Jitsu\tAdulto\tLivre";
+    lines[49] += "\t\t\t\tJiu-Jitsu\tAdulto\tLivre\t\t20/10/2026";
     await user.click(await cell("Nome", 1));
     await user.paste(lines.join("\n"));
     await waitFor(() => expect(screen.getAllByRole("row", { name: /^Linha / })).toHaveLength(50));
@@ -74,6 +85,7 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     const save = screen.getByRole("button", { name: "Salvar 50 alunos" });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
+    await user.click(await screen.findByRole("button", { name: "Sim, salvar 50 alunos" }));
 
     await waitFor(() => expect(currentLocation().pathname).toBe("/alunos"));
     expect(currentLocation().search).toBe("?seal=INCOMPLETE_REGISTRATION");
@@ -81,7 +93,8 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     const saves = sent.filter((s) => !s.dryRun);
     expect(saves).toHaveLength(1);
     expect(saves[0].rows).toHaveLength(50);
-    expect(saves[0].rows[49]).toMatchObject({ modalityId: "m1", classId: "k1", planId: "p1" });
+    expect(saves[0].rows[49]).toMatchObject({ modalityId: "m1", classId: "k1", planId: "p1", alreadyTraining: true, nextDueOn: "2026-10-20" });
+    expect(saves[0].confirmedCharges).toEqual({ count: 1, totalCents: 27733 });
   });
 
   it("CA12: Enter na última célula cria a linha seguinte com o foco no nome", async () => {
@@ -182,7 +195,7 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     setup();
     adultsOnly();
     await user.click(await cell("Nome", 1));
-    await user.paste("Bia Lima\t05/03/2016\t\t\tPaula Lima\t92991234567\tJiu-Jitsu\tAdulto\tLivre");
+    await user.paste("Bia Lima\t05/03/2016\t\t\tPaula Lima\t92991234567\tJiu-Jitsu\tAdulto\tLivre\tNão");
     expect(await screen.findByText(/^Fora da faixa etária da turma: \d+ anos, faixa 18 ou mais$/)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Adulto" })).toBeEnabled();
     const save = screen.getByRole("button", { name: "Salvar 1 aluno" });
@@ -190,6 +203,7 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
     await user.click(screen.getByRole("checkbox", { name: ACCEPT }));
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
+    await user.click(await screen.findByRole("button", { name: "Sim, salvar 1 aluno" }));
     await waitFor(() => expect(sent.filter((s) => !s.dryRun)).toHaveLength(1));
     expect(sent.find((s) => !s.dryRun)!.rows[0]).toMatchObject({ classId: "k1", ageConfirmation: { classId: "k1", minAge: 18, maxAge: null } });
   });
@@ -210,15 +224,98 @@ describe("cadastro rápido em grade (RF-MAT-06)", () => {
       }),
     );
     await user.click(await cell("Nome", 1));
-    await user.paste("Ana Souza\t05/03/1990\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre");
+    await user.paste("Ana Souza\t05/03/1990\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre\tNão");
     const save = screen.getByRole("button", { name: "Salvar 1 aluno" });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
+    await user.click(await screen.findByRole("button", { name: "Sim, salvar 1 aluno" }));
     expect(await screen.findByText("Fora da faixa etária da turma: 17 anos, faixa 18 ou mais")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Turma da linha 1" })).not.toHaveAttribute("aria-invalid");
     expect(screen.getByRole("checkbox", { name: ACCEPT })).not.toBeChecked();
     expect(save).toBeDisabled();
     expect(currentLocation().pathname).toBe("/alunos/cadastro-rapido");
+  });
+
+  const TWO = "Ana Souza\t05/03/1990\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre\t\t20/10/2026\nBia Lima\t05/03/1991\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre\tNão\nCaio Reis\t05/03/1992";
+
+  it.each([false, true])("RN-MAT-26: antes de salvar, a janela diz quantas cobranças, para quem e o total; Não volta sem gravar (tema escuro: %s)", async (dark) => {
+    setDevicePrefersDark(dark);
+    const user = userEvent.setup();
+    setup();
+    await user.click(await cell("Nome", 1));
+    await user.paste(TWO);
+    expect(screen.getByRole("combobox", { name: "Já Treina Aqui da linha 1" })).toHaveDisplayValue("Sim");
+    expect(screen.getByRole("combobox", { name: "Já Treina Aqui da linha 2" })).toHaveDisplayValue("Não");
+    expect(await cell("Próximo Vencimento", 2)).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Já Treina Aqui da linha 3" })).toBeDisabled();
+    const save = screen.getByRole("button", { name: "Salvar 3 alunos" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+
+    const dialog = await screen.findByRole("dialog", { name: "Confirmar Cadastro" });
+    const texts = Array.from(dialog.querySelectorAll("p, li"), (e) => clean(e.textContent));
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "Vão nascer 2 cobranças, total R$ 437,33.",
+        "Agora: 1 cobrança, R$ 160,00.",
+        "Depois, na data de cada uma: 1 cobrança, R$ 277,33.",
+        "Linha 1 · Ana Souza: R$ 277,33 com vencimento em 12/11/2026",
+        "Linha 2 · Bia Lima: R$ 160,00 agora",
+      ]),
+    );
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Não" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(sent.filter((s) => !s.dryRun)).toHaveLength(0);
+    expect(await cell("Nome", 1)).toHaveValue("Ana Souza");
+  });
+
+  it("RN-MAT-26: sem o vencimento a linha que já treina não salva; Enter no vencimento cria a próxima linha", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(await cell("Nome", 1));
+    await user.paste("Ana Souza\t05/03/1990\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre");
+    expect(await screen.findByText("Informe o próximo vencimento")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar 1 aluno" })).toBeDisabled();
+    const due = await cell("Próximo Vencimento", 1);
+    await user.type(due, "20102026");
+    expect(due).toHaveValue("20/10/2026");
+    await user.tab();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar 1 aluno" })).toBeEnabled());
+    due.focus();
+    await user.keyboard("{Enter}");
+    expect(await cell("Nome", 2)).toHaveFocus();
+  });
+
+  it("RN-MAT-26: se os números mudam, a janela segue aberta com os novos, avisa e só grava com eles", async () => {
+    const user = userEvent.setup();
+    setup();
+    let changed = false;
+    server.use(
+      http.post("/api/v1/students/quick-registration", async ({ request }) => {
+        const body = (await request.json()) as (typeof sent)[number];
+        sent.push(body);
+        if (body.dryRun) {
+          const rows = checksOf(body.rows);
+          if (changed) rows[0].forecast = { count: 0, totalCents: 0, charges: [] };
+          return HttpResponse.json({ rows });
+        }
+        if (changed) return HttpResponse.json({ created: 1, students: [{ id: "n0", name: "Ana Souza" }] }, { status: 201 });
+        changed = true;
+        return HttpResponse.json({ code: "CHARGES_NOT_CONFIRMED", message: "x", fields: [{ field: "confirmedCharges", message: "confira de novo" }] }, { status: 409 });
+      }),
+    );
+    await user.click(await cell("Nome", 1));
+    await user.paste("Ana Souza\t05/03/1990\t\t\t\t\tJiu-Jitsu\tAdulto\tLivre\tSim\t20/10/2026");
+    const save = screen.getByRole("button", { name: "Salvar 1 aluno" });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await user.click(await screen.findByRole("button", { name: "Sim, salvar 1 aluno" }));
+    expect(await screen.findByText("As cobranças que vão nascer mudaram. Confira de novo.")).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma cobrança vai nascer.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Sim, salvar 1 aluno" }));
+    await waitFor(() => expect(currentLocation().pathname).toBe("/alunos"));
+    expect(sent.filter((s) => !s.dryRun).map((s) => s.confirmedCharges)).toEqual([{ count: 1, totalCents: 27733 }, { count: 0, totalCents: 0 }]);
   });
 
   it("CA15: sem unidade ao alcance fica sem acesso; a grade não aparece", async () => {

@@ -90,7 +90,9 @@ class EnrollmentAgeRangeIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(String path, String body, AccountPrincipal who) throws Exception {
-        return send(MockMvcRequestBuilders.post(path), body, who);
+        String content = path.endsWith("/enrollment/conclude")
+                ? Confirmations.body(body, post(path.replace("/enrollment/conclude", "/enrollment/preview"), body, who)) : body;
+        return send(MockMvcRequestBuilders.post(path), content, who);
     }
 
     private MockHttpServletResponse put(String path, String body, AccountPrincipal who) throws Exception {

@@ -80,7 +80,8 @@ class EnrollmentOtherUnitIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(UUID student, String path, String body, AccountPrincipal who) throws Exception {
-        return send(HttpMethod.POST, "/students/" + student + path, body, who);
+        String content = "/enrollment/conclude".equals(path) ? Confirmations.body(body, post(student, "/enrollment/preview", body, who)) : body;
+        return send(HttpMethod.POST, "/students/" + student + path, content, who);
     }
 
     private MockHttpServletResponse warnings(UUID student, UUID klass, AccountPrincipal who) throws Exception {

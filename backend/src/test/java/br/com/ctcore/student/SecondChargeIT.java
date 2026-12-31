@@ -71,7 +71,10 @@ class SecondChargeIT extends OrganizationBase {
     }
 
     private JsonNode post(UUID student, String path, String body, AccountPrincipal who, int status) throws Exception {
-        var r = call(MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(body), who).getResponse();
+        String url = "/api/v1/students/" + student + "/enrollment/";
+        String content = "conclude".equals(path)
+                ? Confirmations.body(body, call(MockMvcRequestBuilders.post(url + "preview").contentType("application/json").content(body), who).getResponse()) : body;
+        var r = call(MockMvcRequestBuilders.post(url + path).contentType("application/json").content(content), who).getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(status);
         return json.readTree(r.getContentAsString());
     }

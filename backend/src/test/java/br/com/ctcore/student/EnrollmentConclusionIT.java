@@ -111,7 +111,8 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(UUID student, String path, JsonNode body, AccountPrincipal who) throws Exception {
-        var request = MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(body.toString());
+        String content = "conclude".equals(path) ? Confirmations.body(body.toString(), post(student, "preview", body, who)) : body.toString();
+        var request = MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(content);
         return call(request, who).getResponse();
     }
 
