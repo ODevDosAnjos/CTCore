@@ -344,6 +344,14 @@ describe("PortalFinancePage (RF-POR-05)", () => {
     expect(screen.getByRole("link", { name: "Ver Carteirinha" })).toHaveAttribute("href", "/portal/carteirinha?aluno=s1");
   });
 
+  it("RN-INA-13: na pausa a nota fala em Pausado e o encerramento fica à mão", async () => {
+    serve(finance({ reduced: true, history: reducedHistory }));
+    setup("/portal/financeiro", { reduced: true, unit, pausedUntil: "2027-04-15" });
+    expect(await screen.findByText(/ocultos durante a pausa/)).toHaveTextContent("Pausado");
+    expect(screen.getByRole("link", { name: "Pedir Encerramento" })).toHaveAttribute("href", "/portal/pedidos");
+    expect(screen.getByText(/Volta em 15\/04\/2027/)).toBeInTheDocument();
+  });
+
   it("CA4: reduzido sem telefone mostra só o e-mail; sem unidade não há cartão; no celular só o texto curto e a nota curta", async () => {
     serve(finance({ reduced: true, history: reducedHistory }));
     const { unmount } = setup("/portal/financeiro", { reduced: true, unit: { ...unit, phone: null } });

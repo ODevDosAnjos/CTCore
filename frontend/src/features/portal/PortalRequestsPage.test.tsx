@@ -71,6 +71,15 @@ const ask = async (user: ReturnType<typeof userEvent.setup>, title: string) => u
 afterEach(() => setDeviceNarrow(false));
 
 describe("PortalRequestsPage do portal (RF-MAT-04, #500)", () => {
+  it("RN-INA-13: a modalidade pausada só entra no pedido de encerramento", async () => {
+    const user = userEvent.setup();
+    setup({ options: options([{ ...judo(null), paused: true, classes: [], plans: [] } as ReturnType<typeof judo>], []) });
+    expect(await screen.findByRole("button", { name: /^Pedir: Trocar de Turma$/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Pedir: Trocar de Plano$/i })).toBeDisabled();
+    await ask(user, "Solicitar Encerramento");
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Judô");
+  });
+
   it("CA1, CA14: cabeçalho, quatro cartões, sem seletor de aluno nem cartão antigo; axe nos dois temas", async () => {
     for (const dark of [false, true]) {
       setDevicePrefersDark(dark);
