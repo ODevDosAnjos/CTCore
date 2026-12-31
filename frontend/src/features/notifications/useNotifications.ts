@@ -28,7 +28,8 @@ export type NotificationType =
   | "PLATFORM_NOTICE"
   | "MODALITY_REACTIVATED"
   | "TRIAL_REQUEST"
-  | "CLASS_WITHOUT_TEACHER";
+  | "CLASS_WITHOUT_TEACHER"
+  | "TWO_UNPAID_MONTHS";
 export interface AppNotification {
   id: string;
   type: NotificationType;

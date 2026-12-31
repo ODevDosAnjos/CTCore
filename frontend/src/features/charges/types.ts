@@ -1,3 +1,4 @@
+import type { ChargePeriodFields } from "./chargePeriod";
 // Espelha ChargeRow, ChargeList e ChargeSituation do OpenAPI (RF-COB-01). Nenhum campo de juros ou multa (RN-COB-07).
 export type ChargeSituation = "PENDING" | "DUE_TODAY" | "OVERDUE" | "IN_REVIEW" | "PAID" | "PAID_LATE" | "CANCELED" | "RENEGOTIATED" | "REFUNDED";
 export type ChargeType = "MONTHLY" | "ENROLLMENT_FEE" | "ONE_OFF" | "INSTALLMENT" | "READJUSTMENT_DIFF";
@@ -107,7 +108,7 @@ export interface ChargeDetail {
     benefitType: string | null;
     benefitCents: number;
     amountCents: number;
-  };
+  } & ChargePeriodFields;
   payer: { id: string; name: string; kind: "STUDENT" | "GUARDIAN"; email: string | null };
   origin: ChargeRef | null;
   replacedBy: ChargeRef[];
@@ -131,7 +132,7 @@ export interface RenegotiateInput {
   reasonText?: string;
 }
 
-// Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a modalidade cujo próximo mês a gerar é o mostrado aceita cancelar.
+// Espelha GenerationPreview do OpenAPI (RF-COB-03). `adjustable`: só a próxima mensalidade a gerar da modalidade aceita cancelar.
 export interface PreviewLine {
   studentId: string;
   student: string;
@@ -141,7 +142,7 @@ export interface PreviewLine {
   plan: string;
   discountCents: number;
   amountCents: number;
-  referenceMonth: string;
+  dueOn: string;
   adjustable: boolean;
 }
 export interface PreviewDay {
@@ -149,7 +150,6 @@ export interface PreviewDay {
   generatesOn: string;
   count: number;
   totalCents: number;
-  previousTotalCents: number;
   lines: PreviewLine[];
 }
 export interface PreviewSkipped {
@@ -157,15 +157,17 @@ export interface PreviewSkipped {
   student: string;
   modality: string;
   unit: string;
-  referenceMonth: string;
+  dueOn: string;
   reason: string;
 }
 export interface GenerationPreview {
-  referenceMonth: string;
+  from: string;
+  to: string;
   days: PreviewDay[];
   count: number;
   totalCents: number;
-  previousMonthTotalCents: number;
+  /** Mensalidades já criadas, em aberto ou em análise, que vencem de `from` a `to`. */
+  alreadyCreated: { count: number; totalCents: number };
   skipped: PreviewSkipped[];
 }
 
@@ -219,6 +221,9 @@ export interface OverdueCharge {
   dueOn: string;
   daysLate: number;
   daysToBlock: number | null;
+  /** A modalidade da cobrança está bloqueada, por atraso ou pela gestão. */
+  blocked: boolean;
+  modalityRowId: string | null;
   modality: { id: string; name: string } | null;
   lastReminder: { at: string; channel: "EMAIL" | "SMS"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | "NO_PHONE" | "SMS_LIMIT" | null } | null;
   payer: { name: string; phone: string | null };

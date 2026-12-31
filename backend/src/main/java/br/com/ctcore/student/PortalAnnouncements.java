@@ -172,7 +172,7 @@ public class PortalAnnouncements {
     /** Os automáticos da conta sobre o aluno {@code :sid}. */
     private static String automatic(String filter) {
         return PortalNoticeReader.FROM + " left join modality md on md.id = pn.modality_id left join unit u on u.organization_id = pn.organization_id and u.id = pn.unit_id "
-                + "where pn.organization_id = :org and pr.account_id = :acc and pr.student_id = :sid and pn.created_at > :since" + filter;
+                + "where pn.organization_id = :org and pr.account_id = :acc and pr.student_id = :sid and pn.created_at > :since and " + PortalNoticeReader.SHOWN + filter;
     }
 
     private int count(String from, Map<String, Object> params) {

@@ -28,7 +28,7 @@ public class Benefits {
     public record Ref(UUID id, String name) {}
 
     public record Row(UUID id, Ref student, Ref unit, Ref modality, Ref plan, UUID modalityRowId, String type, long value, String reason,
-            String reasonText, String grantedBy, LocalDate validUntil, String status, long monthlyValueCents, long planValueCents, String nextChargeMonth) {}
+            String reasonText, String grantedBy, LocalDate validUntil, String status, long monthlyValueCents, long planValueCents, LocalDate nextDueOn) {}
 
     public record Counts(long active, long closed) {}
 
@@ -44,7 +44,7 @@ public class Benefits {
     private static final String FULL_FROM = FROM_SQL + " join student s on s.id = b.student_id join modality m on m.id = em.modality_id "
             + "join account a on a.id = b.granted_by_account_id";
     private static final String SELECT = "select b.id, s.id, s.name, u.id, u.name, m.id, m.name, b.type, b.value, b.reason_code, b.reason, a.name, b.valid_until, "
-            + STATUS_SQL + ", p.id, p.name, em.id, p.value_cents, (now() at time zone u.timezone)::date";
+            + STATUS_SQL + ", p.id, p.name, em.id, p.value_cents, em.next_due_on";
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -141,7 +141,7 @@ public class Benefits {
                 new Ref(rs.getObject(15, UUID.class), rs.getString(16)), rs.getObject(17, UUID.class),
                 rs.getString(8), rs.getLong(9), rs.getString(10), rs.getString(11), rs.getString(12), rs.getObject(13, LocalDate.class),
                 rs.getString(14), monthlyValueCents(rs.getString(8), rs.getLong(9), rs.getLong(18)), rs.getLong(18),
-                BenefitWrite.effectiveFrom(rs.getObject(19, LocalDate.class)).toString());
+                rs.getObject(19, LocalDate.class));
     }
 
     private static String enumValue(String field, String raw, Set<String> allowed) {

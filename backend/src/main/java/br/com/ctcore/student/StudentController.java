@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.deactivation.ManualDeactivation;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
+import br.com.ctcore.billing.DueDayChange;
 import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
@@ -43,6 +44,7 @@ class StudentController {
     private final OriginProof originProof;
     private final StudentGraduations graduations;
     private final StudentQuickRegistration quick;
+    private final DueDayChange dueDays;
 
     record FinancialBody(Boolean financial) {}
 
@@ -50,7 +52,8 @@ class StudentController {
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
             StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof,
-            StudentGraduations graduations, StudentQuickRegistration quick, ManualDeactivation deactivation) {
+            StudentGraduations graduations, StudentQuickRegistration quick, ManualDeactivation deactivation, DueDayChange dueDays) {
+        this.dueDays = dueDays;
         this.quick = quick;
         this.deactivation = deactivation;
         this.graduations = graduations;
@@ -193,6 +196,12 @@ class StudentController {
         return enrollments.get(who, id);
     }
 
+    /** RN-PLA-10: o que a volta de cada modalidade bloqueada vai cobrar. */
+    @GetMapping("/{id}/reactivation")
+    ManualDeactivation.ReactivationPreview reactivationPreview(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return deactivation.preview(who, id);
+    }
+
     @PostMapping("/{id}/reactivation")
     Enrollments.Enrollment reactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
             HttpServletRequest request) {
@@ -234,6 +243,18 @@ class StudentController {
 
     @GetMapping("/{id}/enrollment")
     Enrollments.Enrollment enrollment(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return enrollments.get(who, id);
+    }
+
+    @GetMapping("/{id}/enrollment/due-day")
+    DueDayChange.Preview previewDueDay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestParam(required = false) Integer day) {
+        return dueDays.preview(who, id, day);
+    }
+
+    @PutMapping("/{id}/enrollment/due-day")
+    Enrollments.Enrollment changeDueDay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody DueDayChange.Input body,
+            HttpServletRequest request) {
+        dueDays.change(who, id, body, request.getRemoteAddr());
         return enrollments.get(who, id);
     }
 

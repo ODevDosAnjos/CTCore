@@ -65,8 +65,8 @@ class OrganizationsIT extends PostgresIT {
         assertThat(jdbc.queryForList("select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' "
                 + "and table_name in ('unit_settings', 'payment', 'payment_attempt') and column_name like '%fee%' order by 1", String.class))
                 .containsExactly("unit_settings.enrollment_fee_cents", "unit_settings.enrollment_fee_enabled");
-        assertThat(jdbc.queryForObject("select due_day from unit_settings where unit_id = ?", Integer.class, first.unitId()))
-                .isEqualTo(10);
+        assertThat(jdbc.queryForObject("select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'unit_settings' "
+                + "and column_name = 'due_day'", Integer.class)).isZero(); // #1269: o dia de vencimento é do aluno
         assertThat(jdbc.queryForObject("select concat_ws(',', reminder_before_enabled, reminder_before_days, reminder_due_enabled, "
                 + "reminder_after_first_enabled, reminder_after_first_days, reminder_after_second_enabled, reminder_after_second_days) "
                 + "from unit_settings where unit_id = ?", String.class, first.unitId()))
@@ -126,7 +126,7 @@ class OrganizationsIT extends PostgresIT {
         organizations.initialize(org, Organizations.Defaults.standard());
         var other = input();
         organizations.initialize(other, Organizations.Defaults.standard());
-        jdbc.update("update unit_settings set due_day = 28, pix_key = 'synthetic-key' where unit_id = ?", other.unitId());
+        jdbc.update("update unit_settings set pix_key = 'synthetic-key' where unit_id = ?", other.unitId());
         assertThat(unitSettings(other.id(), other.unitId()).orElseThrow()).containsEntry("pix_key", "synthetic-key");
         assertThat(unitSettings(org.id(), org.unitId()).orElseThrow()).containsEntry("pix_key", null);
         assertThat(unitSettings(org.id(), other.unitId())).isEmpty();
@@ -140,8 +140,7 @@ class OrganizationsIT extends PostgresIT {
             assertThatThrownBy(() -> jdbc.update("update organization_settings set " + assignment + " where organization_id = ?", org.id()))
                     .as(assignment).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
         }
-        for (String assignment : new String[]{"due_day = 4", "due_day = 29", "due_day = null",
-                "enrollment_fee_cents = -1", "teacher_permissions = '{true}'",
+        for (String assignment : new String[]{"enrollment_fee_cents = -1", "teacher_permissions = '{true}'",
                 "trial_limit = 0", "trial_limit = 4"}) {
             assertThatThrownBy(() -> jdbc.update("update unit_settings set " + assignment + " where unit_id = ?", org.unitId()))
                     .as(assignment).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);

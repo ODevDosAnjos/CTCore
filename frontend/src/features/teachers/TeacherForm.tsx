@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { RadioCard } from "@/components/ui/radio-card";
 import { useSession } from "@/features/auth/SessionProvider";
+import { useFunctionOn } from "@/features/permissions/usePermissions";
 import { LogoCropDialog } from "@/features/organization/LogoCropDialog";
 import { checkLogoFile, LOGO_TYPES } from "@/features/organization/logoFile";
 import { Switch } from "@/components/ui/switch";
@@ -66,9 +67,10 @@ export function TeacherForm({ options, teacher, heading, renderFooter, onClose, 
   });
   const { postalCode, street, number, complement, district, city, state } = address;
   const hasAddress = [teacher?.postalCode, teacher?.street, teacher?.number, teacher?.complement, teacher?.district, teacher?.city, teacher?.state].some(Boolean);
-  // RN-PRO-10: a remuneração é só do Coordenador, e professor inativo não recebe.
+  // RN-PRO-10: a remuneração é só do Coordenador, e professor inativo não recebe. Sem contas a pagar ela não aparece nem é enviada (RN-ORG-18).
+  const payablesOn = useFunctionOn("payables");
   const { state: auth } = useSession();
-  const showsPay = auth.status === "ready" && auth.session.links.find((l) => l.id === auth.session.activeLinkId)?.role === "COORDINATOR" && teacher?.status !== "INACTIVE";
+  const showsPay = payablesOn && auth.status === "ready" && auth.session.links.find((l) => l.id === auth.session.activeLinkId)?.role === "COORDINATOR" && teacher?.status !== "INACTIVE";
   const [payKind, setPayKind] = useState<TeacherRemuneration["kind"]>(teacher?.remuneration?.kind ?? "NONE");
   const [payAmount, setPayAmount] = useState(teacher?.remuneration?.amountCents ?? null);
   const [payDay, setPayDay] = useState(String(teacher?.remuneration?.dueDay ?? ""));

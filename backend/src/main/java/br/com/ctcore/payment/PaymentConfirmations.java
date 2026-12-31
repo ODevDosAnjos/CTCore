@@ -275,6 +275,8 @@ public class PaymentConfirmations {
         String method = recordedMethod(p.method().name());
         // RN-RSP-02 (issue 102, D1): o recibo vai para a conta que iniciou o pagamento; tentativa sem conta, ou de login apagado (RN-LGP-05), usa o pagador da cobrança, como no balcão.
         Starter starter = starter(a.id());
+        List<Payments.Done> settled = new ArrayList<>();
+        after.add(() -> payments.notifyReactivated(org, settled));
         for (var link : jdbc.sql("select charge_id, amount_cents from payment_attempt_charge where attempt_id = :a order by charge_id")
                 .param("a", a.id()).query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2))).list()) {
             UUID chargeId = link.getKey();
@@ -292,7 +294,7 @@ public class PaymentConfirmations {
                 closeCases(a, chargeId, "SETTLED");
                 after.add(() -> notifications.publish(org, a.unitId(), NotificationType.PAYMENT_RECEIVED, "charge", chargeId,
                         Map.of("studentName", done.studentName(), "amountCents", done.registered().amountCents())));
-                after.add(() -> payments.notifyReactivated(org, done));
+                settled.add(done);
                 // RF-PAG-06 (issue 102, D2): um e-mail por recibo, depois do commit; falha vira FAILED no ReceiptMailer e nunca desfaz o pagamento.
                 String to = starter.email() != null ? starter.email() : done.email();
                 after.add(() -> mailer.send(org, to, done.registered().receipt().code()));

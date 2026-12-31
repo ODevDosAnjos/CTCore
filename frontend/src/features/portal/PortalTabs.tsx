@@ -28,8 +28,9 @@ export function PortalTabs({ reduced, count, variant, role }: { reduced: boolean
   const { t } = useTranslation();
   const bar = variant === "bar";
   const { pathname } = useLocation();
-  const permissions = useOptionalPermissions()?.permissions;
-  const tabs = portalTabs.filter((tab) => !!role && tab.roles.includes(role) && !(reduced && tab.full) && canAccess(routeById(tab.routeId), role, permissions));
+  const value = useOptionalPermissions();
+  const permissions = value?.permissions;
+  const tabs = portalTabs.filter((tab) => !!role && tab.roles.includes(role) && !(reduced && tab.full) && canAccess(routeById(tab.routeId), role, permissions, value?.functions));
   return (
     <nav
       aria-label={t(bar ? "portalShell.nav" : "portalShell.navBottom")}

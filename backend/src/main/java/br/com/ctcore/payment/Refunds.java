@@ -14,6 +14,7 @@ import br.com.ctcore.permission.Permissions;
 import br.com.ctcore.reason.Reasons;
 import br.com.ctcore.reason.Reasons.Clean;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -95,7 +96,7 @@ public class Refunds {
         if (!total && amount >= p.net()) throw new ApiValidationException("amountCents", "menor que " + p.net());
         if (!total && "Z".equals(p.suffix())) throw new ApiStatusException(ErrorCode.CONFLICT); // ponytail: 26 estornos parciais por pagamento; depois, só o total
         apply(org, chargeId, unit, p, amount, total, "MANAGEMENT", in.key(), why, who.accountId(),
-                new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "payment.refunded", ip);
+                new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "payment.refunded", ip, null);
         return null;
     }
 
@@ -105,12 +106,18 @@ public class Refunds {
      */
     void chargeBack(UUID org, UUID attemptId, String providerId) {
         for (UUID chargeId : jdbc.sql("select charge_id from payment_attempt_charge where attempt_id = :a order by charge_id").param("a", attemptId).query(UUID.class).list()) {
-            UUID unit = jdbc.sql("select unit_id from charge where id = :id and organization_id = :org for update").param("id", chargeId).param("org", org)
-                    .query(UUID.class).single();
+            record Charged(UUID unit, LocalDate today) {}
+            Charged charged = jdbc.sql("select c.unit_id, (cast(:now as timestamptz) at time zone u.timezone)::date from charge c "
+                    + "join unit u on u.organization_id = c.organization_id and u.id = c.unit_id where c.id = :id and c.organization_id = :org for update of c")
+                    .param("id", chargeId).param("org", org).param("now", OffsetDateTime.now(clock))
+                    .query((rs, n) -> new Charged(rs.getObject(1, UUID.class), rs.getObject(2, LocalDate.class))).single();
             var p = paid(org, chargeId).filter(x -> providerId.equals(x.providerId()) && x.net() > 0);
             if (p.isEmpty()) continue;
-            apply(org, chargeId, unit, p.get(), p.get().net(), true, "CHARGEBACK", UUID.randomUUID(), null, null, SYSTEM, "payment.charged_back", null);
-            jdbc.sql("update charge set status = 'OPEN' where id = :id").param("id", chargeId).update();
+            apply(org, chargeId, charged.unit(), p.get(), p.get().net(), true, "CHARGEBACK", UUID.randomUUID(), null, null, SYSTEM, "payment.charged_back", null,
+                    charged.today());
+            // RN-PAG-16 (#1276, D2): o prazo do bloqueio recomeça hoje; a data que um aviso atrasado tinha empurrado não vale, e o bloqueio volta a pedir aviso (#1275).
+            jdbc.sql("update charge set status = 'OPEN', block_from = :today, block_pause_days = 0, block_not_before = null where id = :id")
+                    .param("today", charged.today()).param("id", chargeId).update();
         }
     }
 
@@ -129,7 +136,7 @@ public class Refunds {
             long amount = Math.min(delta, p.net());
             boolean total = amount == p.net();
             if (!total && "Z".equals(p.suffix())) continue; // ponytail: 26 estornos parciais por pagamento, como na gestão
-            apply(org, chargeId, unit, p, amount, total, "PROVIDER", UUID.randomUUID(), null, null, SYSTEM, "payment.refunded", null);
+            apply(org, chargeId, unit, p, amount, total, "PROVIDER", UUID.randomUUID(), null, null, SYSTEM, "payment.refunded", null, null);
             delta -= amount;
         }
     }
@@ -146,7 +153,7 @@ public class Refunds {
     }
 
     private void apply(UUID org, UUID chargeId, UUID unit, Paid p, long amount, boolean total, String origin, UUID id, Clean why, UUID by, AuditActor actor,
-            String action, String ip) {
+            String action, String ip, LocalDate blockFrom) {
         OffsetDateTime now = OffsetDateTime.now(clock);
         UUID created = null;
         String newNumber = null;
@@ -179,6 +186,7 @@ public class Refunds {
         after.put("method", p.method());
         after.put("canceledReceipt", canceledNumber);
         if (newNumber != null) after.put("newReceipt", newNumber);
+        if (blockFrom != null) after.put("blockFrom", blockFrom.toString());
         audit.record(AuditEntry.coded(actor, action, "payment", p.id().toString(), unit, Map.of("status", "CONFIRMED", "netCents", p.net()), after, why, ip));
     }
 }

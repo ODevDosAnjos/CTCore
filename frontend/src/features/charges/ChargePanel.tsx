@@ -8,6 +8,7 @@ import { Drawer, type DrawerAction } from "@/components/ui/drawer";
 import { formatCurrency, formatDate, formatDateTime, relativeDay } from "@/lib/format";
 import { StatusBadge, useReference } from "./ChargeCards";
 import { CancelChargeDialog } from "./CancelChargeDialog";
+import { ChargePeriod } from "./chargePeriod";
 import { RegisterPaymentDialog } from "@/features/payments/RegisterPaymentDialog";
 import { receiptNumber, useReceiptDownload } from "@/features/payments/usePayment";
 import { RefundDialog } from "./RefundDialog";
@@ -30,7 +31,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 
 function Table({ label, head, children }: { label: string; head: { text: string; right?: boolean }[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-md border bg-card">
+    // Recebe o foco para o teclado conseguir rolar a gaveta e a própria tabela no celular.
+    <div role="group" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-md border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <table className="w-full text-sm" aria-label={label}>
         <thead className="bg-surface-soft">
           <tr>
@@ -69,6 +71,8 @@ function reminderKind(t: (k: string, o?: Record<string, unknown>) => string, r: 
 function Body({ d }: { d: ChargeDetail }) {
   const { t } = useTranslation();
   const { charge, composition } = d;
+  // RN-PLA-10: cobrança só de dias não tem a linha do mês inteiro, que não somaria o valor final.
+  const onlyDays = composition.proratedDays > 0 && composition.proratedCents === composition.amountCents;
   const receipt = useReceiptDownload();
   const reason = d.reason || d.reasonText ? reasonLabel(t, d.reason, d.reasonText) : null;
   const who = (p: { name: string | null } | null) => p?.name ?? t("format.empty");
@@ -86,14 +90,25 @@ function Body({ d }: { d: ChargeDetail }) {
       <Block title={t("charges.panel.composition")}>
         <Table label={t("charges.panel.composition")} head={[{ text: t("charges.panel.item") }, { text: t("charges.panel.value"), right: true }]}>
           {/* Sem plano (avulsa, parcela, taxa), a linha é o próprio item cobrado (issue 913). */}
-          <tr>
-            <td className={`${TD} break-words`}>{composition.plan?.name ?? (charge.description || t(`charges.types.${charge.type}`))}</td>
-            <td className={`${TD} text-right tabular-nums`}>{formatCurrency(composition.plan ? composition.planCents : composition.amountCents)}</td>
-          </tr>
-          {(composition.plan || composition.benefitCents > 0) && (
+          {!onlyDays && (
+            <tr>
+              <td className={`${TD} break-words`}>{composition.plan?.name ?? (charge.description || t(`charges.types.${charge.type}`))}</td>
+              <td className={`${TD} text-right tabular-nums`}>{formatCurrency(composition.plan ? composition.planCents : composition.amountCents)}</td>
+            </tr>
+          )}
+          {!onlyDays && (composition.plan || composition.benefitCents > 0) && (
             <tr>
               <td className={TD}>{t("charges.panel.benefit")}</td>
               <td className={`${TD} text-right tabular-nums`}>{composition.benefitCents > 0 ? `− ${formatCurrency(composition.benefitCents)}` : t("format.empty")}</td>
+            </tr>
+          )}
+          {composition.proratedDays > 0 && (
+            <tr>
+              <td className={`${TD} break-words`}>
+                {t("charges.period.days", { count: composition.proratedDays })}
+                {onlyDays && composition.plan && <span className="block text-muted-foreground">{composition.plan.name}</span>}
+              </td>
+              <td className={`${TD} text-right tabular-nums`}>{formatCurrency(composition.proratedCents)}</td>
             </tr>
           )}
           <tr className="font-semibold">
@@ -101,6 +116,11 @@ function Body({ d }: { d: ChargeDetail }) {
             <td className={`${TD} text-right tabular-nums`}>{formatCurrency(composition.amountCents)}</td>
           </tr>
         </Table>
+        {composition.periodStart && (
+          <p className="text-sm">
+            <ChargePeriod charge={composition} days={false} />
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">{t("charges.panel.compositionNote", { due: formatDate(charge.dueOn), created: formatDate(d.createdOn) })}</p>
       </Block>
 

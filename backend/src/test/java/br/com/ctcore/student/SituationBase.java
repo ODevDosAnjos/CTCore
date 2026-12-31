@@ -28,7 +28,7 @@ abstract class SituationBase extends PortalRequestBase {
 
     UUID charge(Tenant t, UUID student, UUID row, LocalDate dueOn) {
         UUID id = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, dueOn.withDayOfMonth(1), null, 15000, "OPEN");
-        adminJdbc().update("update charge set due_on = ? where id = ?", dueOn, id);
+        BillingFixtures.due(adminJdbc(), id, dueOn);
         return id;
     }
 

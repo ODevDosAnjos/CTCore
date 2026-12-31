@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { MemoryRouter } from "react-router";
 import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -50,6 +51,22 @@ describe("lista simples da turma e da aula (R22, CA31, CA32)", () => {
     await user.click(screen.getByRole("button", { name: "Ver os 7" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(7);
     expect(screen.queryByRole("button", { name: "Ver os 7" })).toBeNull();
+  });
+
+  it("RN-INA-04 (#1275): o Professor lê o aviso neutro, sem falar em bloqueio, e a ficha do bloqueado não abre; a gestão lê Bloqueado", async () => {
+    queryClient.clear();
+    server.use(http.get("/api/v1/students/simple", () => HttpResponse.json([ana, joao])));
+    render(
+      <ThemeProvider>
+        <MemoryRouter>
+          <StudentSimpleList lessonId="les1" neutral recordHref={(id) => `/ficha/${id}`} />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    expect(await screen.findByText("Peça para falar com a recepção")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/bloque/i);
+    expect(screen.getByRole("link", { name: "Ana Souza" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "João Pereira" })).not.toBeInTheDocument();
   });
 
   it("a lista da aula pede pelo id da aula", async () => {

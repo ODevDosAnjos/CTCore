@@ -31,7 +31,7 @@ const lesson = (over: Partial<AdministratorHomeLesson>): AdministratorHomeLesson
   ...over,
 });
 const unit = (id: string, name: string, over: Partial<AdministratorHomeData["units"][number]> = {}) => ({
-  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0, ...over,
+  id, name, overdueCount: 0, pendingProofs: 0, blockingSoonCount: 0, unpaidStudentsCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0, ...over,
 });
 const view = (over: Partial<AdministratorHomeData> = {}): AdministratorHomeData => ({
   receivedTodayCents: 54000,

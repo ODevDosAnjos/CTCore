@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { BatchErrors } from "@/components/query/BatchErrors";
 import { Banner } from "@/components/ui/banner";
 import { PersonRow } from "@/components/ui/person-row";
@@ -27,6 +28,7 @@ export type MarkedStudents = { people: Person[]; units: { id: string; name: stri
 // nova tentativa não duplicam (RNF-12). `student`: aluno já escolhido (ficha); esconde a busca. `marked`: grupo vindo de Alunos.
 export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClose: () => void; onDone: () => void; student?: { id: string; name: string }; marked?: MarkedStudents }) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const toast = useToast();
   const k = "charges.creation.";
   const g = `${k}group.`;
@@ -142,7 +144,7 @@ export function OneOffChargeDialog({ onClose, onDone, student, marked }: { onClo
           {group && people.length > 0 && <PeopleList people={people} excluded={excluded} onChange={setExcluded} />}
           {group && selected.length > max && <Banner tone="warn">{t(`${g}tooMany`, { count: selected.length, max })}</Banner>}
           <OneOffFields description={description} onDescription={setDescription} onAmount={setAmount} dueOn={dueOn} onDueOn={setDueOn} errors={errors} />
-          <p className="text-xs text-muted-foreground">{t(`${k}note`)}</p>
+          {blockOn && <p className="text-xs text-muted-foreground">{t(`${k}note`)}</p>}
           {byClass && <p className="text-xs text-muted-foreground">{t(`${g}blockedNote`)}</p>}
           <BatchErrors errors={errors} />
         </>

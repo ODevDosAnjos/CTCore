@@ -1,6 +1,8 @@
 package br.com.ctcore.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-COB-03, RN-COB-02: a prévia usa a mesma conta da tarefa, não grava nada e respeita permissão e alcance. */
@@ -32,6 +35,7 @@ class GenerationPreviewIT extends OrganizationBase {
     @Autowired AuditService audit;
     @Autowired ScopedAudit scopedAudit;
     @Autowired ObjectMapper json;
+    @MockitoSpyBean Clock clock;
 
     @AfterEach
     void clean() {
@@ -39,7 +43,7 @@ class GenerationPreviewIT extends OrganizationBase {
     }
 
     private MonthlyGeneration generation(String instant) {
-        return new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
+        return new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
     }
 
     private MonthlyGeneration generation() {
@@ -52,18 +56,17 @@ class GenerationPreviewIT extends OrganizationBase {
         }
     }
 
-    private void pointer(UUID row, String month) {
-        adminJdbc().update("update enrollment_modality set next_charge_ref = cast(? as date) where id = ?", month, row);
-    }
-
     private AccountPrincipal account(Tenant t, Role role) {
         AccountPrincipal p = who(t, role);
         adminJdbc().update("insert into account (id, email, name, status) values (?, ?, 'Caixa Sintética', 'ACTIVE')", p.accountId(), "gen-" + p.accountId() + "@example.com");
         return p;
     }
 
+    /** Modalidade cuja próxima mensalidade vence no dia dado de abril de 2027, dentro dos 30 dias da prévia. */
     private UUID row(Tenant t, int dueDay, long plan) {
-        return BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01"), dueDay, plan);
+        UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01"), dueDay, plan);
+        BillingFixtures.nextDue(adminJdbc(), row, LocalDate.of(2027, 4, dueDay));
+        return row;
     }
 
     private UUID student(UUID row) {
@@ -71,45 +74,46 @@ class GenerationPreviewIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#651 CA10: em 20/03/2027, unidade com dia 10: a prévia mostra abril com vencimento 10/04, o total, o de março e os não cobrados; nada é gravado; a tarefa de 01/04 cria o previsto")
-    void nextFirstOfMonth() {
+    @DisplayName("#1269 CA10: em 20/03/2027 a prévia mostra o que vence até 19/04, o total, o que já foi criado e os não cobrados; nada é gravado; a tarefa de 31/03 cria o previsto")
+    void nextThirtyDays() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID a = row(t, 10, 20000), b = row(t, 10, 15000), c = row(t, 10, 20000), full = row(t, 10, 20000), fresh = row(t, 10, 30000), later = row(t, 10, 40000);
-        for (UUID r : List.of(a, b, c, full)) pointer(r, "2027-04-01");
-        pointer(later, "2027-05-01");
+        BillingFixtures.nextDue(adminJdbc(), later, "2027-05-10");
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(c), c, "PERCENT", 25, null, "ACTIVE");
         BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, null, "ACTIVE");
-        BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(a), a, LocalDate.parse("2027-03-01"), null, 10000, "OPEN");
-        BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(b), b, LocalDate.parse("2027-03-01"), null, 5000, "PAID");
-        BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(c), c, LocalDate.parse("2027-03-01"), null, 7000, "CANCELED");
+        UUID open = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(a), a, LocalDate.parse("2027-03-01"), null, 10000, "OPEN");
+        UUID paid = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(b), b, LocalDate.parse("2027-03-01"), null, 5000, "PAID");
+        UUID canceled = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(c), c, LocalDate.parse("2027-03-01"), null, 7000, "CANCELED");
+        BillingFixtures.due(adminJdbc(), open, "2027-03-25");
+        BillingFixtures.due(adminJdbc(), paid, "2027-03-26");
+        BillingFixtures.due(adminJdbc(), canceled, "2027-03-27");
         long before = adminJdbc().queryForObject("select count(*) from charge", Long.class);
 
         var preview = preview(admin);
 
         assertThat(adminJdbc().queryForObject("select count(*) from charge", Long.class)).isEqualTo(before);
-        assertThat(preview.referenceMonth()).isEqualTo(LocalDate.parse("2027-04-01"));
+        assertThat(preview.from()).isEqualTo(LocalDate.parse("2027-03-20"));
+        assertThat(preview.to()).isEqualTo(LocalDate.parse("2027-04-19"));
         assertThat(preview.days()).hasSize(1);
         var day = preview.days().get(0);
         assertThat(day.dueOn()).isEqualTo(LocalDate.parse("2027-04-10"));
-        assertThat(day.generatesOn()).isEqualTo(LocalDate.parse("2027-04-01"));
+        assertThat(day.generatesOn()).isEqualTo(LocalDate.parse("2027-03-31"));
         assertThat(day.lines()).extracting(MonthlyGeneration.Line::modalityRowId).containsExactlyInAnyOrder(a, b, c, fresh).doesNotContain(later);
-        assertThat(day.lines()).allMatch(l -> l.referenceMonth().equals(LocalDate.parse("2027-04-01")));
-        // D5: só a modalidade cujo ponteiro já está em abril pode ser cancelada pela prévia.
-        assertThat(day.lines()).filteredOn(MonthlyGeneration.Line::adjustable).extracting(MonthlyGeneration.Line::modalityRowId).containsExactlyInAnyOrder(a, b, c);
+        // D5: todas são a próxima mensalidade da modalidade, então todas podem ser canceladas pela prévia.
+        assertThat(day.lines()).allMatch(MonthlyGeneration.Line::adjustable);
         assertThat(preview.count()).isEqualTo(4);
         assertThat(preview.totalCents()).isEqualTo(20000 + 15000 + 15000 + 30000);
-        assertThat(preview.previousMonthTotalCents()).isEqualTo(15000);
-        assertThat(day.previousTotalCents()).isEqualTo(15000);
+        assertThat(preview.alreadyCreated()).isEqualTo(new MonthlyGeneration.AlreadyCreated(1, 10000));
         assertThat(preview.skipped()).extracting(MonthlyGeneration.Skipped::reason).containsExactly("FULL_BENEFIT");
         var discounted = day.lines().stream().filter(l -> l.modalityRowId().equals(c)).findFirst().orElseThrow();
         assertThat(discounted.discountCents()).isEqualTo(5000);
         assertThat(discounted.amountCents()).isEqualTo(15000);
         assertThat(discounted.plan()).isNotBlank();
 
-        transactions.provision(t.orgId(), () -> generation("2027-04-01T05:00:00Z").runUnit(t.orgId(), t.unitId()));
+        transactions.provision(t.orgId(), () -> generation("2027-03-31T05:00:00Z").runUnit(t.orgId(), t.unitId()));
         List<String> created = new ArrayList<>();
-        for (var m : adminJdbc().queryForList("select due_on, amount_cents from charge where reference_month = date '2027-04-01' order by amount_cents")) {
+        for (var m : adminJdbc().queryForList("select due_on, amount_cents from charge where due_on = date '2027-04-10' order by amount_cents")) {
             created.add(m.get("due_on") + ":" + m.get("amount_cents"));
         }
         List<String> previewed = day.lines().stream().sorted((x, y) -> Long.compare(x.amountCents(), y.amountCents())).map(l -> day.dueOn() + ":" + l.amountCents()).toList();
@@ -125,6 +129,8 @@ class GenerationPreviewIT extends OrganizationBase {
         row(other, 10, 15000);
         var admin = account(t, Role.ADMINISTRATOR);
         String url = "/api/v1/billing/generation-preview";
+        // A chamada pela API usa o relógio da aplicação: o dia fica o mesmo da prévia montada aqui.
+        doAnswer(call -> Clock.fixed(Instant.parse("2027-03-20T12:00:00Z"), call.getArgument(0))).when(clock).withZone(any());
 
         assertThat(call(MockMvcRequestBuilders.get(url), null).getResponse().getStatus()).isEqualTo(401);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
@@ -135,14 +141,15 @@ class GenerationPreviewIT extends OrganizationBase {
             assertThat(ok.getStatus()).as(query).isEqualTo(200);
             var body = json.readTree(ok.getContentAsString());
             assertThat(body.get("count").asInt()).isEqualTo(1);
-            assertThat(body.has("until")).isFalse();
-            assertThat(body.has("alreadyGeneratedCents")).isFalse();
+            assertThat(body.get("from").asText()).isEqualTo("2027-03-20");
+            assertThat(body.get("to").asText()).isEqualTo("2027-04-19");
+            assertThat(body.get("alreadyCreated").get("count").asInt()).isZero();
         }
         assertThat(call(MockMvcRequestBuilders.get(url), account(t, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(200);
 
         assertThat(preview(account(t, Role.COORDINATOR)).totalCents()).isEqualTo(20000);
         assertThat(preview(admin).totalCents()).isEqualTo(20000);
-        assertThat(preview(admin).referenceMonth()).isEqualTo(LocalDate.parse("2027-04-01"));
+        assertThat(preview(admin).days()).extracting(MonthlyGeneration.Day::dueOn).containsExactly(LocalDate.parse("2027-04-10"));
     }
 
     @Test
@@ -182,7 +189,7 @@ class GenerationPreviewIT extends OrganizationBase {
         assertThat(nobody.days()).isEmpty();
         assertThat(nobody.count()).isZero();
         assertThat(nobody.totalCents()).isZero();
-        assertThat(nobody.previousMonthTotalCents()).isZero();
+        assertThat(nobody.alreadyCreated()).isEqualTo(new MonthlyGeneration.AlreadyCreated(0, 0));
         assertThat(nobody.skipped()).isEmpty();
     }
 
@@ -197,7 +204,8 @@ class GenerationPreviewIT extends OrganizationBase {
                 + "values (?, ?, ?, ?, 'CLOSURE', ?, 'SCHEDULE', 'OPEN', ?, '203.0.113.1')", UUID.randomUUID(), t.orgId(), student(closing), t.unitId(), closing, admin.accountId());
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-03-05 12:00:00Z' where id in (?, ?)", ended, again);
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = timestamptz '2027-02-10 12:00:00Z' where id = ?", old);
-        br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(again), t.unitId(), "ACTIVE", 0, null);
+        var reenrolled = br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), student(again), t.unitId(), "ACTIVE", 0, null);
+        BillingFixtures.nextDue(adminJdbc(), reenrolled.row(), "2027-04-10");
 
         var preview = preview(admin);
 
@@ -209,26 +217,26 @@ class GenerationPreviewIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#1186 CA1, CA2: o benefício é o do dia 1º: o que vence em 31/03 não entra na prévia de abril (nem a bolsa de 100%), o que vence em 01/04 entra; a tarefa gera igual")
+    @DisplayName("#1186 CA1, CA2: o benefício é o do dia em que a mensalidade nasce (31/03): o que venceu em 30/03 não entra (nem a bolsa de 100%), o que vence em 31/03 entra; a tarefa gera igual")
     void benefitOfTheGenerationDay() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID ending = row(t, 10, 20000), lasting = row(t, 10, 20000), full = row(t, 10, 20000);
-        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(ending), ending, "PERCENT", 50, "2027-03-31", "ACTIVE");
-        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(lasting), lasting, "PERCENT", 50, "2027-04-01", "ACTIVE");
-        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, "2027-03-31", "ACTIVE");
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(ending), ending, "PERCENT", 50, "2027-03-30", "ACTIVE");
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(lasting), lasting, "PERCENT", 50, "2027-03-31", "ACTIVE");
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(full), full, "PERCENT", 100, "2027-03-30", "ACTIVE");
 
         var preview = preview(admin);
 
         assertThat(preview.skipped()).isEmpty();
         var previewed = preview.days().get(0).lines().stream().map(l -> l.modalityRowId() + ":" + l.discountCents() + ":" + l.amountCents()).toList();
         assertThat(previewed).containsExactlyInAnyOrder(ending + ":0:20000", lasting + ":10000:10000", full + ":0:20000");
-        transactions.provision(t.orgId(), () -> generation("2027-04-01T05:00:00Z").runUnit(t.orgId(), t.unitId()));
+        transactions.provision(t.orgId(), () -> generation("2027-03-31T05:00:00Z").runUnit(t.orgId(), t.unitId()));
         assertThat(generated()).containsExactlyInAnyOrderElementsOf(previewed);
     }
 
     @Test
-    @DisplayName("#1186 CA3: a tarefa atrasada para 05/04 usa o benefício válido em 05/04, não o do dia 1º")
+    @DisplayName("#1186 CA3: a tarefa atrasada para 05/04 usa o benefício válido em 05/04, não o do dia em que a mensalidade devia ter nascido")
     void lateRunUsesItsOwnDay() {
         var t = tenant();
         UUID ended = row(t, 10, 20000);
@@ -238,6 +246,6 @@ class GenerationPreviewIT extends OrganizationBase {
     }
 
     private List<String> generated() {
-        return adminJdbc().queryForList("select enrollment_modality_id || ':' || benefit_cents || ':' || amount_cents from charge where reference_month = date '2027-04-01'", String.class);
+        return adminJdbc().queryForList("select enrollment_modality_id || ':' || benefit_cents || ':' || amount_cents from charge where due_on = date '2027-04-10'", String.class);
     }
 }

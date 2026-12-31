@@ -48,7 +48,9 @@ class ImportBatchIT extends ImportsBase {
     private UUID charge(Tenant t, UUID student, UUID row, String type, UUID account) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, enrollment_modality_id, type, due_on, amount_cents, created_by_account_id) "
-                + "values (?, ?, ?, ?, ?, ?, '2026-03-10', 15000, ?)", id, t.orgId(), t.unitId(), student, row, type, account);
+                + "values (?, ?, ?, ?, ?, 'ONE_OFF', '2026-03-10', 15000, ?)", id, t.orgId(), t.unitId(), student, row, account);
+        adminJdbc().update("update charge set type = ?, period_start = case when ? = 'MONTHLY' then due_on end, period_end = case when ? = 'MONTHLY' then due_on + 1 end, "
+                + "full_months = case when ? = 'MONTHLY' then 1 end where id = ?", type, type, type, type, id);
         return id;
     }
 

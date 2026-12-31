@@ -39,7 +39,7 @@ class NextChargeIsolationIT extends OrganizationBase {
         Tenant a = tenant(), b = tenant();
         UUID student = BillingFixtures.student(adminJdbc(), a.orgId(), a.unitId(), "Aluno", "1990-01-01");
         UUID row = BillingFixtures.modality(adminJdbc(), a.orgId(), a.unitId(), student, 15, 20000);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = ? where id = ?", REF, row);
+        BillingFixtures.nextDue(adminJdbc(), row, REF);
 
         var adminB = account(b, Role.ADMINISTRATOR);
         assertThat(attempt(student, row, adminB)).isEqualTo(404);
@@ -49,13 +49,13 @@ class NextChargeIsolationIT extends OrganizationBase {
             assertThat(attempt(student, row, account(a, role))).as(role.name()).isEqualTo(403);
         }
         assertThat(adminJdbc().queryForObject("select count(*) from charge", Long.class)).isZero();
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(REF);
+        assertThat(adminJdbc().queryForObject("select next_due_on from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(REF);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id in (?, ?) and action in ('charge.canceled', 'charge.generation_adjusted')",
                 Long.class, a.orgId(), b.orgId())).isZero();
 
         try (var ignored = OrganizationContext.open(adminB)) {
             assertThat(transactions.execute(() -> jdbc.sql("select count(*) from enrollment_modality where id = :id").param("id", row).query(Long.class).single())).isZero();
-            assertThat(transactions.execute(() -> jdbc.sql("update enrollment_modality set next_charge_ref = date '2027-05-01' where id = :id").param("id", row).update())).isZero();
+            assertThat(transactions.execute(() -> jdbc.sql("update enrollment_modality set next_period_start = date '2027-05-01', next_due_on = date '2027-05-01' where id = :id").param("id", row).update())).isZero();
         }
     }
 }

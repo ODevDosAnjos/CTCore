@@ -37,7 +37,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   monthly(ID.fabio, 0, 0, d(0), 18000);
   // Em atraso (5): 25 e 59 dias, com bloqueio em 2 dias e bloqueada; a avulsa não tem bloqueio.
   monthly(ID.carla, 0, -1, d(-25), 15000, { daysToBlock: 2 });
-  add({ studentId: ID.diego, type: "INSTALLMENT", dueOn: d(-59), amountCents: 6000, description: "Parcela 2/3 · Renegociação", daysToBlock: 0 });
+  add({ studentId: ID.diego, type: "INSTALLMENT", dueOn: d(-59), amountCents: 6000, description: "Parcela 2/3 · Renegociação", blocked: true });
   add({ studentId: ID.gabriela, type: "ONE_OFF", dueOn: d(-12), amountCents: 9000, description: "Kimono" });
   add({ studentId: ID.heitor, type: "ONE_OFF", dueOn: d(-8), amountCents: 4500, description: "Camiseta do campeonato" });
   // A quinta em atraso é a do `aluno@` (portal.ts), para o total ficar em 5.

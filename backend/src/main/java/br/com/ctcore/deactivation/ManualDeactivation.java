@@ -8,6 +8,8 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.BlockedCharges;
+import br.com.ctcore.billing.ReturnCharges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.permission.Access;
@@ -38,7 +40,11 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class ManualDeactivation {
-    public record Input(List<UUID> modalityRowIds, String reason, String reasonText) {}
+    /** {@code totalCents}: só na reativação, o total da conta que a tela mostrou; diferente do de agora é 409. */
+    public record Input(List<UUID> modalityRowIds, String reason, String reasonText, Long totalCents) {}
+
+    /** O que a reativação de cada modalidade bloqueada vai cobrar. */
+    public record ReactivationPreview(List<ReturnCharges.ReturnLine> lines, long totalCents) {}
 
     public record BatchInput(List<UUID> studentIds, String reason, String reasonText) {}
 
@@ -56,10 +62,11 @@ public class ManualDeactivation {
     private final AuditService audit;
     private final SituationNotice notice;
     private final Reactivation reactivation;
+    private final BlockedCharges charges;
     private final Clock clock;
 
     public ManualDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Permissions permissions,
-            AuditService audit, SituationNotice notice, Reactivation reactivation, Clock clock) {
+            AuditService audit, SituationNotice notice, Reactivation reactivation, BlockedCharges charges, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
@@ -67,6 +74,7 @@ public class ManualDeactivation {
         this.audit = audit;
         this.notice = notice;
         this.reactivation = reactivation;
+        this.charges = charges;
         this.clock = clock;
     }
 
@@ -112,18 +120,31 @@ public class ManualDeactivation {
         return new BatchResult(changed, ids.size() - changed);
     }
 
+    /** RN-PLA-10: a conta à vista antes de confirmar, por modalidade bloqueada nas unidades que o chamador gerencia. Só lê. */
+    public ReactivationPreview preview(AccountPrincipal who, UUID studentId) {
+        students.requireAccess(who);
+        return transactions.execute(() -> {
+            UUID org = who.organizationId();
+            students.detail(who, studentId);
+            students.requireNotAnonymized(org, studentId);
+            List<UUID> blocked = rows(org, studentId).stream().filter(r -> r.status().startsWith("BLOCKED") && manages(who, r.unit())).map(Row::id).toList();
+            List<ReturnCharges.ReturnLine> lines = reactivation.quote(org, blocked);
+            return new ReactivationPreview(lines, total(lines));
+        });
+    }
+
     /** R2 e R3: a bloqueada pela gestão só a partir de 2 dias de calendário da unidade depois do bloqueio (D4); o prazo de bloqueio recomeça hoje (D2). */
     public void reactivate(AccountPrincipal who, UUID studentId, Input in, String ip) {
         students.requireAccess(who);
         List<UUID> rowIds = BatchIds.require("modalityRowIds", in == null ? null : in.modalityRowIds());
         Clean reason = Reasons.validate(Reasons.Context.REACTIVATE, in.reason(), in.reasonText());
-        List<Row> done = transactions.execute(() -> {
+        if (in.totalCents() == null) throw new ApiValidationException("totalCents", "obrigatório");
+        List<Reactivation.Line> back = transactions.execute(() -> {
             UUID org = who.organizationId();
             lock(org, List.of(studentId));
             students.detail(who, studentId);
             students.requireNotAnonymized(org, studentId);
             List<Row> rows = requested(who, studentId, rowIds, List.of("BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT"));
-            OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
             for (Row r : rows) {
                 if (!r.status().equals("BLOCKED_MANAGEMENT") || r.blockedAt() == null) continue;
                 ZoneId zone = ZoneId.of(r.timezone());
@@ -133,16 +154,19 @@ public class ManualDeactivation {
                             List.of(new ApiError.Field("modalityRowIds", "a partir de " + from.format(DateTimeFormatter.ofPattern("dd/MM")))));
                 }
             }
-            reactivation.activate(org, rowIds, now);
+            if (total(reactivation.quote(org, rowIds)) != in.totalCents()) throw new ApiStatusException(ErrorCode.CONFLICT);
+            // Antes da volta: o prazo das cobranças que já existiam recomeça; a dos dias nasce com o próprio.
             for (Row r : rows) {
-                jdbc.sql("update charge set block_from = :today, block_pause_days = 0 where organization_id = :org and enrollment_modality_id = :row")
+                jdbc.sql("update charge set block_from = :today, block_pause_days = 0, block_not_before = null where organization_id = :org and enrollment_modality_id = :row")
                         .param("today", LocalDate.ofInstant(clock.instant(), ZoneId.of(r.timezone()))).param("org", org).param("row", r.id()).update();
-                record(who, r, "student.modality_reactivated", "ACTIVE", reason, ip);
-                notice.record(org, r.student(), r.id(), SituationNotice.Change.REACTIVATED);
             }
-            return rows;
+            return reactivation.bringBack(org, rowIds, who.accountId(), actor(who), reason, ip);
         });
-        notify(who.organizationId(), done, SituationNotice.Change.REACTIVATED);
+        back.forEach(l -> notice.send(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
+    }
+
+    private static long total(List<ReturnCharges.ReturnLine> lines) {
+        return lines.stream().mapToLong(ReturnCharges.ReturnLine::amountCents).sum();
     }
 
     /** Ordem do id (dois lotes que se cruzam não se esperam em círculo); a mesma trava da tarefa de bloqueio e do pagamento. */
@@ -181,11 +205,17 @@ public class ManualDeactivation {
         rows.forEach(r -> {
             record(who, r, "student.modality_inactivated", "BLOCKED_MANAGEMENT", reason, ip);
             notice.record(who.organizationId(), r.student(), r.id(), SituationNotice.Change.BLOCKED);
+            // RN-INA-05 (D1): o cancelamento é do sistema; não exige a permissão de cancelar cobrança.
+            charges.cancelNotStarted(who.organizationId(), r.id(), LocalDate.ofInstant(clock.instant(), ZoneId.of(r.timezone())), actor(who), ip);
         });
     }
 
+    private static AuditActor actor(AccountPrincipal who) {
+        return new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name());
+    }
+
     private void record(AccountPrincipal who, Row r, String action, String status, Clean reason, String ip) {
-        audit.record(AuditEntry.coded(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), action, "student", r.student().toString(),
+        audit.record(AuditEntry.coded(actor(who), action, "student", r.student().toString(),
                 r.unit(), Map.of("status", r.status(), "modalityRowId", r.id().toString()), Map.of("status", status, "modalityRowId", r.id().toString()),
                 reason, ip));
     }

@@ -538,8 +538,8 @@ class PlanWriteIT extends OrganizationBase {
         UUID plan = adminJdbc().queryForObject("select plan_id from enrollment_modality where id = ?", UUID.class, row);
         UUID modality = adminJdbc().queryForObject("select modality_id from plan where id = ?", UUID.class, plan);
         br.com.ctcore.student.EnrollmentFixtures.classesEverySixDays(adminJdbc(), t.orgId(), modality);
-        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, plan_cents, amount_cents, status) "
-                + "values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2099-01-01', date '2099-01-10', 15000, 15000, 'PAID')", t.orgId(), t.unitId(), s, row, plan);
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, plan_cents, amount_cents, status, period_start, period_end, full_months) "
+                + "values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2099-01-01', date '2099-01-10', 15000, 15000, 'PAID', date '2099-01-10', date '2099-02-10', 1)", t.orgId(), t.unitId(), s, row, plan);
         var body = valid(t.unitId(), modality, 2);
         body.put("valueCents", 18000);
         body.put("ageRangeId", adminJdbc().queryForObject("select age_range_id from plan where id = ?", UUID.class, plan));

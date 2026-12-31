@@ -44,7 +44,8 @@ public class OverdueCharges {
     public record Payer(String name, String phone) {}
 
     public record Item(UUID id, Charges.StudentRef student, Charges.Named unit, Charges.Named modality, String type, LocalDate referenceMonth, String description,
-            long amountCents, LocalDate dueOn, int daysLate, Integer daysToBlock, LastReminder lastReminder, Payer payer) {}
+            long amountCents, LocalDate dueOn, int daysLate, Integer daysToBlock, LastReminder lastReminder, Payer payer, boolean blocked,
+            UUID modalityRowId) {}
 
     public record Range(long count, long amountCents) {}
 
@@ -53,7 +54,10 @@ public class OverdueCharges {
 
     public record OverdueList(List<Item> items, int page, int size, long total, long totalCents, Totals totals) {}
 
-    /** {@code faixa}: UP_TO_30 (até 30 dias de atraso), OVER_30 (mais de 30) ou BLOCKING_SOON (bloqueia nos próximos 5 dias); outro valor é 400. */
+    /**
+     * {@code faixa}: UP_TO_30 (até 30 dias de atraso), OVER_30 (mais de 30), BLOCKING_SOON (bloqueia nos próximos 5 dias) ou TWO_UNPAID (modalidade com 2
+     * mensalidades sem pagar em academia sem bloqueio, RN-INA-12); outro valor é 400.
+     */
     public record Filter(String q, String faixa) {}
 
     private static final Totals NO_TOTALS = new Totals(0, 0, 0, new Range(0, 0), new Range(0, 0));
@@ -72,7 +76,11 @@ public class OverdueCharges {
     /** Dias de atraso pela data do fuso da unidade (aliases {@code c} e {@code u}). */
     private static final String LATE = "(" + Charges.today("u") + " - c.due_on)";
 
-    private static final Map<String, String> FAIXAS = Map.of("UP_TO_30", LATE + " <= 30", "OVER_30", LATE + " > 30", "BLOCKING_SOON", Charges.blockingSoon());
+    private static final String TWO_UNPAID = "exists (select 1 from enrollment_modality m where m.organization_id = c.organization_id "
+            + "and m.id = c.enrollment_modality_id and " + Charges.IN_UNPAID_ALERT + ")";
+
+    private static final Map<String, String> FAIXAS = Map.of("UP_TO_30", LATE + " <= 30", "OVER_30", LATE + " > 30", "BLOCKING_SOON", Charges.blockingSoon(),
+            "TWO_UNPAID", TWO_UNPAID);
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -141,15 +149,15 @@ public class OverdueCharges {
             params.put("limit", page.size());
             params.put("offset", page.offset());
             List<Item> items = jdbc.sql("select c.id, s.id, s.name, s.photo, u.id, u.name, md.id, md.name, c.type, c.reference_month, c.description, c.amount_cents, c.due_on, "
-                    + Charges.today("u") + " - c.due_on, case when " + Charges.BLOCKING_TYPE + " and " + Charges.canBlock("us") + " "
+                    + Charges.today("u") + " - c.due_on, case when " + Charges.BLOCKING_TYPE + " and em.status = 'ACTIVE' and " + Charges.canBlock("us") + " "
                     + "then greatest(0, " + Charges.BLOCK_DATE + " - " + Charges.today("u") + ") end, lr.created_at, lr.channel, lr.status, lr.reason, coalesce(g.name, s.name), "
-                    + Charges.payerPhone("c", "s", "g") + from + " order by " + order + ", c.id limit :limit offset :offset")
+                    + Charges.payerPhone("c", "s", "g") + ", coalesce(em.status like 'BLOCKED%', false), em.id" + from + " order by " + order + ", c.id limit :limit offset :offset")
                     .params(params).query((rs, n) -> new Item(rs.getObject(1, UUID.class), new Charges.StudentRef(rs.getObject(2, UUID.class), rs.getString(3),
                             students.photoUrl(rs.getString(4))), new Charges.Named(rs.getObject(5, UUID.class), rs.getString(6)),
                             rs.getObject(7) == null ? null : new Charges.Named(rs.getObject(7, UUID.class), rs.getString(8)), rs.getString(9),
                             rs.getObject(10, LocalDate.class), rs.getString(11), rs.getLong(12), rs.getObject(13, LocalDate.class), rs.getInt(14),
                             rs.getObject(15) == null ? null : rs.getInt(15), rs.getObject(16) == null ? null : new LastReminder(rs.getObject(16, OffsetDateTime.class),
-                            rs.getString(17), rs.getString(18), rs.getString(19)), new Payer(rs.getString(20), rs.getString(21)))).list();
+                            rs.getString(17), rs.getString(18), rs.getString(19)), new Payer(rs.getString(20), rs.getString(21)), rs.getBoolean(22), rs.getObject(23, UUID.class))).list();
             return new OverdueList(items, page.page(), page.size(), total, totalCents, totals);
         });
     }

@@ -48,52 +48,52 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect((await file("application/pdf")).status).toBe(403);
   });
 
-  it("a prévia devolve o formato do contrato, o dia da unidade, a segunda cobrança calculada e não grava nada", async () => {
-    await login("ana@exemplo.com");
-    const res = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj({ benefit: { type: "PERCENT", value: 10, reason: "FAMILY", decidedBy: "Mestre" } })], units: [{ unitId: CENTRO }] });
-    expect(res.status).toBe(200);
-    const preview = await res.json();
-    expect(Object.keys(preview).sort()).toEqual([...openapi.components.schemas.EnrollmentPreview.required].sort());
-    expect(Object.keys(preview.modalities[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentPreviewModality.required].sort());
-    expect(Object.keys(preview.units[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentPreviewUnit.required].sort());
-    expect(preview.modalities[0]).toMatchObject({ planCents: 20000, discountCents: 2000, monthlyCents: 18000 });
-    expect(preview.units[0].dueDay).toBe(10);
-    expect(new Date(preview.units[0].secondDueOn).getUTCDate()).toBe(10);
-    expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
-  });
-
-  it("#651 CA12: matrícula em 27/01/2027 numa unidade com dia 10 tem a segunda cobrança em 10/03; dueDay e secondDueOn enviados são ignorados", async () => {
+  it("a prévia devolve o formato do contrato, o dia do cadastro, a segunda cobrança calculada e não grava nada", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2027-01-27T15:00:00Z"));
+    vi.setSystemTime(new Date("2026-06-10T15:00:00Z"));
     try {
       await login("ana@exemplo.com");
-      const sent = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj({ dueDay: 5 })], units: [{ unitId: CENTRO, secondDueOn: "2027-02-20" }] });
-      expect(sent.status).toBe(200);
-      expect((await sent.json()).units[0]).toMatchObject({ dueDay: 10, firstDueOn: "2027-01-27", secondDueOn: "2027-03-10" });
-      vi.setSystemTime(new Date("2027-01-26T15:00:00Z"));
-      expect((await (await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).json()).units[0].secondDueOn).toBe("2027-02-10");
+      const res = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj({ benefit: { type: "PERCENT", value: 10, reason: "FAMILY", decidedBy: "Mestre" } })], units: [{ unitId: CENTRO }] });
+      expect(res.status).toBe(200);
+      const preview = await res.json();
+      expect(Object.keys(preview).sort()).toEqual([...openapi.components.schemas.EnrollmentPreview.required].sort());
+      expect(Object.keys(preview.modalities[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentPreviewModality.required].sort());
+      expect(Object.keys(preview.units[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentPreviewUnit.required].sort());
+      expect(preview.modalities[0]).toMatchObject({ planCents: 20000, discountCents: 2000, monthlyCents: 18000, firstCents: 18000, proratedDays: 0, nextDueOn: "2026-07-10" });
+      expect(preview.units[0]).toMatchObject({ dueDay: 10, secondDueOn: "2026-07-10" });
+      expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("#1179 CA13, CA15: a segunda cobrança nunca é do mês da matrícula; bolsa de 100% dá 0, ou o valor do plano se vencer antes do dia 1º", async () => {
+  it("#1269: matrícula em 31/01/2027 vence no dia 28; a segunda cobrança é em 28/02; dueDay e secondDueOn enviados são ignorados", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-31T15:00:00Z"));
+    try {
+      await login("ana@exemplo.com");
+      const sent = await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj({ dueDay: 5 })], units: [{ unitId: CENTRO, secondDueOn: "2027-02-20" }] });
+      expect(sent.status).toBe(200);
+      expect((await sent.json()).units[0]).toMatchObject({ dueDay: 28, firstDueOn: "2027-01-31", firstChargeCents: 20000, secondDueOn: "2027-02-28" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("#1179 CA13, CA15, #1269: a segunda cobrança é no mês seguinte; bolsa de 100% dá 0, ou o valor do plano se vencer antes de a mensalidade nascer", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       await login("ana@exemplo.com");
       const second = async (benefit?: Record<string, unknown>) =>
         (await (await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj(benefit ? { benefit } : {})], units: [] })).json()).units[0];
       vi.setSystemTime(new Date("2027-02-01T15:00:00Z"));
-      const unit = await (await send("GET", `/units/${CENTRO}`)).json();
-      const changed = await fetch(`/api/v1/units/${CENTRO}`, { method: "PUT", headers: { ...json, "If-Match": String(unit.version) }, body: JSON.stringify({ ...unit, settings: { ...unit.settings, dueDay: 16 } }) });
-      expect(changed.status).toBe(200);
-      expect(await second()).toMatchObject({ secondDueOn: "2027-03-16", secondChargeCents: 20000 });
+      expect(await second()).toMatchObject({ secondDueOn: "2027-03-01", secondChargeCents: 20000 });
       const free = { type: "PERCENT", value: 100, reason: "FAMILY" };
       expect((await second(free)).secondChargeCents).toBe(0);
-      expect((await second({ ...free, validUntil: "2027-03-01" })).secondChargeCents).toBe(0);
-      expect((await second({ ...free, validUntil: "2027-02-28" })).secondChargeCents).toBe(20000);
+      expect((await second({ ...free, validUntil: "2027-02-19" })).secondChargeCents).toBe(0);
+      expect((await second({ ...free, validUntil: "2027-02-18" })).secondChargeCents).toBe(20000);
       vi.setSystemTime(new Date("2027-12-31T15:00:00Z"));
-      expect((await second()).secondDueOn).toBe("2028-01-16");
+      expect((await second()).secondDueOn).toBe("2028-01-28");
     } finally {
       vi.useRealTimers();
     }

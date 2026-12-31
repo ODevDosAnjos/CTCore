@@ -59,6 +59,7 @@ describe("PermissionsTablePage", () => {
     await ready();
     expect(cells(/^Auxiliares/).map((c) => c.textContent)).toEqual(["Tudo", "Não Acessa", "Não Acessa"]);
     expect(cells(/^Nome, marca e redes da academia/).map((c) => c.textContent)).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
+    expect(cells(/^Funções/).map((c) => c.textContent)).toEqual(["Tudo", "Só Consulta", "Não Acessa"]);
     expect(cells(/^Agenda: ver/i).map((c) => c.textContent)).toEqual(["Tudo", "Na Sua Academia", "Nas Turmas Dele"]);
     expect(cells(/^Assinatura e faturas/)[1].textContent).toBe("Não Acessasó a faixa de aviso");
     expect(cells(/^Relatórios/)[2].textContent).toBe("Nas Turmas Delesó o próprio resumo");
@@ -72,14 +73,14 @@ describe("PermissionsTablePage", () => {
     expect(cells(/^Renegociação/)[1].textContent).toBe("Na Sua Academia");
   });
 
-  it("CA5: seis grupos por área, na ordem, com 31 linhas", async () => {
+  it("CA5: seis grupos por área, na ordem, com 32 linhas", async () => {
     setup();
     await ready();
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Área ou Ação", "Dono", "Auxiliar", "Professor"]);
     const groups = within(table).getAllByRole("rowgroup").slice(1);
     expect(groups.map((g) => within(g).getAllByRole("row")[0].textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
-    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(31);
+    expect(groups.reduce((n, g) => n + within(g).getAllByRole("row").length - 1, 0)).toBe(32);
     expect(within(groups[0]).getByRole("rowheader", { name: /^Aulas Experimentais$/i })).toBeInTheDocument();
     for (const name of [/^Estorno$/i, /^Cancelar cobrança$/i, /^Renegociação$/i, /^Faturamento$/i]) expect(within(groups[1]).getByRole("rowheader", { name })).toBeInTheDocument();
     expect(within(groups[2]).getByRole("rowheader", { name: /^Eventos da Agenda$/i })).toBeInTheDocument();
@@ -159,7 +160,7 @@ describe("PermissionsTablePage", () => {
     const alunos = await screen.findByRole("heading", { name: /^Alunos$/i, level: 2 });
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Alunos", "Financeiro", "Operação", "Comunicação", "Pessoas", "Configurações"]);
-    expect(screen.getAllByRole("definition")).toHaveLength(31 * 3);
+    expect(screen.getAllByRole("definition")).toHaveLength(32 * 3);
     expect(within(alunos.closest("section")!).getByText("Alunos: Abrir a Ficha")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Desligada na academia$/i })).toBeInTheDocument();
   });

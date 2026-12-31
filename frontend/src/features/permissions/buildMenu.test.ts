@@ -76,6 +76,14 @@ describe("buildMenu", () => {
     expect(buildMenu(mockPermissions("TEACHER"), t, menuCatalog).flatMap((g) => g.items).map((i) => i.id)).not.toContain("collections");
   });
 
+  it("RN-ORG-18 (#1274): função desligada tira o item e deixa o resto do grupo", () => {
+    const ids = (functions?: { payables: boolean }) => buildMenu(mockPermissions("COORDINATOR"), t, menuCatalog, functions).flatMap((g) => g.items.map((i) => i.id));
+    expect(ids({ payables: false })).not.toContain("payables");
+    expect(ids({ payables: false })).toContain("collections");
+    expect(ids({ payables: true })).toContain("payables");
+    expect(ids()).toContain("payables");
+  });
+
   it("#437: sem COLLECTIONS ou ANNOUNCEMENTS o item correspondente não aparece", () => {
     const p = { ...mockPermissions("COORDINATOR"), COLLECTIONS: "NONE" as const, ANNOUNCEMENTS: "NONE" as const };
     const ids = buildMenu(p, t).flatMap((g) => g.items.map((i) => i.id));

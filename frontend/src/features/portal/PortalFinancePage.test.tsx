@@ -46,6 +46,10 @@ const charge = (over: Partial<FinanceCharge>): FinanceCharge => ({
   unit: centro,
   boleto: null,
   paymentUnderReview: false,
+  periodStart: null,
+  periodEnd: null,
+  proratedDays: 0,
+  proratedCents: 0,
   ...over,
 });
 const finance = (over: Partial<PortalFinanceData> = {}): PortalFinanceData => ({

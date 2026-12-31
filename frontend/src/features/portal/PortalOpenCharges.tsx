@@ -14,6 +14,7 @@ import { PaymentDialog } from "./PaymentDialog";
 import { PaymentReviewNotice } from "./PaymentReviewNotice";
 import { PixProofDialog } from "./PixProofDialog";
 import type { FinanceCharge } from "./usePortalFinance";
+import { ChargePeriod } from "@/features/charges/chargePeriod";
 
 type Props = { items: FinanceCharge[]; showStudent: boolean; onChanged: () => void };
 
@@ -42,6 +43,7 @@ function Group({ items, showStudent, onChanged }: Props) {
         <div className="flex flex-col">
           <span className="break-words font-medium">{c.referenceLabel}</span>
           {showStudent && <span className="break-words text-muted-foreground">{c.studentName}</span>}
+          <ChargePeriod charge={c} />
         </div>
       ),
     },
@@ -62,6 +64,7 @@ function Group({ items, showStudent, onChanged }: Props) {
                 meta={
                   <>
                     {showStudent && <span className="break-words">{c.studentName}</span>}
+                    <ChargePeriod charge={c} />
                     <span>{t(c.situation === "OVERDUE" ? "portalFinance.open.dueShortPast" : "portalFinance.open.dueShort", { date: formatDate(c.dueOn).slice(0, 5) })}</span>
                   </>
                 }

@@ -36,6 +36,11 @@ public class OrganizationsInService {
         return jdbc.sql("select active_organization_ids()").query(UUID.class).list().stream().filter(org -> inService(org, today)).toList();
     }
 
+    /** A mesma pergunta para uma organização só, dentro da transação dela ou fora. */
+    public boolean inService(UUID org) {
+        return inService(org, Subscriptions.today(clock));
+    }
+
     /** A falha de uma organização a deixa fora desta rodada e não impede as outras. */
     private boolean inService(UUID org, LocalDate today) {
         try {
