@@ -44,7 +44,7 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await benefits("?size=10")).status).toBe(400);
   });
 
-  it("RF-BEN-01 (#481): CLOSED junta encerrado e vencido; counts ignora status (sem high); linhas trazem planValueCents e nextChargeMonth", async () => {
+  it("RF-BEN-01 (#481): CLOSED junta encerrado e vencido; counts ignora status (sem high); linhas trazem planValueCents e nextDueOn", async () => {
     await login("ana@exemplo.com");
     expect(names(await (await benefits("?status=CLOSED")).json())).toEqual(["Eva Melo", "Carla Dias"]);
     const data = await (await benefits("?status=CLOSED")).json();
@@ -52,7 +52,7 @@ describe("tabela de benefícios x OpenAPI (RF-BEN-01, CA12)", () => {
     expect((await (await benefits("?q=bruno")).json()).counts).toEqual({ active: 1, closed: 0 });
     const bruno = (await (await benefits("?q=bruno")).json()).items[0];
     expect(bruno.planValueCents).toBe(20000);
-    expect(bruno.nextChargeMonth).toMatch(/^[0-9]{4}-[0-9]{2}$/);
+    expect(bruno.nextDueOn).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
     expect(bruno.plan.name).toBeTruthy();
     expect(bruno.modalityRowId).toMatch(/^[0-9a-f-]{36}$/);
   });

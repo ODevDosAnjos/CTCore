@@ -108,7 +108,7 @@ public class SeedDataIT extends PostgresIT {
     @DisplayName("#701 CA4: a limpeza total mantém o catálogo gravado pelas migrações")
     void truncateAllKeepsCatalog() {
         truncateAll();
-        for (String table : new String[]{"modality", "modality_default_level", "subscription_price"}) {
+        for (String table : new String[]{"modality", "modality_default_level", "modality_style", "subscription_price"}) {
             assertThat(count("select count(*) from " + table)).as(table).isPositive();
         }
     }
@@ -157,7 +157,7 @@ public class SeedDataIT extends PostgresIT {
         assertThat(count("select count(*) from unit where created_at between now() - interval '2 years 1 day' and now() - interval '2 years' + interval '1 day'"))
                 .isEqualTo(2);
         jdbc.update("update organization_settings set deactivation_days = 60 where organization_id = md5('ctcore-seed-org-1')::uuid");
-        jdbc.update("update unit_settings set due_day = 28, pix_key = 'synthetic-key', trial_limit = 3 where organization_id = md5('ctcore-seed-org-1')::uuid");
+        jdbc.update("update unit_settings set pix_key = 'synthetic-key', trial_limit = 3 where organization_id = md5('ctcore-seed-org-1')::uuid");
         jdbc.update("update organization_limits set students = 1 where organization_id = md5('ctcore-seed-org-1')::uuid");
         Map<String, List<String>> before = new java.util.HashMap<>();
         for (String table : new String[]{"organization", "unit", "organization_settings", "unit_settings", "organization_limits"}) {
@@ -312,13 +312,17 @@ public class SeedDataIT extends PostgresIT {
         // RN-TUR-05, RN-PRO-09: titular e auxiliares do seed ensinam a modalidade da turma.
         assertThat(count("select count(*) from training_class c where not exists (select 1 from teacher_modality tm where tm.teacher_id = c.head_teacher_id and tm.modality_id = c.modality_id) "
                 + "or exists (select 1 from training_class_assistant a where a.class_id = c.id and not exists (select 1 from teacher_modality tm where tm.teacher_id = a.teacher_id and tm.modality_id = c.modality_id))")).isZero();
+        // RN-MOD-05: duas turmas com estilo (Gi e No-Gi) e duas com nível.
+        assertThat(count("select count(*) from training_class where style is not null")).isEqualTo(2);
+        assertThat(count("select count(*) from training_class where level is not null")).isEqualTo(2);
         // RN-TUR-01 (#656): o nome de cada turma do seed é o gerado, e a chave é a dele.
-        jdbc.query("select c.id, c.name, c.name_key, m.name, a.name, c.variation from training_class c join modality m on m.id = c.modality_id "
-                + "left join age_range a on a.id = c.age_range_id", rs -> {
+        jdbc.query("select c.id, c.name, c.name_key, m.name, a.name, s.name, c.level from training_class c join modality m on m.id = c.modality_id "
+                + "left join age_range a on a.id = c.age_range_id left join modality_style s on s.modality_id = c.modality_id and s.code = c.style", rs -> {
             var slots = jdbc.query("select weekday, starts_at::text, ends_at::text from training_class_schedule where class_id = ?",
                     (s, n) -> new br.com.ctcore.trainingclass.TrainingClasses.Slot(s.getInt(1), s.getString(2).substring(0, 5), s.getString(3).substring(0, 5)),
                     rs.getObject(1, UUID.class));
-            String expected = br.com.ctcore.trainingclass.TrainingClasses.className(rs.getString(4), rs.getString(5), rs.getString(6), slots);
+            String expected = br.com.ctcore.trainingclass.TrainingClasses.className(rs.getString(4), rs.getString(5), rs.getString(6),
+                    br.com.ctcore.trainingclass.TrainingClasses.levelName(rs.getString(7)), slots);
             assertThat(rs.getString(2)).isEqualTo(expected);
             assertThat(rs.getString(3)).isEqualTo(br.com.ctcore.modality.Modalities.normalize(expected));
         });
@@ -399,7 +403,10 @@ public class SeedDataIT extends PostgresIT {
                 .containsEntry("suffix", "A").containsEntry("amount_cents", 10000L).containsEntry("canceled", false);
         assertThat(jdbc.queryForObject("select canceled_at is not null from public_receipt('SEEDRECEIPT00001')", Boolean.class)).isTrue();
         assertThat(jdbc.queryForObject("select suffix from payment_latest_receipt where payment_id = md5('ctcore-seed-payment-1')::uuid", String.class)).isEqualTo("A");
-        assertThat(count("select count(*) from enrollment_modality where next_charge_ref is not null")).isEqualTo(1);
+        // RN-COB-02 (#1269): os períodos cobrados não se cruzam (o banco recusa) e a próxima mensalidade começa depois do que já foi cobrado.
+        assertThat(count("select count(*) from charge where type = 'MONTHLY' and (period_start is null or period_end <= due_on)")).isZero();
+        assertThat(count("select count(*) from charge c join enrollment_modality em on em.id = c.enrollment_modality_id where c.type = 'MONTHLY' "
+                + "and c.status not in ('CANCELED', 'REFUNDED') and c.period_end > em.next_period_start")).isZero();
         assertThat(jdbc.queryForMap("select unit_name, number, reference, amount_cents, payer_initials from public_receipt('SEEDRECEIPT00001')"))
                 .containsEntry("number", 1).containsEntry("amount_cents", 15000L).containsEntry("reference", "Jiu-Jitsu · out/2026");
     }

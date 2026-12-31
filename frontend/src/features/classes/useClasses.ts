@@ -8,6 +8,12 @@ interface Choice {
   name: string;
 }
 
+// RN-MOD-05: estilo da modalidade ou nível ou público; a lista e o rótulo vêm do servidor.
+export interface ClassChoice {
+  code: string;
+  name: string;
+}
+
 // Espelha ClassRow do OpenAPI (docs/openapi.yaml). Link do grupo e contato nunca vêm na lista.
 export interface TrainingClass {
   id: string;
@@ -15,8 +21,8 @@ export interface TrainingClass {
   unit: Choice;
   modality: Choice;
   ageRange: { id: string; name: string; minAge: number; maxAge: number | null } | null;
-  // RN-MOD-05: código da lista fixa (VARIATIONS em classText) ou nulo.
-  variation: string | null;
+  style: ClassChoice | null;
+  level: ClassChoice | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
   head: Choice;
   assistants: Choice[];
@@ -71,7 +77,8 @@ export const deactivateClass = (id: string) => api<ClassDetail>(`/classes/${id}/
 export interface ClassInput {
   unitId?: string;
   // Sem nome: o servidor o gera (RN-TUR-01).
-  variation: string | null;
+  style: string | null;
+  level: string | null;
   modalityId: string;
   ageRangeId: string | null;
   schedule: { weekday: number; startsAt: string; endsAt: string }[];
@@ -81,8 +88,10 @@ export interface ClassInput {
 }
 export interface ClassOptions {
   // Cada professor traz as modalidades que ensina (RN-TUR-05): a janela só oferece quem ensina a da turma.
-  units: { id: string; name: string; modalities: Choice[]; teachers: (Choice & { modalityIds: string[] })[]; holidays: { code: string; date: string }[] }[];
+  // RN-MOD-05: cada modalidade traz os estilos dela; os níveis valem para todas.
+  units: { id: string; name: string; modalities: (Choice & { styles: ClassChoice[] })[]; teachers: (Choice & { modalityIds: string[] })[]; holidays: { code: string; date: string }[] }[];
   ageRanges: { id: string; name: string; minAge: number; maxAge: number | null }[];
+  levels: ClassChoice[];
 }
 export const createClass = (input: ClassInput) => api<ClassDetail>("/classes", { method: "POST", body: input });
 export const updateClass = (id: string, input: ClassInput) => api<ClassDetail & { scheduleChanged: boolean }>(`/classes/${id}`, { method: "PUT", body: input });

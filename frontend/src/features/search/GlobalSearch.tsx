@@ -68,7 +68,9 @@ export function GlobalSearch() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { state } = useSession();
-  const permissions = useOptionalPermissions()?.permissions;
+  const value = useOptionalPermissions();
+  const permissions = value?.permissions;
+  const functions = value?.functions;
   const role = state.status === "ready" ? state.session.links.find((l) => l.id === state.session.activeLinkId)?.role : undefined;
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
@@ -98,7 +100,7 @@ export function GlobalSearch() {
   const trimmed = term.trim();
   // RF-BUS-02: abaixo do mínimo da busca (vazio ou 1 letra) a janela mostra os atalhos.
   const shortcuts = trimmed.length < MIN_TERM;
-  const screens = useMemo(() => searchScreens(trimmed, role, permissions, t), [trimmed, role, permissions, t]);
+  const screens = useMemo(() => searchScreens(trimmed, role, permissions, t, functions), [trimmed, role, permissions, t, functions]);
   const entries = useMemo<Entry[]>(() => {
     if (shortcuts) {
       const item = (group: "popular" | "quick") => (s: { id: string; label: string; href: string }) => ({ key: `${group}-${s.id}`, group, to: s.href, title: s.label });

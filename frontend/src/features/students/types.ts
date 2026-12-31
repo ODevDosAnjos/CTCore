@@ -237,6 +237,13 @@ export interface EnrollmentModality {
   /** RN-MAT-18: instante do pedido de encerramento aberto ("Encerramento solicitado"). */
   closureRequestedAt: string | null;
 }
+/** Espelha DueDayPreview do OpenAPI: o que muda por modalidade ativa antes de confirmar o dia novo. */
+export interface DueDayPreview {
+  currentDueDay: number;
+  dueDay: number;
+  lines: { modalityRowId: string; modality: string; plan: string; currentDueOn: string; newDueOn: string; proratedDays: number; proratedCents: number; amountCents: number }[];
+  totalCents: number;
+}
 export interface Enrollment {
   id: string | null;
   status: EnrollmentStatus;

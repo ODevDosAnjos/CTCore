@@ -18,11 +18,13 @@ const session = (role: string): SessionView => ({
   activeLinkId: "l1",
   twoFactor: { enabled: false, required: false },
 });
+const JJ_STYLES = [{ code: "GI", name: "Gi" }, { code: "NO_GI", name: "No-Gi" }];
 const options: ClassOptions = {
   units: [
-    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu" }, { id: "m2", name: "Judô" }], teachers: [{ id: "t1", name: "Ana Souza", modalityIds: ["m1", "m2"] }, { id: "t2", name: "João Lima", modalityIds: ["m1", "m2"] }], holidays: [{ code: "TIRADENTES", date: "2026-04-21" }] },
+    { id: "u1", name: "Centro", modalities: [{ id: "m1", name: "Jiu-Jitsu", styles: JJ_STYLES }, { id: "m2", name: "Judô", styles: [] }], teachers: [{ id: "t1", name: "Ana Souza", modalityIds: ["m1", "m2"] }, { id: "t2", name: "João Lima", modalityIds: ["m1", "m2"] }], holidays: [{ code: "TIRADENTES", date: "2026-04-21" }] },
   ],
   ageRanges: [{ id: "r1", name: "Adulto", minAge: 18, maxAge: null }],
+  levels: [{ code: "BEGINNER", name: "Iniciante" }, { code: "COMPETITION", name: "Competição" }],
 };
 const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   id: "c1",
@@ -30,7 +32,8 @@ const detail = (over: Partial<ClassDetail> = {}): ClassDetail => ({
   unit: { id: "u1", name: "Centro" },
   modality: { id: "m1", name: "Jiu-Jitsu" },
   ageRange: { id: "r1", name: "Adulto", minAge: 18, maxAge: null },
-  variation: null,
+  style: null,
+  level: null,
   schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "20:00" }],
   head: { id: "t1", name: "Ana Souza" },
   assistants: [{ id: "t2", name: "João Lima" }],
@@ -138,7 +141,8 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
         method: "POST",
         url: "/classes",
         body: {
-          variation: null,
+          style: null,
+          level: null,
           modalityId: "m2",
           ageRangeId: null,
           schedule: [{ weekday: 5, startsAt: "19:00", endsAt: "20:00" }],
@@ -185,7 +189,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "CONFLICT" }, { status: 409 })));
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
-    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na academia. Mude a faixa etária, a variação ou o horário. Nada foi salvo.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Já existe uma turma ativa com este nome na academia. Mude a faixa etária, o estilo, o nível ou público, ou o horário. Nada foi salvo.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Nova Turma", level: 1 })).toBeInTheDocument();
 
     server.use(http.post("/api/v1/classes", () => HttpResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 })));
@@ -200,7 +204,8 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(await within(dialog).findByRole("status", { name: "Nome da Turma" })).toHaveTextContent("Jiu-Jitsu Adulto");
     expect(within(dialog).queryByRole("combobox", { name: "Academia" })).toBeNull();
     expect(within(dialog).getByRole("heading", { name: "Editar Turma" })).toHaveClass("uppercase");
-    expect(within(dialog).getByLabelText("Variação")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Estilo")).toHaveValue("");
+    expect(within(dialog).getByLabelText("Nível ou Público")).toHaveValue("");
     expect(within(dialog).getByText(/Última alteração em .* por Ana/)).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Modalidade")).toHaveValue("Jiu-Jitsu");
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
@@ -232,7 +237,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(await screen.findByRole("heading", { name: "Jiu-Jitsu · Adulto · Seg 19h" })).toBeInTheDocument();
     expect(sent[0].body).not.toHaveProperty("name");
-    expect(sent[0].body).toMatchObject({ variation: null, notifyClass: false, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "21:00" }], assistantIds: ["t2"] });
+    expect(sent[0].body).toMatchObject({ style: null, level: null, notifyClass: false, schedule: [{ weekday: 1, startsAt: "19:00", endsAt: "21:00" }], assistantIds: ["t2"] });
     expect(sent[0].body).not.toHaveProperty("unitId");
   });
 
@@ -273,7 +278,7 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(within(dialog).getByText("Sérgio Lopes está inativo. Escolha outro titular.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Modalidade")).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText("Professores Auxiliares")).toBeInTheDocument();
-    for (const hidden of ["Faixa Etária", "Variação"]) expect(within(dialog).queryByLabelText(hidden)).toBeNull();
+    for (const hidden of ["Faixa Etária", "Estilo", "Nível ou Público"]) expect(within(dialog).queryByLabelText(hidden)).toBeNull();
     expect(within(dialog).queryByRole("checkbox", { name: "Segunda-feira" })).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     expect(within(dialog).getByLabelText("Professor Titular")).toHaveAttribute("aria-invalid", "true");
@@ -453,22 +458,60 @@ describe("ClassFormPage (RF-TUR-03, RNF-59)", () => {
     expect(await axeViolations(dialog)).toEqual([]);
   });
 
-  it("issue 656 CA8: a prévia mostra o nome gerado com faixa, variação e horários", async () => {
+  it("issue 656 CA8, RN-TUR-01: a prévia mostra o nome gerado com faixa, estilo, nível e horários", async () => {
     const user = userEvent.setup();
     setup();
     const dialog = await openNew(user);
     const name = await within(dialog).findByRole("status", { name: "Nome da Turma" });
     await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
     await user.selectOptions(within(dialog).getByLabelText("Faixa Etária"), "Adulto");
-    await user.selectOptions(within(dialog).getByLabelText("Variação"), "No-Gi");
+    await user.selectOptions(within(dialog).getByLabelText("Estilo"), "No-Gi");
+    await user.selectOptions(within(dialog).getByLabelText("Nível ou Público"), "Iniciante");
     expect(name).toHaveTextContent("Escolha a modalidade, os dias e o horário para ver o nome");
     await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));
     await user.click(within(dialog).getByRole("checkbox", { name: "Quarta-feira" }));
-    expect(name).toHaveTextContent("Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h");
+    expect(name).toHaveTextContent("Jiu-Jitsu · Adulto · No-Gi · Iniciante · Seg e Qua 19h");
     await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
     await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0].body).toMatchObject({ variation: "NO_GI", ageRangeId: "r1" });
+    expect(sent[0].body).toMatchObject({ style: "NO_GI", level: "BEGINNER", ageRangeId: "r1" });
+  });
+
+  it("RN-MOD-05: Estilo só aparece em modalidade com lista, mostra só os dela e é limpo ao trocar; o nível vale para todas", async () => {
+    const user = userEvent.setup();
+    setup();
+    const dialog = await openNew(user);
+    await within(dialog).findByRole("status", { name: "Nome da Turma" });
+    expect(within(dialog).queryByLabelText("Estilo")).toBeNull(); // sem modalidade escolhida
+    expect(within(dialog).getByLabelText("Nível ou Público")).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
+    const style = within(dialog).getByLabelText("Estilo");
+    expect(within(style).getAllByRole("option").map((o) => o.textContent)).toEqual(["Nenhum", "Gi", "No-Gi"]);
+    await user.selectOptions(style, "Gi");
+    await user.selectOptions(within(dialog).getByLabelText("Nível ou Público"), "Competição");
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
+    expect(within(dialog).queryByLabelText("Estilo")).toBeNull();
+    expect(within(dialog).getByLabelText("Nível ou Público")).toHaveValue("COMPETITION");
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Jiu-Jitsu");
+    expect(within(dialog).getByLabelText("Estilo")).toHaveValue("");
+    await user.selectOptions(within(dialog).getByLabelText("Modalidade"), "Judô");
+    await user.selectOptions(within(dialog).getByLabelText("Professor Titular"), "Ana Souza");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Segunda-feira" }));
+    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toMatchObject({ modalityId: "m2", style: null, level: "COMPETITION" });
+  });
+
+  it("RN-MOD-05: a edição abre com o estilo e o nível gravados e o erro do servidor cai no campo Estilo", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/turmas/c1", klass: detail({ style: JJ_STYLES[0], level: { code: "BEGINNER", name: "Iniciante" } }) });
+    server.use(http.put("/api/v1/classes/c1", () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "style", message: "escolha um estilo da modalidade" }] }, { status: 400 })));
+    const dialog = await openEdit(user);
+    expect(await within(dialog).findByLabelText("Estilo")).toHaveValue("GI");
+    expect(within(dialog).getByLabelText("Nível ou Público")).toHaveValue("BEGINNER");
+    await user.click(within(dialog).getByRole("button", { name: "Salvar turma" }));
+    expect(await within(dialog).findByText("Escolha um estilo da modalidade.")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Estilo")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("issue 656 CA10: avisa os feriados das próximas 8 semanas nos dias da turma; na edição só depois de mudar os horários", async () => {

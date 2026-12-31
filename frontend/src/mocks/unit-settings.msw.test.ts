@@ -21,12 +21,11 @@ const put = async (id: string, body: unknown, ifMatch?: string | null) => {
 const declared = (path: string, method: string) => Object.keys(openapi.paths[path][method].responses);
 const keys = (name: string) => Object.keys(openapi.components.schemas[name].properties).sort();
 
-type Body = { cnpj?: string; legalName?: string | null; settings: { dueDay: number; enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
+type Body = { cnpj?: string; legalName?: string | null; settings: { enrollmentFeeEnabled: boolean; enrollmentFeeCents: number; pixKey: string | null; reminders: UnitReminders; remindersEnabled?: boolean; remindersHour?: number; trialLimit?: number; portalRequests?: Record<string, unknown>; onlineMethods?: Record<string, unknown>; pixKeyFallbackEnabled?: boolean } };
 const body = (change: (b: Body & Record<string, unknown>) => void = () => {}) => {
   const b = {
     email: "contato@unidade.example", // difere da unidade recém-criada: a primeira gravação sempre muda algo
     settings: {
-      dueDay: 15,
       enrollmentFeeEnabled: true,
       enrollmentFeeCents: 15000,
       pixKey: null,
@@ -79,7 +78,7 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     expect(next).not.toHaveProperty("shortName");
     expect(next.cnpj).toBe("11222333000181");
     expect(next.latitude).toBe(-23.5505);
-    expect(next.settings.dueDay).toBe(15);
+    expect(next.settings).not.toHaveProperty("dueDay"); // #1269: o dia é do aluno
     expect(next.settings.reminders).toEqual(body().settings.reminders);
     expect(Object.keys(next.settings.reminders).sort()).toEqual(keys("UnitReminders"));
     expect(next.settings.paymentAccount).toBe("NOT_CONNECTED");
@@ -114,8 +113,6 @@ describe("configurações da unidade x OpenAPI (CA22)", () => {
     await login("ana@exemplo.com");
     const cases: [(b: Body) => void, string][] = [
       [(b) => (b.cnpj = "11.222.333/0001-82"), "cnpj"],
-      [(b) => (b.settings.dueDay = 4), "settings.dueDay"],
-      [(b) => (b.settings.dueDay = 29), "settings.dueDay"],
       [(b) => (b.settings.pixKey = "abc"), "settings.pixKey"],
       [(b) => delete (b.settings as Partial<Body["settings"]>).reminders, "settings.reminders"],
       [(b) => delete (b.settings.reminders as Partial<UnitReminders>).due, "settings.reminders.due"],

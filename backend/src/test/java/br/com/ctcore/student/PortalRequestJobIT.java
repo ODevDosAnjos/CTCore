@@ -79,8 +79,8 @@ class PortalRequestJobIT extends PortalRequestBase {
         LocalDate requested = adminJdbc().queryForObject("select (created_at at time zone 'America/Sao_Paulo')::date from portal_request where id = ?::uuid", LocalDate.class, due);
         UUID earlier = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), s, a.row(), LocalDate.parse("2026-09-01"), null, 15000, "OPEN");
         UUID later = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), s, a.row(), LocalDate.parse("2026-10-01"), null, 15000, "OPEN");
-        adminJdbc().update("update charge set due_on = ? where id = ?", requested.minusDays(3), earlier);
-        adminJdbc().update("update charge set due_on = ? where id = ?", requested.plusDays(2), later);
+        BillingFixtures.due(adminJdbc(), earlier, requested.minusDays(3));
+        BillingFixtures.due(adminJdbc(), later, requested.plusDays(2));
         UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, a.row(), "PERCENT", 10, null, "ACTIVE");
         PortalNoticeFixtures.link(adminJdbc(), t.orgId(), acc, "STUDENT");
 

@@ -55,6 +55,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
     @Autowired br.com.ctcore.student.TermNoticeJob terms;
     @Autowired PaymentAttempts attempts;
     @Autowired PaymentReconciliation reconciliation;
+    @Autowired SubscriptionDailyJob daily;
 
     /** O que cada tarefa encontra na academia. */
     private record Scene(Tenant t, UUID unannounced, UUID toBlock, UUID announcement, UUID major, UUID expiring, UUID closing, UUID termless) {}
@@ -109,12 +110,14 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
     private UUID enrolled(Tenant t, UUID student) {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 20, 20000);
         adminJdbc().update("update enrollment_modality set started_at = '2026-01-10T12:00:00Z' where id = ?", row);
+        BillingFixtures.nextDue(adminJdbc(), row, "2026-06-20"); // vence em 5 dias: a tarefa de hoje a criaria
         return row;
     }
 
     private UUID charge(Tenant t, UUID student, UUID row, LocalDate due, boolean notified) {
         UUID id = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, row == null ? null : LocalDate.parse("2026-05-01"), row == null ? "Kimono" : null, 15000, "OPEN");
-        adminJdbc().update("update charge set due_on = ?, notified_at = case when ? then now() end where id = ?", due, notified, id);
+        BillingFixtures.due(adminJdbc(), id, due);
+        adminJdbc().update("update charge set notified_at = case when ? then now() end where id = ?", notified, id);
         return id;
     }
 
@@ -218,9 +221,10 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
     }
 
     @Test
-    @DisplayName("CA6: a academia que volta ganha só a mensalidade do mês corrente; as dos meses suspensos não nascem")
+    @DisplayName("CA6, #1269: a academia que volta ganha só a mensalidade que vence a partir de hoje; as dos meses suspensos não nascem")
     void backInService() {
         Tenant t = academy("SUSPENDED");
+        daily.runOnce(); // grava a situação Suspensa, de onde a volta é reconhecida
         UUID row = enrolled(t, adult(t));
         for (String day : new String[] {"2026-06-15", "2026-07-01", "2026-08-01"}) {
             JOBS.day(day);
@@ -230,7 +234,8 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
         set(t, "suspended_at = null");
         adminJdbc().update("update subscription_invoice set status = 'PAID', paid_at = now() where organization_id = ?", t.orgId());
         JOBS.day("2026-09-10");
+        daily.runOnce(); // a volta pula os vencimentos que passaram parados (AccessRestored)
         generation.runOnce();
-        assertThat(adminJdbc().queryForList("select reference_month::text from charge where enrollment_modality_id = ?", String.class, row)).containsExactly("2026-09-01");
+        assertThat(adminJdbc().queryForList("select due_on::text from charge where enrollment_modality_id = ?", String.class, row)).containsExactly("2026-09-20");
     }
 }

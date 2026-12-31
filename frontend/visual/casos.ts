@@ -73,7 +73,25 @@ const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
 
+// #1274 (RN-ORG-18): a academia do Dono com Contas a Pagar desligada, só na resposta de /permissions.
+const contasDesligada = {
+  path: "/permissions", status: 200,
+  body: {
+    permissions: Object.fromEntries("HOME STUDENT_VIEW STUDENT_RECORD STUDENT_CONTACTS STUDENT_MANAGE BENEFITS PLANS COLLECTIONS REFUND CHARGE_CANCEL RENEGOTIATION REVENUE CLASSES_MANAGE AGENDA_VIEW AGENDA_EDIT NO_CLASS_DAYS GRADUATION ANNOUNCEMENTS TRIAL_CLASSES TEACHERS STAFF_USERS UNIT_SETTINGS ORGANIZATION_SETTINGS FUNCTIONS SUBSCRIPTION AUDIT REPORTS EXPORT_LISTS EXPORT_FULL IMPORT SUPPORT_ACCESS REQUIRE_ADMIN_TWO_FACTOR".split(" ").map((code) => [code, "FULL"])),
+    functions: { payables: false },
+  },
+};
+
 // #469: aluno fictício adulto (Carla, só com Judô, do MSW) e os passos que preenchem a etapa 2
+// #1269: detalhe de uma mensalidade que cobra só 7 dias.
+const cobrancaDeDias = {
+  charge: { id: "00000000-0000-0000-0000-000000000c01", student: { id: "00000000-0000-0000-0000-000000000721", name: "Bruno Alves Fictício", photoUrl: null }, unit: { id: "00000000-0000-0000-0000-000000000021", name: "Academia Alfa" }, type: "MONTHLY", modality: { id: "00000000-0000-0000-0000-000000000104", name: "Judô" }, referenceMonth: "2026-10-01", description: null, amountCents: 3500, dueOn: "2026-10-29", status: "DUE_TODAY", payment: null, daysLate: null, createdBy: null },
+  createdOn: "2026-10-29", toleranceDays: 5,
+  composition: { plan: { id: "00000000-0000-0000-0000-000000000601", name: "Judô Mensal" }, planCents: 15000, benefitType: null, benefitCents: 0, amountCents: 3500, periodStart: "2026-10-29", periodEnd: "2026-11-05", proratedDays: 7, proratedCents: 3500 },
+  payer: { id: "00000000-0000-0000-0000-000000000721", name: "Bruno Alves Fictício", kind: "STUDENT", email: "bruno.alves@alfa.test" },
+  origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], refunds: [], reminders: [],
+  actions: { cancel: true, renegotiate: true, registerPayment: true, refund: false },
+};
 const matriculaRota = "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000722";
 // #481: o aluno do canvas na janela Conceder benefício (o MSW do caso devolve só ele na busca)
 const escolhaDavi: Passo[] = [{ preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Davi"] }, { clicar: "Davi Nogueira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }];
@@ -302,6 +320,13 @@ export const casos: Caso[] = [
   { nome: "modo-suporte-motivo", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: "plataforma@exemplo.com", modoSuporte: true, passos: [{ responder: { method: "put", path: "/organization/admin-two-factor", status: 422, body: { code: "SUPPORT_REASON_REQUIRED", message: "m", fields: [], traceId: "t" } } }, { clicar: "Exigir Duas Etapas", papel: "switch" }, { clicar: "Sim, exigir" }] }, // issue 133: janela Motivo da alteração
   { nome: "configuracoes-importar-exportar", rota: "/configuracoes/dados-e-seguranca?aba=importar-exportar", perfil: admin, fullPage: true }, // issue 152: o Administrador alcança uma unidade só
   { nome: "configuracoes-termos", rota: "/configuracoes/academia?aba=termos", perfil: ana, termosCanvas: true },
+  // #1274 (RF-ORG-11): a aba Funções, a janela de desligar e o que muda com Contas a Pagar desligada.
+  { nome: "configuracoes-funcoes", rota: "/configuracoes/academia?aba=funcoes", perfil: ana },
+  { nome: "configuracoes-funcoes-auxiliar", rota: "/configuracoes/academia?aba=funcoes", perfil: admin },
+  { nome: "configuracoes-funcoes-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Contas a Pagar", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "configuracoes-funcoes-desligar-sem-pendencia", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ responder: { method: "get", path: "/organization/functions/payables/pending", status: 200, body: { groups: [] } } }, { clicar: "Contas a Pagar", papel: "switch" }], aguardar: "text=Nada fica pendente." },
+  { nome: "contas-a-pagar-desligada", rota: "/contas-a-pagar", perfil: ana, falha: contasDesligada },
+  { nome: "professor-editar-sem-remuneracao", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana, falha: contasDesligada },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
   // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
@@ -423,6 +448,7 @@ export const casos: Caso[] = [
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
   // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
+  { nome: "turma-nova-estilo", rota: "/turmas/nova", perfil: ana, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }] }, // #1317: modalidade com lista mostra o campo Estilo
   { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término de Segunda-feira", "21:00"] }], fullPage: true },
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
   { nome: "turmas-sem-professor", rota: "/turmas?withoutActiveHead=true", perfil: ana, titularInativo: true }, // #1185
@@ -460,6 +486,8 @@ export const casos: Caso[] = [
   // Janelas de ação com os blocos Resumo, Motivo e cartões de escolha (#461). Bruno (cenário do MSW) tem cobrança em aberto ligada à modalidade.
   { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Cancelar cobrança")] },
   { nome: "cobranca-painel", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }] },
+  // #1269: a cobrança só de dias (modalidade a mais), com os dias e o período na composição.
+  { nome: "cobranca-painel-dias", rota: "/cobrancas", perfil: ana, passos: [{ responder: { method: "get", path: "/charges/:id", status: 200, body: cobrancaDeDias } }, { clicar: "Abrir cobrança de" }], aguardar: "[role=dialog] :text('Período:')" },
   { nome: "cobranca-painel-avulsa", rota: "/cobrancas/00000000-0000-0000-0000-000000000c05", perfil: ana }, // issue 913: item da avulsa, avisos enviados e nome do aluno como link
   { nome: "cobranca-registrar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }] },
   // RF-PAG-08 (issue 104): paga no balcão (dinheiro, o meio padrão), fecha o recibo e abre Estornar no Parcial.
@@ -502,6 +530,7 @@ export const casos: Caso[] = [
   // Abas da ficha do aluno (#467): AlunoMatricula, AlunoFinanceiro, AlunoGraduacoes, AlunoHistorico e AlunoResponsaveis. GMFicha* têm 360 px (D5 da #435).
   { nome: "ficha-aluno-matricula", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   // Issue 110 (RF-INA-02): o cartão Situação do aluno (Diego, bloqueado por atraso) e as três janelas.
+  { nome: "ficha-mudar-dia", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mudar Dia" }, { preencher: ["Novo Dia *", "20"] }], aguardar: "[role=dialog] :text('Próximo vencimento')" }, // #1269: o que muda, antes de confirmar
   { nome: "ficha-aluno-situacao", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-inativar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Inativar$" }] },
   { nome: "ficha-aluno-reativar", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] },

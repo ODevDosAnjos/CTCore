@@ -168,7 +168,8 @@ class CoordinatorHomeIT extends OrganizationBase {
         for (String due : new String[] {"2026-09-15", "2026-09-20", "2026-09-21", "2026-09-14"}) {
             charge(t, t.unitId(), s, due, 100, "OPEN", null);
         }
-        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where organization_id = ? and due_on < '2026-10-15'", row, t.orgId());
+        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ?, period_start = due_on, period_end = due_on + 1, full_months = 1 "
+                + "where organization_id = ? and due_on < '2026-10-15'", row, t.orgId());
 
         var u = unit(read(who(t, Role.COORDINATOR)), t.unitId());
         assertThat(u.dueTodayCount()).isEqualTo(1);

@@ -35,7 +35,6 @@ export interface UnitReminders {
 }
 
 export interface UnitSettingsData {
-  dueDay: number;
   enrollmentFeeEnabled: boolean;
   enrollmentFeeCents: number;
   pixKey: string | null;

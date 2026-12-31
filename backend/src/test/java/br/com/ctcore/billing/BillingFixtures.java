@@ -30,12 +30,29 @@ public final class BillingFixtures {
         return id;
     }
 
-    /** Modalidade ativa do aluno na unidade, com o valor do plano dado; o dia de vencimento é o da unidade (RN-COB-01), gravado aqui. */
+    /**
+     * Modalidade ativa do aluno na unidade, com o valor do plano dado; o dia de vencimento é o do aluno (RN-COB-01), gravado aqui. A próxima mensalidade fica em
+     * 2100, fora do alcance do agendador; quem prova a geração a traz para a janela do relógio com {@link #nextDue}.
+     */
     public static UUID modality(JdbcTemplate db, UUID org, UUID unit, UUID student, int dueDay, long planCents) {
         var e = br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null);
-        db.update("update unit_settings set due_day = ? where unit_id = ?", dueDay, unit);
+        int day = Math.min(28, dueDay);
+        db.update("update enrollment set due_day = ? where student_id = ?", day, student);
+        nextDue(db, e.row(), LocalDate.parse(FAR_DUE).withDayOfMonth(day));
         db.update("update plan set value_cents = ? where id = ?", planCents, e.plan());
         return e.row();
+    }
+
+    /** A próxima mensalidade da linha vence em {@code due} e cobre desde esse dia. */
+    public static void nextDue(JdbcTemplate db, UUID row, Object due) {
+        db.update("update enrollment_modality set next_period_start = ?::date, next_due_on = ?::date where id = ?", due.toString(), due.toString(), row);
+    }
+
+    /** Muda o vencimento; na mensalidade o período vai junto, porque o banco exige que o vencimento fique dentro dele. */
+    public static void due(JdbcTemplate db, UUID charge, Object due) {
+        String day = due.toString();
+        db.update("update charge set due_on = ?::date, period_start = case when type = 'MONTHLY' then ?::date end, "
+                + "period_end = case when type = 'MONTHLY' then ?::date + 1 end where id = ?", day, day, day, charge);
     }
 
     /** Plano novo da mesma modalidade da linha, para a troca agendada. */
@@ -67,9 +84,14 @@ public final class BillingFixtures {
     /** Cobrança avulsa (descrição própria) ou mensalidade, conforme {@code modalityRow}. */
     public static UUID charge(JdbcTemplate db, UUID org, UUID unit, UUID student, UUID modalityRow, LocalDate reference, String description, long amount, String status) {
         UUID id = UUID.randomUUID();
+        // Cada mês de referência vence num dia diferente: o banco recusa períodos vivos da mesma modalidade que se cruzam.
+        LocalDate due = modalityRow == null || reference == null ? LocalDate.parse(FAR_DUE)
+                : LocalDate.parse(FAR_DUE).plusDays((reference.getYear() - 2000) * 12L + reference.getMonthValue());
         db.update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, description, due_on, plan_cents, amount_cents, status) "
-                + "values (?, ?, ?, ?, ?, ?, ?, ?, date '" + FAR_DUE + "', ?, ?, ?)", id, org, unit, student, modalityRow == null ? "ONE_OFF" : "MONTHLY", modalityRow,
-                reference, description, amount, amount, status);
+                + "values (?, ?, ?, ?, 'ONE_OFF', ?, ?, ?, ?::date, ?, ?, ?)", id, org, unit, student, modalityRow, reference, description, due.toString(), amount, amount, status);
+        if (modalityRow != null) {
+            db.update("update charge set type = 'MONTHLY', period_start = due_on, period_end = due_on + 1, full_months = 1 where id = ?", id);
+        }
         return id;
     }
 
@@ -83,7 +105,12 @@ public final class BillingFixtures {
         UUID org = (UUID) c.get("organization_id"), unit = (UUID) c.get("unit_id"), student = (UUID) c.get("student_id");
         UUID row = db.queryForList("select id from enrollment_modality where student_id = ? and unit_id = ? order by id", UUID.class, student, unit).stream().findFirst()
                 .orElseGet(() -> br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null).row());
-        db.update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", row, charge);
+        monthly(db, charge, row);
+    }
+
+    /** Vira mensalidade da modalidade {@code row}. Duas da mesma modalidade precisam de vencimentos diferentes: os períodos não se cruzam. */
+    public static void monthly(JdbcTemplate db, UUID charge, UUID row) {
+        db.update("update charge set type = 'MONTHLY', enrollment_modality_id = ?, period_start = due_on, period_end = due_on + 1, full_months = 1 where id = ?", row, charge);
     }
 
     /** Devolução pela gestão de {@code amount} do pagamento, no instante {@code at}; ver a versão com a origem. */

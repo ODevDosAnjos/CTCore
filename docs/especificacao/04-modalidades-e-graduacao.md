@@ -19,12 +19,28 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 
 ### Modalidades
 
-- **RN-MOD-01.** Catálogo inicial: Jiu-Jitsu, Judô, Muay Thai, Boxe, Karatê, Wrestling, MMA, Taekwondo, Capoeira, Kickboxing, Luta Livre, Kung Fu, Krav Magá e Defesa pessoal.
+- **RN-MOD-01.** Catálogo inicial: Boxe, Capoeira, Defesa pessoal, Jiu-Jitsu, Judô, Karatê, Kickboxing, Krav Magá, Kung Fu, Luta Livre, MMA, Muay Thai, Taekwondo e Wrestling.
 - **RN-MOD-02.** Só o Coordenador ativa e desativa modalidades, numa lista só: ativar já oferece a modalidade na academia. O Administrador só consulta o catálogo. Modalidade que já estava ativa e a academia não oferecia continua fora até o Coordenador ativá-la. (Alterado em 30/12/2026.)
 - **RN-MOD-03.** Modalidade não ativa não aparece em turmas, planos, aula experimental, diretório nem portal. O plano de modalidade desativada some da lista de Planos e volta como estava se ela for reativada (issue 1198). O aluno vê só as modalidades em que está matriculado.
 - **RN-MOD-04.** "Não achei minha modalidade" envia um pedido ao painel da plataforma. A equipe inclui a modalidade no catálogo para todos, pelo painel (RF-PNL-05).
-- **RN-MOD-05.** Variações ficam no campo "variação" da turma (Gi, No-Gi, Iniciante, Intermediário, Avançado, Competição, Feminino) e na faixa etária, e entram no nome gerado (RN-TUR-01). Não existe cadastro extra. (Alterado em 20/11/2026.)
+- **RN-MOD-05.** A turma tem dois campos opcionais, sem cadastro extra: **Estilo**, de uma lista própria de cada modalidade, e **Nível ou público** (Iniciante, Intermediário, Avançado, Competição, Feminino), igual para todas. A faixa etária continua à parte. O servidor recusa estilo que não é da modalidade da turma. O estilo não muda a graduação: a academia tem um sistema de graduação por modalidade. Os dois entram no nome gerado (RN-TUR-01). (Decisão do dono de 30/12/2026, issue #1317.)
+
+  A lista de estilos é fixa no sistema, sem tela de edição; modalidade nova no catálogo nasce sem estilos.
+
+  | Modalidade | Estilos | O que separa um do outro | Fonte da lista |
+  |---|---|---|---|
+  | Jiu-Jitsu | Gi, No-Gi | com ou sem kimono | oficial: IBJJF, regras de uniforme (`ibjjf.com/uniform`) |
+  | Karatê | Shotokan, Goju-ryu, Shito-ryu, Wado-ryu, Kyokushin | a escola | secundária: Wikipedia |
+  | Taekwondo | WT, ITF | a federação e as regras | secundária: Wikipedia |
+  | Kickboxing | K-1, Low Kick, Full Contact, Light Contact, Kick Light, Point Fighting, Formas Musicais | as regras (disciplinas da WAKO) | oficial: regras da WAKO de 04/05/2022, art. 1 |
+  | Wrestling | Estilo Livre, Greco-Romana | se vale usar e atacar as pernas | oficial: regras da UWW de janeiro de 2026 |
+  | Capoeira | Angola, Regional, Contemporânea | a tradição | secundária para a lista completa: o registro do IPHAN cita Angola e Regional; Contemporânea vem de artigo da revista Ágora (UFES, 2020) |
+  | Boxe | Olímpico, Profissional | as regras | secundária: imprensa |
+  | Kung Fu | Shaolin do Norte, Wing Chun, Louva-a-Deus, Hung Gar, Tai Chi, Sanda | a escola ou a prática | oficial em parte: IWUF (Tai Chi, Wing Chun, Hung Gar, Louva-a-Deus, Shaolin) e CBKW (Sanda, Tai Chi); o nome "Shaolin do Norte" é de fonte secundária |
+
+  Judô, Muay Thai, MMA, Luta Livre, Krav Magá e Defesa pessoal não têm estilo.
 - **RN-MOD-06.** Desativar uma modalidade exige que não haja turma ativa nem aluno com ela ativa; havendo, a desativação é recusada e a tela mostra o que impede (cada turma ativa com o número de alunos), sem "desativar assim mesmo".
+- **RN-MOD-08.** Não existe modalidade principal. Nenhuma tela, texto do sistema ou do site trata uma modalidade como principal, padrão ou destaque sobre as outras. A lista do catálogo é em ordem alfabética, sem diferença de acento nem de maiúsculas. (Decisão do dono de 30/12/2026.)
 
 ### Faixas etárias
 
@@ -49,7 +65,7 @@ Modalidades vêm de um catálogo da plataforma. A organização ativa as que ofe
 
 ## Requisitos
 
-- **RF-MOD-01.** Configurações › Academia › Modalidades: o Coordenador vê "Suas modalidades" em cartões com o nome, as turmas ativas e os alunos ativos da modalidade ("6 turmas · 84 alunos"), o selo "Graduação · N níveis" só quando a graduação está ligada e o aviso discreto "Sem turmas" quando não há turma ativa; o botão "Graduação" só no cartão da modalidade que tem níveis; sem níveis, a ação é "Criar graduação", no menu "⋯" do cartão, antes de "Desativar". Abaixo, "Disponíveis para ativar" com "+ Ativar", o botão "Não achei minha modalidade" e a nota sobre variações no nome da turma; o pedido é enviado e confirmado por aviso, sem lista de pedidos na tela. O Administrador vê só uma tabela de consulta (modalidade, graduação e situação), sem botões. (Alterado em 30/12/2026.)
+- **RF-MOD-01.** Configurações › Academia › Modalidades: o Coordenador vê "Suas modalidades" em cartões com o nome, as turmas ativas e os alunos ativos da modalidade ("6 turmas · 84 alunos"), o selo "Graduação · N níveis" só quando a graduação está ligada e o aviso discreto "Sem turmas" quando não há turma ativa; o botão "Graduação" só no cartão da modalidade que tem níveis; sem níveis, a ação é "Criar graduação", no menu "⋯" do cartão, antes de "Desativar". Abaixo, "Disponíveis para ativar" com "+ Ativar" e o botão "Não achei minha modalidade"; o pedido é enviado e confirmado por aviso, sem lista de pedidos na tela. O Administrador vê só uma tabela de consulta (modalidade, graduação e situação), sem botões. (Alterado em 30/12/2026.)
 - **RF-MOD-02.** Por modalidade ativa, a janela "Graduação": a chave "Graduação ligada"; desligada, a janela mostra só a chave e a frase "Ligue para cadastrar faixas, cordas ou graduações desta modalidade", sem níveis nem comprovante. Ligada e com níveis: a sequência das cores em ordem (a segunda cor aparece como ponta), o aviso "Confira os níveis e ajuste ao padrão da sua academia.", o botão "Personalizar níveis", que abre e fecha a edição, e "Exigir comprovante da graduação de origem", sempre à vista. Ligar já traz o padrão pronto: salvar não exige abrir a edição. Sem nenhum nível, a edição abre direto, com a chave ligada (nada é gravado até salvar) e sem o aviso. Na edição: os níveis agrupados pelas faixas etárias da organização (cada grupo recolhível), ou numa lista só quando o agrupamento mudaria a ordem das faixas (abrir e salvar nunca muda a ordem), cada um numa linha compacta com cor, nome, grau máximo e idades, que abre para editar ao clicar; a ordem muda arrastando, com as setas de subir e descer só no foco do teclado (acessibilidade); excluir fica no menu "⋯" da linha. Erro de validação abre a edição e a linha. "Voltar ao padrão do catálogo" só aparece em modalidade que tem padrão (RN-GRA-01). (Alterado em 30/12/2026.)
 - **RF-MOD-03.** Saiu em 30/12/2026 (issue #1268): não existe a marcação de modalidades por unidade; a lista é uma só (RF-MOD-01). O código fica para as issues antigas acharem a regra.
 - **RF-MOD-04.** Configurações › Organização › Faixas etárias (ver RN-MOD-07).

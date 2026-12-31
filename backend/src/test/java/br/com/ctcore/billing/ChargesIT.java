@@ -78,7 +78,9 @@ class ChargesIT extends OrganizationBase {
     private UUID charge(Tenant t, UUID unit, UUID student, String description, String type, String due, int tolerance, long amount, String status, String paidAt, UUID row) {
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, description, due_on, tolerance_days, amount_cents, "
-                + "plan_cents, status) values (?, ?, ?, ?, ?, ?, ?, ?::date, ?, ?, ?, ?)", id, t.orgId(), unit, student, type, row, description, due, tolerance, amount, amount, status);
+                + "plan_cents, status) values (?, ?, ?, ?, 'ONE_OFF', ?, ?, ?::date, ?, ?, ?, ?)", id, t.orgId(), unit, student, row, description, due, tolerance, amount, amount, status);
+        adminJdbc().update("update charge set type = ?, period_start = case when ? = 'MONTHLY' then due_on end, period_end = case when ? = 'MONTHLY' then due_on + 1 end, "
+                + "full_months = case when ? = 'MONTHLY' then 1 end where id = ?", type, type, type, type, id);
         if (paidAt != null) {
             adminJdbc().update("insert into payment (id, organization_id, charge_id, student_id, unit_id, amount_cents, method, origin, paid_at) "
                     + "values (?, ?, ?, ?, ?, ?, 'PIX_MP', 'PORTAL', ?::timestamptz)", UUID.randomUUID(), t.orgId(), id, student, unit, amount, paidAt);
@@ -145,8 +147,8 @@ class ChargesIT extends OrganizationBase {
         UUID s = student(t, t.unitId(), "Bia");
         var enrolled = EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ACTIVE", 0, null);
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status) "
-                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2026-10-01', date '2026-10-10', 12000, 12000, 'OPEN')", id, t.orgId(), t.unitId(), s, enrolled.row());
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status, period_start, period_end, full_months) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2026-10-01', date '2026-10-10', 12000, 12000, 'OPEN', date '2026-10-10', date '2026-11-10', 1)", id, t.orgId(), t.unitId(), s, enrolled.row());
 
         var row = list(who(t, Role.COORDINATOR), none()).items().get(0);
 

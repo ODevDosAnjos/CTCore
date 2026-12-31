@@ -145,7 +145,8 @@
       "studentsIn_other": "{{count}} entradas",
       "studentsOut_one": "{{count}} saída no mês",
       "studentsOut_other": "{{count}} saídas no mês",
-      "forecast": "Previsto para 1º de {{month}}",
+      "forecast": "Vence nos Próximos 30 Dias",
+      "forecastCount_zero": "{{count}} mensalidades",
       "forecastCount_one": "{{count}} mensalidade",
       "forecastCount_other": "{{count}} mensalidades",
       "empty": "Academia inativa",
@@ -598,12 +599,12 @@
       "graduation": "faixa, faixas, cinto, nível, grau, graduar, exame",
       "collections": "cobrança, cobranças, mensalidade, mensalidades, pagamento, financeiro, fatura",
       "overdue": "atraso, atrasos, inadimplência, devedores, vencidas",
-      "upcomingCharges": "próximas mensalidades, prévia da geração, previsto, dia 1º",
+      "upcomingCharges": "próximas mensalidades, prévia da geração, previsto, próximos 30 dias",
       "dailyReceipts": "recebimento, recebimentos, caixa, recibo, pagamentos do dia",
       "payables": "contas a pagar, conta, contas, despesa, despesas, aluguel, fornecedor",
       "plans": "plano, planos, preço, valor",
       "benefits": "benefício, benefícios, desconto, bolsa, cortesia",
-      "academySettings": "academia, organização, unidade, endereço, horário de funcionamento, modalidades, faixas etárias, recebimento, regras, termos, textos",
+      "academySettings": "academia, organização, unidade, endereço, horário de funcionamento, modalidades, faixas etárias, recebimento, regras, termos, textos, funções, ligar, desligar",
       "subscription": "assinatura, plano do sistema, fatura do ctcore, pagamento do sistema",
       "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade, importar, planilha, modelo"
     },
@@ -1004,6 +1005,9 @@
       },
       "orgSettings": {
         "label": "Nome, Marca e Redes da Academia"
+      },
+      "functions": {
+        "label": "Funções"
       },
       "subscription": {
         "label": "Assinatura e Faturas"
@@ -1423,7 +1427,8 @@
           "class": "Turma trocada.",
           "plan": "Plano trocado.",
           "transfer": "Aluno transferido.",
-          "end": "Modalidade encerrada."
+          "end": "Modalidade encerrada.",
+          "dueDay": "Dia de vencimento alterado."
         },
         "add": "Adicionar Modalidade",
         "primaryClass": "Turma Principal",
@@ -1439,8 +1444,28 @@
         "classLabel": "Turma",
         "planLabel": "Plano",
         "nextPlan": "A partir da próxima cobrança: {{plan}}",
-        "dueDay": "Vencimento",
-        "dueDayValue": "Dia {{day}}",
+        "dueEveryDay": "Vence todo dia {{day}}",
+        "changeDay": {
+          "open": "Mudar Dia",
+          "openLabel": "Mudar Dia de vencimento",
+          "title": "Mudar Dia de Vencimento",
+          "effect": "Hoje vence todo dia {{day}}. O dia novo vale a partir da próxima mensalidade ainda não criada; nada é cobrado agora.",
+          "day": "Novo Dia",
+          "dayHint": "De 1 a 28.",
+          "outOfRange": "Use um dia de 1 a 28.",
+          "sameDay": "O aluno já vence neste dia.",
+          "changes": "O que muda",
+          "moves": "Próximo vencimento: de {{from}} para {{to}}",
+          "days_zero": "{{count}} dias a mais: {{value}}",
+          "days_one": "{{count}} dia a mais: {{value}}",
+          "days_other": "{{count}} dias a mais: {{value}}",
+          "amount": "Valor dessa mensalidade: {{value}}",
+          "nothingMoves": "Nenhuma mensalidade muda agora. O dia novo vale quando as modalidades voltarem.",
+          "submit": "Confirmar",
+          "errors": {
+            "409": "O valor mudou enquanto a janela estava aberta. Confira de novo antes de confirmar."
+          }
+        },
         "actions": {
           "class": "Trocar Turma",
           "plan": "Trocar Plano",
@@ -1704,6 +1729,7 @@
           "student_modality_reactivated": "Modalidade Reativada",
           "student_modality_transferred": "Modalidade Transferida",
           "student_class_changed": "Turma Trocada",
+          "student_due_day_changed": "Dia de Vencimento Alterado",
           "student_plan_changed": "Plano Trocado",
           "student_email_problem_marked": "Problema no E-mail Marcado",
           "student_email_problem_cleared": "Problema no E-mail Resolvido",
@@ -2567,9 +2593,9 @@
         "percent": "Benefício: bolsa de {{value}}%",
         "amount": "Benefício: desconto de {{value}}",
         "monthly": "Nova mensalidade: {{value}}",
-        "from": "Vale a partir de {{month}}; a cobrança de {{previous}} já gerada não muda.",
+        "from": "Vale a partir da mensalidade de {{date}}; a cobrança já gerada não muda.",
         "zero": "Esta modalidade não vai gerar mensalidade. O aluno segue Ativo.",
-        "never": "Com esta validade, o benefício acaba antes da mensalidade de {{month}}, que sai pelo valor do plano. Nenhuma cobrança muda.",
+        "never": "Com esta validade, o benefício acaba antes de a mensalidade de {{date}} ser criada, que sai pelo valor do plano. Nenhuma cobrança muda.",
         "empty": "Escolha a modalidade e informe o valor para ver a nova mensalidade."
       }
     },
@@ -2597,7 +2623,7 @@
       "summaryUntil": "{{summary}} · até {{month}}",
       "summaryNoDeadline": "{{summary}} · sem validade",
       "reason": "Motivo",
-      "note": "A próxima cobrança gerada ({{next}}) volta a {{value}}. A de {{previous}} não muda.",
+      "note": "A próxima cobrança gerada, a de {{next}}, volta a {{value}}. As já geradas não mudam.",
       "back": "Voltar",
       "submit": "Encerrar",
       "submitLabel": "Encerrar benefício",
@@ -2670,15 +2696,6 @@
       "5": "Sex",
       "6": "Sáb",
       "7": "Dom"
-    },
-    "variations": {
-      "GI": "Gi",
-      "NO_GI": "No-Gi",
-      "BEGINNER": "Iniciante",
-      "INTERMEDIATE": "Intermediário",
-      "ADVANCED": "Avançado",
-      "COMPETITION": "Competição",
-      "WOMEN": "Feminino"
     },
     "weekdaysLong": {
       "1": "Segunda-feira",
@@ -2779,8 +2796,9 @@
       "modality": "Modalidade",
       "ageRange": "Faixa Etária",
       "noAgeRange": "Sem Faixa Etária",
-      "variation": "Variação",
-      "noVariation": "Nenhuma",
+      "style": "Estilo",
+      "level": "Nível ou Público",
+      "noChoice": "Nenhum",
       "namePending": "Escolha a modalidade, os dias e o horário para ver o nome",
       "holidays": "Feriados nos dias da turma nas próximas 8 semanas: {{list}}",
       "holidayItem": "{{name}} · {{day}}, {{date}}",
@@ -2805,7 +2823,7 @@
       "headRequired": "Escolha o professor titular.",
       "scheduleRequired": "Marque ao menos um dia com horário.",
       "scheduleOrder": "O término deve ser depois do início.",
-      "conflict": "Já existe uma turma ativa com este nome na academia. Mude a faixa etária, a variação ou o horário. Nada foi salvo.",
+      "conflict": "Já existe uma turma ativa com este nome na academia. Mude a faixa etária, o estilo, o nível ou público, ou o horário. Nada foi salvo.",
       "error": "Não foi possível salvar. Nada foi salvo. Tente de novo.",
       "save": "Salvar",
       "saveLabel": "Salvar turma"
@@ -3085,7 +3103,7 @@
     "aboutTooLong": "No máximo 300 caracteres.",
     "sections": {
       "data": "Dados Cadastrais",
-      "billing": "Mensalidade e Matrícula",
+      "billing": "Matrícula",
       "reminders": "Lembretes"
     },
     "cnpj": "CNPJ (Opcional)",
@@ -3104,9 +3122,6 @@
     "phone": "Telefone",
     "email": "E-mail",
     "emailInvalid": "Confira o e-mail digitado.",
-    "dueDayLabel": "Dia de Vencimento",
-    "dueDayHelp": "Todas as mensalidades da academia vencem neste dia (de 5 a 28). Vale para as próximas; as já geradas não mudam.",
-    "dueDayInvalid": "Use um dia de 5 a 28.",
     "enrollmentFee": "Cobrar Taxa de Matrícula",
     "enrollmentFeeHelp": "Nasce desligada. Cobrada uma vez por aluno na academia; pode ser isentada com motivo.",
     "enrollmentFeeValue": "Valor da Taxa",
@@ -3265,7 +3280,39 @@
       "faixas-etarias": "Faixas Etárias",
       "recebimento": "Recebimento",
       "regras": "Regras",
-      "termos": "Termos"
+      "termos": "Termos",
+      "funcoes": "Funções"
+    }
+  },
+  "academyFunctions": {
+    "readOnly": "Só o Dono liga e desliga.",
+    "emptyText": "Nenhuma função para ligar ou desligar nesta academia.",
+    "turnedOn": "{{name}}: função ligada.",
+    "turnedOff": "{{name}}: função desligada.",
+    "confirmTitle": "Desligar {{name}}?",
+    "actionYes": "Sim, desligar",
+    "keeps": "Nada é apagado: ligando de novo, tudo volta como estava.",
+    "pendingNone": "Nada fica pendente.",
+    "total": "Total: {{total}}.",
+    "noAmount": "sem valor",
+    "more_zero": "Nenhuma a mais.",
+    "more_one": "E mais {{count}}.",
+    "more_other": "E mais {{count}}.",
+    "pending": {
+      "OPEN_PAYABLES_zero": "Nenhuma conta em aberto.",
+      "OPEN_PAYABLES_one": "{{count}} conta em aberto fica guardada.",
+      "OPEN_PAYABLES_other": "{{count}} contas em aberto ficam guardadas.",
+      "RECURRING_PAYABLES_zero": "Nenhuma conta mensal.",
+      "RECURRING_PAYABLES_one": "{{count}} conta mensal para de ser criada.",
+      "RECURRING_PAYABLES_other": "{{count}} contas mensais param de ser criadas.",
+      "TEACHER_PAY_zero": "Nenhum professor com remuneração.",
+      "TEACHER_PAY_one": "{{count}} professor com remuneração deixa de gerar conta.",
+      "TEACHER_PAY_other": "{{count}} professores com remuneração deixam de gerar conta."
+    },
+    "payables": {
+      "name": "Contas a Pagar",
+      "description": "Aluguel, luz, professores e outras despesas da academia.",
+      "off": "Contas a Pagar sai do menu e a remuneração sai da ficha dos professores, para todos."
     }
   },
   "graduationBatch": {
@@ -4623,7 +4670,12 @@
     },
     "billing": {
       "firstCharge": "Primeira Cobrança",
-      "firstRule": "O primeiro mês é sempre cheio e vence no dia da matrícula, com {{days}} dias de tolerância.",
+      "firstRule": "O que é cobrado agora vence no dia da matrícula, com {{days}} dias de tolerância.",
+      "dueEveryDay": "Vence todo dia {{day}}.",
+      "daysRow_zero": "{{name}} · {{count}} dias, até {{date}}",
+      "daysRow_one": "{{name}} · {{count}} dia, até {{date}}",
+      "daysRow_other": "{{name}} · {{count}} dias, até {{date}}",
+      "nothingNow": "Nada a pagar agora. A próxima mensalidade vence em {{date}}.",
       "firstPending": "Aparece assim que a prévia estiver pronta.",
       "firstMonth": "{{name}} · {{month}} (primeiro mês)",
       "feeRow": "Taxa de Matrícula",
@@ -4633,7 +4685,7 @@
       "exemptReason": "Motivo da Isenção",
       "exemptReasonHelp": "De 3 a 200 caracteres.",
       "secondCharge": "Segunda Cobrança",
-      "secondOn": "Vence em {{date}}: o dia de vencimento da academia, com pelo menos 15 dias depois da matrícula."
+      "secondOn": "Vence em {{date}}, no valor de {{value}}."
     },
     "summary": {
       "student": "Aluno",
@@ -4956,6 +5008,15 @@
     }
   },
   "charges": {
+    "period": {
+      "range": "Período: {{from}} a {{to}}",
+      "days_zero": "Dias até o vencimento ({{count}})",
+      "days_one": "Dia até o vencimento ({{count}})",
+      "days_other": "Dias até o vencimento ({{count}})",
+      "daysValue_zero": "Dias até o vencimento ({{count}}): {{value}}",
+      "daysValue_one": "Dia até o vencimento ({{count}}): {{value}}",
+      "daysValue_other": "Dias até o vencimento ({{count}}): {{value}}"
+    },
     "title": "Cobranças",
     "search": "Aluno, CPF ou Referência",
     "creation": {
@@ -5287,19 +5348,21 @@
     },
     "preview": {
       "title": "Próximas Mensalidades",
-      "empty": "Nada a gerar no próximo dia 1º",
-      "emptyText": "Quando houver mensalidades para o próximo mês, elas aparecem aqui antes do dia 1º.",
+      "empty": "Nada a criar nos próximos 30 dias",
+      "emptyText": "Quando houver mensalidades a vencer nos próximos 30 dias, elas aparecem aqui antes de serem criadas.",
       "total": "Total Previsto",
-      "diffNote": "{{diff}} em relação a {{month}}",
-      "sameAs": "igual a {{month}}",
-      "same": "igual",
+      "window": "a criar, com vencimento de {{from}} a {{to}}",
+      "alreadyCreated_zero": "Já criadas: {{count}} mensalidades, {{total}}.",
+      "alreadyCreated_one": "Já criada: {{count}} mensalidade, {{total}}.",
+      "alreadyCreated_other": "Já criadas: {{count}} mensalidades, {{total}}.",
+      "seeCharges": "Ver em Cobranças",
+      "dueLine": "vence em {{date}}",
       "count": "Mensalidades",
       "skipped": "Não Serão Cobrados",
       "columns": {
         "due": "Vencimento",
         "count": "Mensalidades",
         "total": "Total",
-        "diff": "Diferença",
         "actions": "Ações",
         "student": "Aluno",
         "modality": "Modalidade",
@@ -5311,7 +5374,6 @@
       "dayChip": "Dia {{day}}",
       "cardLine_one": "{{count}} mensalidade · {{total}}",
       "cardLine_other": "{{count}} mensalidades · {{total}}",
-      "diffFor": "Diferença: {{diff}}",
       "discount": "desconto de {{amount}}",
       "actionsFor": "Ações de {{student}}",
       "searchStudent": "Buscar aluno",
@@ -5324,8 +5386,8 @@
       "cancel": {
         "title": "Cancelar Mensalidade",
         "done": "Mensalidade cancelada.",
-        "summary": "{{student}} · {{modality}} · {{amount}}",
-        "effect": "A mensalidade do mês fica cancelada e não será gerada. O motivo fica na auditoria.",
+        "summary": "{{student}} · {{modality}} · {{amount}}, vence em {{date}}",
+        "effect": "Essa mensalidade fica cancelada e não será gerada. O motivo fica na auditoria.",
         "submit": "Cancelar",
         "submitLabel": "Cancelar mensalidade"
       },
@@ -7486,6 +7548,12 @@
     "lost": "Não houve resposta do servidor e não dá para saber se foi salvo. Confira se a alteração aparece antes de tentar de novo.",
     "unexpected": "Não foi possível concluir e nada foi salvo. Tente de novo; se continuar, informe o código ao suporte."
   },
+  "functionOff": {
+    "title": "Função Desligada",
+    "owner": "Ela está desligada na academia. Nada foi apagado: ligue em Configurações › Academia › Funções.",
+    "other": "Ela está desligada na academia. Só o Dono liga de novo.",
+    "open": "Abrir Funções"
+  },
   "apiErrors": {
     "VALIDATION_ERROR": {
       "message": "Os dados enviados são inválidos. Nada foi salvo.",
@@ -7982,6 +8050,14 @@
         "2": "Ou fale com a academia."
       }
     },
+    "FUNCTION_DISABLED": {
+      "message": "Esta função está desligada na academia. Nada foi salvo.",
+      "link": "Abrir Funções",
+      "steps": {
+        "1": "Peça ao Dono para ligar a função em Configurações › Academia › Funções.",
+        "2": "Tente de novo."
+      }
+    },
     "SUBSCRIPTION_READ_ONLY": {
       "message": "A assinatura está em somente leitura. Nada foi salvo.",
       "link": "Ver a Assinatura",
@@ -8132,6 +8208,7 @@
       "benefit_updated": "Benefício Alterado",
       "charge_canceled": "Cobrança Cancelada",
       "charge_created": "Cobrança Criada",
+      "charge_dates_skipped": "Vencimentos Pulados",
       "charge_generation_adjusted": "Cobrança Ajustada na Geração",
       "charge_generation_run": "Cobranças Geradas",
       "charge_reminder_sent": "Lembrete de Cobrança Enviado",
@@ -8185,6 +8262,7 @@
       "notification_read": "Notificação Lida",
       "notification_read_all": "Notificações Marcadas como Lidas",
       "organization_admin_two_factor_update": "Exigência de Duas Etapas Alterada",
+      "organization_function_update": "Função Ligada ou Desligada",
       "organization_coordination_transferred": "Academia Transferida para Outro Dono",
       "onboarding_step_saved": "Etapa do Assistente Salva",
       "onboarding_step_skipped": "Etapa do Assistente Pulada",
@@ -8345,6 +8423,9 @@
       "dueAt": "Prazo",
       "paidOn": "Pago em",
       "referenceMonth": "Mês de Referência",
+      "periodStart": "Início do Período",
+      "periodEnd": "Próximo Período Começa em",
+      "proratedDays": "Dias Avulsos",
       "installments": "Parcelas",
       "receiptNumber": "Número do Recibo",
       "receiptRequested": "Recibo Pedido",
@@ -8395,7 +8476,8 @@
       "about": "Sobre",
       "openingHours": "Horário de Funcionamento",
       "schedule": "Horários",
-      "variation": "Variação",
+      "style": "Estilo",
+      "level": "Nível ou Público",
       "capacity": "Capacidade",
       "weeklyFrequency": "Aulas por Semana",
       "modalityId": "Modalidade",
@@ -8549,7 +8631,8 @@
       "canRefund": "Pode Estornar",
       "canCancelCharge": "Pode Cancelar Cobrança",
       "canSeeRevenue": "Vê o Faturamento",
-      "onlinePayment": "Pagamento Online"
+      "onlinePayment": "Pagamento Online",
+      "payables": "Contas a Pagar"
     },
     "values": {
       "WELCOME": "Boas-vindas",
@@ -8686,8 +8769,6 @@
       "ACCOUNT": "Conta Própria",
       "NONE": "Nenhum",
       "NOW": "Na Hora",
-      "GI": "Com Kimono",
-      "NO_GI": "Sem Kimono",
       "GENERAL": "Geral",
       "CLASS_CHANGE": "Troca de Turma",
       "NEW_MODALITY": "Nova Modalidade",
@@ -8704,11 +8785,6 @@
       "TEACHER_CHANGE": "Troca de Professor",
       "SCHEDULE_CHANGE": "Alteração de Horário",
       "NO_CLASS_DAY": "Recesso",
-      "BEGINNER": "Iniciante",
-      "INTERMEDIATE": "Intermediário",
-      "ADVANCED": "Avançado",
-      "COMPETITION": "Competição",
-      "WOMEN": "Feminino",
       "PIX_KEY": "Pix na Chave",
       "MANAGEMENT": "Gestão",
       "CHARGEBACK": "Contestação",

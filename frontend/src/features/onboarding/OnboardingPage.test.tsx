@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -45,6 +45,24 @@ describe("Assistente de boas-vindas (RF-CAD-04)", () => {
     await login();
     show();
     expect(await stepHeading("Modalidades")).toBeInTheDocument();
+  });
+
+  it("RN-CAD-10: a etapa 2 mostra em Suas Modalidades as que já estão ativas, como as do cadastro", async () => {
+    await login();
+    const catalog = (await (await fetch("/api/v1/modalities")).json()) as { id: string; name: string }[];
+    for (const name of ["Judô", "Karatê"]) {
+      const { id } = catalog.find((m) => m.name === name)!;
+      await fetch(`/api/v1/modalities/${id}/activation`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: true }) });
+    }
+    const user = userEvent.setup();
+    show();
+    await stepHeading("Academia");
+    await click(user, "Pular");
+    await stepHeading("Modalidades");
+    const mine = await screen.findByRole("region", { name: "Suas Modalidades" });
+    expect(within(mine).getByRole("button", { name: "Ações de Judô" })).toBeInTheDocument();
+    expect(within(mine).getByRole("button", { name: "Ações de Karatê" })).toBeInTheDocument();
+    expect(within(mine).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("CA6, CA8: atalhos das etapas 4 e 6, turmas antes de planos (#1199 CA8), aviso das puladas, concluir e não voltar", async () => {

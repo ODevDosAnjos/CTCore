@@ -45,6 +45,7 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
   const u = unidades[0];
   const tabela: Record<string, string[]> = {
     "/agenda": [`/agenda?from=${dia(0)}&to=${dia(6)}`],
+    "/organization/functions/{key}/pending": ["/organization/functions/payables/pending"],
     "/no-class-days/preview": [`/no-class-days/preview?unitIds=${u}&startsOn=${dia(20)}&endsOn=${dia(22)}`],
     "/billing/daily-receipts": [`/billing/daily-receipts?unitId=${u}`, `/billing/daily-receipts?unitId=${u}&from=${dia(-60)}&to=${dia(0)}`],
     "/graduations/context": alunos.map((a) => `/graduations/context?studentId=${a}`),
@@ -60,6 +61,8 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
     "/imports/templates/{type}": [`/imports/templates/STUDENTS?format=csv&unitId=${u}`],
     "/plans/{id}/value-impact": planos.map((p) => `/plans/${p}/value-impact?valueCents=20000`),
     "/students/{id}/enrollment/class-warnings": alunos.map((a) => `/students/${a}/enrollment/class-warnings?classId=${turmas[0]}`),
+    // Dois dias: o que o aluno já usa responde 422.
+    "/students/{id}/enrollment/due-day": alunos.flatMap((a) => [3, 4].map((d) => `/students/${a}/enrollment/due-day?day=${d}`)),
     "/students/{id}/modalities/{modalityRowId}/end-preview": modalidadesDoAluno.map(([a, m]) => `/students/${a}/modalities/${m}/end-preview`),
     "/students/{id}/guardians/{guardianId}/data": fichas.flatMap((a) => a.guardians.map((g: any) => `/students/${a.id}/guardians/${g.guardianId}/data`)),
     "/postal-codes/{cep}": ["/postal-codes/01001000", "/postal-codes/20511000", "/postal-codes/123"],

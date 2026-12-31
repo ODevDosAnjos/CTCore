@@ -56,7 +56,7 @@ function setup(opts: { role?: string; noBenefits?: boolean; charges?: () => Resp
     }),
     http.get("/api/v1/charges/c1", () =>
       HttpResponse.json({
-        charge: charge(), toleranceDays: 5, composition: { plan: null, planCents: 12000, benefitType: null, benefitCents: 0, amountCents: 12000 },
+        charge: charge(), toleranceDays: 5, composition: { plan: null, planCents: 12000, benefitType: null, benefitCents: 0, amountCents: 12000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 },
         payer: { id: "s1", name: "Ana Souza", kind: "STUDENT" }, origin: null, replacedBy: [], reason: null, canceledAt: null, canceledBy: null, payments: [], reminders: [], refunds: [],
         actions: { cancel: true, renegotiate: true, registerPayment: false, refund: false },
       }),

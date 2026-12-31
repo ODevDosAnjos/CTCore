@@ -219,10 +219,11 @@ class PortalHomeIT extends PortalTermBase {
         assertThat(list.get(0).get("cancelReason").asText()).isEqualTo("Feriado");
         assertThat(list.get(1).get("changed").asBoolean()).isTrue();
         assertThat(list.get(2).get("changed").asBoolean()).isFalse();
-        // issue 907: nome sem dias nem hora, com a variação, e o professor (RN-POR-06a).
+        // issue 907: nome sem dias nem hora, com o estilo e o nível, e o professor (RN-POR-06a).
         String name = adminJdbc().queryForObject("select name from modality where id = ?", String.class, modality);
-        adminJdbc().update("update training_class set variation = 'ADVANCED', name = ? where id = ?", name + " · Avançado · Seg 19h", e.klass());
-        assertThat(home(t, acc, Role.STUDENT, "").get("lessons").get(0).get("title").asText()).isEqualTo(name + " · Avançado");
+        // a primeira modalidade em ordem de nome é o Boxe, que tem o estilo Olímpico
+        adminJdbc().update("update training_class set style = 'OLYMPIC', level = 'ADVANCED', name = ? where id = ?", name + " · Olímpico · Avançado · Seg 19h", e.klass());
+        assertThat(home(t, acc, Role.STUDENT, "").get("lessons").get(0).get("title").asText()).isEqualTo(name + " · Olímpico · Avançado");
         assertThat(list.get(0).get("teacherName").asText())
                 .isEqualTo(adminJdbc().queryForObject("select name from teacher where id = ?", String.class, e.teacher()));
         assertThat(list.get(0).get("modality").get("id").asText()).isEqualTo(modality.toString());

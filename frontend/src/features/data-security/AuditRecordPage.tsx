@@ -47,7 +47,7 @@ export function AuditRecordPage() {
   const navigate = useNavigate();
   const list = useListTo(hrefOf("dataSecurity"));
   const { state } = useSession();
-  const { permissions } = usePermissions();
+  const { permissions, functions } = usePermissions();
   const q = useApiQuery<AuditDetail>(`/audit/${encodeURIComponent(id)}`);
   const record = q.data;
   const session = state.status === "ready" ? state.session : undefined;
@@ -55,7 +55,7 @@ export function AuditRecordPage() {
 
   const target = record?.target && TARGETS[record.target.type];
   const open =
-    target && canAccess(routeById(target.route), role, permissions)
+    target && canAccess(routeById(target.route), role, permissions, functions)
       ? () => void navigate(hrefOf(target.route, target.record ? { id: record!.target!.id } : undefined) + (target.tab ? `?aba=${target.tab}` : ""))
       : undefined;
 

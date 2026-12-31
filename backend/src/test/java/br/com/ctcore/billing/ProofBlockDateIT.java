@@ -21,10 +21,10 @@ class ProofBlockDateIT extends ChargeActionsBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
 
-    /** Mensalidade (prazo de bloqueio de 30 dias) de unidade com conta conectada, vencida há {@code daysAgo} dias. */
-    private UUID monthly(Tenant t, UUID student, int daysAgo, String status, int paused) {
+    /** Mensalidade (prazo de bloqueio de 30 dias) de unidade com conta conectada, vencida há {@code daysAgo} dias, cada uma de um aluno. */
+    private UUID monthly(Tenant t, int daysAgo, String status, int paused) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
-        UUID c = charge(t, t.unitId(), student, today().minusDays(daysAgo), 15000, status);
+        UUID c = charge(t, t.unitId(), student(t), today().minusDays(daysAgo), 15000, status);
         BillingFixtures.monthly(adminJdbc(), c);
         adminJdbc().update("update charge set notified_at = now(), block_pause_days = ? where id = ?", paused, c);
         return c;
@@ -46,9 +46,8 @@ class ProofBlockDateIT extends ChargeActionsBase {
     void inReviewIsLeftAlone() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
-        UUID s = student(t);
-        UUID review = monthly(t, s, 25, "IN_REVIEW", 0), control = monthly(t, s, 25, "OPEN", 0);
-        UUID scheduledReview = monthly(t, s, 3, "IN_REVIEW", 0), scheduledControl = monthly(t, s, 3, "OPEN", 0);
+        UUID review = monthly(t, 25, "IN_REVIEW", 0), control = monthly(t, 25, "OPEN", 0);
+        UUID scheduledReview = monthly(t, 3, "IN_REVIEW", 0), scheduledControl = monthly(t, 3, "OPEN", 0);
 
         run();
 
@@ -74,8 +73,7 @@ class ProofBlockDateIT extends ChargeActionsBase {
     void pauseMovesBlockDate() throws Exception {
         Tenant t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
-        UUID s = student(t);
-        UUID plain = monthly(t, s, 20, "OPEN", 0), paused = monthly(t, s, 20, "OPEN", 4);
+        UUID plain = monthly(t, 20, "OPEN", 0), paused = monthly(t, 20, "OPEN", 4);
 
         var items = ok(send(HttpMethod.GET, "/charges/overdue", null, admin), 200).get("items");
         for (var item : items) {
@@ -84,7 +82,7 @@ class ProofBlockDateIT extends ChargeActionsBase {
         }
 
         // Vencida há 28 dias: sem pausa o bloqueio seria em 2 dias (o aviso de 5 dias já passou); com 3 dias pausados é hoje o dia do aviso.
-        UUID late = monthly(t, s, 28, "OPEN", 0), latePaused = monthly(t, s, 28, "OPEN", 3);
+        UUID late = monthly(t, 28, "OPEN", 0), latePaused = monthly(t, 28, "OPEN", 3);
         run();
         assertThat(history(latePaused)).isPositive();
         assertThat(count("select count(*) from charge_reminder where charge_id = ? and kind = 'BLOCK_WARNING'", late)).isZero();

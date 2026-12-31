@@ -9,9 +9,10 @@ import { ChoiceCards } from "@/components/ui/choice-cards";
 import { DateField } from "@/components/ui/date-field";
 import { Field } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
+import { addDays } from "@/features/agenda/agendaDates";
 import { EMPTY_REASON, reasonBody, reasonValid, type ReasonValue } from "@/features/reasons/reasons";
 import { todayIso } from "@/lib/format";
-import { monthLabel, previousMonthLabel } from "./benefitFormat";
+import { dayMonth } from "./benefitFormat";
 import type { BenefitRow } from "./useBenefits";
 import type { BenefitType, UpdateBody, useBenefitPreview } from "./useGrantBenefit";
 
@@ -90,7 +91,7 @@ export function BenefitTermsFields({ draft, onChange, planCents, errors }: { dra
   );
 }
 
-// Resumo do servidor (plano, benefício, nova mensalidade e mês em que vale). O bloco é estável (R12): enquanto a prévia nova carrega, ficam as
+// Resumo do servidor (plano, benefício, nova mensalidade e a mensalidade em que passa a valer). O bloco é estável (R12): enquanto a prévia nova carrega, ficam as
 // últimas linhas; sem dados para pedir a prévia, só a linha de apoio (nunca o número do tipo anterior).
 export function BenefitSummary({ preview, draft }: { preview: ReturnType<typeof useBenefitPreview>; draft: BenefitDraft }) {
   const { t } = useTranslation();
@@ -99,17 +100,17 @@ export function BenefitSummary({ preview, draft }: { preview: ReturnType<typeof 
   let items = preview.status === "loading" ? last : [];
   if (preview.status === "ready") {
     const value = draftValue(draft, preview.data.plan.valueCents);
-    const month = preview.data.effectiveFrom;
-    // A mensalidade é do dia 1º do mês (RN-COB-03): validade anterior a ele nunca alcança a próxima.
-    const never = draft.validUntil !== "" && draft.validUntil < `${month}-01`;
+    const next = preview.data.nextDueOn;
+    // A mensalidade nasce 10 dias antes do vencimento, com o benefício desse dia (RN-COB-03): validade anterior a ele nunca alcança a próxima.
+    const never = draft.validUntil !== "" && draft.validUntil < addDays(next, -10);
     items = [
       t(`${k}summary.plan`, { plan: preview.data.plan.name, value: formatMoney(preview.data.plan.valueCents) }),
       draftType(draft) === "PERCENT" ? t(`${k}summary.percent`, { value }) : t(`${k}summary.amount`, { value: formatMoney(value) }),
       ...(never
-        ? [t(`${k}summary.never`, { month: monthLabel(month) })]
+        ? [t(`${k}summary.never`, { date: dayMonth(next) })]
         : [
             t(`${k}summary.monthly`, { value: formatMoney(preview.data.newMonthlyValueCents) }),
-            t(`${k}summary.from`, { month: monthLabel(month), previous: previousMonthLabel(month) }),
+            t(`${k}summary.from`, { date: dayMonth(next) }),
             ...(preview.data.newMonthlyValueCents === 0 ? [t(`${k}summary.zero`)] : []),
           ]),
     ];

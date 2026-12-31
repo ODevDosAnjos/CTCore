@@ -30,6 +30,6 @@ class NoFutureGenerationIT extends OrganizationBase {
             assertThat(call(request, admin).getResponse().getStatus()).isIn(404, 405);
         }
         assertThat(adminJdbc().queryForObject("select count(*) from charge where organization_id = ?", Long.class, t.orgId())).isZero();
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", Object.class, row)).isNull();
+        assertThat(adminJdbc().queryForObject("select next_due_on::text from enrollment_modality where id = ?", String.class, row)).isEqualTo("2100-01-10");
     }
 }
