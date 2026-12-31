@@ -3139,7 +3139,7 @@ const confirmable = (s: StudentDetail) => {
 // RF-MAT-06: responsável informado no cadastro rápido (ainda sem conta), por aluno.
 const mockPendingGuardians: Record<string, { name: string; phone: string }> = {};
 // Conferência de cada linha do cadastro rápido, como o servidor: formato, turma e plano, duplicidade na base e no lote.
-const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
+const quickChecks = (rows: QuickRegistrationRow[], unitId: string): QuickRowCheck[] => {
   const seen = new Map<string, number>();
   return rows.map((r, index) => {
     const errors: { field: string; message: string }[] = [];
@@ -3160,6 +3160,11 @@ const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
     }
     const given = [r.modalityId, r.classId, r.planId].filter(Boolean).length;
     if (given > 0 && given < 3) for (const k of ["modalityId", "classId", "planId"] as const) if (!r[k]) bad(k, "informe modalidade, turma e plano, ou nenhum");
+    if (given === 0 && (r.alreadyTraining || r.nextDueOn)) bad("alreadyTraining", '"Já treina aqui" só vale com modalidade, turma e plano');
+    else {
+      const problem = nextDueProblem(r.alreadyTraining === true, r.nextDueOn ?? "");
+      if (problem) bad("nextDueOn", problem);
+    }
     const check: QuickRowCheck = { index, errors };
     const outOfRange = given === 3 && past ? mockAgeWarning(r.birthDate!, r.classId) : null;
     if (outOfRange) check.ageWarning = outOfRange;
@@ -3169,6 +3174,15 @@ const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
       if (same) check.duplicate = { id: same.id, name: same.name, photoUrl: same.photoUrl };
       if (seen.has(key)) check.duplicateOfRow = seen.get(key);
       else seen.set(key, index);
+    }
+    // RN-MAT-26: o que a linha criaria, com a mesma conta da prévia da matrícula.
+    if (given === 3 && !errors.length) {
+      const preview = mockPreview({ id: `quick-${index}`, birthDate: r.birthDate! } as StudentDetail, {
+        modalities: [{ unitId, modalityId: r.modalityId, primaryClassId: r.classId, planId: r.planId }],
+        alreadyTraining: r.alreadyTraining,
+        nextDueOn: r.nextDueOn,
+      });
+      if (!(preview instanceof Response)) check.forecast = preview.forecast;
     }
     return check;
   });
@@ -6422,7 +6436,7 @@ export const routes: Route[] = [
       if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
       if (activeRole() === "ADMINISTRATOR" && unit.id !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
       if (!unit.active) return studentBad("unitId", "unidade inválida");
-      const checks = quickChecks(rows);
+      const checks = quickChecks(rows, unit.id);
       if (b.dryRun) return HttpResponse.json({ rows: checks });
       const refused = checks.flatMap((c) => c.errors.map((e) => ({ field: `rows[${c.index}].${e.field}`, message: e.message })));
       if (refused.length) return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", refused);
@@ -6431,6 +6445,8 @@ export const routes: Route[] = [
       const seen = (i: number) => rows[i].ageConfirmation;
       const outOfRange = checks.filter((c) => c.ageWarning && !isConfirmed(c.ageWarning, seen(c.index) ? [seen(c.index)!] : []));
       if (outOfRange.length) return ageRefusal(outOfRange.map((c) => ({ field: `rows[${c.index}].classId`, message: mockAgeText(c.ageWarning!) })));
+      // RN-MAT-26: o total confirmado é o do lote; sem ele (ou diferente) nada é gravado.
+      if (!confirmedAs(b.confirmedCharges, forecastOf(checks.flatMap((c) => c.forecast?.charges ?? []) as MockForecastItem[]))) return notConfirmed();
       const before = { students: mockStudents, enrollments: { ...mockEnrollments } };
       const created: { id: string; name: string }[] = [];
       for (const [index, r] of rows.entries()) {
@@ -6443,7 +6459,7 @@ export const routes: Route[] = [
         mockStudents = [...mockStudents, student];
         if (minor) mockPendingGuardians[student.id] = { name: r.guardianName!.trim(), phone: onlyDigits(r.guardianPhone!) };
         if (r.modalityId) {
-          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId!, ageConfirmations: r.ageConfirmation ? [r.ageConfirmation] : [] }]);
+          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId!, ageConfirmations: r.ageConfirmation ? [r.ageConfirmation] : [] }], r.alreadyTraining ? r.nextDueOn : undefined);
           if (added instanceof Response) {
             mockStudents = before.students;
             Object.keys(mockEnrollments).filter((id) => !(id in before.enrollments)).forEach((id) => delete mockEnrollments[id]);
