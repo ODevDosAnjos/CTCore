@@ -62,6 +62,9 @@ public enum EmailTemplate {
     /** RN-INA-10: mudanças de situação da modalidade (aluno, modalidade). */
     MODALITY_BLOCKED("mail.modality-blocked", false, false, Kind.ALWAYS, Voice.BILL),
     MODALITY_ENDED("mail.modality-ended", false, false, Kind.ALWAYS, Voice.ACADEMY),
+    /** RN-INA-13 (#1277): ao pausar e na véspera da volta; assunto e texto vêm prontos, pela fila. */
+    MODALITY_PAUSED("mail.modality-paused", false, false, Kind.ALWAYS, Voice.ACADEMY),
+    PAUSE_EVE("mail.pause-eve", false, false, Kind.ALWAYS, Voice.ACADEMY),
     /** RN-COM-11 (issue 1183): avisos de aula e do termo nunca aceito; assunto e texto vêm prontos (chaves {@code mail.lesson-canceled.*} etc.), pela fila. */
     LESSON_CANCELED("mail.lesson-canceled", false, false, Kind.ALWAYS, Voice.ACADEMY),
     CLASS_CHANGED("mail.class-changed", false, false, Kind.ALWAYS, Voice.ACADEMY),

@@ -24,6 +24,7 @@ public enum PortalNoticeType {
     MODALITY_ENDED(Category.SITUATION),
     MODALITY_PAUSED(Category.SITUATION),
     PAUSE_CHANGED(Category.SITUATION),
+    PAUSE_EVE(Category.SITUATION),
     PAUSE_ENDED(Category.SITUATION),
     STUDENT_MAJORITY(Category.SITUATION);
 

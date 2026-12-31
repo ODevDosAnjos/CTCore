@@ -95,7 +95,7 @@ const NOT_AUDITED = [
   "CLASS_CLOSED", "REQUEST_APPROVED", "REQUEST_REFUSED", "REQUEST_EXPIRED", "REQUEST_CLOSED", "MODALITY_BLOCKED", "MODALITY_ENDED", "FINANCIAL", "REQUEST",
   "SITUATION",
   // Avisos da pausa (RN-INA-13): a restrição já os aceita.
-  "MODALITY_PAUSED", "PAUSE_CHANGED", "PAUSE_ENDED",
+  "MODALITY_PAUSED", "PAUSE_CHANGED", "PAUSE_EVE", "PAUSE_ENDED",
 ];
 
 describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {

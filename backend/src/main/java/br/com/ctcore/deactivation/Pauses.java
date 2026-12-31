@@ -167,6 +167,7 @@ public class Pauses {
             for (Row r : rows) start(who, r, terms, reason, due, cancel, ip);
             return rows;
         });
+        notice.paused(who.organizationId(), done.stream().map(r -> new SituationNotice.Pause(r.student(), r.id(), returnsOn, reduced ? terms.amountCents() : null)).toList());
         int changed = (int) done.stream().map(Row::student).distinct().count();
         return new ManualDeactivation.BatchResult(changed, ids.size() - changed);
     }

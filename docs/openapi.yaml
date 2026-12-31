@@ -2617,7 +2617,7 @@ paths:
       description: |
         Tudo ou nada. `reason`: INJURY, TRAVEL, PREGNANCY, WORK_STUDY ou OTHER (com `reasonText`). `charges` traz uma decisão para cada mensalidade da prévia; lista
         diferente é 409 e nada muda. CANCEL pede a chave de cancelar cobrança (403). Pedido de encerramento aberto ou valor menor que não é menor: 422 em
-        `studentIds[n]`. Quem não tem modalidade ativa entra em `unchanged`. Grava `student.modality_paused`, sem o motivo.
+        `studentIds[n]`. Quem não tem modalidade ativa entra em `unchanged`. Grava `student.modality_paused`, sem o motivo. Depois de gravar, sai um e-mail de pausa por pessoa que paga (RN-INA-13); na véspera da volta, outro, na hora dos lembretes.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -12717,7 +12717,7 @@ components:
           description: Os cinco primeiros são de comunicado; os demais, de aviso automático.
           enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, CHARGE_CREATED, REMINDER_BEFORE, REMINDER_DUE, REMINDER_OVERDUE, BLOCK_WARNING,
             PAYMENT_CONFIRMED, PAYMENT_REFUSED, PROOF_REFUSED, PLAN_PRICE_CHANGED, LESSON_CANCELED, CLASS_CHANGED, CLASS_CLOSED, REQUEST_APPROVED, REQUEST_REFUSED,
-            REQUEST_EXPIRED, REQUEST_CLOSED, GRADUATION, MODALITY_BLOCKED, MODALITY_REACTIVATED, MODALITY_ENDED, MODALITY_PAUSED, PAUSE_CHANGED, PAUSE_ENDED, STUDENT_MAJORITY]
+            REQUEST_EXPIRED, REQUEST_CLOSED, GRADUATION, MODALITY_BLOCKED, MODALITY_REACTIVATED, MODALITY_ENDED, MODALITY_PAUSED, PAUSE_CHANGED, PAUSE_EVE, PAUSE_ENDED, STUDENT_MAJORITY]
         origin: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
         category: { type: string, enum: [FINANCIAL, CLASS, REQUEST, GRADUATION, SITUATION], nullable: true, description: 'Assunto do aviso automático; nulo no comunicado.' }
         sentAt: { type: string, format: date-time }

@@ -3,7 +3,9 @@ package br.com.ctcore.student;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.ctcore.billing.BillingFixtures;
+import br.com.ctcore.billing.ChargeNoticeJob;
 import br.com.ctcore.billing.MonthlyGeneration;
+import br.com.ctcore.billing.ReminderJob;
 import br.com.ctcore.deactivation.PauseReturnJob;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -32,6 +34,8 @@ class PauseIT extends ReturnBase {
 
     @Autowired PauseReturnJob job;
     @Autowired MonthlyGeneration generation;
+    @Autowired ChargeNoticeJob chargeNotices;
+    @Autowired ReminderJob reminders;
 
     @AfterEach
     void cleanPauses() {
@@ -112,6 +116,14 @@ class PauseIT extends ReturnBase {
                 TODAY.minusDays(30), TODAY, row);
     }
 
+    private String mailText(String template, String to) {
+        return adminJdbc().queryForObject("select body_text from email_message where template = ? and to_email = ?", String.class, template, to);
+    }
+
+    private void remindersHour(Tenant t, int hour) {
+        adminJdbc().update("update unit_settings set reminders_hour = ? where unit_id = ?", hour, t.unitId());
+    }
+
     private int portalNotices(String type) {
         return adminJdbc().queryForObject("select count(*) from portal_notice where type = ?", Integer.class, type);
     }
@@ -167,7 +179,10 @@ class PauseIT extends ReturnBase {
         assertThat(auditsOf("student.modality_reactivated", m.student().toString())).isZero();
         assertThat(portalNotices("PAUSE_ENDED")).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from notification where type = 'PAUSE_ENDED'", Integer.class)).isPositive();
+        assertThat(mails("MODALITY_PAUSED", "pausa@aluno.example")).isEqualTo(1);
+        assertThat(mailText("MODALITY_PAUSED", "pausa@aluno.example")).contains("A volta é em 20/02/2027").doesNotContain("Durante a pausa");
         assertThat(mails("MODALITY_REACTIVATED", "pausa@aluno.example")).isZero();
+        assertThat(mails("PAUSE_EVE", "pausa@aluno.example")).isZero();
         // A volta hoje é antes do que já estaria cobrado (12/01): nada a cobrar de dias.
         assertThat(born(m.student())).isEmpty();
     }
@@ -212,6 +227,81 @@ class PauseIT extends ReturnBase {
         });
         assertThat(chargeField(old, "block_not_before")).isEqualTo(TODAY.plusDays(6).toString());
         assertThat(block(NOW)).isZero();
+
+        // A cobrança da volta sozinha nasce à 0h: o aviso dela espera a hora dos lembretes (o relógio marca 12h).
+        UUID days = (UUID) born(s).get(0).get("id");
+        remindersHour(t, 13);
+        chargeNotices.runOnce();
+        assertThat(chargeField(days, "notified_at")).isNull();
+        remindersHour(t, 12);
+        chargeNotices.runOnce();
+        assertThat(chargeField(days, "notified_at")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("e-mail: um por quem paga ao pausar; na véspera, na hora dos lembretes, uma vez por data e não no dia em que a pausa começou")
+    void eve() throws Exception {
+        Tenant t = withPause();
+        UUID s = adult(t, "duas@aluno.example");
+        UUID first = enrolled(t, s, 0, "ACTIVE");
+        enrolled(t, s, 1, "ACTIVE");
+        br.com.ctcore.notification.PortalNoticeFixtures.studentAccount(adminJdbc(), s);
+        // Menor sem responsável financeiro: não há para quem mandar.
+        UUID child = student(t, "Criança Sem Pagador", "2016-01-01", null);
+        enrolled(t, child, 0, "ACTIVE");
+        pause(coordinator(t), 200, input(TODAY.plusDays(1), "", s, child));
+        assertThat(mails("MODALITY_PAUSED", "duas@aluno.example")).isEqualTo(1);
+        assertThat(mailText("MODALITY_PAUSED", "duas@aluno.example")).contains("Estas modalidades foram pausadas", "17/12/2026");
+        assertThat(adminJdbc().queryForObject("select count(*) from email_message where template = 'MODALITY_PAUSED'", Integer.class)).isEqualTo(1);
+
+        // Lançada hoje: o e-mail da pausa já disse a data.
+        job.runOnce();
+        assertThat(mails("PAUSE_EVE", "duas@aluno.example")).isZero();
+        adminJdbc().update("update enrollment_pause set starts_on = ?", TODAY.minusDays(5));
+        remindersHour(t, 13);
+        job.runOnce();
+        assertThat(mails("PAUSE_EVE", "duas@aluno.example")).isZero();
+
+        remindersHour(t, 12);
+        // A falha ao gravar o aviso não marca nada: a próxima hora tenta de novo.
+        adminJdbc().execute("create function fail_eve() returns trigger language plpgsql as $$ begin raise exception 'falha do teste'; end $$");
+        adminJdbc().execute("create trigger fail_eve before update of eve_sent_for on enrollment_pause for each row execute function fail_eve()");
+        try {
+            job.runOnce();
+        } finally {
+            adminJdbc().execute("drop trigger fail_eve on enrollment_pause");
+            adminJdbc().execute("drop function fail_eve()");
+        }
+        assertThat(mails("PAUSE_EVE", "duas@aluno.example")).isZero();
+        job.runOnce();
+        job.runOnce();
+        assertThat(mails("PAUSE_EVE", "duas@aluno.example")).isEqualTo(1);
+        assertThat(mailText("PAUSE_EVE", "duas@aluno.example")).contains("Estas pausas terminam amanhã", "17/12/2026");
+        assertThat(portalNotices("PAUSE_EVE")).isEqualTo(2);
+        assertThat(situation(first)).isEqualTo("PAUSED");
+        assertThat(adminJdbc().queryForObject("select count(*) from enrollment_pause where eve_sent_for = returns_on", Integer.class)).isEqualTo(3);
+
+        // A data mudou depois do aviso: avisa de novo na véspera da nova.
+        adminJdbc().update("update enrollment_pause set eve_sent_for = returns_on - 7 where student_id = ?", s);
+        job.runOnce();
+        assertThat(mails("PAUSE_EVE", "duas@aluno.example")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("quem está pausado não recebe aviso de bloqueio; o mesmo atraso avisa quem está ativo")
+    void noBlockWarning() throws Exception {
+        Tenant t = withPause();
+        int days = adminJdbc().queryForObject("select deactivation_days from organization_settings where organization_id = ?", Integer.class, t.orgId());
+        UUID paused = adult(t, "parado@aluno.example"), active = adult(t, "ativo@aluno.example");
+        UUID pausedRow = enrolled(t, paused, 0, "ACTIVE"), activeRow = enrolled(t, active, 0, "ACTIVE");
+        UUID owed = charge(t, paused, pausedRow, TODAY.plusDays(5 - days)), control = charge(t, active, activeRow, TODAY.plusDays(5 - days));
+        pause(coordinator(t), 200, input(RETURNS, "", paused));
+
+        reminders.runOnce();
+
+        String warned = "select count(*) from charge_reminder where charge_id = ? and kind = 'BLOCK_WARNING'";
+        assertThat(adminJdbc().queryForObject(warned, Integer.class, owed)).isZero();
+        assertThat(adminJdbc().queryForObject(warned, Integer.class, control)).isPositive();
     }
 
     @Test
@@ -230,6 +320,7 @@ class PauseIT extends ReturnBase {
                 "{\"studentIds\":" + ids(s) + ",\"returnsOn\":\"" + RETURNS + "\",\"mode\":\"REDUCED\",\"amountCents\":16000}").at("/students/0/blocker").asText())
                 .isEqualTo("AMOUNT_NOT_LOWER");
         pause(coordinator, 200, reducedInput(RETURNS, 5000, "[]", s));
+        assertThat(mailText("MODALITY_PAUSED", "menor@aluno.example")).contains("Durante a pausa, a mensalidade fica em", "50,00");
 
         // A prévia da geração mostra a menor e deixa fora quem está pausado sem cobrança; a troca do dia de vencimento parte da menor.
         UUID free = adult(t, "sem-cobranca@aluno.example");

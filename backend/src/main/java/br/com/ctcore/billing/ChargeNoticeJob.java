@@ -30,6 +30,12 @@ public class ChargeNoticeJob {
     private static final Logger LOG = LoggerFactory.getLogger(ChargeNoticeJob.class);
     private static final int WINDOW_DAYS = 10;
 
+    /** RN-INA-13 (#1277): a cobrança da volta sozinha nasce à 0h; o aviso dela espera a hora dos lembretes da unidade. */
+    private static final String AT_NIGHT_RETURN = "exists (select 1 from enrollment_pause p join unit_settings us on us.organization_id = p.organization_id "
+            + "and us.unit_id = c.unit_id where p.organization_id = c.organization_id and p.enrollment_modality_id = c.enrollment_modality_id "
+            + "and p.ended_how = 'DATE' and p.ended_by_account_id is null and p.ended_on = " + Charges.today("u")
+            + " and extract(hour from cast(:now as timestamptz) at time zone u.timezone) < us.reminders_hour)";
+
     private record Due(UUID id, String address) {
         String group() {
             return address != null && address.contains("@") ? address.strip().toLowerCase(Locale.ROOT) : id.toString();
@@ -63,7 +69,7 @@ public class ChargeNoticeJob {
         for (UUID org : organizations.ids()) {
             Map<String, List<UUID>> groups = new LinkedHashMap<>();
             transactions.provision(org, () -> jdbc.sql("select c.id, " + ReminderJob.PAYER + " from charge c join unit u on u.id = c.unit_id "
-                    + "where c.organization_id = :org and c.notified_at is null and c.status = 'OPEN' "
+                    + "where c.organization_id = :org and c.notified_at is null and c.status = 'OPEN' and not " + AT_NIGHT_RETURN + " "
                     + "and c.due_on <= (cast(:now as timestamptz) at time zone u.timezone)::date + " + WINDOW_DAYS + " order by c.due_on, c.id")
                     .param("org", org).param("now", now).query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2))).list())
                     .forEach(d -> groups.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(d.id()));

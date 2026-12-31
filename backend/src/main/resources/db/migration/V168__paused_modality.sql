@@ -72,7 +72,7 @@ alter table portal_notice add constraint portal_notice_type_check
     check (type in ('CHARGE_CREATED', 'REMINDER_BEFORE', 'REMINDER_DUE', 'REMINDER_OVERDUE', 'BLOCK_WARNING', 'PAYMENT_CONFIRMED',
         'PAYMENT_REFUSED', 'PROOF_REFUSED', 'PLAN_PRICE_CHANGED', 'LESSON_CANCELED', 'CLASS_CHANGED', 'CLASS_CLOSED', 'REQUEST_APPROVED', 'REQUEST_REFUSED',
         'REQUEST_EXPIRED', 'REQUEST_CLOSED', 'GRADUATION', 'MODALITY_BLOCKED', 'MODALITY_REACTIVATED', 'MODALITY_ENDED', 'STUDENT_MAJORITY',
-        'MODALITY_PAUSED', 'PAUSE_CHANGED', 'PAUSE_ENDED'));
+        'MODALITY_PAUSED', 'PAUSE_CHANGED', 'PAUSE_EVE', 'PAUSE_ENDED'));
 
 alter table notification drop constraint notification_type_check;
 alter table notification add constraint notification_type_check

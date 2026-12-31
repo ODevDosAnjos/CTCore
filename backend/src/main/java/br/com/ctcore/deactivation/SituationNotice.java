@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -37,9 +38,10 @@ public class SituationNotice {
         BLOCKED(EmailTemplate.MODALITY_BLOCKED, PortalNoticeType.MODALITY_BLOCKED),
         REACTIVATED(null, PortalNoticeType.MODALITY_REACTIVATED),
         ENDED(EmailTemplate.MODALITY_ENDED, PortalNoticeType.MODALITY_ENDED),
-        /** RN-INA-13 (#1277): mudar a data e voltar ficam só no portal. */
-        PAUSED(null, PortalNoticeType.MODALITY_PAUSED),
+        /** RN-INA-13 (#1277): a pausa e a véspera vão também por e-mail ({@link #queuePause}); mudar a data e voltar ficam só no portal. */
+        PAUSED(EmailTemplate.MODALITY_PAUSED, PortalNoticeType.MODALITY_PAUSED),
         PAUSE_CHANGED(null, PortalNoticeType.PAUSE_CHANGED),
+        PAUSE_EVE(EmailTemplate.PAUSE_EVE, PortalNoticeType.PAUSE_EVE),
         PAUSE_ENDED(null, PortalNoticeType.PAUSE_ENDED);
 
         private final EmailTemplate template;
@@ -52,6 +54,7 @@ public class SituationNotice {
     }
 
     private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final PayLinks payLinks;
     private final MessageSource messages;
     private final JdbcClient jdbc;
@@ -83,7 +86,7 @@ public class SituationNotice {
 
     /** RN-INA-13: o aviso com a data da volta. */
     void recordPause(UUID org, UUID studentId, UUID modalityRowId, Change change, LocalDate returnsOn) {
-        notify(org, studentId, modalityRowId, change, returnsOn.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+        notify(org, studentId, modalityRowId, change, returnsOn.format(DAY));
     }
 
     private void notify(UUID org, UUID studentId, UUID modalityRowId, Change change, String detail) {
@@ -101,11 +104,39 @@ public class SituationNotice {
         DateTimeFormatter day = DateTimeFormatter.ofPattern("dd/MM");
         String key = back.fullMonth() ? "month" : back.days() == 1 ? "day" : "days";
         return " " + text("modality-reactivated." + key, back.days(), back.until().format(day),
-                NumberFormat.getCurrencyInstance(PT_BR).format(back.amountCents() / 100.0), back.dueOn().format(day));
+                money(back.amountCents()), back.dueOn().format(day));
     }
 
     /** Uma modalidade de um aluno, para o envio em conjunto. */
     public record Line(UUID student, UUID row) {}
+
+    /** RN-INA-13: uma modalidade pausada no e-mail da pausa ou da véspera; {@code reducedCents} nulo é pausa sem cobrança. */
+    public record Pause(UUID student, UUID row, LocalDate returnsOn, Long reducedCents) {}
+
+    /** RN-INA-13: o e-mail da pausa, um por pessoa que paga, pela fila e depois de gravar. */
+    public void paused(UUID org, List<Pause> pauses) {
+        byPayer(org, pauses, Pause::student, Change.PAUSED).forEach((to, own) -> quietly(Change.PAUSED, () -> transactions.provision(org, () -> {
+            queuePause(org, to, own, Change.PAUSED);
+            return null;
+        })));
+    }
+
+    /** {@code change}: {@link Change#PAUSED} ou {@link Change#PAUSE_EVE}. Só grava, e a fila envia: chamar numa transação da organização. */
+    void queuePause(UUID org, String to, List<Pause> pauses, Change change) {
+        List<String[]> names = names(org, pauses.stream().map(p -> new Line(p.student(), p.row())).toList());
+        String key = change.template == EmailTemplate.PAUSE_EVE ? "mail.pause-eve." : "mail.modality-paused.";
+        List<String> sentences = new ArrayList<>();
+        for (int i = 0; i < pauses.size(); i++) {
+            Pause p = pauses.get(i);
+            boolean reduced = change == Change.PAUSED && p.reducedCents() != null;
+            sentences.add(text(key + (reduced ? "body-reduced" : "body"), names.get(i)[0], names.get(i)[1], p.returnsOn().format(DAY),
+                    reduced ? money(p.reducedCents()) : ""));
+        }
+        var button = new EmailContent.Button(text("mail.button.financial"), payLinks.portal());
+        EmailContent content = sentences.size() == 1 ? EmailContent.of(sentences.get(0), button)
+                : new EmailContent(text(key + "intro"), sentences.stream().map(s -> new EmailContent.Item(s, null)).toList(), null, button);
+        email.queueContent(org, to, change.template, text(key + (sentences.size() == 1 ? "subject" : "subject-many")), content);
+    }
 
     /** E-mail: chamar depois do commit da mudança. Sem endereço, nada; falha do envio nunca desfaz a operação. */
     public void send(UUID org, UUID studentId, UUID modalityRowId, Change change) {
@@ -115,11 +146,24 @@ public class SituationNotice {
     /** Issue 1289: os bloqueios da mesma rodada vão num e-mail por pessoa que paga. */
     public void blocked(UUID org, List<Line> lines) {
         Change change = Change.BLOCKED;
-        Map<String, List<Line>> byPayer = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (Line line : lines) {
-            quietly(change, () -> payers.forStudent(org, line.student()).ifPresent(to -> byPayer.computeIfAbsent(to.strip(), k -> new ArrayList<>()).add(line)));
+        byPayer(org, lines, Line::student, change).forEach((to, own) -> quietly(change, () -> mail(org, to, own, change)));
+    }
+
+    /** As linhas juntas por quem paga; sem endereço, ficam de fora. */
+    private <T> Map<String, List<T>> byPayer(UUID org, List<T> lines, Function<T, UUID> student, Change change) {
+        Map<String, List<T>> groups = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (T line : lines) {
+            quietly(change, () -> payers.forStudent(org, student.apply(line)).ifPresent(to -> groups.computeIfAbsent(to.strip(), k -> new ArrayList<>()).add(line)));
         }
-        byPayer.forEach((to, own) -> quietly(change, () -> mail(org, to, own, change)));
+        return groups;
+    }
+
+    /** O nome do aluno e o da modalidade de cada linha, na ordem. */
+    private List<String[]> names(UUID org, List<Line> lines) {
+        return transactions.provision(org, () -> lines.stream().map(l -> jdbc.sql("select s.name, md.name from enrollment_modality m "
+                + "join student s on s.organization_id = m.organization_id and s.id = m.student_id join modality md on md.id = m.modality_id "
+                + "where m.organization_id = :org and m.id = :row and m.student_id = :student").param("org", org).param("row", l.row())
+                .param("student", l.student()).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single()).toList());
     }
 
     private void deliver(UUID org, List<Line> lines, Change change) {
@@ -128,10 +172,7 @@ public class SituationNotice {
     }
 
     private void mail(UUID org, String to, List<Line> lines, Change change) {
-        List<String[]> names = transactions.provision(org, () -> lines.stream().map(l -> jdbc.sql("select s.name, md.name from enrollment_modality m "
-                + "join student s on s.organization_id = m.organization_id and s.id = m.student_id join modality md on md.id = m.modality_id "
-                + "where m.organization_id = :org and m.id = :row and m.student_id = :student").param("org", org).param("row", l.row())
-                .param("student", l.student()).query((rs, n) -> new String[] {rs.getString(1), rs.getString(2)}).single()).toList());
+        List<String[]> names = names(org, lines);
         if (change != Change.BLOCKED) {
             email.send(org, to, change.template, names.get(0)[0], names.get(0)[1]);
             return;
@@ -144,6 +185,10 @@ public class SituationNotice {
                         names.stream().map(n -> new EmailContent.Item(text("mail.modality-blocked.item", n[0], n[1]), null)).toList(),
                         text("mail.modality-blocked.closing"), button);
         email.sendContent(org, to, change.template, subject, content);
+    }
+
+    private static String money(long cents) {
+        return NumberFormat.getCurrencyInstance(PT_BR).format(cents / 100.0);
     }
 
     private String text(String key, Object... args) {
