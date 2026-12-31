@@ -74,7 +74,7 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         UUID late = charge(t, "Maria Souza", 10000, "OPEN");
         UUID later = charge(t, "João Lima", 5000, "OPEN");
         // Vencida em 01/12 com 5 dias de tolerância: em 08/12 (relógio fixo) já está em atraso; a outra vence em 2100.
-        adminJdbc().update("update charge set due_on = date '2026-12-01', tolerance_days = 5, block_not_before = date '2026-12-20' where id = ?", late);
+        adminJdbc().update("update charge set due_on = date '2026-12-01', tolerance_days = 5, block_not_before = date '2026-12-20', block_pause_days = 7 where id = ?", late);
         var attempt = paidByCard(t, late, later);
         sim().dispute(attempt.providerId());
         confirmations.apply(t.orgId(), attempt.id());
@@ -86,6 +86,9 @@ class PaymentDisputeIT extends PaymentOnlineBase {
             assertThat(chargeStatus(c)).isEqualTo("OPEN");
             // #1275: the date a late warning had pushed does not survive the reopening.
             assertThat(adminJdbc().queryForObject("select block_not_before::text from charge where id = ?", String.class, c)).isNull();
+            // #1276: the block deadline starts again on the day the charge reopens.
+            assertThat(adminJdbc().queryForMap("select block_from::text as from_day, block_pause_days as paused from charge where id = ?", c))
+                    .containsEntry("from_day", "2026-12-08").containsEntry("paused", 0);
             assertThat(adminJdbc().queryForObject("select status from payment where charge_id = ?", String.class, c)).isEqualTo("REFUNDED");
             var refund = adminJdbc().queryForMap("select kind, origin, reason_code, refunded_by_account_id, amount_cents from payment_refund where charge_id = ?", c);
             assertThat(refund).containsEntry("kind", "TOTAL").containsEntry("origin", "CHARGEBACK").containsEntry("reason_code", null).containsEntry("refunded_by_account_id", null);
@@ -101,6 +104,8 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         assertThat(panel(admin, later).get("charge").get("status").asText()).isEqualTo("PENDING");
         assertThat(adminJdbc().queryForList("select actor_type from audit_log where action = 'payment.charged_back' and organization_id = ?", String.class, t.orgId()))
                 .containsExactly("SYSTEM", "SYSTEM");
+        assertThat(adminJdbc().queryForList("select after_data ->> 'blockFrom' from audit_log where action = 'payment.charged_back' and organization_id = ?", String.class,
+                t.orgId())).containsExactly("2026-12-08", "2026-12-08");
         assertThat(count("select count(*) from payment_alert where attempt_id = ? and kind = 'DISPUTE' and resolved_at is not null", attempt.id())).isEqualTo(1);
         assertThat(count("select count(*) from payment_alert where attempt_id = ? and resolved_at is null", attempt.id())).isZero();
         // A cobrança em aberto pode ser paga de novo (o índice de um confirmado por cobrança foi liberado).

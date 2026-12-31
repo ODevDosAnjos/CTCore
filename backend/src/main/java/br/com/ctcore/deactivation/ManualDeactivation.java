@@ -8,6 +8,7 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.BlockedCharges;
 import br.com.ctcore.billing.ReturnCharges;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -61,10 +62,11 @@ public class ManualDeactivation {
     private final AuditService audit;
     private final SituationNotice notice;
     private final Reactivation reactivation;
+    private final BlockedCharges charges;
     private final Clock clock;
 
     public ManualDeactivation(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Permissions permissions,
-            AuditService audit, SituationNotice notice, Reactivation reactivation, Clock clock) {
+            AuditService audit, SituationNotice notice, Reactivation reactivation, BlockedCharges charges, Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.students = students;
@@ -72,6 +74,7 @@ public class ManualDeactivation {
         this.audit = audit;
         this.notice = notice;
         this.reactivation = reactivation;
+        this.charges = charges;
         this.clock = clock;
     }
 
@@ -202,6 +205,8 @@ public class ManualDeactivation {
         rows.forEach(r -> {
             record(who, r, "student.modality_inactivated", "BLOCKED_MANAGEMENT", reason, ip);
             notice.record(who.organizationId(), r.student(), r.id(), SituationNotice.Change.BLOCKED);
+            // RN-INA-05 (D1): o cancelamento é do sistema; não exige a permissão de cancelar cobrança.
+            charges.cancelNotStarted(who.organizationId(), r.id(), LocalDate.ofInstant(clock.instant(), ZoneId.of(r.timezone())), actor(who), ip);
         });
     }
 
