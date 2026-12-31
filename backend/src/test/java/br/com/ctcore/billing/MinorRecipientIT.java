@@ -45,10 +45,10 @@ class MinorRecipientIT extends ReminderBase {
         UUID block = charge(t, student, "2026-09-10", "OPEN");
         BillingFixtures.monthly(adminJdbc(), block);
         UUID manual = charge(t, student, "2026-10-20", "OPEN");
-        new ChargeNoticeJob(transactions, jdbc, organizations, email, notices(CLOCK), CLOCK, PayLinkFixtures.links(jdbc)).runOnce();
+        new ChargeNoticeJob(transactions, jdbc, organizations, sender(email, CLOCK), CLOCK).runOnce();
         job().runOnce();
-        var sender = new ReminderSender(jdbc, email, notices(CLOCK), CLOCK, PayLinkFixtures.links(jdbc));
-        transactions.provision(t.orgId(), () -> sender.send(t.orgId(), manual, "MANUAL", null, EmailTemplate.REMINDER_BEFORE, null, null));
+        var sender = sender(email, CLOCK);
+        transactions.provision(t.orgId(), () -> sender.send(t.orgId(), List.of(new ReminderSender.Item(manual, "MANUAL", null, EmailTemplate.REMINDER_BEFORE, null)), null));
         return List.of(notice, due, block, manual);
     }
 
@@ -60,7 +60,8 @@ class MinorRecipientIT extends ReminderBase {
         String to = emailOf(BillingFixtures.guardian(adminJdbc(), t.orgId(), s, true));
         everyPath(t, s);
         assertThat(mails("menor-ca1%")).isEmpty();
-        assertThat(mails(to)).extracting(m -> m.get("template")).containsExactlyInAnyOrder("CHARGE_CREATED", "REMINDER_DUE", "BLOCK_WARNING", "REMINDER_BEFORE");
+        // O lembrete do dia e o aviso de bloqueio saem juntos, com o assunto do aviso (issue 1289).
+        assertThat(mails(to)).extracting(m -> m.get("template")).containsExactlyInAnyOrder("CHARGE_CREATED", "BLOCK_WARNING", "REMINDER_BEFORE");
     }
 
     @Test

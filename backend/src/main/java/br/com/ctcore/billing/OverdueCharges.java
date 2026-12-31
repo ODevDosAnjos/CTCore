@@ -183,18 +183,18 @@ public class OverdueCharges {
             for (Locked l : found.values()) {
                 if (permissions.grant(who, Permission.COLLECTIONS, l.unit()) != Access.FULL) throw new ApiStatusException(ErrorCode.NOT_FOUND);
             }
-            // RN-COB-17: consulta à parte, depois da trava, para ver o lembrete que outro pedido gravou enquanto este esperava.
-            Set<UUID> recent = new HashSet<>(jdbc.sql("select charge_id from charge_reminder where organization_id = :org and charge_id in (:ids) and kind = 'MANUAL' "
+            // RN-COB-17: consulta à parte, depois da trava, para ver o e-mail que outro pedido gravou enquanto este esperava. Qualquer e-mail da cobrança conta.
+            Set<UUID> recent = new HashSet<>(jdbc.sql("select charge_id from charge_reminder where organization_id = :org and charge_id in (:ids) and channel = 'EMAIL' "
                     + "and status = 'SENT' and created_at > :since").param("org", org).param("ids", chargeIds).param("since", now.minus(MANUAL_INTERVAL)).query(UUID.class).list());
+            var sent = sender.send(org, chargeIds.stream().map(found::get).filter(l -> "OPEN".equals(l.status()) && !recent.contains(l.id()))
+                    .map(l -> new ReminderSender.Item(l.id(), "MANUAL", null, ReminderSender.template(l.today(), l.dueOn()), null)).toList(), who.accountId());
             List<Outcome> results = new ArrayList<>();
             for (UUID id : chargeIds) {
                 Locked l = found.get(id);
-                if (!"OPEN".equals(l.status())) {
-                    results.add(new Outcome(id, "NOT_OPEN"));
-                } else if (recent.contains(id)) {
-                    results.add(new Outcome(id, "RECENT"));
+                var result = sent.results().get(id);
+                if (result == null) {
+                    results.add(new Outcome(id, "OPEN".equals(l.status()) ? "RECENT" : "NOT_OPEN"));
                 } else {
-                    var result = sender.send(org, id, "MANUAL", null, ReminderSender.template(l.today(), l.dueOn()), who.accountId(), null);
                     audit.record(new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "charge.reminder_sent", "charge", id.toString(),
                             l.unit(), Map.of(), Map.of("channel", "EMAIL", "result", result.name()), null, ip));
                     results.add(new Outcome(id, result.name()));

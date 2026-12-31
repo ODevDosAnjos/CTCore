@@ -42,7 +42,9 @@ class BlockWarningIT extends ReminderBase {
         } finally {
             release(logs);
         }
-        assertThat(mails("rem-bloqueio%")).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "BLOCK_WARNING"));
+        flush();
+        assertThat(mails("rem-bloqueio%")).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "BLOCK_WARNING")
+                .containsEntry("subject", "Boxe de Maria pode ser bloqueado em 10/10"));
         assertThat(history(c)).singleElement().satisfies(h -> assertThat(h).containsEntry("kind", "BLOCK_WARNING").containsEntry("channel", "EMAIL").containsEntry("status", "SENT"));
         assertThat(adminJdbc().queryForObject("select count(*) from sms_log where student_id = ?", Integer.class, s)).isZero();
         // RN-COB-21 (issue 98, CA8): o aviso de bloqueio por e-mail traz o botão "Pagar agora" com o link da cobrança.
@@ -68,6 +70,7 @@ class BlockWarningIT extends ReminderBase {
 
         assertThat(job().runOnce()).isEqualTo(3);
         assertThat(job().runOnce()).isZero();
+        flush();
 
         for (UUID c : new UUID[] {withPhone, noPhone, opened}) {
             assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL && m.content().contains(PayLinkFixtures.link(c))).singleElement()

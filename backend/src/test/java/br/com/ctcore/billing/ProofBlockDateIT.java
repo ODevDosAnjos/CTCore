@@ -35,7 +35,8 @@ class ProofBlockDateIT extends ChargeActionsBase {
 
     private int run() {
         Clock clock = Clock.fixed(today().atTime(15, 0).atZone(ZoneId.of("America/Sao_Paulo")).toInstant(), ZoneId.of("UTC"));
-        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, new br.com.ctcore.notification.PortalNotices(jdbc, portalMessages, clock), clock, PayLinkFixtures.links(jdbc)), clock).runOnce();
+        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, new br.com.ctcore.notification.PortalNotices(jdbc, portalMessages, clock), clock, PayLinkFixtures.links(jdbc), portalMessages),
+                clock).runOnce();
     }
 
     private int history(UUID charge) {
