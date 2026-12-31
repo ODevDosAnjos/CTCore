@@ -2441,17 +2441,17 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /students/inactivation:
+  /students/block:
     post:
-      summary: Inativa vários alunos pela gestão (RF-INA-02, RN-INA-06). Coordenador e Administrador da unidade.
+      summary: Bloqueia vários alunos pela gestão (RF-INA-02, RN-INA-06). Coordenador e Administrador da unidade.
       description: |
         De 1 a 100 ids sem repetir; tudo ou nada. Bloqueia pela gestão as modalidades ativas de cada um nas unidades de quem chama; quem não tem nenhuma entra em `unchanged`.
-        Cadastro anonimizado: 400 em `studentIds[n]`. Aluno de outra organização ou fora do alcance: 404 e nada muda. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER (com `reasonText` de 3 a 200).
-        Cada modalidade grava `student.modality_inactivated` e manda o e-mail de bloqueio depois do commit.
+        Cadastro anonimizado: 400 em `studentIds[n]`. Aluno de outra organização ou fora do alcance: 404 e nada muda. `reason`: STUDENT_REQUEST, FINANCIAL ou OTHER (com `reasonText` de 3 a 200).
+        Cada modalidade grava `student.modality_inactivated`; o e-mail de bloqueio vai para a fila depois do commit.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/StudentInactivationBatchInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/StudentSituationBatchInput' } } }
       responses:
         '200':
           description: O resultado.
@@ -2460,11 +2460,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-  /students/{id}/inactivation:
+  /students/{id}/block:
     post:
-      summary: Inativa modalidades do aluno pela gestão (RF-INA-02, RN-INA-04, RN-INA-06). Coordenador e Administrador da unidade.
+      summary: Bloqueia modalidades do aluno pela gestão (RF-INA-02, RN-INA-04, RN-INA-06). Coordenador e Administrador da unidade.
       description: |
-        As modalidades pedidas (ativas) passam a `BLOCKED_MANAGEMENT`, tudo ou nada. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER. Modalidade de unidade fora do alcance: 403; aluno ou modalidade de outra organização ou fora do alcance: 404; modalidade em outra situação: 409. Grava `student.modality_inactivated` e manda o e-mail.
+        As modalidades pedidas (ativas) passam a `BLOCKED_MANAGEMENT`, tudo ou nada. `reason`: STUDENT_REQUEST, FINANCIAL ou OTHER. Modalidade de unidade fora do alcance: 403; aluno ou modalidade de outra organização ou fora do alcance: 404; modalidade em outra situação: 409. Grava `student.modality_inactivated` e manda o e-mail.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2482,9 +2482,9 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
   /students/{id}/reactivation:
     post:
-      summary: Reativa modalidades bloqueadas, mesmo com débito (RN-INA-06, RN-INA-07). Coordenador e Administrador da unidade.
+      summary: Reativa modalidades bloqueadas, mesmo com débito (RN-INA-06). Coordenador e Administrador da unidade.
       description: |
-        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, tudo ou nada, e o prazo de bloqueio das cobranças delas recomeça hoje. A bloqueada pela gestão só a partir de 2 dias depois do bloqueio, no fuso da unidade (422 em `modalityRowIds`, com a data). `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated` e manda o e-mail.
+        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, a qualquer hora, tudo ou nada, e o prazo de bloqueio das cobranças delas recomeça hoje. `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated` e manda o e-mail.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2500,7 +2500,62 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: Modalidade ainda na carência (UNPROCESSABLE)., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /students/reactivation:
+    post:
+      summary: Reativa vários alunos (RF-INA-02, RN-INA-06, RNF-63). Coordenador e Administrador da unidade.
+      description: |
+        De 1 a 100 ids sem repetir; tudo ou nada. Reativa as modalidades bloqueadas de cada um nas unidades de quem chama; quem não tem nenhuma entra em `unchanged`.
+        Cadastro anonimizado: 400 em `studentIds[n]`. Aluno de outra organização ou fora do alcance: 404 e nada muda. `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER.
+        Cada modalidade grava `student.modality_reactivated`; o e-mail vai para a fila depois do commit.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StudentSituationBatchInput' } } }
+      responses:
+        '200':
+          description: O resultado.
+          content: { application/json: { schema: { type: object, required: [changed, unchanged], properties: { changed: { type: integer }, unchanged: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students/accumulated-charges/preview:
+    post:
+      summary: As cobranças acumuladas de vários alunos, antes de cancelar (RF-INA-02, RN-INA-06). `COLLECTIONS` completo e a chave de cancelar.
+      description: |
+        De 1 a 100 ids sem repetir. São as vencidas em aberto de cada um, de qualquer tipo, nas unidades em que quem chama mexe em cobranças; `students` traz só
+        quem tem alguma, por nome. Aluno de outra organização ou inexistente: 404. Auxiliar sem a chave de cancelar cobrança (RN-ACE-32): 403. Não grava nada.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [studentIds], properties: { studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } } } } } }
+      responses:
+        '200':
+          description: As cobranças acumuladas.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AccumulatedChargesPreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /students/accumulated-charges/cancel:
+    post:
+      summary: Cancela as cobranças acumuladas de vários alunos (RF-INA-02, RN-INA-06, RN-COB-10). `COLLECTIONS` completo e a chave de cancelar.
+      description: |
+        Um motivo para todas (`ENTERED_BY_MISTAKE`, `NOT_OWED`, `AGREEMENT`, `DUPLICATE` ou `OTHER`), tudo ou nada. `totalCents` é o total que a prévia mostrou: se as
+        cobranças mudaram, 409 em `totalCents` e nada é cancelado. Cada cobrança grava `charge.canceled`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AccumulatedChargesCancelInput' } } }
+      responses:
+        '200':
+          description: Quantas cobranças foram canceladas, de quantos alunos.
+          content: { application/json: { schema: { type: object, required: [canceled, students], properties: { canceled: { type: integer }, students: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /students/class-change:
     post:
       summary: Muda a turma principal de vários alunos (RN-MAT-15, RN-MAT-23). Coordenador e Administrador da unidade da turma.
@@ -11301,7 +11356,7 @@ components:
         name: { type: string }
     EnrollmentModality:
       type: object
-      required: [id, unit, modality, primaryClass, otherClasses, plan, nextPlan, dueDay, status, startedAt, endedAt, canEdit, closureRequestedAt, blocksOn, blockedAt, reactivableOn]
+      required: [id, unit, modality, primaryClass, otherClasses, plan, nextPlan, dueDay, status, startedAt, endedAt, canEdit, closureRequestedAt, blocksOn, blockedAt]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
@@ -11317,8 +11372,7 @@ components:
         canEdit: { type: boolean }
         closureRequestedAt: { type: string, format: date-time, nullable: true, description: "Instante do pedido de encerramento aberto (RN-MAT-18); a modalidade aparece como Encerramento solicitado." }
         blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade ou parcela em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
-        blockedAt: { type: string, format: date-time, nullable: true, description: "Quando a modalidade foi bloqueada (RN-INA-07); nulo quando ativa." }
-        reactivableOn: { type: string, format: date, nullable: true, description: "Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale." }
+        blockedAt: { type: string, format: date-time, nullable: true, description: "Quando a modalidade foi bloqueada (RN-INA-06); nulo quando ativa." }
     ModalitySituationInput:
       type: object
       required: [modalityRowIds, reason]
@@ -11326,11 +11380,35 @@ components:
         modalityRowIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
         reason: { type: string }
         reasonText: { type: string, nullable: true }
-    StudentInactivationBatchInput:
+    StudentSituationBatchInput:
       type: object
       required: [studentIds, reason]
       properties:
         studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+        reason: { type: string }
+        reasonText: { type: string, nullable: true }
+    AccumulatedChargesPreview:
+      type: object
+      required: [students, count, totalCents]
+      properties:
+        students:
+          type: array
+          items:
+            type: object
+            required: [studentId, name, count, totalCents]
+            properties:
+              studentId: { type: string, format: uuid }
+              name: { type: string }
+              count: { type: integer }
+              totalCents: { type: integer, format: int64 }
+        count: { type: integer }
+        totalCents: { type: integer, format: int64 }
+    AccumulatedChargesCancelInput:
+      type: object
+      required: [studentIds, totalCents, reason]
+      properties:
+        studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+        totalCents: { type: integer, format: int64, description: Total que a prévia mostrou. }
         reason: { type: string }
         reasonText: { type: string, nullable: true }
     DueDayInput:

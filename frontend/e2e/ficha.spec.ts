@@ -176,8 +176,8 @@ test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois tema
   await expect(page.getByRole("menuitem")).toHaveText(["Encerrar"]);
 });
 
-// Issue 110 (RF-INA-02): inativar, a carência na janela de reativar e a reativação com débito, dentro da moldura, a 360 px e nos dois temas.
-test("Ficha do aluno: inativar com motivo, carência e reativar, a 360 px", async ({ page, msw }) => {
+// Issues 110 e 1277 (RF-INA-02): bloquear, reativar na mesma hora e a reativação da bloqueada por atraso, dentro da moldura, a 360 px e nos dois temas.
+test("Ficha do aluno: bloquear com motivo e reativar na hora, a 360 px", async ({ page, msw }) => {
   await entrar(page);
   await page.evaluate(async (id) => {
     const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
@@ -197,19 +197,19 @@ test("Ficha do aluno: inativar com motivo, carência e reativar, a 360 px", asyn
       expect(await violations(page)).toEqual([]);
     }
   };
-  await main.getByRole("button", { name: "Inativar", exact: true }).click();
-  await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("TRAVEL");
+  await main.getByRole("button", { name: "Bloquear", exact: true }).click();
+  await dialog.getByRole("combobox", { name: /Motivo/ }).selectOption("FINANCIAL");
   await semViolacoes();
-  await dialog.getByRole("button", { name: "Inativar" }).click();
-  await expect(page.getByText("Modalidade inativada.")).toBeVisible();
-  await expect(main.getByRole("button", { name: "Inativar", exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Bloquear" }).click();
+  await expect(page.getByText("Modalidade bloqueada.")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Bloquear", exact: true })).toHaveCount(0);
   await main.getByRole("button", { name: "Reativar" }).click();
-  await expect(dialog.getByRole("checkbox", { name: /a partir de/ })).toBeDisabled();
+  await expect(dialog.getByRole("checkbox")).toBeChecked();
   await dialog.getByRole("button", { name: "Cancelar" }).click();
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
 
-  // Bloqueada por atraso não tem carência.
-  const row = { id: "m1", unit: { id: "u1", name: "Centro" }, modality: { id: "md1", name: "Judô" }, primaryClass: { id: "k1", name: "Turma Noite" }, otherClasses: [], plan: { id: "p1", name: "Plano Mensal" }, nextPlan: null, dueDay: 5, status: "BLOCKED_OVERDUE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null, blocksOn: null, blockedAt: null, reactivableOn: null };
+  // O mesmo para a bloqueada por atraso.
+  const row = { id: "m1", unit: { id: "u1", name: "Centro" }, modality: { id: "md1", name: "Judô" }, primaryClass: { id: "k1", name: "Turma Noite" }, otherClasses: [], plan: { id: "p1", name: "Plano Mensal" }, nextPlan: null, dueDay: 5, status: "BLOCKED_OVERDUE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null, blocksOn: null, blockedAt: null };
   const body = { id: "e1", status: "INACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [row] };
   await msw.override({ method: "get", path: `/students/${ADULTO}/enrollment`, status: 200, body });
   await msw.override({ method: "post", path: `/students/${ADULTO}/reactivation`, status: 200, body });

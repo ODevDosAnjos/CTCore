@@ -1880,8 +1880,6 @@ const blockedStudent = (studentId: string) => !!mockEnrollments[studentId]?.moda
 // RN-INA-01: o mock usa os dias até o bloqueio da própria cobrança em atraso.
 const blocksOn = (m: { id: string; status: string }) =>
   m.status !== "ACTIVE" || !mockFunctions()["overdue-block"] ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
-// RN-INA-07: a bloqueada pela gestão só volta à mão 2 dias depois.
-const reactivableOn = (m: MockEnrollmentModality) => (m.status === "BLOCKED_MANAGEMENT" && m.blockedAt ? isoDay(new Date(Date.parse(m.blockedAt) + 2 * 86_400_000)) : null);
 const enrollmentView = (studentId: string) => {
   const e = mockEnrollments[studentId];
   if (!e) return { id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] };
@@ -1893,11 +1891,16 @@ const enrollmentView = (studentId: string) => {
     modalities: e.modalities.map((m) => ({
       id: m.id, unit: named(m.unitId, units.find((u) => u.id === m.unitId)?.name ?? ""), modality: named(m.modalityId, modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? ""),
       primaryClass: className(m.primaryClassId), otherClasses: m.otherClassIds.map(className), plan: planName(m.planId), nextPlan: m.nextPlanId ? planName(m.nextPlanId) : null,
-      dueDay: dueDayOf(studentId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null, reactivableOn: reactivableOn(m),
+      dueDay: dueDayOf(studentId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null,
     })),
   };
 };
-async function changeSituation(request: Request, studentId: string, context: "INACTIVATE" | "REACTIVATE") {
+// RN-INA-06: bloquear vale para a ativa; reativar, para a bloqueada, a qualquer hora.
+const SITUATION_MOVES = {
+  BLOCK: { from: (m: MockEnrollmentModality) => m.status === "ACTIVE", to: () => ({ status: "BLOCKED_MANAGEMENT" as const, blockedAt: new Date().toISOString() }), action: "student.modality_inactivated" },
+  REACTIVATE: { from: (m: MockEnrollmentModality) => m.status.startsWith("BLOCKED"), to: () => ({ status: "ACTIVE" as const, blockedAt: null }), action: "student.modality_reactivated" },
+};
+async function changeSituation(request: Request, studentId: string, context: keyof typeof SITUATION_MOVES) {
   const body = (await request.json().catch(() => ({}))) as { modalityRowIds?: string[]; reason?: string; reasonText?: string };
   const bad = reasonCheck(context, body.reason, body.reasonText);
   if (bad) return studentBad(bad.field, bad.message);
@@ -1909,12 +1912,45 @@ async function changeSituation(request: Request, studentId: string, context: "IN
     if (found instanceof Response) return found;
     rows.push(found.row);
   }
-  const inactivating = context === "INACTIVATE";
-  if (rows.some((m) => (inactivating ? m.status !== "ACTIVE" : !m.status.startsWith("BLOCKED")))) return error(409, "CONFLICT", "Conflito.");
-  if (!inactivating && rows.some((m) => (reactivableOn(m) ?? "") > isoDay(new Date()))) return rule("modalityRowIds", "ainda na carência");
-  rows.forEach((m) => Object.assign(m, inactivating ? { status: "BLOCKED_MANAGEMENT", blockedAt: new Date().toISOString() } : { status: "ACTIVE", blockedAt: null }));
-  logStudent(studentId, inactivating ? "student.modality_inactivated" : "student.modality_reactivated", null);
+  const move = SITUATION_MOVES[context];
+  if (rows.some((m) => !move.from(m))) return error(409, "CONFLICT", "Conflito.");
+  rows.forEach((m) => Object.assign(m, move.to()));
+  logStudent(studentId, move.action, null);
   return HttpResponse.json(enrollmentView(studentId));
+}
+// RNF-63: o mesmo para vários marcados, tudo ou nada; quem não tem modalidade na situação conta como sem mudança.
+async function changeSituationBatch(request: Request, context: keyof typeof SITUATION_MOVES) {
+  const denied = studentAccess();
+  if (denied) return denied;
+  const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; reason?: string; reasonText?: string };
+  const bad = reasonCheck(context, body.reason, body.reasonText);
+  if (bad) return studentBad(bad.field, bad.message);
+  const ids = body.studentIds ?? [];
+  if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
+  if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+  const move = SITUATION_MOVES[context];
+  let changed = 0;
+  for (const id of ids) {
+    const rows = (mockEnrollments[id]?.modalities ?? []).filter((m) => move.from(m) && (activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT));
+    rows.forEach((m) => Object.assign(m, move.to()));
+    if (rows.length) {
+      changed++;
+      logStudent(id, move.action, null);
+    }
+  }
+  return HttpResponse.json({ changed, unchanged: ids.length - changed });
+}
+// RN-INA-06: as vencidas em aberto dos marcados, de qualquer tipo, nas unidades de quem chama.
+const accumulatedOf = (ids: string[]) =>
+  mockCharges.filter((c) => ids.includes(c.studentId) && c.status === "OPEN" && chargeSituation(c, isoDay(new Date())) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT));
+async function accumulatedRequest(request: Request) {
+  const denied = studentAccess();
+  if (denied) return denied;
+  const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; totalCents?: number; reason?: string; reasonText?: string };
+  const ids = body.studentIds ?? [];
+  if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
+  if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+  return { body, charges: accumulatedOf(ids) };
 }
 type ModalityBody = { unitId?: string; modalityId?: string; primaryClassId?: string; otherClassIds?: string[] | null; planId?: string; reason?: string | null; reasonText?: string | null; ageConfirmations?: AgeConfirmation[] };
 // RF-MAT-01 (#67): nova matrícula em etapas. Prévia sem gravar, conclusão que só grava depois de validar tudo, e o comprovante da graduação de origem.
@@ -6230,41 +6266,60 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-INA-02 (issue 110): inativação em lote pela gestão, tudo ou nada.
+    // RF-INA-02 (issues 110 e 1277): bloqueio de vários pela gestão.
     method: "post",
-    path: "/students/inactivation",
-    resolver: async ({ request }) => {
-      const denied = studentAccess();
-      if (denied) return denied;
-      const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; reason?: string; reasonText?: string };
-      const bad = reasonCheck("INACTIVATE", body.reason, body.reasonText);
-      if (bad) return studentBad(bad.field, bad.message);
-      const ids = body.studentIds ?? [];
-      if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
-      if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
-      let changed = 0;
-      for (const id of ids) {
-        const rows = (mockEnrollments[id]?.modalities ?? []).filter((m) => m.status === "ACTIVE" && (activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT));
-        rows.forEach((m) => Object.assign(m, { status: "BLOCKED_MANAGEMENT", blockedAt: new Date().toISOString() }));
-        if (rows.length) {
-          changed++;
-          logStudent(id, "student.modality_inactivated", null);
-        }
-      }
-      return HttpResponse.json({ changed, unchanged: ids.length - changed });
-    },
+    path: "/students/block",
+    resolver: ({ request }) => changeSituationBatch(request, "BLOCK"),
   },
   {
-    // RN-INA-06 (issue 110): inativa modalidades ativas do aluno.
+    // RN-INA-06: bloqueia modalidades ativas do aluno.
     method: "post",
-    path: "/students/{id}/inactivation",
-    resolver: ({ request, params }) => changeSituation(request, params.id as string, "INACTIVATE"),
+    path: "/students/{id}/block",
+    resolver: ({ request, params }) => changeSituation(request, params.id as string, "BLOCK"),
   },
   {
-    // RN-INA-06 e 07 (issue 110): reativa modalidades bloqueadas, com a carência da bloqueada pela gestão.
+    // RN-INA-06: reativa modalidades bloqueadas, a qualquer hora.
     method: "post",
     path: "/students/{id}/reactivation",
     resolver: ({ request, params }) => changeSituation(request, params.id as string, "REACTIVATE"),
+  },
+  {
+    method: "post",
+    path: "/students/reactivation",
+    resolver: ({ request }) => changeSituationBatch(request, "REACTIVATE"),
+  },
+  {
+    // RF-INA-02 (issue 1277): o que vence e está em aberto de cada marcado.
+    method: "post",
+    path: "/students/accumulated-charges/preview",
+    resolver: async ({ request }) => {
+      const found = await accumulatedRequest(request);
+      if (found instanceof Response) return found;
+      if (found.charges.length && lacks("cancelCharge")) return notReleased();
+      const students = mockStudents
+        .map((s) => ({ s, mine: found.charges.filter((c) => c.studentId === s.id) }))
+        .filter(({ mine }) => mine.length)
+        .sort((a, b) => a.s.name.localeCompare(b.s.name, "pt-BR"))
+        .map(({ s, mine }) => ({ studentId: s.id, name: s.name, count: mine.length, totalCents: mine.reduce((sum, c) => sum + c.amountCents, 0) }));
+      return HttpResponse.json({ students, count: found.charges.length, totalCents: found.charges.reduce((sum, c) => sum + c.amountCents, 0) });
+    },
+  },
+  {
+    method: "post",
+    path: "/students/accumulated-charges/cancel",
+    resolver: async ({ request }) => {
+      const found = await accumulatedRequest(request);
+      if (found instanceof Response) return found;
+      const bad = reasonCheck("CANCEL_CHARGE", found.body.reason, found.body.reasonText);
+      if (bad) return studentBad(bad.field, bad.message);
+      if (typeof found.body.totalCents !== "number") return studentBad("totalCents", "obrigatório");
+      if (found.charges.length && lacks("cancelCharge")) return notReleased();
+      if (found.charges.reduce((sum, c) => sum + c.amountCents, 0) !== found.body.totalCents) {
+        return error(409, "CONFLICT", "Conflito.", [{ field: "totalCents", message: "as cobranças mudaram; confira o total de novo" }]);
+      }
+      found.charges.forEach((c) => cancelMock(c, found.body));
+      return HttpResponse.json({ canceled: found.charges.length, students: new Set(found.charges.map((c) => c.studentId)).size });
+    },
   },
   {
     // Issue 799 (RN-MAT-15, RN-MAT-23): troca de turma em lote, tudo ou nada.

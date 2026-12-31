@@ -189,10 +189,10 @@ class StudentController {
         return enrollments.endPreview(who, id, rowId);
     }
 
-    @PostMapping("/{id}/inactivation")
-    Enrollments.Enrollment inactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
+    @PostMapping("/{id}/block")
+    Enrollments.Enrollment block(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
             HttpServletRequest request) {
-        deactivation.inactivate(who, id, body, request.getRemoteAddr());
+        deactivation.block(who, id, body, request.getRemoteAddr());
         return enrollments.get(who, id);
     }
 
@@ -203,10 +203,16 @@ class StudentController {
         return enrollments.get(who, id);
     }
 
-    @PostMapping("/inactivation")
-    ManualDeactivation.BatchResult inactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
+    @PostMapping("/block")
+    ManualDeactivation.BatchResult blockAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
             HttpServletRequest request) {
-        return deactivation.inactivateAll(who, body, request.getRemoteAddr());
+        return deactivation.blockAll(who, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/reactivation")
+    ManualDeactivation.BatchResult reactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
+            HttpServletRequest request) {
+        return deactivation.reactivateAll(who, body, request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/enrollment/preview")

@@ -64,7 +64,7 @@ public class Enrollments {
 
     public record ModalityView(UUID id, Named unit, Named modality, Named primaryClass, List<Named> otherClasses, Named plan, Named nextPlan,
             int dueDay, String status, OffsetDateTime startedAt, OffsetDateTime endedAt, boolean canEdit, OffsetDateTime closureRequestedAt, LocalDate blocksOn,
-            OffsetDateTime blockedAt, LocalDate reactivableOn) {}
+            OffsetDateTime blockedAt) {}
 
     /** {@code status}: NONE (sem matrícula), ACTIVE, INACTIVE (nenhuma ativa e alguma bloqueada) ou FORMER (ex-aluno). */
     public record Enrollment(UUID id, String status, OffsetDateTime enrolledAt, OffsetDateTime reopenedAt, List<ModalityView> modalities) {}
@@ -662,8 +662,7 @@ public class Enrollments {
         Map<UUID, LocalDate> blocks = blockDates(org, studentId);
         List<ModalityView> views = jdbc.sql("select m.id, m.unit_id, u.name, m.modality_id, md.name, m.primary_class_id, c.name, m.plan_id, p.name, "
                 + "m.next_plan_id, np.name, e.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
-                + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at, "
-                + "cast(m.blocked_at at time zone u.timezone as date) + 2 from enrollment_modality m "
+                + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at from enrollment_modality m "
                 + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id "
                 + "join enrollment e on e.organization_id = m.organization_id and e.id = m.enrollment_id "
                 + "join modality md on md.id = m.modality_id "
@@ -680,7 +679,7 @@ public class Enrollments {
                             new Named(rs.getObject(8, UUID.class), rs.getString(9)), next == null ? null : new Named(next, rs.getString(11)),
                             rs.getInt(12), rs.getString(13), rs.getObject(14, OffsetDateTime.class), rs.getObject(15, OffsetDateTime.class), edit,
                             rs.getObject(16, OffsetDateTime.class), "ACTIVE".equals(rs.getString(13)) ? blocks.get(row) : null,
-                            rs.getObject(17, OffsetDateTime.class), "BLOCKED_MANAGEMENT".equals(rs.getString(13)) ? rs.getObject(18, LocalDate.class) : null);
+                            rs.getObject(17, OffsetDateTime.class));
                 }).list();
         String status = views.stream().anyMatch(v -> "ACTIVE".equals(v.status())) ? "ACTIVE"
                 : views.stream().anyMatch(v -> !"ENDED".equals(v.status())) ? "INACTIVE" : "FORMER";

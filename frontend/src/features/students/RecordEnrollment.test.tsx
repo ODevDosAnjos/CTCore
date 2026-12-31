@@ -88,9 +88,9 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
 
   it("issue 110 CA8: o cartão Situação do aluno mostra só as ações possíveis", () => {
     const card = () => screen.queryByRole("heading", { name: "Situação do Aluno" });
-    const names = () => ["Inativar", "Reativar", "Cancelar Cobranças Acumuladas"].filter((n) => screen.queryByRole("button", { name: n }));
+    const names = () => ["Bloquear", "Reativar", "Cancelar Cobranças Acumuladas"].filter((n) => screen.queryByRole("button", { name: n }));
     const active = show(result("ready", enrollmentOf([modalityRow()])));
-    expect(names()).toEqual(["Inativar"]);
+    expect(names()).toEqual(["Bloquear"]);
     active.unmount();
     const blocked = show(result("ready", enrollmentOf([modalityRow({ status: "BLOCKED_MANAGEMENT" })])));
     expect(names()).toEqual(["Reativar"]);
@@ -100,30 +100,30 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(names()).toEqual(["Reativar"]);
     fireEvent.click(screen.getByRole("button", { name: "Mais ações da situação" }));
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((b) => b.textContent)).toEqual(["Inativar", "Cancelar Cobranças Acumuladas"]);
+    expect(items.map((b) => b.textContent)).toEqual(["Bloquear", "Cancelar Cobranças Acumuladas"]);
     for (const item of items) expect(item.className).toMatch(/danger/);
     all.unmount();
     show(result("ready", enrollmentOf([modalityRow({ canEdit: false })])));
     expect(card()).toBeNull();
   });
 
-  it("issue 110 CA6, CA8: inativar, reativar com carência e cancelar as acumuladas, com motivo", async () => {
+  it("issue 110 CA6, CA8 e 1277: bloquear, reativar na hora e cancelar as acumuladas, com motivo", async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];
     const done = enrollmentOf([modalityRow()]);
     server.use(
-      http.post("/api/v1/students/s1/inactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
+      http.post("/api/v1/students/s1/block", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
       http.post("/api/v1/students/s1/reactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
       http.post("/api/v1/charges/cancel", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ canceled: 1, alreadyCanceled: 0 }))),
     );
     const overdue = [{ id: "c1", amountCents: 15000, status: "OVERDUE" }] as ChargeRow[];
-    const waiting = modalityRow({ id: "m2", modality: { id: "mod2", name: "Judô" }, status: "BLOCKED_MANAGEMENT", reactivableOn: "2999-01-02" });
+    const byManagement = modalityRow({ id: "m2", modality: { id: "mod2", name: "Judô" }, status: "BLOCKED_MANAGEMENT", blockedAt: new Date().toISOString() });
     const view = render(
       <ThemeProvider>
         <SessionProvider>
           <MemoryRouter>
             <ToastProvider>
-              <RecordEnrollment studentId="s1" studentName="Aluno Teste" overdue={overdue} canCancel enrollment={result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m3", status: "BLOCKED_OVERDUE" }), waiting]))} onChanged={() => {}} />
+              <RecordEnrollment studentId="s1" studentName="Aluno Teste" overdue={overdue} canCancel enrollment={result("ready", enrollmentOf([modalityRow(), modalityRow({ id: "m3", status: "BLOCKED_OVERDUE" }), byManagement]))} onChanged={() => {}} />
             </ToastProvider>
           </MemoryRouter>
         </SessionProvider>
@@ -134,17 +134,18 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
       await user.click(screen.getByRole("button", { name: "Mais ações da situação" }));
       await user.click(screen.getByRole("menuitem", { name }));
     };
-    await pick("Inativar");
-    let dialog = await screen.findByRole("dialog", { name: "Inativar Aluno" });
-    await pickReason(user, within(dialog), "TRAVEL", undefined, /^Motivo/);
+    await pick("Bloquear");
+    let dialog = await screen.findByRole("dialog", { name: "Bloquear Aluno" });
+    await pickReason(user, within(dialog), "FINANCIAL", undefined, /^Motivo/);
     expect(within(dialog).getByText("Aluno fica como aluno Inativo.")).toBeInTheDocument();
     expect(await axeViolations(dialog)).toEqual([]);
-    await user.click(within(dialog).getByRole("button", { name: "Inativar" }));
-    expect(await screen.findByText("Modalidade inativada.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Bloquear" }));
+    expect(await screen.findByText("Modalidade bloqueada.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Reativar" }));
     dialog = await screen.findByRole("dialog", { name: "Reativar Aluno" });
-    expect(within(dialog).getByRole("checkbox", { name: /^Judô \(a partir de 02\/01\)$/ })).toBeDisabled();
+    // #1277: a bloqueada agora há pouco pela gestão já pode voltar.
+    await user.click(within(dialog).getByRole("checkbox", { name: "Judô" }));
     expect(within(dialog).getByText(/Há 1 cobrança vencida/)).toBeInTheDocument();
     await pickReason(user, within(dialog), "AGREEMENT", undefined, /^Motivo/);
     expect(await axeViolations(dialog)).toEqual([]);
@@ -157,8 +158,8 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar/ }));
     await vi.waitFor(() => expect(sent).toHaveLength(3));
     expect(sent).toEqual([
-      { modalityRowIds: ["m1"], reason: "TRAVEL" },
-      { modalityRowIds: ["m3"], reason: "AGREEMENT" },
+      { modalityRowIds: ["m1"], reason: "FINANCIAL" },
+      { modalityRowIds: ["m2"], reason: "AGREEMENT" },
       { chargeIds: ["c1"], reason: "AGREEMENT" },
     ]);
     view.unmount();

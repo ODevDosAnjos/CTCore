@@ -235,7 +235,7 @@ export const casos: Caso[] = [
   { nome: "portal-pedido-desligado", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "desligado", passos: [{ clicar: "Pedir: Trocar de turma" }] },
   { nome: "alunos", rota: "/alunos", perfil: ana },
   { nome: "alunos-selecao", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799: a barra de seleção
-  { nome: "alunos-selecao-inativar", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "^Inativar$" }] }, // issue 110
+  { nome: "alunos-selecao-bloquear", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "^Bloquear$" }] }, // issue 110
   { nome: "alunos-filtros", rota: "/alunos", perfil: ana, passos: [{ clicar: "Filtros", seExistir: true }] }, // #457: folha de filtros do celular (no 1440 os filtros ficam na linha)
   // issue 796: cadastro rápido em grade; o erro aparece ao sair do campo (nome curto, nascimento no futuro, telefone sem DDD).
   { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana },
@@ -553,7 +553,7 @@ export const casos: Caso[] = [
   // Issue 110 (RF-INA-02): o cartão Situação do aluno (Diego, bloqueado por atraso) e as três janelas.
   { nome: "ficha-mudar-dia", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mudar Dia" }, { preencher: ["Novo Dia *", "20"] }], aguardar: "[role=dialog] :text('Próximo vencimento')" }, // #1269: o que muda, antes de confirmar
   { nome: "ficha-aluno-situacao", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
-  { nome: "ficha-aluno-inativar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Inativar$" }] },
+  { nome: "ficha-aluno-bloquear", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Bloquear$" }] },
   { nome: "ficha-aluno-reativar", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] },
   { nome: "ficha-aluno-cancelar-acumuladas", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mais ações da situação" }, { clicar: "Cancelar Cobranças Acumuladas", papel: "menuitem" }] },
   { nome: "ficha-aluno-financeiro", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Financeiro", papel: "tab" }] },

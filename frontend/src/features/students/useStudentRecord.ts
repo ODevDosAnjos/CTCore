@@ -39,9 +39,9 @@ export const changeClassBatch = (body: { studentIds: string[]; classId: string; 
 export const changePlan = (id: string, rowId: string, planId: string, reason: { reason?: string; reasonText?: string; portalRequestId?: string } = {}) => api<Enrollment>(`${row(id, rowId)}/plan`, { method: "PUT", body: { planId, ...reason } });
 export const endModality = (id: string, rowId: string, body: { reason: string; reasonText?: string; note?: string; charges?: ChargeDecision[] }) => api<Enrollment>(`${row(id, rowId)}/end`, { method: "POST", body });
 type SituationBody = { modalityRowIds: string[]; reason: string; reasonText?: string };
-export const inactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/inactivation`, { method: "POST", body });
+export const blockModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/block`, { method: "POST", body });
 export const reactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/reactivation`, { method: "POST", body });
-export const inactivateStudents = (body: { studentIds: string[]; reason: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/inactivation", { method: "POST", body });
+export const blockStudents = (body: { studentIds: string[]; reason: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/block", { method: "POST", body });
 export const useEndPreview = (id: string, rowId: string) => useResource<EndPreview>(`${row(id, rowId)}/end-preview`);
 // Dia de vencimento do aluno (RN-MAT-03): a prévia só é pedida com um dia válido e diferente do atual.
 export const useDueDayPreview = (id: string, day: number | null) => useResource<DueDayPreview>(day === null ? null : `/students/${id}/enrollment/due-day?day=${day}`);

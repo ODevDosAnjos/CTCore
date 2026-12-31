@@ -5,24 +5,20 @@ import { Banner } from "@/components/ui/banner";
 import { useToast } from "@/components/ui/toast";
 import type { ChargeRow } from "@/features/charges/types";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
-import { formatCurrency, todayIso } from "@/lib/format";
-import { ModalityChecks } from "./InactivateDialog";
+import { formatCurrency } from "@/lib/format";
+import { ModalityChecks } from "./BlockDialog";
 import { ModalityDialog } from "./ModalityPickers";
 import type { EnrollmentModality } from "./types";
 import { reactivateModalities } from "./useStudentRecord";
 
 const k = "students.situation.";
 
-// RN-INA-06 e 07: reativa mesmo com débito; a bloqueada pela gestão ainda na carência aparece desabilitada, com a data.
+// RN-INA-06: reativa a qualquer hora, mesmo com débito.
 export function ReactivateDialog({ student, overdue, onClose, onDone }: { student: { id: string; name: string; rows: EnrollmentModality[] }; overdue: ChargeRow[]; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const blockOn = useBlockOn();
   const toast = useToast();
-  const today = todayIso();
-  const waiting = (row: EnrollmentModality) =>
-    row.reactivableOn && row.reactivableOn > today ? t(`${k}reactivate.from`, { date: `${row.reactivableOn.slice(8, 10)}/${row.reactivableOn.slice(5, 7)}` }) : undefined;
-  const free = student.rows.filter((r) => !waiting(r));
-  const [picked, setPicked] = useState(free.length === 1 ? [free[0].id] : []);
+  const [picked, setPicked] = useState(student.rows.length === 1 ? [student.rows[0].id] : []);
   const [reason, setReason] = useState(EMPTY_REASON);
   const first = student.name.split(" ")[0];
   return (
@@ -46,7 +42,7 @@ export function ReactivateDialog({ student, overdue, onClose, onDone }: { studen
       {(errors) => (
         <>
           {overdue.length > 0 && <Banner tone="warn">{t(`${k}reactivate.overdue`, { count: overdue.length, total: formatCurrency(overdue.reduce((s, c) => s + c.amountCents, 0)) })}</Banner>}
-          <ModalityChecks rows={student.rows} value={picked} onChange={setPicked} error={errors.modalityRowIds} disabledHint={waiting} />
+          <ModalityChecks rows={student.rows} value={picked} onChange={setPicked} error={errors.modalityRowIds} />
         </>
       )}
     </ModalityDialog>

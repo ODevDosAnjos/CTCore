@@ -560,21 +560,21 @@ describe("StudentsPage", () => {
     expect(screen.queryByRole("button", { name: "Graduar" })).not.toBeInTheDocument();
   });
 
-  it("issue 110 CA7, CA9: Inativar em lote pede o motivo, grava os marcados e conta os sem mudança; some para quem não gerencia", async () => {
+  it("issue 110 CA7, CA9: Bloquear em lote pede o motivo, grava os marcados e conta os sem mudança; some para quem não gerencia", async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];
     setup("COORDINATOR", markedList);
-    server.use(http.post("/api/v1/students/inactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ changed: 1, unchanged: 1 }))));
+    server.use(http.post("/api/v1/students/block", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ changed: 1, unchanged: 1 }))));
     await ready();
     const boxes = await screen.findAllByRole("checkbox", { name: "Selecionar Linha" });
     await user.click(boxes[0]);
     await user.click(boxes[1]);
-    await user.click(screen.getByRole("button", { name: "Inativar" }));
-    const dialog = await screen.findByRole("dialog", { name: "Inativar Alunos" });
-    expect(within(dialog).getByRole("button", { name: "Inativar" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Bloquear" }));
+    const dialog = await screen.findByRole("dialog", { name: "Bloquear Alunos" });
+    expect(within(dialog).getByRole("button", { name: "Bloquear" })).toBeDisabled();
     await user.selectOptions(within(dialog).getByRole("combobox", { name: /Motivo/ }), "FINANCIAL");
-    await user.click(within(dialog).getByRole("button", { name: "Inativar" }));
-    expect(await screen.findByText("1 aluno inativado. 1 sem mudança.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Bloquear" }));
+    expect(await screen.findByText("1 aluno bloqueado. 1 sem mudança.")).toBeInTheDocument();
     expect(sent).toEqual([{ studentIds: [marked[0].id, "s2"], reason: "FINANCIAL" }]);
   });
 

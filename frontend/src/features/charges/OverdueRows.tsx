@@ -75,7 +75,7 @@ const asRow = (r: OverdueCharge): ChargeRow => ({
 });
 
 // Ações da linha (R7): "Renegociar" na cobrança já bloqueada, "Registrar" nas demais. Na lista do alerta (RN-INA-12, `alert`) entram também o lembrete,
-// Inativar e Encerrar. Ao concluir a lista recarrega.
+// Bloquear e Encerrar. Ao concluir a lista recarrega.
 export function RowActions({ row, alert, onDone }: { row: OverdueCharge; alert?: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ChargeDialog>();
@@ -92,7 +92,7 @@ export function RowActions({ row, alert, onDone }: { row: OverdueCharge; alert?:
   if (alert) {
     actions.push({ key: "remind", label: t("charges.overdue.actions.remind"), onSelect: () => setReminding(true) });
     if (manages && row.modalityRowId && !row.blocked) {
-      actions.push({ key: "inactivate", label: t("charges.overdue.actions.inactivate"), danger: true, onSelect: () => setModalityAction("inactivate") });
+      actions.push({ key: "block", label: t("charges.overdue.actions.block"), danger: true, onSelect: () => setModalityAction("block") });
       actions.push({ key: "end", label: t("charges.overdue.actions.end"), danger: true, onSelect: () => setModalityAction("end") });
     }
   }

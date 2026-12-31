@@ -12,7 +12,7 @@ import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
 import { usePermissions } from "@/features/permissions/usePermissions";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { hrefOf } from "@/routes";
-import { InactivateDialog } from "./InactivateDialog";
+import { BlockDialog } from "./BlockDialog";
 import { classLabel, fitsAge } from "./modalityDialogSummary";
 import { ModalityDialog, PickSelect, useClassChoices } from "./ModalityPickers";
 import { ageRangeLabel } from "./ageRange";
@@ -28,7 +28,7 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
   const navigate = useNavigate();
   const { permissions } = usePermissions();
   const [changing, setChanging] = useState(false);
-  const [inactivating, setInactivating] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const [charging, setCharging] = useState(false);
   const active = hasActive(rows);
   const modalities = commonModalities(rows);
@@ -84,8 +84,8 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
           </Button>
         )}
         {manage && (
-          <Button writes type="button" variant="danger" className="min-h-11" disabled={tooMany || !active} onClick={() => setInactivating(true)}>
-            {t(`${k}inactivate`)}
+          <Button writes type="button" variant="danger" className="min-h-11" disabled={tooMany || !active} onClick={() => setBlocking(true)}>
+            {t(`${k}block`)}
           </Button>
         )}
         {hints.map((h) => (
@@ -93,7 +93,7 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
         ))}
       </SelectionBar>
       {charging && <OneOffChargeDialog marked={{ people: marked, units: billable }} onClose={() => setCharging(false)} onDone={onDone} />}
-      {inactivating && <InactivateDialog students={rows} onClose={() => setInactivating(false)} onDone={onDone} />}
+      {blocking && <BlockDialog students={rows} onClose={() => setBlocking(false)} onDone={onDone} />}
       {changing && <BatchClassDialog students={rows} modalities={modalities} onClose={() => setChanging(false)} onDone={onDone} />}
     </>
   );

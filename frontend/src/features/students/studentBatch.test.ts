@@ -8,7 +8,7 @@ const row = (blocked: boolean) =>
   }) as unknown as StudentRow;
 
 describe("studentBatch", () => {
-  it("há o que inativar quando algum marcado tem modalidade não bloqueada (issue 110)", () => {
+  it("há o que bloquear quando algum marcado tem modalidade não bloqueada (issue 110)", () => {
     expect(hasActive([row(true), row(false)])).toBe(true);
     expect(hasActive([row(true)])).toBe(false);
   });

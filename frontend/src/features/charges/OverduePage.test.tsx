@@ -339,14 +339,14 @@ describe("OverduePage sem bloqueio por atraso (RN-INA-12, #1275)", () => {
     expect(screen.queryByText(/Bloqueia em/)).not.toBeInTheDocument();
   });
 
-  it("faixa=TWO_UNPAID mostra a etiqueta e a linha oferece lembrete, inativar e encerrar", async () => {
+  it("faixa=TWO_UNPAID mostra a etiqueta e a linha oferece lembrete, bloquear e encerrar", async () => {
     const user = userEvent.setup();
     setup(() => HttpResponse.json({ items: [line({ daysToBlock: null })], page: 1, size: 25, total: 1, totalCents: 12000, totals: TOTALS }), "/cobrancas/atrasados?faixa=TWO_UNPAID");
     await screen.findByRole("button", { name: "Remover filtro 2 mensalidades sem pagar" });
     await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBe("TWO_UNPAID"));
     await screen.findAllByText("Ana Souza");
     await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
-    for (const name of ["Registrar", "Enviar Lembrete", "Inativar", "Encerrar Modalidade"]) expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
+    for (const name of ["Registrar", "Enviar Lembrete", "Bloquear", "Encerrar Modalidade"]) expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
   });
 
   it("a faixa de próximos bloqueios, guardada de quando a academia bloqueava, sai do endereço", async () => {
