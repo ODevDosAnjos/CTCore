@@ -33,10 +33,10 @@ class PermissionTableTest {
     }
 
     @Test
-    @DisplayName("CA1 / RNF-05: as 31 linhas x 3 perfis do código batem com a cópia literal da especificação")
+    @DisplayName("CA1 / RNF-05: as 32 linhas x 3 perfis do código batem com a cópia literal da especificação")
     void everyCellMatchesTheSpecification() throws IOException {
         var rows = csv();
-        assertThat(rows).hasSize(31).hasSize(Permission.values().length);
+        assertThat(rows).hasSize(32).hasSize(Permission.values().length);
         for (String[] row : rows) {
             Permission p = Permission.valueOf(row[0]);
             assertThat(PermissionTable.grant(Role.COORDINATOR, p)).as(row[0] + " COORDINATOR").isEqualTo(parse(row[1]));

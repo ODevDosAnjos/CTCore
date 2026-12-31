@@ -7,6 +7,7 @@ import { useTabParam } from "@/components/ui/useTabParam";
 import { AgeRangesTab } from "@/features/age-ranges/AgeRangesTab";
 import { useSession } from "@/features/auth/SessionProvider";
 import { ModalitiesTab } from "@/features/modalities/ModalitiesTab";
+import { FunctionsTab } from "@/features/organization/FunctionsTab";
 import { GeneralSection } from "@/features/organization/GeneralSection";
 import { PaymentAccountsTab } from "@/features/organization/PaymentAccountsTab";
 import { RulesTab } from "@/features/organization/RulesTab";
@@ -16,7 +17,7 @@ import { useUnitScope } from "@/features/units/UnitScopeProvider";
 import { UnitSettingsForm, type UnitSections } from "@/features/units/UnitSettingsForm";
 import { useUnitDetail } from "@/features/units/useUnitSettings";
 
-const TABS = ["dados", "modalidades", "faixas-etarias", "recebimento", "regras", "termos"] as const;
+const TABS = ["dados", "modalidades", "faixas-etarias", "recebimento", "regras", "termos", "funcoes"] as const;
 
 // RF-ORG-01 e RF-ORG-04 (issue 1268): a área única da academia. Por baixo continuam dois recursos, a organização e a unidade, cada um com
 // a sua versão e o seu Salvar. O Dono edita tudo; o Auxiliar só vê o que era da organização. A barreira é o servidor.
@@ -66,6 +67,7 @@ export function AcademySettingsPage() {
         </div>
       ),
       termos: () => <TermsTab />,
+      funcoes: () => <FunctionsTab canEdit={coordinator} />,
     };
     return (
       <Tabs

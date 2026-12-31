@@ -73,6 +73,15 @@ const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
 
+// #1274 (RN-ORG-18): a academia do Dono com Contas a Pagar desligada, só na resposta de /permissions.
+const contasDesligada = {
+  path: "/permissions", status: 200,
+  body: {
+    permissions: Object.fromEntries("HOME STUDENT_VIEW STUDENT_RECORD STUDENT_CONTACTS STUDENT_MANAGE BENEFITS PLANS COLLECTIONS REFUND CHARGE_CANCEL RENEGOTIATION REVENUE CLASSES_MANAGE AGENDA_VIEW AGENDA_EDIT NO_CLASS_DAYS GRADUATION ANNOUNCEMENTS TRIAL_CLASSES TEACHERS STAFF_USERS UNIT_SETTINGS ORGANIZATION_SETTINGS FUNCTIONS SUBSCRIPTION AUDIT REPORTS EXPORT_LISTS EXPORT_FULL IMPORT SUPPORT_ACCESS REQUIRE_ADMIN_TWO_FACTOR".split(" ").map((code) => [code, "FULL"])),
+    functions: { payables: false },
+  },
+};
+
 // #469: aluno fictício adulto (Carla, só com Judô, do MSW) e os passos que preenchem a etapa 2
 // #1269: detalhe de uma mensalidade que cobra só 7 dias.
 const cobrancaDeDias = {
@@ -311,6 +320,13 @@ export const casos: Caso[] = [
   { nome: "modo-suporte-motivo", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: "plataforma@exemplo.com", modoSuporte: true, passos: [{ responder: { method: "put", path: "/organization/admin-two-factor", status: 422, body: { code: "SUPPORT_REASON_REQUIRED", message: "m", fields: [], traceId: "t" } } }, { clicar: "Exigir Duas Etapas", papel: "switch" }, { clicar: "Sim, exigir" }] }, // issue 133: janela Motivo da alteração
   { nome: "configuracoes-importar-exportar", rota: "/configuracoes/dados-e-seguranca?aba=importar-exportar", perfil: admin, fullPage: true }, // issue 152: o Administrador alcança uma unidade só
   { nome: "configuracoes-termos", rota: "/configuracoes/academia?aba=termos", perfil: ana, termosCanvas: true },
+  // #1274 (RF-ORG-11): a aba Funções, a janela de desligar e o que muda com Contas a Pagar desligada.
+  { nome: "configuracoes-funcoes", rota: "/configuracoes/academia?aba=funcoes", perfil: ana },
+  { nome: "configuracoes-funcoes-auxiliar", rota: "/configuracoes/academia?aba=funcoes", perfil: admin },
+  { nome: "configuracoes-funcoes-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Contas a Pagar", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "configuracoes-funcoes-desligar-sem-pendencia", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ responder: { method: "get", path: "/organization/functions/payables/pending", status: 200, body: { groups: [] } } }, { clicar: "Contas a Pagar", papel: "switch" }], aguardar: "text=Nada fica pendente." },
+  { nome: "contas-a-pagar-desligada", rota: "/contas-a-pagar", perfil: ana, falha: contasDesligada },
+  { nome: "professor-editar-sem-remuneracao", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana, falha: contasDesligada },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
   // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.

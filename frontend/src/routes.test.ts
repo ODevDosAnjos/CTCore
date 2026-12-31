@@ -122,6 +122,16 @@ describe("equivalência do acesso por permissão com a lista de perfis de hoje (
     expect(allowed).toEqual(expected);
   });
 
+  it("RN-ORG-18: rota de função desligada não abre para ninguém; ligada ou sem resposta, vale a permissão", () => {
+    for (const id of ["payables", "payablePanel", "payablesSummary"]) {
+      const perms = mockPermissions("COORDINATOR");
+      expect(canAccess(routeById(id), "COORDINATOR", perms, { payables: false }), id).toBe(false);
+      expect(canAccess(routeById(id), "COORDINATOR", perms, { payables: true }), id).toBe(true);
+      expect(canAccess(routeById(id), "COORDINATOR", perms, {}), id).toBe(true);
+    }
+    expect(canAccess(routeById("collections"), "COORDINATOR", mockPermissions("COORDINATOR"), { payables: false })).toBe(true);
+  });
+
   it("perfil do portal não entra em rota da gestão, nem o da gestão em rota do portal; sem perfil, nada", () => {
     expect(canAccess(routeById("students"), "STUDENT", mockPermissions("STUDENT"))).toBe(false);
     expect(canAccess(routeById("portalFinance"), "COORDINATOR", mockPermissions("COORDINATOR"))).toBe(false);

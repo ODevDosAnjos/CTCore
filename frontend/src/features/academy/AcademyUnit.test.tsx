@@ -156,7 +156,7 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     setup("COORDINATOR", { units: [{ ...detail(A, "Tijuca"), lastChange: { at: "2026-05-20T15:30:00Z", by: "Bia" } }] });
     await ready();
     expect(screen.getByText("Última alteração em 20/05/2026 12h30 por Bia")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos", "Funções"]);
     expect(screen.queryByLabelText("Nome")).not.toBeInTheDocument(); // o nome é o da academia (issue 1268)
   });
 

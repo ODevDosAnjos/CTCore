@@ -7,6 +7,13 @@ const names = (term: string, role = "ADMINISTRATOR") => searchScreens(term, role
 
 // RF-BUS-01 (R6, CA10)
 describe("searchScreens", () => {
+  it("RN-ORG-18 (#1274): a tela de uma função desligada sai da busca", () => {
+    const perms = mockPermissions("COORDINATOR");
+    const found = (functions?: { payables: boolean }) => searchScreens("despesas", "COORDINATOR", perms, t, functions).map((h) => h.label);
+    expect(found()).toContain("Contas a Pagar");
+    expect(found({ payables: false })).not.toContain("Contas a Pagar");
+  });
+
   it("acha Graduações por 'faixa', sem acento nem maiúscula", () => {
     expect(names("faixa")).toContain("Graduações");
     expect(names("FAIXA")).toContain("Graduações");

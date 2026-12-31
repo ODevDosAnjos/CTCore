@@ -76,7 +76,7 @@ test("@critical academia em abas: moldura, troca de aba, tipo de termo após rec
   const nav = page.getByRole("navigation", { name: "Menu Principal" });
   await expect(page.getByRole("heading", { name: "Academia", level: 1 })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Academia", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("tablist", { name: "Seções da Academia" }).getByRole("tab")).toHaveText(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]);
+  await expect(page.getByRole("tablist", { name: "Seções da Academia" }).getByRole("tab")).toHaveText(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos", "Funções"]);
 
   await page.getByRole("tab", { name: "Termos" }).click();
   await expect(page).toHaveURL(/\/configuracoes\/academia\?aba=termos$/);

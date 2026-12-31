@@ -33,6 +33,7 @@ class PayableGenerationJobIT extends PayableBase {
     @Autowired Permissions permissions;
     @Autowired FileStorage storage;
     @Autowired ScopedAudit audit;
+    @Autowired br.com.ctcore.features.AcademyFunctions functions;
 
     private RecurringPayables recurring(String instant) {
         var clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
@@ -40,7 +41,7 @@ class PayableGenerationJobIT extends PayableBase {
     }
 
     private PayableGenerationJob job(String instant) {
-        return new PayableGenerationJob(transactions, jdbc, recurring(instant));
+        return new PayableGenerationJob(transactions, jdbc, recurring(instant), functions);
     }
 
     private List<Map<String, Object>> chain(UUID first) {
@@ -225,7 +226,7 @@ class PayableGenerationJobIT extends PayableBase {
         var recurring = spy(recurring("2026-12-01T12:00:00Z"));
         doThrow(new IllegalStateException("falha sintética")).when(recurring).runUnit(eq(bad.orgId()), eq(bad.unitId()));
 
-        assertThat(new PayableGenerationJob(transactions, jdbc, recurring).runOnce()).isEqualTo(1);
+        assertThat(new PayableGenerationJob(transactions, jdbc, recurring, functions).runOnce()).isEqualTo(1);
         assertThat(chain(goodRow)).hasSize(2);
         assertThat(chain(badRow)).hasSize(1);
     }

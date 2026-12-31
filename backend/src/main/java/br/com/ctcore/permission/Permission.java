@@ -1,9 +1,9 @@
 package br.com.ctcore.permission;
 
-/** As 31 linhas "Área / ação" da tabela de permissões (docs/especificacao/02-contas-e-acesso.md), na ordem da especificação. */
+/** As 32 linhas "Área / ação" da tabela de permissões (docs/especificacao/02-contas-e-acesso.md), na ordem da especificação. */
 public enum Permission {
     HOME, STUDENT_VIEW, STUDENT_RECORD, STUDENT_CONTACTS, STUDENT_MANAGE, BENEFITS, PLANS, COLLECTIONS,
     REFUND, CHARGE_CANCEL, RENEGOTIATION, REVENUE, CLASSES_MANAGE, AGENDA_VIEW, AGENDA_EDIT, NO_CLASS_DAYS, GRADUATION, ANNOUNCEMENTS,
-    TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, SUBSCRIPTION, AUDIT,
+    TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, FUNCTIONS, SUBSCRIPTION, AUDIT,
     REPORTS, EXPORT_LISTS, EXPORT_FULL, IMPORT, SUPPORT_ACCESS, REQUIRE_ADMIN_TWO_FACTOR
 }

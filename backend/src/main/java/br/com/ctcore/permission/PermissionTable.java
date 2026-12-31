@@ -54,6 +54,7 @@ public final class PermissionTable {
         row(STAFF_USERS, ALL_FULL, Grant.NONE, Grant.NONE);
         row(UNIT_SETTINGS, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(ORGANIZATION_SETTINGS, ALL_FULL, ALL_READ, Grant.NONE);
+        row(FUNCTIONS, ALL_FULL, ALL_READ, Grant.NONE);
         row(SUBSCRIPTION, ALL_FULL, new Grant(NOTICE, Scope.ALL), Grant.NONE);
         row(AUDIT, ALL_FULL, UNIT_FULL, Grant.NONE);
         row(REPORTS, ALL_FULL, UNIT_FULL, new Grant(OWN, Scope.CLASSES));

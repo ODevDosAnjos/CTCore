@@ -40,6 +40,13 @@ describe("releitura das permissões", () => {
     expect(await screen.findByText("Estorno: NONE")).toBeInTheDocument();
   });
 
+  it("RN-ORG-18 (#1274): leitura recusada porque a função foi desligada também relê", async () => {
+    await setup();
+    server.use(http.get("/api/v1/probe", () => HttpResponse.json({ code: "FUNCTION_DISABLED", fields: [] }, { status: 403 })));
+    await expect(api("/probe")).rejects.toMatchObject({ status: 403 });
+    expect(await screen.findByText("Estorno: NONE")).toBeInTheDocument();
+  });
+
   it("relê quando uma escrita é recusada com 403; uma leitura recusada não relê", async () => {
     await setup();
     await expect(api("/probe")).rejects.toMatchObject({ status: 403 });

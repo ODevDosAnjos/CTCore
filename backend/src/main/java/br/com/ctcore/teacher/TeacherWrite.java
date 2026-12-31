@@ -7,6 +7,8 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -67,9 +69,11 @@ public class TeacherWrite {
     private final FileStorage storage;
     private final TeacherPay pay;
     private final TeacherAccess access;
+    private final AcademyFunctions functions;
 
     public TeacherWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Teachers teachers, AuditService audit,
-            FileStorage storage, TeacherPay pay, TeacherAccess access) {
+            FileStorage storage, TeacherPay pay, TeacherAccess access, AcademyFunctions functions) {
+        this.functions = functions;
         this.access = access;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -113,9 +117,11 @@ public class TeacherWrite {
                 modalities, cpf, address);
     }
 
-    /** RN-PRO-10: só o Coordenador envia a remuneração. */
-    private static void requirePayAccess(AccountPrincipal who, Input in) {
-        if (in.remuneration() != null && who.role() != Role.COORDINATOR) throw new AccessDeniedException("Remuneration is for the coordinator");
+    /** RN-PRO-10: só o Coordenador envia a remuneração, e só com contas a pagar ligada (RN-ORG-18). Sem enviar, o que está gravado fica. */
+    private void requirePayAccess(AccountPrincipal who, Input in) {
+        if (in.remuneration() == null) return;
+        if (who.role() != Role.COORDINATOR) throw new AccessDeniedException("Remuneration is for the coordinator");
+        functions.require(who.organizationId(), AcademyFunction.PAYABLES);
     }
 
     /** Parâmetros de CPF e endereço (nulos quando não informados). */
