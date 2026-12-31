@@ -31,7 +31,7 @@ public class SituationNotice {
 
     public enum Change {
         BLOCKED(EmailTemplate.MODALITY_BLOCKED, PortalNoticeType.MODALITY_BLOCKED),
-        REACTIVATED(EmailTemplate.MODALITY_REACTIVATED, PortalNoticeType.MODALITY_REACTIVATED),
+        REACTIVATED(null, PortalNoticeType.MODALITY_REACTIVATED),
         ENDED(EmailTemplate.MODALITY_ENDED, PortalNoticeType.MODALITY_ENDED);
 
         private final EmailTemplate template;
@@ -99,6 +99,7 @@ public class SituationNotice {
     }
 
     private void deliver(UUID org, List<Line> lines, Change change, boolean queued) {
+        if (change.template == null) return; // RN-COM-11 (issue 1289): a reativação fica no portal
         quietly(change, () -> payers.forStudent(org, lines.get(0).student()).ifPresent(to -> mail(org, to.strip(), lines, change, queued)));
     }
 

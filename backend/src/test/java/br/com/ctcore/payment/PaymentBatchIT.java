@@ -226,8 +226,7 @@ class PaymentBatchIT extends PaymentBatchBase {
 
         assertThat(adminJdbc().queryForObject("select status from enrollment_modality where id = ?", String.class, row)).isEqualTo("ACTIVE");
         assertThat(count("select count(*) from audit_log where action = 'student.modality_reactivated'")).isEqualTo(1);
-        assertThat(adminJdbc().queryForList("select status from email_message where template = 'MODALITY_REACTIVATED' and to_email = ?", String.class, address))
-                .containsExactly("PENDING");
+        assertThat(count("select count(*) from email_message where template = 'MODALITY_REACTIVATED' and to_email = ?", address)).isZero(); // issue 1289: só no portal
         assertThat(sentTo(address)).isZero();
         assertThat(count("select count(*) from notification where link_id = ? and type = 'MODALITY_REACTIVATED'", admin.activeLinkId())).isEqualTo(1);
     }

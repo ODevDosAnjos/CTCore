@@ -63,7 +63,7 @@ public class ClassNotices {
         String name = eventName != null ? eventName : klass(org, classId).name();
         Destination dest = classId != null ? ofClass(classId) : new Destination("UNIT", null, null, unitId, null);
         String day = date.format(DATE);
-        send(org, dest, EmailTemplate.LESSON_CANCELED, text("lesson-canceled.subject", name, day), text("lesson-canceled.body", name, day, from, to, reason), date);
+        send(org, dest, EmailTemplate.LESSON_CANCELED, text("lesson-canceled.subject", name, day), text("lesson-canceled.body", name, day, from, to, reason), date, true);
     }
 
     /**
@@ -74,10 +74,12 @@ public class ClassNotices {
         Klass k = klass(org, classId);
         List<String> lines = new ArrayList<>(List.of(text("class-changed.body", k.name())));
         if (schedule) next(org, classId, newTimes).ifPresent(d -> lines.add(text("class-changed.schedule", week(org, classId), d.format(DATE))));
+        boolean newSchedule = lines.size() > 1;
         if (head) lines.add(text("class-changed.head", k.head()));
         if (lines.size() == 1) return;
         lines.add(text("class-changed.closing"));
-        send(org, ofClass(classId), EmailTemplate.CLASS_CHANGED, text("class-changed.subject", k.name()), String.join("\n", lines));
+        // RN-COM-11 (issue 1289): só a troca de professor não muda o dia do aluno e fica no portal.
+        send(org, ofClass(classId), EmailTemplate.CLASS_CHANGED, text("class-changed.subject", k.name()), String.join("\n", lines), null, newSchedule);
     }
 
     /** A turma desativada não tem aluno principal: chega a quem a tinha como outro horário. */
@@ -91,13 +93,13 @@ public class ClassNotices {
     }
 
     private void send(UUID org, Destination dest, EmailTemplate template, String subject, String body) {
-        send(org, dest, template, subject, body, null);
+        send(org, dest, template, subject, body, null, true);
     }
 
     /** {@code lessonDate}: o dia da aula que "Ver Aula" abre. Turma dá a modalidade e a unidade; o Evento sem turma fica só com a unidade. */
-    private void send(UUID org, Destination dest, EmailTemplate template, String subject, String body, LocalDate lessonDate) {
+    private void send(UUID org, Destination dest, EmailTemplate template, String subject, String body, LocalDate lessonDate, boolean mail) {
         var found = recipients.find(org, dest, now());
-        email.enqueue(org, found.addresses(), template, subject, body, null, true);
+        if (mail) email.enqueue(org, found.addresses(), template, subject, body, null, true);
         var place = dest.classId() == null ? PortalNotices.About.at(dest.unitId(), null)
                 : jdbc.sql("select unit_id, modality_id from training_class where organization_id = :org and id = :id").param("org", org).param("id", dest.classId())
                         .query((rs, n) -> PortalNotices.About.at(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class))).single();

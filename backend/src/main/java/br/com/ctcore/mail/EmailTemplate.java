@@ -33,7 +33,6 @@ public enum EmailTemplate {
     /** RN-RSP-05: neutro, sem nome do aluno nem motivo. */
     GUARDIAN_UNLINKED("mail.guardian-unlinked", false, false, Kind.ALWAYS, Voice.ACADEMY),
     /** RN-RSP-07: o aluno cadastrado menor completou 18 anos. */
-    STUDENT_MAJORITY("mail.student-majority", false, false, Kind.ALWAYS, Voice.ACADEMY),
     /** RF-COB-04: recibo do pagamento no balcão; o primeiro argumento é o link do PDF. */
     PAYMENT_CONFIRMED("mail.payment-confirmed", false, true, Kind.ALWAYS, Voice.BILL),
     /**
@@ -60,10 +59,8 @@ public enum EmailTemplate {
     /** RN-COM-11 (issue 885): pagamento online recusado (link "Pagar de novo", valor, meio, referências); sem dado do cartão. */
     PAYMENT_REFUSED("mail.payment-refused", true, true, Kind.ALWAYS, Voice.BILL),
     /** RN-COM-11, RN-GRA-10 (issue 106): nova graduação (aluno, modalidade, nível e grau, data). */
-    GRADUATION("mail.graduation", false, false, Kind.ALWAYS, Voice.ACADEMY),
     /** RN-INA-10: mudanças de situação da modalidade (aluno, modalidade). */
     MODALITY_BLOCKED("mail.modality-blocked", false, false, Kind.ALWAYS, Voice.BILL),
-    MODALITY_REACTIVATED("mail.modality-reactivated", false, false, Kind.ALWAYS, Voice.ACADEMY),
     MODALITY_ENDED("mail.modality-ended", false, false, Kind.ALWAYS, Voice.ACADEMY),
     /** RN-COM-11 (issue 1183): avisos de aula e do termo nunca aceito; assunto e texto vêm prontos (chaves {@code mail.lesson-canceled.*} etc.), pela fila. */
     LESSON_CANCELED("mail.lesson-canceled", false, false, Kind.ALWAYS, Voice.ACADEMY),

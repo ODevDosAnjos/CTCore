@@ -298,41 +298,14 @@ class GraduationRegistrationIT extends OrganizationBase {
 
 
     @Test
-    @DisplayName("CA9: marcado, um e-mail ao adulto ou ao responsável financeiro do menor; sem endereço ou desmarcado, nenhum; falha não desfaz")
+    @DisplayName("CA9, issue 1289: a graduação não manda e-mail, marcada ou não; o desmarcado fica gravado")
     void notice() throws Exception {
         var w = world();
         var coord = coordinator(w);
         created(with(body(w, w.white(), 0), "achievedOn", "2027-01-01"), coord);
-        assertThat(mails()).containsExactly("ana@aluno.example");
-        var mail = adminJdbc().queryForMap("select organization_id, subject from email_message where template = 'GRADUATION'");
-        assertThat(mail.get("organization_id")).isEqualTo(w.t().orgId());
-        assertThat(mail.get("subject")).isEqualTo("Nova graduação");
-
         created(with(with(body(w, w.white(), 1), "achievedOn", "2027-01-02"), "notify", false), coord);
-        assertThat(mails()).hasSize(1);
         assertThat(adminJdbc().queryForObject("select count(*) from student_graduation where not notify", Integer.class)).isEqualTo(1);
-
-        UUID minor = student(w.t(), "Criança", "2017-01-01", "crianca@aluno.example");
-        EnrollmentFixtures.enroll(adminJdbc(), w.t().orgId(), minor, w.t().unitId(), "ACTIVE", 0, null);
-        UUID account = UUID.randomUUID(), guardian = UUID.randomUUID();
-        adminJdbc().update("insert into account (id, email, name, status) values (?, 'mae@responsavel.example', 'Mãe', 'ACTIVE')", account);
-        adminJdbc().update("insert into guardian (id, organization_id, account_id, name, cpf, phone) values (?, ?, ?, 'Mãe', '52998224725', '11900000000')", guardian, w.t().orgId(), account);
-        adminJdbc().update("insert into student_guardian (organization_id, student_id, guardian_id, financial) values (?, ?, ?, true)", w.t().orgId(), minor, guardian);
-        created(with(body(w, w.white(), 0), "studentId", minor), coord);
-        assertThat(mails()).containsExactly("ana@aluno.example", "mae@responsavel.example");
-
-        adminJdbc().update("update student set email = null where id = ?", w.student());
-        created(with(body(w, w.white(), 2), "achievedOn", "2027-01-03"), coord);
-        assertThat(mails()).hasSize(2);
-
-        adminJdbc().update("update student set email = 'ana@aluno.example' where id = ?", w.student());
-        adminJdbc().execute("alter table email_message add constraint email_message_broken check (false) not valid");
-        try {
-            created(with(body(w, w.white(), 3), "achievedOn", "2027-01-04"), coord);
-        } finally {
-            adminJdbc().execute("alter table email_message drop constraint email_message_broken");
-        }
-        assertThat(rows(w)).isEqualTo(4);
+        assertThat(mails()).isEmpty();
     }
 
     @Autowired br.com.ctcore.isolation.OrganizationTransactions transactions;

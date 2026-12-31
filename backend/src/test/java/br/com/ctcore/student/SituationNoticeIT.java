@@ -48,7 +48,7 @@ class SituationNoticeIT extends SituationBase {
     }
 
     @Test
-    @DisplayName("CA8: bloqueio e reativação vão ao responsável financeiro do menor; sem endereço, nada")
+    @DisplayName("CA8, issue 1289: o bloqueio vai ao responsável financeiro do menor; a reativação não manda e-mail; sem endereço, nada")
     void blockedAndReactivated() {
         Tenant t = tenant();
         UUID s = student(t, "Aluno Menor", TODAY.minusYears(10).toString(), null);
@@ -56,12 +56,12 @@ class SituationNoticeIT extends SituationBase {
         Setup a = setup(t, s, 0);
         notice.send(t.orgId(), s, a.row(), SituationNotice.Change.BLOCKED);
         notice.send(t.orgId(), s, a.row(), SituationNotice.Change.REACTIVATED);
-        assertThat(templates("responsavel@portal.example")).containsExactly("MODALITY_BLOCKED", "MODALITY_REACTIVATED");
+        assertThat(templates("responsavel@portal.example")).containsExactly("MODALITY_BLOCKED");
 
         UUID silent = student(t, "Aluno Sem Email", "1990-01-01", null);
         Setup b = setup(t, silent, 1);
         notice.send(t.orgId(), silent, b.row(), SituationNotice.Change.BLOCKED);
         notice.send(t.orgId(), s, UUID.randomUUID(), SituationNotice.Change.BLOCKED); // falha no preparo: registra e segue
-        assertThat(adminJdbc().queryForObject("select count(*) from email_message where organization_id = ?", Integer.class, t.orgId())).isEqualTo(2);
+        assertThat(adminJdbc().queryForObject("select count(*) from email_message where organization_id = ?", Integer.class, t.orgId())).isEqualTo(1);
     }
 }

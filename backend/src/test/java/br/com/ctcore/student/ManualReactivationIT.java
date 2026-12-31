@@ -41,7 +41,7 @@ class ManualReactivationIT extends BlockBase {
         // #1275: the date a late warning had pushed does not survive the reactivation.
         assertThat(adminJdbc().queryForObject("select block_not_before::text from charge where id = ?", String.class, charge)).isNull();
         assertThat(auditsOf("student.modality_reactivated", s.toString())).isEqualTo(1);
-        assertThat(mails("MODALITY_REACTIVATED", "debito@aluno.example")).isEqualTo(1);
+        assertThat(mails("MODALITY_REACTIVATED", "debito@aluno.example")).isZero(); // issue 1289: só no portal
         assertThat(PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).singleElement()
                 .satisfies(n -> assertThat(n.get("account_id")).isEqualTo(account));
         assertThat(fetch(coordinator, "/students/" + s + "/enrollment").at("/modalities/0/blocksOn").asText()).isEqualTo("2027-01-15");

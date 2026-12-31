@@ -4,8 +4,6 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.mail.EmailService;
-import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
 import br.com.ctcore.notification.Notifications;
 import br.com.ctcore.notification.PortalNoticeType;
@@ -37,26 +35,22 @@ public class MajorityNoticeJob {
     private static final Logger LOG = LoggerFactory.getLogger(MajorityNoticeJob.class);
     private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
 
-    private record Notice(String email, String studentName) {}
-
     private record Majority(UUID id, UUID unitId, String studentName) {}
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
     private final OrganizationsInService organizations;
-    private final EmailService email;
     private final ScopedAudit audit;
     private final Clock clock;
     private final Notifications notifications;
     private final PortalNotices portalNotices;
 
-    public MajorityNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, ScopedAudit audit, Clock clock,
+    public MajorityNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, ScopedAudit audit, Clock clock,
             Notifications notifications, PortalNotices portalNotices) {
         this.portalNotices = portalNotices;
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
-        this.email = email;
         this.audit = audit;
         this.clock = clock;
         this.notifications = notifications;
@@ -73,10 +67,8 @@ public class MajorityNoticeJob {
         int total = 0;
         for (UUID org : organizations.ids()) {
             try {
-                List<Notice> notices = new ArrayList<>();
                 List<Majority> majors = new ArrayList<>();
-                int done = transactions.provision(org, () -> notify(org, notices, majors));
-                for (Notice n : notices) email.sendUnfiltered(org, n.email(), EmailTemplate.STUDENT_MAJORITY, n.studentName());
+                int done = transactions.provision(org, () -> notify(org, majors));
                 for (Majority m : majors) {
                     notifications.publish(org, m.unitId(), NotificationType.STUDENT_MAJORITY, "student", m.id(), Map.of("studentName", m.studentName()));
                 }
@@ -88,7 +80,7 @@ public class MajorityNoticeJob {
         return total;
     }
 
-    private int notify(UUID org, List<Notice> notices, List<Majority> majors) {
+    private int notify(UUID org, List<Majority> majors) {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         // Cadastrado menor: o cadastro é anterior ao 18º aniversário.
         // S8, R28: "hoje" e o dia do cadastro são os do fuso da unidade de cadastro.
@@ -102,11 +94,6 @@ public class MajorityNoticeJob {
             UUID id = (UUID) s[0];
             majors.add(new Majority(id, (UUID) s[2], (String) s[1]));
             jdbc.sql("update student set majority_notice_at = :now where id = :id").param("now", now).param("id", id).update();
-            for (String to : jdbc.sql("select a.email from student_guardian sg join guardian g on g.organization_id = sg.organization_id and g.id = sg.guardian_id "
-                    + "join account a on a.id = g.account_id where sg.organization_id = :org and sg.student_id = :id and g.email_problem_at is null "
-                    + "order by sg.financial desc, g.id").param("org", org).param("id", id).query(String.class).list()) {
-                notices.add(new Notice(to, (String) s[1]));
-            }
             portalNotices.toGuardians(org, id, PortalNoticeType.STUDENT_MAJORITY, portalNotices.text(PortalNoticeType.STUDENT_MAJORITY),
                     PortalNotices.About.at((UUID) s[2], null));
             audit.record(org, new AuditEntry(SYSTEM, "student.majority_notice", "student", id.toString(), null, null,
