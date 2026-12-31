@@ -32,7 +32,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
     }
     await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá|^Plataforma|^Configurar / })).toBeVisible(); // portal: "Olá, <nome>" (#493)
     // #501: o portal reduzido não tem Início: o "/" leva ao Financeiro; sem esperar, essa troca chegaria depois da navegação do caso
-    if (perfil === "reduzido@exemplo.com") await expect(page).toHaveURL(/\/portal\/financeiro$/);
+    if (perfil === "reduzido@exemplo.com" || perfil === "pausado@exemplo.com") await expect(page).toHaveURL(/\/portal\/financeiro$/);
     if (modoSuporte) {
       // issue 133: entra pelo MSW; a volta à aba faz o front reler a sessão (recarregar a perderia)
       await page.evaluate(async () => {

@@ -88,6 +88,21 @@ const restrito = "restrito@exemplo.com"; // Administrador sem as liberações (i
 const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
+const pausado = "pausado@exemplo.com"; // Aluno com tudo pausado, portal reduzido com a data de volta
+
+// #1277: a matrícula do Bruno (721) com a modalidade pausada, só na resposta desta rota.
+const matriculaPausada = {
+  path: "/students/00000000-0000-0000-0000-000000000721/enrollment", status: 200,
+  body: {
+    id: "00000000-0000-0000-0000-000000000a02", status: "PAUSED", enrolledAt: "2025-11-26T12:00:00Z", reopenedAt: null,
+    modalities: [{
+      id: "00000000-0000-0000-0000-000000000901", unit: { id: "00000000-0000-0000-0000-000000000021", name: "Academia Alfa" }, modality: { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" },
+      primaryClass: { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto" }, otherClasses: [], plan: { id: "00000000-0000-0000-0000-000000000602", name: "Jiu-Jitsu Livre" }, nextPlan: null,
+      dueDay: 10, status: "PAUSED", startedAt: "2025-11-26", endedAt: null, canEdit: true, closureRequestedAt: null, blocksOn: null, blockedAt: null, returnsOn: "2026-11-30",
+      pause: { startsOn: "2026-10-20", mode: "REDUCED", amountCents: 5000, reason: "TRAVEL", reasonText: null },
+    }],
+  },
+};
 
 // #1274 (RN-ORG-18): a academia do Dono com Contas a Pagar desligada, só na resposta de /permissions.
 const contasDesligada = {
@@ -200,6 +215,8 @@ export const casos: Caso[] = [
   { nome: "portal-menu-avatar", rota: "/", perfil: aluno, passos: [{ clicar: "Menu da conta" }] }, // #786
   { nome: "portal-responsavel", rota: "/portal/financeiro", perfil: familia },
   { nome: "portal-reduzido", rota: "/portal/financeiro", perfil: reduzido, reduzidoCanvas: true },
+  { nome: "portal-pausado", rota: "/portal/financeiro", perfil: pausado }, // #1277: portal reduzido por pausa
+  { nome: "portal-carteirinha-pausado", rota: "/portal/carteirinha", perfil: pausado },
   { nome: "portal-celular-topo", rota: "/conta?aba=meus-dados", perfil: aluno },
   { nome: "portal-celular-abas", rota: "/portal/agenda", perfil: familia },
   // Páginas do portal do aluno e do responsável (#423). Janelas e estados que o MSW não alcança (comprovante com envio, pedidos por id gerado) ficam sem caso (D2).
@@ -237,6 +254,9 @@ export const casos: Caso[] = [
   { nome: "alunos", rota: "/alunos", perfil: ana },
   { nome: "alunos-selecao", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799: a barra de seleção
   { nome: "alunos-selecao-bloquear", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "^Bloquear$" }] }, // issue 110
+  // #1277 (RNF-63): pausar e reativar vários pela barra de seleção.
+  { nome: "alunos-selecao-pausar", rota: "/alunos", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "^Pausar$" }, { preencher: ["Data de Volta *", "2026-11-30"] }], aguardar: "text=/Nenhuma cobrança em aberto|Cobranças que Vencem na Pausa/" },
+  { nome: "alunos-selecao-reativar", rota: "/alunos?q=Diego", perfil: ana, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "^Reativar$" }], aguardar: "[role=dialog] li" },
   { nome: "alunos-filtros", rota: "/alunos", perfil: ana, passos: [{ clicar: "Filtros", seExistir: true }] }, // #457: folha de filtros do celular (no 1440 os filtros ficam na linha)
   // issue 796: cadastro rápido em grade; o erro aparece ao sair do campo (nome curto, nascimento no futuro, telefone sem DDD).
   { nome: "alunos-cadastro-rapido", rota: "/alunos/cadastro-rapido", perfil: ana },
@@ -559,6 +579,9 @@ export const casos: Caso[] = [
   { nome: "ficha-aluno-situacao", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-bloquear", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Bloquear$" }] },
   { nome: "ficha-aluno-reativar", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] },
+  // #1277 (RN-INA-13): pausar na ficha e a ficha do pausado.
+  { nome: "ficha-aluno-pausar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mais ações da situação" }, { clicar: "^Pausar$", papel: "menuitem" }, { preencher: ["Data de Volta *", "2026-11-30"] }], aguardar: "text=/Nenhuma cobrança em aberto|Cobranças que Vencem na Pausa/" },
+  { nome: "ficha-aluno-pausada", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, falha: matriculaPausada, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-reativar-ja-paga", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ responder: { method: "get", path: "/students/00000000-0000-0000-0000-000000000723/reactivation", status: 200, body: {"lines": [{"modalityRowId": "m1", "studentName": "Diego Fictício", "modality": "Jiu-Jitsu", "outcome": "COVERED", "fullMonth": false, "days": 0, "until": "2026-11-05", "amountCents": 0, "dueOn": null, "nextDueOn": "2026-11-05"}], "totalCents": 0} } }, { clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] }, // issue 1276: já cobrada, nada a cobrar
   { nome: "ficha-aluno-cancelar-acumuladas", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mais ações da situação" }, { clicar: "Cancelar Cobranças Acumuladas", papel: "menuitem" }] },
   { nome: "ficha-aluno-financeiro", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Financeiro", papel: "tab" }] },

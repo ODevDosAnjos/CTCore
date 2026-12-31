@@ -2006,7 +2006,8 @@ async function pausePreview(request: Request) {
         studentId: id, name: mockStudents.find((s) => s.id === id)!.name, blocker: pauseBlocker(rows, body),
         modalities: rows.map((m) => ({ modalityRowId: m.id, modality: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "", monthlyCents: mockPlans.find((p) => p.id === m.planId)?.valueCents ?? 0 })),
         charges: windowCharges(rows, isoDay(new Date()), body.returnsOn!),
-        returns: rows.map((m) => mockReturnLine(id, m, body.returnsOn!)),
+        // as que a pausa cancela não cobrem a volta, como no servidor
+        returns: rows.map((m) => mockReturnLine(id, m, body.returnsOn!, windowCharges(rows, isoDay(new Date()), body.returnsOn!).map((c) => c.chargeId))),
       };
     }),
   });
@@ -2049,7 +2050,8 @@ function pauseChangePreview(request: Request, studentId: string, rowId: string) 
   if (row instanceof Response) return row;
   const returnsOn = new URL(request.url).searchParams.get("returnsOn") ?? "";
   if (!pauseRange(returnsOn)) return studentBad("returnsOn", "de amanhã até 6 meses");
-  return HttpResponse.json({ charges: entering(row, returnsOn), canCancel: !lacks("cancelCharge"), back: mockReturnLine(studentId, row, returnsOn) });
+  const charges = entering(row, returnsOn);
+  return HttpResponse.json({ charges, canCancel: !lacks("cancelCharge"), back: mockReturnLine(studentId, row, returnsOn, charges.map((c) => c.chargeId)) });
 }
 async function changePause(request: Request, studentId: string, rowId: string) {
   const row = pausedRow(studentId, rowId);
@@ -2208,9 +2210,9 @@ const nextDueOf = (studentId: string, row: MockEnrollmentModality) => {
   return firstOnOrAfter(end > today ? end : today, day);
 };
 // O período já pago à frente numa modalidade que o aluno já teve (cobrança nem cancelada nem devolvida).
-const coveredUntil = (studentId: string, modalityId: string) => {
+const coveredUntil = (studentId: string, modalityId: string, gone: string[] = []) => {
   const rows = mockEnrollments[studentId]?.modalities.filter((m) => m.modalityId === modalityId).map((m) => m.id) ?? [];
-  const paid = mockCharges.filter((c) => c.type === "MONTHLY" && rows.includes(c.modalityRowId ?? "") && c.status !== "CANCELED" && c.status !== "REFUNDED");
+  const paid = mockCharges.filter((c) => c.type === "MONTHLY" && rows.includes(c.modalityRowId ?? "") && c.status !== "CANCELED" && c.status !== "REFUNDED" && !gone.includes(c.id));
   return paid.map((c) => periodEndOf(c, dueDayOf(studentId))).sort().pop() ?? "";
 };
 const rowMonthly = (row: MockEnrollmentModality) => {
@@ -2220,10 +2222,10 @@ const rowMonthly = (row: MockEnrollmentModality) => {
   return { plan, discount, amount: plan ? Math.max(0, plan.valueCents - discount) : 0 };
 };
 // RN-INA-05, RN-PLA-10 (#1276): a volta cobra os dias de hoje até o próximo vencimento; o que já está cobrado adiante não é cobrado de novo.
-const mockReturnLine = (studentId: string, row: MockEnrollmentModality, today = isoDay(new Date())) => {
+const mockReturnLine = (studentId: string, row: MockEnrollmentModality, today = isoDay(new Date()), gone: string[] = []) => {
   const day = dueDayOf(studentId);
   const who = { modalityRowId: row.id, studentName: mockStudents.find((s) => s.id === studentId)?.name ?? "", modality: modalityCatalog.find((c) => c.id === row.modalityId)?.name ?? "" };
-  const covered = coveredUntil(studentId, row.modalityId);
+  const covered = coveredUntil(studentId, row.modalityId, gone);
   if (covered > today) return { ...who, outcome: "COVERED", fullMonth: false, days: 0, until: covered, amountCents: 0, dueOn: null, nextDueOn: firstOnOrAfter(covered, day) };
   const until = firstOnOrAfter(addDays(today, 1), day);
   const fullMonth = firstOnOrAfter(today, day) === today;

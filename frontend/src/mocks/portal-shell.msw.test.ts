@@ -47,6 +47,13 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     expect(await (await send("GET", "/portal/term")).json()).toEqual([]);
   });
 
+  it("RN-INA-08, RN-INA-13: com tudo pausado o portal é reduzido, diz quando volta e a carteirinha fica Pausada", async () => {
+    await login("pausado@exemplo.com");
+    const shell = await (await send("GET", "/portal/shell")).json();
+    expect(shell).toMatchObject({ reduced: true, unreadAnnouncements: 0, pausedUntil: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(await (await send("GET", "/portal/card")).json()).toMatchObject({ status: "PAUSED", modalities: [], returnsOn: shell.pausedUntil });
+  });
+
   it("depois do aceite do termo a conta ativa recebe reduced falso e o contador", async () => {
     await login("termo@exemplo.com");
     const pending = await (await send("GET", "/portal/term")).json();
