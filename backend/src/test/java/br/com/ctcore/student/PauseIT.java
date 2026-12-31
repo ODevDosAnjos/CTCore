@@ -231,6 +231,18 @@ class PauseIT extends ReturnBase {
                 .isEqualTo("AMOUNT_NOT_LOWER");
         pause(coordinator, 200, reducedInput(RETURNS, 5000, "[]", s));
 
+        // A prévia da geração mostra a menor e deixa fora quem está pausado sem cobrança; a troca do dia de vencimento parte da menor.
+        UUID free = adult(t, "sem-cobranca@aluno.example");
+        UUID freeRow = enrolled(t, free, 0, "ACTIVE");
+        adminJdbc().update("update enrollment set due_day = 22 where student_id = ?", free);
+        BillingFixtures.nextDue(adminJdbc(), freeRow, "2026-12-22");
+        pause(coordinator, 200, input(RETURNS, ",\"charges\":[]", free));
+        JsonNode planned = call(coordinator, 200, "GET", "/billing/generation-preview", null);
+        assertThat(planned.get("days").toString()).contains(s.toString(), "\"amountCents\":5000").doesNotContain(free.toString());
+        assertThat(planned.get("skipped")).anySatisfy(x -> assertThat(List.of(x.get("studentId").asText(), x.get("reason").asText()))
+                .containsExactly(free.toString(), "PAUSED"));
+        assertThat(call(coordinator, 200, "GET", "/students/" + s + "/enrollment/due-day?day=25", null).at("/lines/0/amountCents").asLong()).isEqualTo(5500);
+
         try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
             assertThat(transactions.execute(() -> generation.pendingStudents(t.orgId(), t.unitId()))).containsExactly(s);
             transactions.execute(() -> generation.runStudent(t.orgId(), t.unitId(), s));
@@ -282,12 +294,63 @@ class PauseIT extends ReturnBase {
         call(coordinator, 400, "PUT", path, "{}");
         call(coordinator, 422, "PUT", path, "{\"returnsOn\":\"2027-01-05\"}");
         call(coordinator, 404, "PUT", "/students/" + m.student() + "/modalities/" + UUID.randomUUID() + "/pause", "{\"returnsOn\":\"2027-02-01\"}");
+        // Perfil e isolamento das duas rotas: Professor não muda, e outra organização não enxerga.
+        AccountPrincipal teacher = who(t, Role.TEACHER), outsider = coordinator(withPause());
+        call(teacher, 403, "GET", path + "/preview?returnsOn=2027-02-01", null);
+        call(teacher, 403, "PUT", path, "{\"returnsOn\":\"2027-02-01\"}");
+        call(outsider, 404, "GET", path + "/preview?returnsOn=2027-02-01", null);
+        call(outsider, 404, "PUT", path, "{\"returnsOn\":\"2027-02-01\"}");
 
         JsonNode changed = call(coordinator, 200, "PUT", path, "{\"returnsOn\":\"2027-02-01\",\"charges\":" + decisions("CANCEL", m.january()) + "}");
 
         assertThat(changed.get("modalities").get(0).get("returnsOn").asText()).isEqualTo("2027-02-01");
         assertThat(chargeField(m.january(), "status")).isEqualTo("CANCELED");
         assertThat(nextDue(m.row())).isEqualTo("2027-01-12");
+    }
+
+    @Test
+    @DisplayName("pausar só as modalidades escolhidas: a que não é do aluno dá 404 e a já pausada, 409")
+    void picksModalities() throws Exception {
+        Tenant t = withPause();
+        Member m = member(t, "escolhida@aluno.example");
+        AccountPrincipal coordinator = coordinator(t);
+        String picked = ",\"modalityRowIds\":" + ids(m.row()) + ",\"charges\":" + decisions("CANCEL", m.january());
+
+        pause(coordinator, 404, input(RETURNS, ",\"modalityRowIds\":" + ids(UUID.randomUUID()), m.student()));
+        pause(coordinator, 200, input(RETURNS, picked, m.student()));
+        assertThat(situation(m.row())).isEqualTo("PAUSED");
+        pause(coordinator, 409, input(RETURNS, picked, m.student()));
+    }
+
+    @Test
+    @DisplayName("volta automática: a falha de um aluno não segura os demais, e a falha da academia só é registrada")
+    void jobSurvivesFailures() throws Exception {
+        Tenant t = withPause();
+        Member a = member(t, "falha-a@aluno.example"), b = member(t, "falha-b@aluno.example");
+        pause(coordinator(t), 200, input(RETURNS, ",\"charges\":" + decisions("CANCEL", a.january(), b.january()), a.student(), b.student()));
+        arrive(a.row());
+        arrive(b.row());
+
+        adminJdbc().execute("create function fail_return() returns trigger language plpgsql as $$ begin raise exception 'falha do teste'; end $$");
+        adminJdbc().execute("create trigger fail_return before update on enrollment_modality for each row when (old.id = '" + a.row()
+                + "') execute function fail_return()");
+        try {
+            assertThat(job.runOnce()).isEqualTo(1);
+        } finally {
+            adminJdbc().execute("drop trigger fail_return on enrollment_modality");
+            adminJdbc().execute("drop function fail_return()");
+        }
+        assertThat(List.of(situation(a.row()), situation(b.row()))).containsExactly("PAUSED", "ACTIVE");
+
+        adminJdbc().execute("alter table enrollment_pause rename to enrollment_pause_off");
+        try {
+            job.run();
+        } finally {
+            adminJdbc().execute("alter table enrollment_pause_off rename to enrollment_pause");
+        }
+        assertThat(situation(a.row())).isEqualTo("PAUSED");
+        assertThat(job.runOnce()).isEqualTo(1);
+        assertThat(situation(a.row())).isEqualTo("ACTIVE");
     }
 
     @Test
