@@ -196,6 +196,12 @@ class StudentController {
         return enrollments.get(who, id);
     }
 
+    /** RN-PLA-10: o que a volta de cada modalidade bloqueada vai cobrar. */
+    @GetMapping("/{id}/reactivation")
+    ManualDeactivation.ReactivationPreview reactivationPreview(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return deactivation.preview(who, id);
+    }
+
     @PostMapping("/{id}/reactivation")
     Enrollments.Enrollment reactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
             HttpServletRequest request) {
