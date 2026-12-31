@@ -1,7 +1,7 @@
 # 1275 — Bloqueio por atraso opcional e alerta de 2 mensalidades sem pagar
 
-Origem: issue #1275. Branch: `item/1275-bloqueio-por-atraso-opcional`, sobre a #1274 e o servidor da #1269.
-Tempos: construir sem medida (máquina ocupada: Java não compilado, nenhum teste rodado, nenhuma imagem gerada)
+Origem: issue #1275. Branch: `item/1275-bloqueio-por-atraso-opcional`, sobre a #1274 e a #1269.
+Tempos: construir sem medida (feito em duas sessões, interrompidas)
 
 <!-- Plano aprovado fora do repositório; aqui ficam o resumo, as decisões e a prova. -->
 
@@ -41,8 +41,8 @@ Fora do escopo: Pausar (#1276 cuida do prazo que recomeça e da pausa), renomear
 - [x] Etapa 5: cartão e janelas em Funções; prazo sai de Regras no front.
 - [x] Etapa 6: telas e textos sem bloqueio, alerta nas telas, aviso ao Professor e portal.
 - [x] Etapa 7: testes, e2e `bloqueio-opcional.spec.ts` e casos visuais escritos.
-- [ ] Compilar o back-end e rodar os testes (fica para o CI).
-- [ ] Gerar as referências visuais.
+- [x] Compilar o back-end e rodar os testes do item.
+- [ ] Gerar as referências visuais (nenhuma imagem gerada).
 
 ## 6. Decisões
 
@@ -57,11 +57,18 @@ Fora do escopo: Pausar (#1276 cuida do prazo que recomeça e da pausa), renomear
 - A academia que já existe fica com o bloqueio desligado depois da migração ("nasce desligado"; não há produção).
 - O SQL do alerta fica em `billing/Charges`, para `billing` não depender de `deactivation`.
 - O aviso neutro vale sempre para o Professor, com a função ligada ou não (RN-INA-04).
-- A contestação perdida zera `block_not_before`; recomeçar o prazo (`block_from`) é da #1276.
+- A contestação perdida zera `block_not_before`; recomeçar o prazo (`block_from`) é da #1276. Até lá, a cobrança reaberta que não é segurada pelo piso bloqueia na execução seguinte, como antes deste item.
+- A faixa guardada no endereço que não vale para o modo da academia (`TWO_UNPAID` com bloqueio, `BLOCKING_SOON` sem) sai do endereço.
 
 ## 7. Prova
 
-- Rodado: `tsc` (app e node) e `eslint` dos arquivos alterados, pela trava. `contratoConsultas.json` regerado por script equivalente ao teste.
-- Não rodou local, fica para o CI: compilação Java, testes Java (`OverdueBlockSwitchIT`, `OverdueBlockFunctionRouteIT`, caso novo em `PortalAnnouncementsIT` e os existentes ajustados), Vitest, e2e, visual e build.
-- Sem teste próprio no servidor: tolerância e plano de vários meses no alerta, a contestação perdida, a reativação pela gestão limpando a data segurada, e o recomeço disparado pela rota da conta de recebimento e pela volta da assinatura (o método `restart` é testado).
-- Os ITs com mensalidade dependem de as fixtures gravarem o período da V161, o que é da #1269.
+- Compilação do back-end (`test-compile`): passou.
+- Unitários (`OrganizationRulesTest`, `OpenApiContractTest`, `ContractRoutesTest`): passaram.
+- ITs: os 18 criados ou alterados pelo item e 14 que tocam bloqueio, lembrete ou Início (247 testes). 242 passaram. O do campo novo no Início do Dono (`CoordinatorHomeIT`) foi corrigido e passou. Os outros 4 falham por fixtures que ainda não seguem a V161 (#1269): `ProofBlockDateIT` (duas mensalidades da mesma modalidade com o mesmo período, `charge_period_once`) e `AdministratorHomeIT.dueToday` e `pendings` (mensalidade sem período, `charge_monthly_period`). Com as fixtures ajustadas só para a conferência (e desfeitas), os três arquivos passam.
+- ITs da assinatura que passam pela volta do acesso (`AccessRestored`, que este item também escuta): 44 testes, 43 passaram; `SubscriptionLifecycleIT.freeRestart` espera um evento e recebe dois, porque a #1269 passou a publicar `AccessRestored`.
+- Front: `tsc` e `eslint` dos arquivos do item, sem erro. Vitest dos arquivos do item e dos mocks relacionados: passou, menos `auditoriaCampos`.
+- `auditoriaCampos` continua reprovando: `periodStart`, `periodEnd` e `proratedDays`, gravados na auditoria pela #1269 (`FirstCharges`) sem rótulo na tela.
+- `npm run test:estrutura`: antes das correções deste item, 7 reprovações (número de issue em comentário TSX lido como cor e a chave `TWO_UNPAID` tomada por campo de auditoria); depois delas, só a do `auditoriaCampos` acima (conferido pelos arquivos que reprovavam, rodados de novo).
+- `infra/scripts/numeracao.sh`: passou (V165).
+- Por engano, um `vitest run` sem arquivos (a lista ficou vazia) começou a suíte inteira do front; foi encerrado em cerca de 3 minutos e o resultado não foi usado.
+- Fica para o CI: suítes completas, JaCoCo, e2e (`bloqueio-opcional.spec.ts`), visual e build.
