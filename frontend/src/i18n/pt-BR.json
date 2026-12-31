@@ -1105,7 +1105,7 @@
         "submit": "Reativar",
         "active": "As modalidades voltam a Ativa e às turmas.",
         "deadline": "O prazo de bloqueio das cobranças recomeça hoje.",
-        "email": "O aluno ou o responsável financeiro recebe um e-mail.",
+        "email": "O aviso da reativação aparece no portal do aluno ou do responsável.",
         "done": "Modalidade reativada.",
         "overdue_one": "Há {{count}} cobrança vencida ({{total}}). A reativação não a quita.",
         "overdue_other": "Há {{count}} cobranças vencidas ({{total}}). A reativação não as quita.",
@@ -1115,7 +1115,7 @@
         "fullMonth": "Mensalidade até {{until}}: {{value}}, vence hoje.",
         "covered": "Já cobrada até {{until}}: nada a cobrar agora.",
         "noCharge": "Nada a cobrar agora.",
-        "charge": "A volta cria uma cobrança de {{value}}, com vencimento hoje.",
+        "charge": "A volta cria uma cobrança de {{value}}, com vencimento hoje, que vai por e-mail.",
         "nothing": "A volta não cria cobrança agora.",
         "errors": {
           "409": "A cobrança da volta mudou desde que a janela abriu. Confira o valor e confirme de novo."
@@ -1228,7 +1228,7 @@
       "trail": "Cadastro rápido",
       "title": "Cadastro Rápido",
       "open": "Cadastro rápido",
-      "hint": "Digite ou cole de uma planilha, nesta ordem: nome, nascimento, telefone, e-mail, responsável, telefone do responsável, modalidade, turma e plano. Aluno e matrícula (juntos) são opcionais.",
+      "hint": "Digite ou cole de uma planilha, nesta ordem: nome, nascimento, telefone, e-mail, responsável, telefone do responsável, modalidade, turma, plano, já treina aqui (Sim ou Não) e próximo vencimento. Aluno e matrícula (juntos) são opcionais. Quem já treina aqui não paga nada agora: a mensalidade vence no dia informado.",
       "grid": "Alunos a cadastrar",
       "row": "Linha {{row}}",
       "columns": {
@@ -1240,8 +1240,12 @@
         "guardianPhone": "Telefone do Responsável",
         "modalityId": "Modalidade",
         "classId": "Turma",
-        "planId": "Plano"
+        "planId": "Plano",
+        "alreadyTraining": "Já Treina Aqui",
+        "nextDueOn": "Próximo Vencimento"
       },
+      "yes": "Sim",
+      "no": "Não",
       "cell": "{{column}} da linha {{row}}",
       "choose": "Escolha",
       "errors": {
@@ -1251,7 +1255,28 @@
         "email": "E-mail inválido",
         "required": "Obrigatório para menor de 18 anos",
         "allOrNothing": "Informe modalidade, turma e plano, ou nenhum",
-        "notFound": "“{{value}}” não encontrado"
+        "notFound": "“{{value}}” não encontrado",
+        "mark": "Use Sim ou Não",
+        "date": "Informe a data (dd/mm/aaaa)",
+        "nextDueRequired": "Informe o próximo vencimento"
+      },
+      "confirm": {
+        "title": "Confirmar Cadastro",
+        "total_zero": "Nenhuma cobrança vai nascer.",
+        "total_one": "Vai nascer {{count}} cobrança, total {{value}}.",
+        "total_other": "Vão nascer {{count}} cobranças, total {{value}}.",
+        "now_one": "Agora: {{count}} cobrança, {{value}}.",
+        "now_other": "Agora: {{count}} cobranças, {{value}}.",
+        "later_one": "Depois, na data de cada uma: {{count}} cobrança, {{value}}.",
+        "later_other": "Depois, na data de cada uma: {{count}} cobranças, {{value}}.",
+        "list": "Por aluno",
+        "item": "Linha {{row}} · {{name}}: {{charges}}",
+        "chargeNow": "{{value}} agora",
+        "chargeLater": "{{value}} com vencimento em {{date}}",
+        "none": "nenhuma cobrança",
+        "changed": "As cobranças que vão nascer mudaram. Confira de novo.",
+        "button_one": "Sim, salvar {{count}} aluno",
+        "button_other": "Sim, salvar {{count}} alunos"
       },
       "duplicate": "Já existe um aluno com este nome e nascimento: {{name}}",
       "duplicateRow": "Mesmo nome e nascimento da linha {{row}}",
@@ -1616,7 +1641,7 @@
           "classChange": "O que muda: de {{from}} para {{to}}.",
           "whenClass": "A partir de quando: agora; o aluno aparece na nova turma a partir da próxima aula.",
           "whenPlan": "A partir de quando: {{month}}. {{previous}} não muda.",
-          "notified": "Quem é avisado: o aluno, por e-mail (no menor, o responsável financeiro)."
+          "notified": "Quem é avisado: o aluno, no portal (no menor, o responsável financeiro)."
         },
         "plan": {
           "title": "Trocar Plano",
@@ -3278,7 +3303,9 @@
     "pixKeyHelp": "Usada quando o pagamento online está fora: o aluno paga na chave e envia o comprovante.",
     "remindersEnabled": "Enviar Lembretes Automáticos",
     "remindersEnabledField": "Lembretes Automáticos",
-    "remindersEnabledHelp": "Cobranças em aberto são lembradas por e-mail nos dias marcados abaixo.",
+    "remindersEnabledHelp": "Cobranças em aberto são lembradas por e-mail nos dias marcados abaixo. Os lembretes da mesma pessoa no mesmo dia vão num e-mail só.",
+    "reminderNoSecond": "Com o bloqueio por atraso ligado, não há segundo lembrete depois do vencimento: no lugar dele vai o aviso de bloqueio.",
+    "reminderBeforeCapped": "Sai 10 dias antes, quando a mensalidade é criada.",
     "remindersHour": "Horário de Envio",
     "hourOption": "{{hour}}h",
     "remindersOff": "Lembretes automáticos desligados. O aviso de bloqueio e o envio manual de lembretes continuam funcionando.",
@@ -4833,6 +4860,21 @@
         "uploadError": "Não foi possível enviar o comprovante. Tente de novo."
       }
     },
+    "training": {
+      "title": "Já Treina Aqui",
+      "help": "Para quem já era aluno: nada é cobrado agora, nem taxa de matrícula. Vale para a matrícula inteira; modalidade sem a marca vai numa outra matrícula.",
+      "date": "Próximo Vencimento",
+      "dateHint": "De hoje até 31 dias à frente. Se já venceu e não foi pago, informe o do mês que vem e lance o atrasado em Nova cobrança.",
+      "keptDay": "O vencimento continua no dia {{day}}: a data informada diz até quando está pago. De hoje até 31 dias à frente.",
+      "today": "Vence hoje: a cobrança aparece amanhã. Se já foi paga, informe o vencimento do mês que vem.",
+      "pending": "Informe o próximo vencimento para ver o que vai nascer.",
+      "total_zero": "Nenhuma cobrança vai nascer.",
+      "total_one": "Vai nascer {{count}} cobrança, total {{value}}.",
+      "total_other": "Vão nascer {{count}} cobranças, total {{value}}.",
+      "totalNow_zero": "Nenhuma cobrança nasce agora.",
+      "totalNow_one": "Vai nascer {{count}} cobrança agora, total {{value}}.",
+      "totalNow_other": "Vão nascer {{count}} cobranças agora, total {{value}}."
+    },
     "billing": {
       "firstCharge": "Primeira Cobrança",
       "firstRule": "O que é cobrado agora vence no dia da matrícula, com {{days}} dias de tolerância.",
@@ -4850,7 +4892,13 @@
       "exemptReason": "Motivo da Isenção",
       "exemptReasonHelp": "De 3 a 200 caracteres.",
       "secondCharge": "Segunda Cobrança",
-      "secondOn": "Vence em {{date}}, no valor de {{value}}."
+      "secondOn": "Vence em {{date}}, no valor de {{value}}.",
+      "firstMonthly": "Primeira Mensalidade",
+      "laterLine": "{{name}}: {{value}}, vence em {{date}}. A cobrança nasce em {{born}}.",
+      "laterDays_zero": "Sem dias à parte.",
+      "laterDays_one": "Inclui {{count}} dia até o vencimento.",
+      "laterDays_other": "Inclui {{count}} dias até o vencimento.",
+      "noMonthly": "Nenhuma mensalidade: o valor é zero."
     },
     "summary": {
       "student": "Aluno",
@@ -4900,6 +4948,8 @@
       "inviteSentTo": "O convite do portal foi enviado para {{email}} (vale 7 dias).",
       "payNowText": "Pago no balcão: dinheiro, Pix, maquininha ou transferência.",
       "noCharges": "Nenhuma cobrança foi criada: o valor final é zero.",
+      "laterText": "Nada a pagar agora. A primeira mensalidade, de {{value}}, vence em {{date}}.",
+      "portalLater": "A cobrança aparece no portal em {{date}}.",
       "forbidden": "Sem permissão para registrar pagamentos. O aluno paga pelo portal.",
       "forbiddenGuardian": "Sem permissão para registrar pagamentos. O responsável paga pelo portal.",
       "monthly": "Mensalidade",
@@ -5400,7 +5450,8 @@
       },
       "channel": {
         "EMAIL": "E-mail",
-        "SMS": "SMS"
+        "SMS": "SMS",
+        "PORTAL": "Portal"
       },
       "status": {
         "SENT": "Enviado",
@@ -5645,7 +5696,7 @@
       "summary": "Resumo",
       "summaryOriginal": "A cobrança original fica “Renegociada”.",
       "summaryBlock": "As parcelas contam para o bloqueio por atraso de {{modality}}.",
-      "summaryPortal": "{{name}} recebe as parcelas no portal e por e-mail.",
+      "summaryPortal": "{{name}} vê as parcelas no portal.",
       "submit": "Renegociar",
       "errors": {
         "past": "O vencimento não pode ser anterior a hoje.",
@@ -5733,10 +5784,8 @@
       "typeChangeNo": "Manter Meu Texto",
       "titleField": "Título",
       "bodyField": "Texto",
-      "channels": "Canais",
-      "channelPortal": "Portal do Aluno (Sempre)",
-      "channelPortalShort": "Portal",
-      "channelEmail": "E-mail",
+      "important": "Importante: enviar também por e-mail",
+      "importantHelp": "Use quando muda o dia do aluno, tem prazo ou envolve dinheiro. Sem marcar, o comunicado fica só no portal.",
       "pinnedUntil": "Fixar no topo do portal até (opcional)",
       "when": "Quando Enviar",
       "now": "Enviar Agora",
@@ -5764,7 +5813,6 @@
         "counter": "{{used}} de {{max}} caracteres · negrito, listas e links",
         "counterShort": "{{used}} / {{max}}"
       },
-      "channelPortalHint": "sempre",
       "previewWho": "Para Quem Vai",
       "previewAsShown": "Como Aparece no Portal",
       "previewPick": "Escolha o destino para ver quem recebe.",
@@ -5776,6 +5824,10 @@
       "previewOff_one": "({{count}} desligou os avisos da academia)",
       "previewOff_other": "({{count}} desligaram os avisos da academia)",
       "summaryLabel": "Resumo",
+      "previewPortalOnly": "Portal: {{portal}}, sem e-mail",
+      "summaryPortalOnly_zero": "Vai para {{count}} pessoas, só no portal.",
+      "summaryPortalOnly_one": "Vai para {{count}} pessoa, só no portal.",
+      "summaryPortalOnly_other": "Vai para {{count}} pessoas, só no portal.",
       "summaryLine_one": "Vai para {{count}} pessoa, {{email}} por e-mail.",
       "summaryLine_other": "Vai para {{count}} pessoas, {{email}} por e-mail.",
       "scheduleShort": "Agendar",
@@ -5897,7 +5949,7 @@
       "summaryLabel": "Resumo",
       "summary_one": "Vai para {{count}} pessoa ({{portal}} no portal), {{email}} por e-mail.",
       "summary_other": "Vai para {{count}} pessoas ({{portal}} no portal), {{email}} por e-mail.",
-      "cancelledNote": "Cancelar a aula não envia aviso sozinho: o aviso sai por aqui.",
+      "cancelledNote": "A turma já recebeu o e-mail do cancelamento.",
       "cancel": "Cancelar",
       "schedule": "Agendar",
       "confirmSchedule": "Confirmar Agendamento",
@@ -6168,7 +6220,7 @@
       "who": "{{student}} · {{kind}}",
       "refused": "O pedido fica Recusado.",
       "closureActive": "{{modality}} volta a ficar Ativa.",
-      "closureMessage": "{{student}} recebe a sua mensagem por e-mail e no portal.",
+      "closureMessage": "{{student}} recebe a sua mensagem no portal.",
       "reason": "Motivo da Recusa",
       "submit": "Recusar",
       "submitLabel": "Recusar pedido",
@@ -7663,7 +7715,7 @@
     },
     "preferences": {
       "title": "Preferências de E-mail",
-      "emailAnnouncements": "Comunicados da Academia",
+      "emailAnnouncements": "Comunicados Importantes",
       "saved": "Preferência salva.",
       "note": "Cobranças, lembretes, recibos e avisos de aula sempre chegam",
       "failed": "Não foi possível salvar a preferência. Tente de novo."
@@ -7974,6 +8026,13 @@
       "steps": {
         "1": "Confira no aviso a idade do aluno e a faixa da turma.",
         "2": "Marque a confirmação e envie de novo, ou escolha outra turma."
+      }
+    },
+    "CHARGES_NOT_CONFIRMED": {
+      "message": "As cobranças que vão nascer mudaram. Nada foi salvo.",
+      "steps": {
+        "1": "Confira a nova quantidade e o novo total.",
+        "2": "Confirme de novo."
       }
     },
     "RECURRENCE_NOT_ACTIVE": {
@@ -8624,6 +8683,8 @@
       "method": "Forma de Pagamento",
       "dueOn": "Vencimento",
       "dueDay": "Dia de Vencimento",
+      "alreadyTraining": "Já Treina Aqui",
+      "nextDueOn": "Próximo Vencimento",
       "dueAt": "Prazo",
       "paidOn": "Pago em",
       "referenceMonth": "Mês de Referência",

@@ -112,10 +112,15 @@ test("@critical somente leitura: registrar um pagamento em Cobranças continua l
     const modality = "00000000-0000-0000-0000-000000000103";
     await send("PUT", `/modalities/${modality}/activation`, { active: true });
     await send("PUT", `/units/${unit}/modalities/${modality}`, { offered: true });
-    await send("POST", "/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", {
+    const student = "/students/00000000-0000-0000-0000-000000000701/enrollment";
+    const sent = {
       modalities: [{ unitId: unit, modalityId: modality, primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
       units: [{ unitId: unit }],
-    });
+    };
+    // RN-MAT-26: a conclusão leva o total que a prévia mostrou
+    const preview = await fetch(`/api/v1${student}/preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) });
+    const { forecast } = (await preview.json()) as { forecast: { count: number; totalCents: number } };
+    await send("POST", `${student}/conclude`, { ...sent, confirmedCharges: { count: forecast.count, totalCents: forecast.totalCents } });
   });
   await open(page, "/cobrancas");
   await expect(page.getByRole("heading", { name: "Cobranças", level: 1 })).toBeVisible();

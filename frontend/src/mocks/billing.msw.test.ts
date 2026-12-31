@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -17,7 +18,7 @@ const bjj = (extra: Record<string, unknown> = {}) => ({ unitId: CENTRO, modality
 
 // Conclui a matrícula do aluno menor e devolve a resposta.
 async function conclude(modality = bjj()) {
-  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
+  const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   return done.json();
 }

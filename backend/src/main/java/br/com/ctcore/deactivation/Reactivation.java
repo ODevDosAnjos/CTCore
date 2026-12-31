@@ -135,21 +135,14 @@ public class Reactivation {
         return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
-    /** Depois do commit: e-mail ao pagador por modalidade e uma notificação no sino por aluno e unidade (D7). */
+    /** Depois do commit: uma notificação no sino por aluno e unidade (D7). O pagador já foi avisado no portal, sem e-mail (RN-COM-11). */
     public void notify(UUID org, List<Line> lines) {
-        lines.forEach(l -> notice.send(org, l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
         ring(org, lines, NotificationType.MODALITY_REACTIVATED);
     }
 
     /** RN-NOT-04 (#1277): a volta sozinha da pausa avisa a gestão no sino; ao aluno fica o Aviso do portal. */
     public void notifyPauseEnded(UUID org, List<Line> lines) {
         ring(org, lines, NotificationType.PAUSE_ENDED);
-    }
-
-    /** Issue 1279: o mesmo depois de um lote de pagamentos, com os e-mails na fila. */
-    public void notifyQueued(UUID org, List<Line> lines) {
-        lines.forEach(l -> notice.queue(org, l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
-        ring(org, lines, NotificationType.MODALITY_REACTIVATED);
     }
 
     private void ring(UUID org, List<Line> lines, NotificationType type) {

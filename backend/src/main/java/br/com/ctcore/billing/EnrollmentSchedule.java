@@ -70,6 +70,19 @@ public final class EnrollmentSchedule {
         return new Result(slice, from, DueDates.firstOnOrAfter(from, day));
     }
 
+    /**
+     * RN-MAT-26: quem já treina não paga nada na hora, e a primeira mensalidade é a do vencimento informado. Sem dia próprio ({@code currentDay} nulo) e sem
+     * período cobrado à frente dele, vence na própria data (29 a 31 valem dia 28 a partir da segunda); senão, no primeiro dia do aluno a partir do maior entre a
+     * data e o fim do que já está cobrado, e leva os dias de diferença.
+     */
+    public static Result alreadyTraining(LocalDate informed, Integer currentDay, LocalDate coveredUntil) {
+        boolean pushed = covers(coveredUntil, informed);
+        LocalDate start = pushed ? coveredUntil : informed;
+        if (currentDay == null && !pushed) return new Result(null, informed, informed);
+        int day = currentDay == null ? DueDates.dayOf(informed) : currentDay;
+        return new Result(null, start, DueDates.firstOnOrAfter(start, day));
+    }
+
     /** A mensalidade comum que vence em {@code dueOn}: um mês a partir do vencimento, mais os dias desde o fim do período anterior. */
     public static Slice regular(LocalDate periodStart, LocalDate dueOn, int day) {
         return new Slice(periodStart, DueDates.plusMonths(dueOn, 1, day), dueOn, 1, (int) ChronoUnit.DAYS.between(periodStart, dueOn));

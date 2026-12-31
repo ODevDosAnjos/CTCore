@@ -63,11 +63,12 @@ public class CoordinatorHome {
 
     /**
      * D6: quem estava ativo no início do mês contra quem está agora, por aluno distinto. A modalidade bloqueada ou pausada hoje fica fora dos dois lados (não há histórico
-     * de quando parou), para "início + entradas - saídas = ativos" fechar.
+     * de quando parou), para "início + entradas - saídas = ativos" fechar. Quem entrou com "Já treina aqui" já era aluno: não é entrada (RN-MAT-26).
      */
     private static final String FLOW = "select count(*) filter (where is_now and not was), count(*) filter (where was and not is_now) from ("
-            + "select bool_or(em.status = 'ACTIVE') as is_now, bool_or(em.started_at < " + MONTH_START + " and (em.ended_at is null or em.ended_at >= " + MONTH_START
-            + ")) as was from enrollment_modality em join unit u on u.organization_id = em.organization_id and u.id = em.unit_id "
+            + "select bool_or(em.status = 'ACTIVE') as is_now, bool_or((em.started_at < " + MONTH_START + " or e.already_training) and (em.ended_at is null or em.ended_at >= "
+            + MONTH_START + ")) as was from enrollment_modality em join unit u on u.organization_id = em.organization_id and u.id = em.unit_id "
+            + "join enrollment e on e.organization_id = em.organization_id and e.id = em.enrollment_id "
             + "where em.organization_id = :org and em.unit_id in (:units) and em.status in ('ACTIVE', 'ENDED') group by em.student_id) flow";
 
     private final JdbcClient jdbc;

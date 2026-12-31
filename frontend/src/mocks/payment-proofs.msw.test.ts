@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -35,7 +36,7 @@ const setPixKey = async (pixKey: string) => {
 async function setup(pixKey: string | null = "pix@alfa.test") {
   await login("ana@exemplo.com");
   if (pixKey) await setPixKey(pixKey);
-  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [BJJ], units: [{ unitId: CENTRO }] });
+  const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [BJJ], units: [{ unitId: CENTRO }] });
   const chargeId = (await done.json()).charges[0].id as string;
   await login("varios@exemplo.com", STUDENT_LINK);
   const pending = await (await send("GET", "/portal/term")).json();

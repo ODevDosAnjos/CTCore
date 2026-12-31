@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import br.com.ctcore.integration.Outbox;
+import br.com.ctcore.integration.OutgoingEmail;
 import br.com.ctcore.integration.SendResult;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,6 +12,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.time.Clock;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +28,8 @@ class LocalMailboxEmailSenderTest {
     private static final String TO = "ana@ctcore.test";
     private static final String SUBJECT = "Você recebeu um convite";
     private static final String BODY = "<p>Olá, <a href=\"http://localhost:5173/convite/segredo\">criar senha</a></p>";
+
+    private static final OutgoingEmail MAIL = new OutgoingEmail(UUID.randomUUID(), "Academia Leão", "contato@academia.example", TO, SUBJECT, BODY, "Olá, criar senha");
 
     private final Outbox outbox = new Outbox(Clock.systemUTC());
     private final List<byte[]> received = new CopyOnWriteArrayList<>();
@@ -59,7 +63,7 @@ class LocalMailboxEmailSenderTest {
     }
 
     private void assertFailsWithoutData(CapturedOutput output) {
-        Throwable failure = catchThrowable(() -> sender.send(TO, SUBJECT, BODY));
+        Throwable failure = catchThrowable(() -> sender.send(MAIL));
         assertThat(failure).isInstanceOf(IllegalStateException.class).hasNoCause();
         assertThat(failure.getMessage() + output).doesNotContain(TO).doesNotContain(SUBJECT).doesNotContain("segredo");
         assertThat(outbox.list()).isEmpty();
@@ -67,12 +71,15 @@ class LocalMailboxEmailSenderTest {
 
     @Test
     void deliversRecipientSubjectAndHtmlAndKeepsTheOutbox(CapturedOutput output) throws Exception {
-        assertThat(sender.send(TO, SUBJECT, BODY)).isEqualTo(SendResult.SENT);
+        assertThat(sender.send(MAIL)).isEqualTo(SendResult.SENT);
         JsonNode sent = new ObjectMapper().readTree(received.get(0));
         assertThat(sent.at("/To/0/Email").asText()).isEqualTo(TO);
         assertThat(sent.at("/From/Email").asText()).isEqualTo("avisos@ctcore.test");
         assertThat(sent.path("Subject").asText()).isEqualTo(SUBJECT);
         assertThat(sent.path("HTML").asText()).isEqualTo(BODY);
+        assertThat(sent.path("Text").asText()).isEqualTo("Olá, criar senha");
+        assertThat(sent.at("/From/Name").asText()).isEqualTo("Academia Leão");
+        assertThat(sent.at("/ReplyTo/0/Email").asText()).isEqualTo("contato@academia.example");
         assertThat(outbox.list()).singleElement().satisfies(m -> assertThat(m.recipient()).isEqualTo(TO));
         assertThat(output.toString()).doesNotContain(TO).doesNotContain(SUBJECT).doesNotContain("segredo");
     }
@@ -82,7 +89,7 @@ class LocalMailboxEmailSenderTest {
         status = 400;
         assertFailsWithoutData(output);
         status = 200;
-        assertThat(sender.send(TO, SUBJECT, BODY)).isEqualTo(SendResult.SENT);
+        assertThat(sender.send(MAIL)).isEqualTo(SendResult.SENT);
     }
 
     @Test

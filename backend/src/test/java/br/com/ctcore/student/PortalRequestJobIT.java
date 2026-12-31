@@ -50,12 +50,11 @@ class PortalRequestJobIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select decided_at is not null and decided_by_account_id is null from portal_request where id = ?::uuid", Boolean.class, old)).isTrue();
         assertThat(adminJdbc().queryForObject("select plan_id::text || coalesce(next_plan_id::text, '') from enrollment_modality where id = ?", String.class, a.row()))
                 .isEqualTo(a.plan().toString());
-        assertThat(mails("aluno@portal.example")).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select subject from email_message where to_email = 'aluno@portal.example'", String.class)).contains("expirou");
+        assertThat(mails("aluno@portal.example")).isZero(); // issue 1289: o vencimento é só no portal
         assertThat(adminJdbc().queryForObject("select actor_type from audit_log where action = 'portal_request.expired' and entity_id = ?", String.class, old)).isEqualTo("SYSTEM");
 
         assertThat(job.runOnce()).isZero();
-        assertThat(mails("aluno@portal.example")).isEqualTo(1);
+        assertThat(mails("aluno@portal.example")).isZero();
         assertThat(auditsOf("portal_request.expired", old)).isEqualTo(1);
         assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REQUEST_EXPIRED")).singleElement().satisfies(n -> {
             assertThat(n.get("account_id")).isEqualTo(acc);

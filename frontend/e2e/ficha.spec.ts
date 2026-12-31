@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/msw";
+import { confirmed } from "./support/concluding";
 
 const ADULTO = "00000000-0000-0000-0000-000000000701";
 const MENOR = "00000000-0000-0000-0000-000000000702";
@@ -79,17 +80,14 @@ async function violations(page: Page) {
 test("Ficha do aluno: benefícios ativos e aba Matrícula com ações no ⋯, a 1440 e a 360 px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await entrar(page);
-  await page.evaluate(async (id) => {
-    const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", benefit: { type: "PERCENT", value: 30, reason: "ATHLETE_SCHOLARSHIP" } }],
-        units: [],
-      }),
-    });
+  const bolsista = await confirmed(page, ADULTO, {
+    modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", benefit: { type: "PERCENT", value: 30, reason: "ATHLETE_SCHOLARSHIP" } }],
+    units: [],
+  });
+  await page.evaluate(async ([id, body]) => {
+    const r = await fetch(`/api/v1/students/${id as string}/enrollment/conclude`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(String(r.status));
-  }, ADULTO);
+  }, [ADULTO, bolsista] as const);
   await abrir(page, `/alunos/${ADULTO}`);
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { name: "Benefícios Ativos" })).toBeVisible();
@@ -179,14 +177,11 @@ test("Ficha do aluno: modalidade bloqueada e Bloqueia em, a 360 px nos dois tema
 // Issues 110 e 1277 (RF-INA-02): bloquear, reativar na mesma hora e a reativação da bloqueada por atraso, dentro da moldura, a 360 px e nos dois temas.
 test("Ficha do aluno: bloquear com motivo e reativar na hora, a 360 px", async ({ page, msw }) => {
   await entrar(page);
-  await page.evaluate(async (id) => {
-    const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" }], units: [] }),
-    });
+  const matricula = await confirmed(page, ADULTO, { modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" }], units: [] });
+  await page.evaluate(async ([id, body]) => {
+    const r = await fetch(`/api/v1/students/${id as string}/enrollment/conclude`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(String(r.status));
-  }, ADULTO);
+  }, [ADULTO, matricula] as const);
   await page.setViewportSize({ width: 360, height: 800 });
   await abrir(page, `/alunos/${ADULTO}?aba=matricula`);
   const main = page.getByRole("main");

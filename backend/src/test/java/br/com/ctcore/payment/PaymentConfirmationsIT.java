@@ -244,7 +244,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
     @org.springframework.beans.factory.annotation.Autowired br.com.ctcore.integration.Outbox outbox;
 
     @Test
-    @DisplayName("Issue 102 CA2, CA3: responsável que paga duas cobranças de dois filhos recebe um e-mail por recibo, com link, valor, meio, data e hora, referência e número; repetir não reenvia")
+    @DisplayName("Issues 102 CA2, CA3 e 1289: responsável que paga duas cobranças de dois filhos recebe um e-mail só, com o total, o meio, a data e uma linha com link por recibo; repetir não reenvia")
     void receiptMailToWhoPaid() {
         var t = connected();
         UUID first = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Pedro Souza", "2016-01-01");
@@ -262,10 +262,10 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
         assertThat(apply(t, attempt)).isEqualTo(Result.DUPLICATE);
         var receipts = adminJdbc().queryForList("select r.number, r.code from receipt r join payment p on p.id = r.payment_id where p.charge_id in (?, ?)", a, b);
         assertThat(adminJdbc().queryForList("select to_email || ':' || status from email_message where template = 'PAYMENT_CONFIRMED'", String.class))
-                .containsExactly(email + ":SENT", email + ":SENT");
+                .containsExactly(email + ":SENT");
         // O corpo sai da tabela depois de entregue; o texto é conferido na caixa de saída do simulador.
         var bodies = outbox.list().stream().filter(m -> m.recipient().equals(email)).map(br.com.ctcore.integration.Outbox.Message::content).toList();
-        assertThat(bodies).hasSize(2).allSatisfy(body -> assertThat(body).contains("R$ 150,00", "Cartão de Crédito", "08/12/2026 às 09:00", "Kimono")
+        assertThat(bodies).singleElement().satisfies(body -> assertThat(body).contains("R$ 300,00", "Cartão de Crédito", "08/12/2026 às 09:00", "Kimono", "R$ 150,00")
                 .doesNotContain("Taxa", "WhatsApp"));
         for (var r : receipts) {
             assertThat(bodies).anySatisfy(body -> assertThat(body).contains("/api/v1/public/receipts/" + r.get("code") + "/pdf", "nº " + r.get("number")));
@@ -337,6 +337,31 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
 
     private List<String> refusedMails() {
         return adminJdbc().queryForList("select to_email || ':' || status from email_message where template = 'PAYMENT_REFUSED'", String.class);
+    }
+
+    @Test
+    @DisplayName("Issue 1289: nova recusa das mesmas cobranças no mesmo dia não repete o e-mail; de outra cobrança, avisa")
+    void refusedOncePerDay() {
+        var t = connected();
+        UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Bia Souza", "1990-01-01");
+        adminJdbc().update("update student set email = 'bia-recusa@example.com' where id = ?", student);
+        UUID a = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 10000, "OPEN");
+        UUID b = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 5000, "OPEN");
+
+        refuse(t, a);
+        refuse(t, a);
+        assertThat(refusedMails()).containsExactly("bia-recusa@example.com:SENT");
+
+        refuse(t, a, b);
+        assertThat(refusedMails()).hasSize(2);
+        assertThat(adminJdbc().queryForObject("select count(*) from audit_log where organization_id = ? and action = 'payment_attempt.payment_refused'", Integer.class, t.orgId())).isEqualTo(3);
+    }
+
+    private void refuse(Tenant t, UUID... charges) {
+        var attempt = start(t, "DEBIT_CARD", charges);
+        sim().refuse(attempt.providerId());
+        expireLink(attempt.id());
+        assertThat(apply(t, attempt)).isEqualTo(Result.APPLIED);
     }
 
     @Test
@@ -420,7 +445,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
     void refusedMailSenderFailure() {
         var t = connected();
         var r = guardianRefusal(t);
-        org.mockito.Mockito.doThrow(new IllegalStateException("smtp")).when(sender).send(org.mockito.ArgumentMatchers.eq(r.email()), any(), any());
+        org.mockito.Mockito.doThrow(new IllegalStateException("smtp")).when(sender).send(org.mockito.ArgumentMatchers.argThat(mail -> mail != null && mail.to().equals(r.email())));
         assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
         var row = adminJdbc().queryForMap("select status, next_attempt_at from email_message where template = 'PAYMENT_REFUSED'");
         assertThat(row.get("status")).isEqualTo("PENDING");

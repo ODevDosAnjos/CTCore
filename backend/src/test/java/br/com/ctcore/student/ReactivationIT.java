@@ -47,7 +47,7 @@ class ReactivationIT extends BlockBase {
     }
 
     @Test
-    @DisplayName("CA5, CA6, CA8: o balcão reativa, audita, manda um e-mail e avisa só o Administrador da unidade; a outra modalidade e o outro aluno não mudam")
+    @DisplayName("CA5, CA6, CA8: o balcão reativa, audita, avisa no portal, sem e-mail, e avisa só o Administrador da unidade; a outra modalidade e o outro aluno não mudam")
     void counter() throws Exception {
         Blocked b = blocked("balcao@aluno.example"), other = blocked("outra@aluno.example");
         UUID management = setup(b.t(), b.student(), 1).row();
@@ -62,7 +62,7 @@ class ReactivationIT extends BlockBase {
         assertThat(situation(management)).isEqualTo("BLOCKED_MANAGEMENT");
         assertThat(situation(other.row())).isEqualTo("BLOCKED_OVERDUE");
         assertThat(auditsOf("student.modality_reactivated", b.student().toString())).isEqualTo(1);
-        assertThat(mails("MODALITY_REACTIVATED", "balcao@aluno.example")).isEqualTo(1);
+        assertThat(mails("MODALITY_REACTIVATED", "balcao@aluno.example")).isZero(); // issue 1289: só no portal
         assertThat(br.com.ctcore.notification.PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).hasSize(1)
                 .extracting(n -> n.get("account_id")).containsOnly(account);
         assertThat(notices(admin)).isEqualTo(1);
@@ -171,7 +171,7 @@ class ReactivationIT extends BlockBase {
                 + "values (?, ?, ?, ?, ?, 'k', 'image/png', ?, ?::timestamptz)", proof, b.t().orgId(), b.charge(), b.student(), b.t().unitId(), account("envio@portal.example"), NOW);
         assertThat(send(coordinator(b.t()), "POST", "/payment-proofs/" + proof + "/confirm", "{}")).isEqualTo(200);
         assertThat(situation(b.row())).isEqualTo("ACTIVE");
-        assertThat(mails("MODALITY_REACTIVATED", "comprovante@aluno.example")).isEqualTo(1);
+        assertThat(mails("MODALITY_REACTIVATED", "comprovante@aluno.example")).isZero();
     }
 
     @Test
@@ -185,7 +185,7 @@ class ReactivationIT extends BlockBase {
                 + "\"]}")).isEqualTo(201);
         approveOnPage(b.charge());
         assertThat(situation(b.row())).isEqualTo("ACTIVE");
-        assertThat(mails("MODALITY_REACTIVATED", "online@aluno.example")).isEqualTo(1);
+        assertThat(mails("MODALITY_REACTIVATED", "online@aluno.example")).isZero();
     }
 
     @Test

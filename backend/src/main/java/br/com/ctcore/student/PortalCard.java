@@ -77,8 +77,8 @@ public class PortalCard {
                         return new Modality(new PortalHome.Ref(modality, rs.getString(2)), new PortalHome.Ref(rs.getObject(3, UUID.class), rs.getString(4)),
                                 b == null ? null : new Belt(b.levelName(), b.color(), b.secondaryColor(), b.degree()));
                     }).list();
-            // Primeira matrícula, na data da unidade de cadastro; nula sem matrícula.
-            OffsetDateTime since = jdbc.sql("select min(e.enrolled_at) from enrollment e where e.organization_id = :org and e.student_id = :sid")
+            // Primeira matrícula, na data da unidade de cadastro; nula sem matrícula e para quem já treinava antes do sistema (RN-MAT-26), que treina há mais tempo.
+            OffsetDateTime since = jdbc.sql("select min(e.enrolled_at) from enrollment e where e.organization_id = :org and e.student_id = :sid and not e.already_training")
                     .param("org", org).param("sid", selected).query((rs, n) -> rs.getObject(1, OffsetDateTime.class)).list().get(0);
             List<Link> links = cards.stream().map(c -> new Link(c.id(), c.name(), c.self())).toList();
             // RN-INA-08, RN-INA-13: sem ativa nem bloqueada e com pausa em andamento, a carteirinha diz "Pausado" e a primeira volta.

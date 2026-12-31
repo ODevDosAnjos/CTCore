@@ -97,7 +97,7 @@ public class ManualDeactivation {
             blockRows(who, rows, reason, ip);
             return rows;
         });
-        done.forEach(r -> notice.send(who.organizationId(), r.student(), r.id(), SituationNotice.Change.BLOCKED));
+        notify(who.organizationId(), done);
     }
 
     /** RNF-13, D7: bloqueia as Ativas dos marcados nas unidades que o chamador gerencia; marcado sem nenhuma conta como sem mudança. */
@@ -111,7 +111,7 @@ public class ManualDeactivation {
             marked.forEach(rows -> blockRows(who, rows, reason, ip));
             return marked;
         });
-        done.forEach(rows -> rows.forEach(r -> notice.queue(who.organizationId(), r.student(), r.id(), SituationNotice.Change.BLOCKED, null)));
+        notify(who.organizationId(), done.stream().flatMap(List::stream).toList());
         return new BatchResult(done.size(), ids.size() - done.size());
     }
 
@@ -144,7 +144,7 @@ public class ManualDeactivation {
         List<UUID> rowIds = BatchIds.require("modalityRowIds", in == null ? null : in.modalityRowIds());
         Clean reason = Reasons.validate(Reasons.Context.REACTIVATE, in.reason(), in.reasonText());
         if (in.totalCents() == null) throw new ApiValidationException("totalCents", "obrigatório");
-        List<Reactivation.Line> back = transactions.execute(() -> {
+        transactions.execute(() -> {
             UUID org = who.organizationId();
             lock(org, List.of(studentId));
             students.detail(who, studentId);
@@ -153,7 +153,6 @@ public class ManualDeactivation {
             requireSameTotal(org, rows, in.totalCents());
             return bringBack(who, rows, reason, ip);
         });
-        back.stream().filter(l -> !l.paused()).forEach(l -> notice.send(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
     }
 
     /** RN-INA-06, RNF-63: o mesmo para as bloqueadas e pausadas de cada marcado, tudo ou nada, com o total da conta conferido. */
@@ -169,8 +168,6 @@ public class ManualDeactivation {
             requireSameTotal(org, marked.stream().flatMap(List::stream).toList(), in.totalCents());
             return marked.stream().map(rows -> bringBack(who, rows, reason, ip)).toList();
         });
-        back.stream().flatMap(List::stream).filter(l -> !l.paused())
-                .forEach(l -> notice.queue(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
         return new BatchResult(back.size(), ids.size() - back.size());
     }
 
@@ -259,5 +256,9 @@ public class ManualDeactivation {
         audit.record(AuditEntry.coded(actor(who), action, "student", r.student().toString(),
                 r.unit(), Map.of("status", r.status(), "modalityRowId", r.id().toString()), Map.of("status", status, "modalityRowId", r.id().toString()),
                 reason, ip));
+    }
+
+    private void notify(UUID org, List<Row> rows) {
+        notice.blocked(org, rows.stream().map(r -> new SituationNotice.Line(r.student(), r.id())).toList());
     }
 }

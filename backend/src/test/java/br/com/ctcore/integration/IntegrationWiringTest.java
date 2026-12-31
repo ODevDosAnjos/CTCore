@@ -13,6 +13,7 @@ import br.com.ctcore.integration.simulated.SimulatedPaymentGateway;
 import br.com.ctcore.integration.simulated.SimulatedPushSender;
 import br.com.ctcore.integration.simulated.SimulatedUsageMetrics;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -60,7 +61,7 @@ class IntegrationWiringTest {
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).connectAccount(java.util.UUID.randomUUID()));
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).refund("x"));
             org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> c.getBean(PaymentGateway.class).resolveDispute("x", true));
-            assertThat(c.getBean(EmailSender.class).send("a@b.c", "s", "b")).isEqualTo(SendResult.NOT_SENT);
+            assertThat(c.getBean(EmailSender.class).send(new OutgoingEmail(UUID.randomUUID(), "CTCore", null, "a@b.c", "s", "b", "b"))).isEqualTo(SendResult.NOT_SENT);
             assertThat(c.getBean(PushSender.class).send("1", "t", "b")).isEqualTo(SendResult.NOT_SENT);
             assertThat(c.getBean(ChallengeVerifier.class).verify("x")).isTrue();
             assertThat(c.getBean(MapLocator.class).locate("01001000")).isEmpty();

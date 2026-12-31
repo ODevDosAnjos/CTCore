@@ -28,6 +28,8 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
     if (!isReminderDay(key, days)) return t(`unitSettings.reminderName.${key}`);
     return t(key === "before" ? "unitSettings.reminderBefore" : "unitSettings.reminderAfter", { count: Number(days) });
   };
+  // RN-COB-17: quem bloqueia por atraso não tem o segundo lembrete depois (vem o aviso de bloqueio); com erro no dia dele, a linha volta para dar para corrigir.
+  const secondHidden = blockOn && !problems["reminders.afterSecond"] && !errors["settings.reminders.afterSecond.days"];
   return (
     <div className="flex flex-col gap-4">
       <Card heading="h2" title={t("unitSettings.sections.reminders")}>
@@ -36,7 +38,7 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
           {!d.remindersEnabled && <p className="text-sm">{t(blockOn ? "unitSettings.remindersOff" : "unitSettings.remindersOffNoBlock")}</p>}
           <Err text={errors["settings.reminders"]} />
           <ul className="flex flex-col divide-y">
-            {REMINDERS.map((key) => (
+            {REMINDERS.filter((key) => !(secondHidden && key === "afterSecond")).map((key) => (
               <li key={key} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <Switch label={title(key)} checked={d.reminders[key].enabled} onCheckedChange={(v) => toggle(key, v)} disabled={!d.remindersEnabled} />
                 <div className={TEXT_BLOCK}>
@@ -54,6 +56,8 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
                         error={problems[`reminders.${key}`] ?? errors[`settings.reminders.${key}.days`]}
                         onChange={(v) => setDays(key, v === null ? "" : String(v))}
                       />
+                      {/* A mensalidade nasce 10 dias antes de vencer (RN-COB-02). */}
+                      {key === "before" && Number(d.reminders.before.days) > 10 && <p className="mt-1 text-xs text-muted-foreground">{t("unitSettings.reminderBeforeCapped")}</p>}
                     </div>
                   )}
                 </div>
@@ -73,6 +77,7 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
               </li>
             )}
           </ul>
+          {blockOn && <p className="text-sm text-muted-foreground">{t("unitSettings.reminderNoSecond")}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Field label={t("unitSettings.remindersHour")}>

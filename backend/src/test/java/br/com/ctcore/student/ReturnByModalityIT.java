@@ -28,6 +28,7 @@ class ReturnByModalityIT extends ReturnBase {
         UUID muay = enrolled(t, d.student(), 1, "BLOCKED_OVERDUE");
         UUID jiuDebt = monthly(d, d.row(), "2026-11-12", "2026-12-12"), muayDebt = monthly(d, muay, "2026-11-12", "2026-12-12");
         AccountPrincipal coordinator = coordinator(t);
+        br.com.ctcore.notification.PortalNoticeFixtures.studentAccount(adminJdbc(), d.student());
 
         pay(coordinator, jiuDebt);
 
@@ -40,8 +41,10 @@ class ReturnByModalityIT extends ReturnBase {
         assertThat(nextDue(d.row())).isEqualTo(NEXT.toString());
         assertThat(adminJdbc().queryForObject("select after_data ->> 'chargeId' from audit_log where action = 'student.modality_reactivated'", String.class))
                 .isEqualTo(born(d.student()).get(0).get("id").toString());
-        assertThat(mails("MODALITY_REACTIVATED", "duas@volta.example")).isEqualTo(1);
-        assertThat(br.com.ctcore.notification.PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).isEmpty(); // sem conta no portal
+        assertThat(mails("MODALITY_REACTIVATED", "duas@volta.example")).isZero(); // issue 1289: só no portal
+        // Issue 1289: sem e-mail de reativação, a frase do que foi cobrado fica no aviso do portal.
+        assertThat(br.com.ctcore.notification.PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).singleElement()
+                .satisfies(n -> assertThat((String) n.get("body")).contains("foi reativada. Os 27 dias até", "com vencimento em"));
 
         pay(coordinator, muayDebt);
         assertThat(situation(muay)).isEqualTo("ACTIVE");

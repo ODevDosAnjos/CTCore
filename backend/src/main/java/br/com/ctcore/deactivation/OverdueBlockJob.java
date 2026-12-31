@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,10 +83,16 @@ public class OverdueBlockJob {
                 OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
                 List<UUID> students = transactions.execute(() -> jdbc.sql("select distinct m.student_id from enrollment_modality m where m.organization_id = :org "
                         + "and m.status = 'ACTIVE' and " + DUE).param("org", org).param("now", now).query(UUID.class).list());
-                for (UUID student : students) {
-                    List<Blocked> blocked = transactions.execute(() -> block(org, student, now));
-                    total += blocked.size();
-                    blocked.forEach(b -> notice.send(org, student, b.row(), SituationNotice.Change.BLOCKED));
+                List<SituationNotice.Line> told = new ArrayList<>();
+                try {
+                    for (UUID student : students) {
+                        List<Blocked> blocked = transactions.execute(() -> block(org, student, now));
+                        total += blocked.size();
+                        blocked.forEach(b -> told.add(new SituationNotice.Line(student, b.row())));
+                    }
+                } finally {
+                    // Issue 1289: um e-mail por pessoa na rodada; o que já foi bloqueado avisa mesmo se um aluno seguinte falhar.
+                    notice.blocked(org, told);
                 }
                 alerts.refresh(org, now);
             } catch (RuntimeException e) {

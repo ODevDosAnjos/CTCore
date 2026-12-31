@@ -29,6 +29,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -125,20 +127,24 @@ public class Payments {
             ChargeLocks.lock(jdbc, org, ids);
             int queued = 0, withoutAddress = 0;
             long total = 0;
+            Map<String, List<String>> receipts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (Payable charge : payable(who, ids, items)) {
                 Done paid = settle(who, charge.id(), "OPEN", in.method(), "MANAGEMENT", paidAt, observation, charge.amountCents(), send, ip);
                 done.add(paid);
                 total += charge.amountCents();
-                if (!send) continue;
-                if (mailer.queue(org, paid.email(), paid.registered().receipt().code())) queued++;
-                else withoutAddress++;
+                if (send) receipts.computeIfAbsent(Objects.toString(paid.email(), ""), k -> new ArrayList<>()).add(paid.registered().receipt().code());
+            }
+            // Issue 1289: um e-mail por pessoa, com os recibos dela; a contagem continua sendo de recibos.
+            for (var to : receipts.entrySet()) {
+                if (mailer.queue(org, to.getKey(), to.getValue())) queued += to.getValue().size();
+                else withoutAddress += to.getValue().size();
             }
             BatchPaid body = new BatchPaid(done.size(), total, new BatchReceipts(queued, withoutAddress));
             batches.finish(org, request, body);
             return new BatchResult(body, true);
         });
         done.forEach(d -> publish(who, d));
-        reactivation.notifyQueued(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
+        reactivation.notify(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
         return result;
     }
 
@@ -282,7 +288,7 @@ public class Payments {
         publish(who, done);
         notifyReactivated(who.organizationId(), List.of(done));
         if (!send) return r;
-        String status = mailer.send(who.organizationId(), done.email(), r.receipt().code());
+        String status = mailer.send(who.organizationId(), done.email(), List.of(r.receipt().code()));
         return new Registered(r.id(), r.chargeId(), r.amountCents(), r.method(), r.paidAt(), r.registeredBy(), r.observation(), r.receipt(), status);
     }
 }

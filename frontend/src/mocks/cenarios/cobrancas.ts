@@ -85,7 +85,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   // A terceira em atraso teve o último envio pulado por e-mail com problema (canvas: "e-mail com problema").
   const problema: MockReminder = { ...reminder(overdue[2], 2), status: "SKIPPED", reason: "EMAIL_PROBLEM" };
   // O aviso de cobrança nova da avulsa "Kimono" (issue 913), anterior ao lembrete dela.
-  const novo: MockReminder = { ...reminder(overdue[2], 22), kind: "CHARGE_CREATED", sentBy: null };
+  const novo: MockReminder = { ...reminder(overdue[2], 22), kind: "CHARGE_CREATED", channel: "PORTAL", sentBy: null };
   const reminders = [novo, reminder(overdue[0], 3), reminder(overdue[1], 10), problema, reminder(overdue[3], 1)];
 
   let p = 0;

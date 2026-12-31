@@ -66,7 +66,8 @@ class ChargeGenerationJobIT extends OrganizationBase {
         var bad = tenant();
         row(good, "1990-01-01");
         row(bad, "1990-01-01");
-        UUID orphan = row(bad, "2015-03-03"); // menor sem responsável financeiro
+        UUID broken = row(bad, "1990-01-01"); // tão atrasada que os dias não cabem na coluna: o banco recusa a cobrança deste aluno
+        adminJdbc().update("update enrollment_modality set next_period_start = date '1900-01-01' where id = ?", broken);
 
         var result = job().runOnce();
 
@@ -76,7 +77,7 @@ class ChargeGenerationJobIT extends OrganizationBase {
         assertThat(runs(good.orgId())).isEqualTo(1);
         assertThat(charges(bad.orgId())).isEqualTo(1);
         assertThat(runs(bad.orgId())).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select next_due_on::text from enrollment_modality where id = ?", String.class, orphan)).isEqualTo("2026-10-15");
+        assertThat(adminJdbc().queryForObject("select next_due_on::text from enrollment_modality where id = ?", String.class, broken)).isEqualTo("2026-10-15");
     }
 
     @Test

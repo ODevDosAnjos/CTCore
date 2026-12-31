@@ -140,7 +140,7 @@ class FirstChargesIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA18: bolsa de 100% não gera a mensalidade, mas a próxima data fica; menor paga pelo responsável financeiro e, sem ele, desfaz")
+    @DisplayName("CA18: bolsa de 100% não gera a mensalidade, mas a próxima data fica; menor paga pelo responsável financeiro e, sem ele, nasce sem pagador (RN-ALU-09)")
     void zeroAndMinor() {
         var t = tenant();
         UUID full = row(t, "1990-01-01", 21);
@@ -154,7 +154,7 @@ class FirstChargesIT extends OrganizationBase {
         assertThat(adminJdbc().queryForObject("select payer_guardian_id from charge where enrollment_modality_id = ?", UUID.class, minor)).isEqualTo(guardian);
 
         UUID orphan = row(t, "2020-01-01", 21);
-        UUID orphanStart = start(orphan, 0, "2026-11-21");
-        assertThatThrownBy(() -> create(t, orphan, orphanStart, fresh("2026-10-21"), "2026-10-21", 0)).isInstanceOf(IllegalStateException.class);
+        assertThat(create(t, orphan, start(orphan, 0, "2026-11-21"), fresh("2026-10-21"), "2026-10-21", 0)).hasSize(1);
+        assertThat(adminJdbc().queryForObject("select payer_guardian_id from charge where enrollment_modality_id = ?", UUID.class, orphan)).isNull();
     }
 }

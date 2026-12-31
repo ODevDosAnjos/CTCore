@@ -59,6 +59,11 @@ public class PayLinks {
         return baseUrl + "/pagar/" + code;
     }
 
+    /** The portal page where several charges are paid at once, after the login. */
+    public String portal() {
+        return baseUrl + "/portal/financeiro";
+    }
+
     /** The code of the link already sent for the charge, only while the current secret still gives it. */
     public Optional<String> current(UUID org, UUID chargeId) {
         if (key == null) return Optional.empty();

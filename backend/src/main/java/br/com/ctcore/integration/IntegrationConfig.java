@@ -61,7 +61,7 @@ public class IntegrationConfig {
         }
         return new EmailSender() {
             @Override public boolean isEnabled() { return false; }
-            @Override public SendResult send(String to, String s, String b) { return SendResult.NOT_SENT; }
+            @Override public SendResult send(OutgoingEmail mail) { return SendResult.NOT_SENT; }
         };
     }
 

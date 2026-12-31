@@ -28,15 +28,22 @@ class ChargeNoticeIT extends OrganizationBase {
     @Autowired OrganizationTransactions transactions;
     @Autowired EmailService email;
     @Autowired org.springframework.context.MessageSource messages;
+    @Autowired br.com.ctcore.mail.EmailRetryJob retry;
 
     private ChargeNoticeJob job() {
         Clock clock = Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC);
-        return new ChargeNoticeJob(transactions, jdbc, organizations, email, new PortalNotices(jdbc, messages, clock), clock, PayLinkFixtures.links(jdbc));
+        return job(email, clock);
     }
 
+    private ChargeNoticeJob job(EmailService mail, Clock clock) {
+        var sender = new ReminderSender(jdbc, mail, new PortalNotices(jdbc, messages, clock), clock, PayLinkFixtures.links(jdbc), messages);
+        return new ChargeNoticeJob(transactions, jdbc, organizations, sender, clock);
+    }
+
+    /** Nasce na véspera do vencimento: faltando menos de 3 dias, vai também por e-mail (issue 1289). */
     private UUID charge(Tenant t, UUID student, String due, String status) {
         UUID id = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 15000, status);
-        adminJdbc().update("update charge set due_on = ?::date where id = ?", due, id);
+        adminJdbc().update("update charge set due_on = ?::date, created_at = (?::date - 1) + time '12:00' where id = ?", due, due, id);
         return id;
     }
 
@@ -123,7 +130,7 @@ class ChargeNoticeIT extends OrganizationBase {
         UUID g = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
         // Um único comando liga o responsável e leva o vencimento para a janela: o agendador (#390) nunca vê a cobrança devida sem responsável.
         UUID c = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), minor, 15000, "OPEN");
-        adminJdbc().update("update charge set payer_guardian_id = ?, due_on = date '2100-01-08' where id = ?", g, c);
+        adminJdbc().update("update charge set payer_guardian_id = ?, due_on = date '2100-01-08', created_at = timestamptz '2100-01-07 12:00Z' where id = ?", g, c);
         job().runOnce();
         assertThat(sent("notice-menor%")).isEmpty();
         assertThat(adminJdbc().queryForList("select template from email_message where to_email like 'gen-%' and organization_id = ?", String.class, t.orgId()))
@@ -176,6 +183,7 @@ class ChargeNoticeIT extends OrganizationBase {
         UUID diff = charge(t, adult(t, "notice-link-diff@example.com"), "2100-01-12", "OPEN");
         adminJdbc().update("update charge set type = 'READJUSTMENT_DIFF', description = 'Diferença de reajuste' where id = ?", diff);
         job().runOnce();
+        retry.run();
         for (var c : new Object[][] {{"notice-link@example.com", created, "Kimono"}, {"notice-link-diff@example.com", diff, "Diferença de reajuste"}}) {
             var m = outbox.list().stream().filter(o -> o.type() == br.com.ctcore.integration.Outbox.Type.EMAIL && o.recipient().equals(c[0])).findFirst().orElseThrow();
             assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link((UUID) c[1]), (String) c[2], "150,00", "/01/2100")
@@ -191,15 +199,14 @@ class ChargeNoticeIT extends OrganizationBase {
         UUID good = charge(t, adult(t, "notice-boa@example.com"), "2100-01-10", "OPEN");
         adminJdbc().queryForList("select student_id from charge where id in (?, ?)", UUID.class, bad, good).forEach(s -> PortalNoticeFixtures.studentAccount(adminJdbc(), s));
         EmailService failing = org.mockito.Mockito.mock(EmailService.class, org.mockito.AdditionalAnswers.delegatesTo(email));
-        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar notice-erro@example.com")).when(failing).send(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.eq("notice-erro@example.com"),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.doThrow(new IllegalStateException("fora do ar notice-erro@example.com")).when(failing).queueContent(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq("notice-erro@example.com"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
         root.addAppender(logs);
         try {
-            new ChargeNoticeJob(transactions, jdbc, organizations, failing, new PortalNotices(jdbc, messages, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC)),
-                    Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC), PayLinkFixtures.links(jdbc)).runOnce();
+            job(failing, Clock.fixed(Instant.parse("2100-01-05T12:00:00Z"), ZoneOffset.UTC)).runOnce();
         } finally {
             root.detachAppender(logs);
         }

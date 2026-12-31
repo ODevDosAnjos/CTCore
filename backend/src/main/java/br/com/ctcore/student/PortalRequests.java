@@ -456,10 +456,12 @@ public class PortalRequests {
 
     // ---- compartilhado com a tarefa agendada ----
 
-    /** Mensagem ao aluno com o desfecho do pedido, sem desfazer nada se falhar. Chamar depois do commit. */
+    /**
+     * O e-mail do encerramento concluído, sem desfazer nada se falhar; os outros desfechos ficam no portal (RN-COM-11, issue 1289). Chamar depois do commit.
+     */
     void mail(UUID org, Saved saved) {
         Request r = saved.request();
-        if (saved.requesterEmail() == null) return;
+        if (saved.requesterEmail() == null || !"CLOSED".equals(r.status())) return;
         try {
             String prefix = "mail.portal-request." + r.status();
             String body = messages.getMessage(prefix + ".body", new Object[] {messages.getMessage("portal-request.kind." + r.kind(), null, PT_BR)}, PT_BR);

@@ -1,6 +1,7 @@
 package br.com.ctcore.integration.simulated;
 
 import br.com.ctcore.integration.EmailSender;
+import br.com.ctcore.integration.OutgoingEmail;
 import br.com.ctcore.integration.SendResult;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,6 +11,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -51,18 +53,24 @@ public class LocalMailboxEmailSender implements EmailSender {
     }
 
     @Override
-    public SendResult send(String to, String subject, String body) {
+    public SendResult send(OutgoingEmail mail) {
         Long failed = failedAt;
         if (failed != null && System.nanoTime() - failed < PAUSE.toNanos()) throw new IllegalStateException("local mailbox unavailable");
-        int status = post(to, subject, body);
+        int status = post(mail);
         if (status != 200) throw new IllegalStateException("local mailbox refused the message, status=" + status);
-        return simulated.send(to, subject, body);
+        return simulated.send(mail);
     }
 
-    private int post(String to, String subject, String body) {
+    private int post(OutgoingEmail mail) {
         try {
-            String json = JSON.writeValueAsString(Map.of("From", Map.of("Name", "ctcore", "Email", "avisos@ctcore.test"),
-                    "To", List.of(Map.of("Email", to)), "Subject", subject, "HTML", body));
+            Map<String, Object> message = new LinkedHashMap<>();
+            message.put("From", Map.of("Name", mail.fromName(), "Email", "avisos@ctcore.test"));
+            message.put("To", List.of(Map.of("Email", mail.to())));
+            if (mail.replyTo() != null) message.put("ReplyTo", List.of(Map.of("Email", mail.replyTo())));
+            message.put("Subject", mail.subject());
+            message.put("HTML", mail.html());
+            if (mail.text() != null) message.put("Text", mail.text());
+            String json = JSON.writeValueAsString(message);
             var request = HttpRequest.newBuilder(endpoint).timeout(LIMIT).header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json)).build();
             int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();

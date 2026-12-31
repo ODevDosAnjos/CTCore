@@ -346,7 +346,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         };
         override({ method: "get", path: "/announcements/templates", status: 200, body: { templates } });
         const preview = cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
-        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL", "EMAIL"] } });
+        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL"] } }); // como o servidor: só tem e-mail o comunicado "Importante" (RN-COM-11)
       }, comunicadosCanvas);
     }
     if (termoCanvas) {
@@ -777,10 +777,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const post = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", {
+        const sent = {
           modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
           units: [],
-        });
+        };
+        // RN-MAT-26: a conclusão leva o total que a prévia mostrou
+        const preview = (await (await post("/students/00000000-0000-0000-0000-000000000701/enrollment/preview", sent)).json()) as { forecast?: { count: number; totalCents: number } };
+        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", { ...sent, confirmedCharges: preview.forecast });
         // 409: o cenário do MSW (#449) já matriculou o aluno nesta modalidade
         if (!r.ok && r.status !== 409) throw new Error(`matrícula do caso: ${r.status} ${await r.text()}`);
         // "ver ficha do aluno" ligada na unidade da turma (no padrão ela vem desligada)
@@ -825,7 +828,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // só serve para evitar a rolagem errada no clique: com a página ainda crescendo, a rolagem automática fica menor e o fundo do print oscila (#530)
   if (passos.length > 0) await assentar(page, perfil);
   // Minha conta (#490, #762): o conteúdo da aba pedida
-  if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
+  if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados Importantes$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
   let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);

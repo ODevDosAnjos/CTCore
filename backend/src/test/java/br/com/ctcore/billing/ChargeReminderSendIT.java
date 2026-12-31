@@ -110,6 +110,13 @@ class ChargeReminderSendIT extends ChargeActionsBase {
         adminJdbc().update("update charge_reminder set created_at = ? where charge_id = ?", ago(Duration.ofHours(25)), c);
         assertThat(ok(send(HttpMethod.POST, "/charges/reminders", body(c), admin), 200).get("results").get(0).get("result").asText()).isEqualTo("SENT");
         assertThat(audits(t, "charge.reminder_sent")).isEqualTo(1);
+        // Issue 1289: o lembrete automático de hoje também vale; o registro só no portal, não.
+        UUID automatic = charge(t, student(t, "man-automatico"), -2, "OPEN");
+        adminJdbc().update("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, created_at) values (?, ?, ?, 'SCHEDULED', 'EMAIL', 'SENT', ?)",
+                UUID.randomUUID(), t.orgId(), automatic, ago(Duration.ofHours(2)));
+        assertThat(ok(send(HttpMethod.POST, "/charges/reminders", body(automatic), admin), 200).get("results").get(0).get("result").asText()).isEqualTo("RECENT");
+        adminJdbc().update("update charge_reminder set channel = 'PORTAL' where charge_id = ?", automatic);
+        assertThat(ok(send(HttpMethod.POST, "/charges/reminders", body(automatic), admin), 200).get("results").get(0).get("result").asText()).isEqualTo("SENT");
     }
 
     @Test

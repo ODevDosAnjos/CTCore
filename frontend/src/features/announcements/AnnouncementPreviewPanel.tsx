@@ -22,7 +22,9 @@ function Line({ children }: { children: ReactNode }) {
 export function AnnouncementPreviewPanel({ state, title, body, actions }: { state: PreviewState | null; title: string; body: string; actions: ReactNode }) {
   const { t } = useTranslation();
   const p = state?.status === "ready" ? state.data : null;
-  const off = p ? Math.max(p.portal - p.email, 0) : 0;
+  // Sem marcar "Importante" não há e-mail (RN-COM-11), mesmo havendo quem pudesse receber.
+  const mail = !!p?.channels.includes("EMAIL");
+  const off = p && mail ? Math.max(p.portal - p.email, 0) : 0;
   const text = plainAnnouncement(body);
   const excerpt = text.length > EXCERPT ? `${text.slice(0, EXCERPT).trimEnd()}…` : text;
   const label = "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
@@ -40,7 +42,7 @@ export function AnnouncementPreviewPanel({ state, title, body, actions }: { stat
               <strong>{t("announcements.new.previewCount", { count: p.recipients })}</strong> {t("announcements.new.previewSplit", { adults: p.adults, guardians: p.guardians })}
             </Line>
             <Line>
-              {t("announcements.new.previewDelivery", { portal: p.portal, email: p.email })}
+              {mail ? t("announcements.new.previewDelivery", { portal: p.portal, email: p.email }) : t("announcements.new.previewPortalOnly", { portal: p.portal })}
               {off > 0 && ` ${t("announcements.new.previewOff", { count: off })}`}
             </Line>
           </ul>

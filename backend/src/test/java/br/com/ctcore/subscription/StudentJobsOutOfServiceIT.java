@@ -195,7 +195,7 @@ class StudentJobsOutOfServiceIT extends SubscriptionBase {
         for (Scene s : scenes) {
             assertThat(of(s.t(), "charge", "reference_month = '2026-06-01' and type = 'MONTHLY'")).isEqualTo(4); // o pedido de encerramento aberto não gera (RN-MAT-18)
             assertThat(adminJdbc().queryForList("select distinct template from email_message where organization_id = ?", String.class, s.t().orgId()))
-                    .contains("CHARGE_CREATED", "REMINDER_BEFORE", "BLOCK_WARNING", "MODALITY_BLOCKED", "ANNOUNCEMENT", "STUDENT_MAJORITY", "PORTAL_REQUEST", "TERM_PENDING");
+                    .contains("CHARGE_CREATED", "REMINDER_BEFORE", "BLOCK_WARNING", "MODALITY_BLOCKED", "ANNOUNCEMENT", "PORTAL_REQUEST", "TERM_PENDING");
             assertThat(of(s.t(), "sms_log", "true")).isZero();
             assertThat(filled("charge", "notified_at", s.unannounced())).isTrue();
             assertThat(value("enrollment_modality", s.toBlock())).isEqualTo("BLOCKED_OVERDUE");

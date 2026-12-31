@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -23,7 +24,7 @@ describe("recebimentos do dia x OpenAPI (RF-COB-08, #77)", () => {
 
   it("200: o pagamento do balcão entra no total, por meio e por lançador, com os campos do contrato", async () => {
     await login("ana@exemplo.com");
-    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges;
     expect((await send("POST", `/charges/${charge.id}/payments`, { method: "PIX_KEY" })).status).toBe(201);
 
@@ -60,7 +61,7 @@ describe("recebimentos do dia: sem taxa por meio (issue 919, CA3)", () => {
   it("cada item de byMethod traz só meio, quantidade, total e devolvido, como o contrato exige", async () => {
     expect(openapi.components.schemas.DailyReceipts.properties.byMethod.items.required).toEqual(["method", "count", "totalCents", "refundedCents"]);
     await login("ana@exemplo.com");
-    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges;
     await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
     const body = await (await day(`?unitId=${CENTRO}`)).json();
@@ -71,7 +72,7 @@ describe("recebimentos do dia: sem taxa por meio (issue 919, CA3)", () => {
 describe("recebimentos do dia: devolução (issue 1265)", () => {
   it("o estorno parcial não muda o que entrou: aparece como devolvido, no meio do pagamento, e o líquido desconta", async () => {
     await login("ana@exemplo.com");
-    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges;
     await send("POST", `/charges/${charge.id}/payments`, { method: "CASH" });
     expect((await send("POST", `/charges/${charge.id}/refund`, { key: crypto.randomUUID(), kind: "PARTIAL", amountCents: 5000, reason: "STUDENT_REQUEST" })).status).toBe(200);

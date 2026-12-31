@@ -1,4 +1,4 @@
-import { duplicateOfRow, emptyRow, isMinorRow, maskBirth, matchOption, MAX_ROWS, parseBirth, pasteCells, rowErrors, toPayload, withValue } from "./quickRows";
+import { duplicateOfRow, emptyRow, isFilled, isMinorRow, maskBirth, matchOption, MAX_ROWS, parseBirth, pasteCells, readMark, rowErrors, toPayload, withValue } from "./quickRows";
 
 const today = new Date(2026, 9, 29);
 let key = 100;
@@ -49,6 +49,31 @@ describe("grade do cadastro rápido (RF-MAT-06)", () => {
     expect(toPayload(row, { modalityId: "m", classId: "c", planId: "p" }, today).ageConfirmation).toEqual(ageConfirmation);
     for (const [column, value] of [["birthDate", "01/02/1991"], ["modalityId", "x"], ["classId", "x"]] as const) expect(withValue(row, column, value).ageConfirmation).toBeUndefined();
     expect(withValue(row, "phone", "92991234567").ageConfirmation).toEqual(ageConfirmation);
+  });
+
+  it("RN-MAT-26: \"Já treina aqui\" vem em Sim; sozinha não enche a linha; a colagem entende Sim e Não e acusa o resto", () => {
+    expect(isFilled(emptyRow(1))).toBe(false);
+    expect(isFilled({ ...emptyRow(1), alreadyTraining: "no" })).toBe(false);
+    for (const yes of ["", "Sim", "s", " SIM "]) expect(readMark(yes)).toBe("");
+    for (const no of ["Não", "nao", "N"]) expect(readMark(no)).toBe("no");
+    expect(readMark("talvez")).toBe("talvez");
+    const { rows } = pasteCells([emptyRow(1)], 0, "alreadyTraining", "Não\n\t5/3/2026", next);
+    expect(rows[0].alreadyTraining).toBe("no");
+    expect(rows[1]).toMatchObject({ alreadyTraining: "", nextDueOn: "5/3/2026" });
+  });
+
+  it("RN-MAT-26: com a matrícula, quem já treina precisa do vencimento; a marca e a data só vão com a matrícula completa", () => {
+    const base = { ...emptyRow(1), name: "Ana", birthDate: "01/02/1990" };
+    const full = { modalityId: "m", classId: "c", planId: "p" };
+    const row = { ...base, ...full };
+    expect(rowErrors(row, full, today)).toEqual({ nextDueOn: "nextDueRequired" });
+    expect(rowErrors({ ...row, nextDueOn: "31/02/2026" }, full, today)).toEqual({ nextDueOn: "date" });
+    expect(rowErrors({ ...row, alreadyTraining: "talvez" }, full, today)).toEqual({ alreadyTraining: "mark" });
+    expect(rowErrors({ ...row, alreadyTraining: "no" }, full, today)).toEqual({});
+    expect(rowErrors({ ...base, nextDueOn: "20/11/2026" }, {}, today)).toEqual({ modalityId: "allOrNothing", classId: "allOrNothing", planId: "allOrNothing" });
+    expect(toPayload({ ...row, nextDueOn: "20/11/2026" }, full, today)).toMatchObject({ alreadyTraining: true, nextDueOn: "2026-11-20" });
+    expect(toPayload({ ...row, alreadyTraining: "no", nextDueOn: "20/11/2026" }, full, today)).not.toHaveProperty("alreadyTraining");
+    expect(toPayload({ ...base, nextDueOn: "20/11/2026" }, {}, today)).not.toHaveProperty("nextDueOn");
   });
 
   it("repetido no lote: nome sem acento e nascimento iguais a uma linha anterior", () => {

@@ -109,6 +109,9 @@ class StudentGuardiansIT extends OrganizationBase {
         assertThat(count("select count(*) from account_link l join account a on a.id = l.account_id where a.email = 'r1@ficticia.example' "
                 + "and l.role = 'GUARDIAN' and l.status = 'PENDING'")).isEqualTo(1);
         assertThat(count("select count(*) from email_message where to_email = 'r1@ficticia.example' and template = 'INVITE'")).isEqualTo(1);
+        // Issue 1289: o primeiro convite do responsável leva as boas-vindas.
+        String unit = adminJdbc().queryForObject("select name from unit where id = ?", String.class, t.unitId());
+        assertThat(count("select count(*) from email_message where to_email = 'r1@ficticia.example' and subject = ?", "Boas-vindas à " + unit)).isEqualTo(1);
 
         JsonNode two = ok(send(HttpMethod.POST, "", student(t, "Menor Dois", 12, guardian("Resp Dois", G2_CPF, "r2@ficticia.example", false),
                 guardian("Resp Três", G3_CPF, "r3@ficticia.example", true)), who), 201);
@@ -222,6 +225,8 @@ class StudentGuardiansIT extends OrganizationBase {
         for (int i = 0; i < 3; i++) assertThat(send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/invite", null, who).getStatus()).isEqualTo(204);
         assertThat(count("select count(*) from account_invite where canceled_at is null and used_at is null")).isEqualTo(1);
         assertThat(count("select count(*) from account_invite where canceled_at is not null")).isEqualTo(3);
+        // Issue 1289: o reenvio é só o convite.
+        assertThat(count("select count(*) from email_message where to_email = 'r1@ficticia.example' and subject = 'Seu convite para o portal'")).isEqualTo(3);
         assertThat(send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/invite", null, who).getStatus()).isEqualTo(429);
         adminJdbc().update("update account_link set status = 'ACTIVE' where account_id in (select id from account where email = 'r1@ficticia.example')");
         assertThat(send(HttpMethod.POST, "/" + id + "/guardians/" + g + "/invite", null, who).getStatus()).isEqualTo(409);

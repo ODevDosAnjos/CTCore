@@ -6,10 +6,12 @@ import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
+import br.com.ctcore.billing.PayLinks;
 import br.com.ctcore.billing.Repricing;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.mail.EmailContent;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.PortalNoticeType;
@@ -34,6 +36,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.HashMap;
+import java.util.stream.Collectors;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.springframework.context.MessageSource;
@@ -80,10 +84,12 @@ public class PlanWrite {
     private final EmailService email;
     private final MessageSource messages;
     private final PortalNotices notices;
+    private final PayLinks payLinks;
 
     public PlanWrite(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Plans plans, AuditService audit, Clock clock,
-            PayerEmail payers, EmailService email, MessageSource messages, PortalNotices notices) {
+            PayerEmail payers, EmailService email, MessageSource messages, PortalNotices notices, PayLinks payLinks) {
         this.notices = notices;
+        this.payLinks = payLinks;
         this.payers = payers;
         this.email = email;
         this.messages = messages;
@@ -199,7 +205,7 @@ public class PlanWrite {
                             before.status()), next, null, ip));
             return plans.get(who, id);
         });
-        notifyRate(who.organizationId(), row.name(), c.valueCents(), affected, changed, oldBoleto);
+        notifyRate(who.organizationId(), id, row.name(), c.valueCents(), affected, changed, oldBoleto);
         return row;
     }
 
@@ -234,15 +240,31 @@ public class PlanWrite {
      * plano na próxima mensalidade; {@code changed}, as mensalidades em aberto que mudaram, também as de quem está de saída; {@code oldBoleto}, as que têm boleto
      * com o valor antigo.
      */
-    private void notifyRate(UUID org, String plan, long cents, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto) {
+    private void notifyRate(UUID org, UUID planId, String plan, long cents, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto) {
         Set<UUID> students = new LinkedHashSet<>(affected);
         changed.forEach(c -> students.add(c.student()));
         Map<String, List<UUID>> byPayer = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (UUID student : students) {
             quietly(org, () -> payers.forStudent(org, student).ifPresent(to -> byPayer.computeIfAbsent(to.strip(), k -> new ArrayList<>()).add(student)));
         }
-        byPayer.forEach((to, own) -> quietly(org,
-                () -> email.sendText(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, text("subject"), rateText(plan, cents, own, affected, changed, oldBoleto))));
+        Map<UUID, Next> next = new HashMap<>();
+        quietly(org, () -> next.putAll(nextCharges(org, planId, students)));
+        var button = new EmailContent.Button(messages.getMessage("mail.button.financial", null, PT_BR), payLinks.portal());
+        byPayer.forEach((to, own) -> quietly(org, () -> email.sendContent(org, to, EmailTemplate.PLAN_RATE_ADJUSTED, text("subject"),
+                EmailContent.of(rateText(plan, cents, own, affected, changed, oldBoleto, next), button))));
+    }
+
+    /** O vencimento da próxima mensalidade ainda não gerada de cada aluno no plano, para o e-mail dizer a partir de quando o valor vale. */
+    private record Next(String name, LocalDate dueOn) {}
+
+    private Map<UUID, Next> nextCharges(UUID org, UUID planId, Set<UUID> students) {
+        if (students.isEmpty()) return Map.of();
+        return transactions.execute(() -> jdbc.sql("select s.id, s.name, min(em.next_due_on) from enrollment_modality em join student s on s.organization_id = em.organization_id "
+                + "and s.id = em.student_id where em.organization_id = :org and coalesce(em.next_plan_id, em.plan_id) = :plan and em.status = 'ACTIVE' "
+                + "and em.next_due_on is not null and s.id in (:students) group by s.id, s.name")
+                .param("org", org).param("plan", planId).param("students", students)
+                .query((rs, n) -> Map.entry(rs.getObject(1, UUID.class), new Next(rs.getString(2), rs.getObject(3, LocalDate.class))))
+                .list().stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
     }
 
     /**
@@ -283,7 +305,7 @@ public class PlanWrite {
     }
 
     /** O valor novo, cada mensalidade em aberto que mudou e, para quem continua no plano, desde quando ele vale. */
-    private String rateText(String plan, long cents, List<UUID> own, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto) {
+    private String rateText(String plan, long cents, List<UUID> own, Set<UUID> affected, List<Repricing.Change> changed, Set<UUID> oldBoleto, Map<UUID, Next> next) {
         var mine = changed.stream().filter(c -> own.contains(c.student()))
                 .sorted(Comparator.comparing(Repricing.Change::dueOn).thenComparing(Repricing.Change::studentName)).toList();
         List<String> parts = new ArrayList<>(List.of(text("body", plan, money(cents))));
@@ -293,8 +315,11 @@ public class PlanWrite {
                     : text("adjusted", month, c.studentName(), due, money(c.before()), money(c.after())));
         }
         if (mine.stream().anyMatch(c -> oldBoleto.contains(c.charge()))) parts.add(text("boleto"));
-        if (mine.isEmpty()) parts.add(text("next"));
-        else if (own.stream().anyMatch(affected::contains)) parts.add(text("upcoming"));
+        if (mine.isEmpty()) {
+            var from = own.stream().map(next::get).filter(Objects::nonNull).map(n -> text("from", n.name(), DATE.format(n.dueOn()))).sorted().toList();
+            if (from.isEmpty()) parts.add(text("next"));
+            else parts.addAll(from);
+        } else if (own.stream().anyMatch(affected::contains)) parts.add(text("upcoming"));
         return String.join("\n\n", parts);
     }
 

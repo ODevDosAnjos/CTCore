@@ -314,7 +314,7 @@ describe("MyDataTab (RF-POR-07)", () => {
     server.use(http.put("/api/v1/auth/email-preferences", () => new HttpResponse(null, { status: 500 })));
     setup();
     const user = userEvent.setup();
-    const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
+    const toggle = await screen.findByRole("switch", { name: "Comunicados Importantes" });
     await user.click(toggle);
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
   });
@@ -334,7 +334,7 @@ describe("MyDataTab (RF-POR-07)", () => {
     );
     setup();
     const user = userEvent.setup();
-    const toggle = await screen.findByRole("switch", { name: "Comunicados da Academia" });
+    const toggle = await screen.findByRole("switch", { name: "Comunicados Importantes" });
     expect(screen.getByText("Cobranças, lembretes, recibos e avisos de aula sempre chegam")).toBeInTheDocument();
     await user.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute("aria-checked", "false"));

@@ -133,7 +133,7 @@ describe("RenegotiatePage (RN-COB-09)", () => {
     await ready();
     expect(within(parcels()).getAllByRole("option").map((o) => o.textContent)).toEqual(["1 parcela", "2 parcelas", "3 parcelas", "4 parcelas", "5 parcelas", "6 parcelas"]);
     expect(screen.getByText("As parcelas contam para o bloqueio por atraso de Muay Thai.")).toBeInTheDocument();
-    expect(screen.getByText("Gabriel recebe as parcelas no portal e por e-mail.")).toBeInTheDocument();
+    expect(screen.getByText("Gabriel vê as parcelas no portal.")).toBeInTheDocument();
     expect(reason()).toBeNull();
     // Regra R2 de tela: o título do cartão não repete o rótulo logo abaixo.
     expect(screen.getByRole("columnheader", { name: "Aluno e Referência" })).toBeInTheDocument();

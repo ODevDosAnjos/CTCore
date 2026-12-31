@@ -240,7 +240,7 @@ export const casos: Caso[] = [
   { nome: "portal-pagamento-nao-concluido", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", status: "CREATED", method: null, amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, paidAt: null, timezone: null, receipts: [], result: "NOT_COMPLETED" } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Não Concluído')" },
   { nome: "simulador-pagamento", rota: "/simulador/pagamento/demo", aguardar: "input[type=radio]" }, // issue 1005: a página do provedor no modo simulado
   { nome: "portal-informacoes", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true },
-  { nome: "portal-informacoes-aviso", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "portal-informacoes-aviso", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados Importantes", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "portal-carteirinha", rota: "/portal/carteirinha", perfil: aluno },
   { nome: "portal-carteirinha-filhos", rota: "/portal/carteirinha", perfil: familia },
   { nome: "portal-pedidos", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "lista" },
@@ -263,6 +263,8 @@ export const casos: Caso[] = [
   { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [{ preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
   // #1281: criança em turma de adultos; o aviso e a confirmação ficam na célula da turma.
   { nome: "alunos-cadastro-rapido-fora-da-faixa", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [{ preencher: ["Nome da linha 1", "Criança Fictícia"] }, { preencher: ["Nascimento da linha 1", "12/04/2016"] }, { preencher: ["Responsável da linha 1", "Responsável Fictício"] }, { preencher: ["Telefone do Responsável da linha 1", "21990000000"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { rolarAte: "Turma da linha 1" }], aguardar: "td label:has-text('Confirmo a entrada')" },
+  // #1270 (RN-MAT-26): o resumo do que vai nascer, antes de salvar.
+  { nome: "alunos-cadastro-rapido-resumo", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [{ preencher: ["Nome da linha 1", "Aluno Antigo Fictício"] }, { preencher: ["Nascimento da linha 1", "05/03/1990"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { preencher: ["Próximo Vencimento da linha 1", "10/11/2026"] }, { clicar: "Salvar 1 aluno" }], aguardar: "[role=dialog] li" },
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
@@ -333,6 +335,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-assinatura-pagamento", rota: "/configuracoes/assinatura?aba=pagamento", perfil: ana },
   { nome: "configuracoes-organizacao", rota: "/configuracoes/academia", perfil: ana, organizacaoCanvas: true },
   { nome: "configuracoes-organizacao-regras", rota: "/configuracoes/academia?aba=regras", perfil: ana, organizacaoCanvas: true }, // issue 798: aba Regras agrupada por tema
+  { nome: "configuracoes-lembretes-sem-bloqueio", rota: "/configuracoes/academia?aba=regras", perfil: ana, bloqueio: "desligado", fullPage: true }, // issue 1289: sem bloqueio, os quatro lembretes; com ele (caso acima), o segundo depois sai
   { nome: "configuracoes-organizacao-recebimento", rota: "/configuracoes/academia?aba=recebimento", perfil: ana, organizacaoCanvas: true }, // issue 1006: contas de recebimento
   { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/academia?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
@@ -553,6 +556,9 @@ export const casos: Caso[] = [
   // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  // #1270 (RN-MAT-26): quem já treina não paga nada agora.
+  { nome: "matricula-resumo-ja-treina", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Já Treina Aqui", papel: "switch" }, { preencher: ["Próximo Vencimento *", "2026-11-10"] }], aguardar: "text=Vai nascer 1 cobrança" },
+  { nome: "matricula-concluida-ja-treina", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Já Treina Aqui", papel: "switch" }, { preencher: ["Próximo Vencimento *", "2026-11-10"] }, { clicar: "Concluir matrícula" }] },
   // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos.
   { nome: "matricula-fora-da-faixa", rota: "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000727", perfil: ana, oferta: true, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }], aguardar: "label:has-text('Confirmo a entrada')" },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },

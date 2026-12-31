@@ -216,7 +216,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     dialog = await screen.findByRole("dialog", { name: /^Recusar Encerramento$/i });
     expect(within(dialog).getByText(/^Aluno Menor Fictício · Judô · pedido de \d\d\/\d\d · encerra sozinho em \d\d\/\d\d$/)).toBeInTheDocument();
     expect(within(dialog).getByText("Judô volta a ficar Ativa.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Aluno recebe a sua mensagem por e-mail e no portal.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Aluno recebe a sua mensagem no portal.")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("button", { name: /^Voltar$/i }).at(-1)).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: /^Recusar e Enviar Mensagem$/i })).toBeDisabled();
   });
@@ -240,7 +240,7 @@ describe("PortalRequestsPage (RF-MAT-04)", () => {
     expect(await within(dialog).findByLabelText("Nova Turma Principal")).toHaveValue("k2");
     expect(within(dialog).getByText(/^O que muda: de .+ para .+\.$/)).toBeInTheDocument();
     expect(within(dialog).getByText(/^A partir de quando: agora/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/^Quem é avisado: o aluno, por e-mail/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Quem é avisado: o aluno, no portal/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/Pedido aprovado/)).toBeNull();
     expect(decisions).toEqual([]);
     expect(calls.length).toBe(before);

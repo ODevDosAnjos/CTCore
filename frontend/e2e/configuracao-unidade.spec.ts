@@ -85,7 +85,8 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 
   await page.setViewportSize({ width: 390, height: 844 });
   const rows = page.getByRole("listitem").filter({ has: page.getByRole("switch") });
-  await expect(rows).toHaveCount(5);
+  // Antes, no dia, depois e o aviso de bloqueio: com o bloqueio ligado não há segundo lembrete depois (RN-COB-17, issue 1289).
+  await expect(rows).toHaveCount(4);
   for (const row of await rows.all()) {
     const text = row.locator(":scope > div").first();
     const box = (await text.boundingBox())!;

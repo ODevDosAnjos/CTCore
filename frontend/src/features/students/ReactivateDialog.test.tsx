@@ -40,7 +40,7 @@ describe("ReactivateDialog", () => {
     await user.click(dialog.getByRole("checkbox", { name: "Judô" }));
     expect(dialog.getByText("A volta não cria cobrança agora.")).toBeInTheDocument();
     await user.click(dialog.getByRole("checkbox", { name: "Jiu-Jitsu" }));
-    expect(dialog.getByText("A volta cria uma cobrança de R$ 117,33, com vencimento hoje.")).toBeInTheDocument();
+    expect(dialog.getByText("A volta cria uma cobrança de R$ 117,33, com vencimento hoje, que vai por e-mail.")).toBeInTheDocument();
     expect(await axeViolations(screen.getByRole("dialog"))).toEqual([]);
   });
 
@@ -84,7 +84,7 @@ describe("ReactivateDialog", () => {
     await pickReason(user, dialog, "AGREEMENT", undefined, /^Motivo/);
     await user.click(await dialog.findByRole("button", { name: "Reativar" }));
     expect(await dialog.findByText(/A cobrança da volta mudou/)).toBeInTheDocument();
-    expect(await dialog.findByText("A volta cria uma cobrança de R$ 112,00, com vencimento hoje.")).toBeInTheDocument();
+    expect(await dialog.findByText("A volta cria uma cobrança de R$ 112,00, com vencimento hoje, que vai por e-mail.")).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: "Reativar" }));
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1]).toEqual({ modalityRowIds: ["m1"], totalCents: 11200, reason: "AGREEMENT" });
