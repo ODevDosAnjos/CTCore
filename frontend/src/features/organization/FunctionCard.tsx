@@ -28,7 +28,7 @@ export interface FunctionList {
   lastChange: LastChangeValue | null;
 }
 export interface PendingGroup {
-  kind: "OPEN_PAYABLES" | "RECURRING_PAYABLES" | "TEACHER_PAY" | "BLOCKED_STUDENTS" | "WARNED_STUDENTS" | "UNPAID_STUDENTS";
+  kind: "OPEN_PAYABLES" | "RECURRING_PAYABLES" | "TEACHER_PAY" | "BLOCKED_STUDENTS" | "WARNED_STUDENTS" | "UNPAID_STUDENTS" | "PAUSED_STUDENTS";
   count: number;
   amountCents: number | null;
   items: { id: string; label: string; date: string | null; amountCents: number | null }[];
@@ -38,7 +38,7 @@ export interface PendingList {
 }
 
 /** O texto de cada função em pt-BR.json: academyFunctions.<textos>.name, description e off. Função nova ganha a sua linha. */
-const TEXTS: Record<FunctionKey, string> = { "overdue-block": "overdue-block", payables: "payables" };
+const TEXTS: Record<FunctionKey, string> = { pause: "pause", "overdue-block": "overdue-block", payables: "payables" };
 
 /** `children`: o ajuste da função, visível só ligada. `onTurnOn`: a função que pede algo antes de ligar abre a própria janela no lugar do envio direto. */
 export function FunctionCard({ fn, canEdit, children, onTurnOn }: { fn: FunctionView; canEdit: boolean; children?: ReactNode; onTurnOn?: () => void }) {
@@ -122,7 +122,12 @@ function Pending({ groups }: { groups: PendingGroup[] }) {
             <ul className="mt-1 flex flex-col gap-0.5 pl-4 text-muted-foreground">
               {g.items.map((i) => (
                 <li key={i.id}>
-                  {[i.label, i.date ? formatDate(i.date) : "", i.amountCents === null ? t("academyFunctions.noAmount") : formatMoney(i.amountCents)].filter(Boolean).join(" · ")}
+                  {[
+                    i.label,
+                    i.date ? t(g.kind === "PAUSED_STUDENTS" ? "academyFunctions.pause.back" : "academyFunctions.date", { date: formatDate(i.date) }) : "",
+                    // Do pausado não há valor a mostrar; a conta sem valor combinado diz que não tem.
+                    i.amountCents !== null ? formatMoney(i.amountCents) : g.kind === "PAUSED_STUDENTS" ? "" : t("academyFunctions.noAmount"),
+                  ].filter(Boolean).join(" · ")}
                 </li>
               ))}
               {g.count > g.items.length && <li>{t("academyFunctions.more", { count: g.count - g.items.length })}</li>}

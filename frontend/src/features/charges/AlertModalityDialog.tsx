@@ -3,12 +3,13 @@ import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { EndModalityDialog } from "@/features/students/EndModalityDialog";
 import { BlockDialog } from "@/features/students/BlockDialog";
+import { PauseDialog } from "@/features/students/PauseDialog";
 import { useEnrollment } from "@/features/students/useStudentRecord";
 import type { OverdueCharge } from "./types";
 
-export type AlertAction = "block" | "end";
+export type AlertAction = "block" | "pause" | "end";
 
-// RN-INA-12: bloquear ou encerrar direto da linha em atraso, com as mesmas janelas da ficha; a matrícula é lida só ao abrir.
+// RN-INA-12: bloquear, pausar ou encerrar direto da linha em atraso, com as mesmas janelas da ficha; a matrícula é lida só ao abrir.
 export function AlertModalityDialog({ row, action, onClose, onDone }: { row: OverdueCharge; action: AlertAction; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const q = useEnrollment(row.student.id, true);
@@ -16,6 +17,7 @@ export function AlertModalityDialog({ row, action, onClose, onDone }: { row: Ove
   // Só a ativa que a pessoa pode mudar: outra pessoa pode ter mexido nela depois que a lista chegou.
   if (q.data && modality && modality.status === "ACTIVE" && modality.canEdit) {
     const others = q.data.modalities.filter((m) => m.status !== "ENDED" && m.id !== modality.id);
+    if (action === "pause") return <PauseDialog student={{ ...row.student, rows: [modality] }} onClose={onClose} onDone={onDone} />;
     return action === "block" ? (
       <BlockDialog student={{ ...row.student, rows: [modality], keepsActive: others.some((m) => m.status === "ACTIVE") }} onClose={onClose} onDone={onDone} />
     ) : (

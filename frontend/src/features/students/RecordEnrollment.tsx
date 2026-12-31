@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
+import { formatCurrency } from "@/lib/format";
 import { ChangeClassDialog } from "./ChangeClassDialog";
 import { ChangeDueDayDialog } from "./ChangeDueDayDialog";
 import { ChangePlanDialog } from "./ChangePlanDialog";
@@ -55,6 +56,9 @@ function Situation({ row }: { row: EnrollmentModality }) {
   return (
     <span className="flex flex-col items-start gap-1">
       <ModalitySituation row={row} />
+      {row.status === "PAUSED" && row.pause && (
+        <span className="text-sm text-muted-foreground">{row.pause.mode === "REDUCED" ? t(`${k}pauseReduced`, { value: formatCurrency(row.pause.amountCents ?? 0) }) : t(`${k}pauseNoCharge`)}</span>
+      )}
       {open && row.closureRequestedAt && <StatusBadge status="PENDING" label={t(`${k}closureRequested`)} />}
       {open && !row.canEdit && <span className="text-sm text-muted-foreground">{t(`${k}readOnly`)}</span>}
     </span>

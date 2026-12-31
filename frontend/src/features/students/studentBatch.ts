@@ -13,6 +13,8 @@ export type CommonModality = { id: string; name: string; modalityId: string };
 
 /** RN-INA-06: há o que bloquear quando algum marcado tem modalidade ativa. */
 export const hasActive = (rows: StudentRow[]) => rows.some((r) => r.modalities.some(isActive));
+/** RN-INA-06: há o que reativar quando algum marcado tem modalidade bloqueada ou pausada. */
+export const hasStopped = (rows: StudentRow[]) => rows.some((r) => r.modalities.some((m) => !isActive(m)));
 export const commonClasses = (rows: StudentRow[]) => common(rows, (m) => m.primaryClass);
 export const commonUnits = (rows: StudentRow[]) => common(rows, (m) => m.unit);
 /** RN-COB-11: unidades em que todos os marcados podem receber cobrança avulsa. */

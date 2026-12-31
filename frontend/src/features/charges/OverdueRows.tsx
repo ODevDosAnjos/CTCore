@@ -5,7 +5,7 @@ import { RowSelect } from "@/components/query/RowSelect";
 import { Avatar, Person } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
-import { useBlockOn, useOptionalPermissions } from "@/features/permissions/usePermissions";
+import { useBlockOn, useFunctionOn, useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { AlertModalityDialog, type AlertAction } from "./AlertModalityDialog";
 import { ChargeActionDialogs, type ChargeDialog } from "./ChargeRowMenu";
@@ -84,6 +84,7 @@ export function RowActions({ row, alert, onDone }: { row: OverdueCharge; alert?:
   const reference = useOverdueReference();
   const openRenegotiate = useOpenRenegotiate();
   const manages = useOptionalPermissions()?.permissions?.STUDENT_MANAGE !== "NONE";
+  const pauseOn = useFunctionOn("pause");
   const blocked = row.blocked || row.daysToBlock === 0;
   const key = blocked ? "renegotiate" : "register";
   const actions: RowAction[] = [
@@ -92,6 +93,8 @@ export function RowActions({ row, alert, onDone }: { row: OverdueCharge; alert?:
   if (alert) {
     actions.push({ key: "remind", label: t("charges.overdue.actions.remind"), onSelect: () => setReminding(true) });
     if (manages && row.modalityRowId && !row.blocked) {
+      // RN-INA-13: pausar só com a função ligada.
+      if (pauseOn) actions.push({ key: "pause", label: t("charges.overdue.actions.pause"), onSelect: () => setModalityAction("pause") });
       actions.push({ key: "block", label: t("charges.overdue.actions.block"), danger: true, onSelect: () => setModalityAction("block") });
       actions.push({ key: "end", label: t("charges.overdue.actions.end"), danger: true, onSelect: () => setModalityAction("end") });
     }

@@ -308,3 +308,52 @@ export type QuickRegistrationInput = { unitId: string; dryRun?: boolean; rows: Q
 export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number; ageWarning?: AgeConfirmation };
 export type QuickRegistrationCheck = { rows: QuickRowCheck[] };
 export type QuickRegistrationCreated = { created: number; students: { id: string; name: string }[] };
+
+// RN-INA-13: a pausa e a conta da volta (espelham PausePreview, PauseChangePreview e ReturnLine do OpenAPI).
+export interface PauseCharge {
+  chargeId: string;
+  modalityRowId: string;
+  modality: string;
+  periodStart: string;
+  dueOn: string;
+  amountCents: number;
+}
+export type PauseDecision = { chargeId: string; action: "KEEP" | "CANCEL" };
+export type PauseMode = "NO_CHARGE" | "REDUCED";
+/** A conta da volta de uma modalidade: o que será cobrado no dia {@code dueOn} pelos dias até {@code until}. */
+export interface PauseReturnLine {
+  modalityRowId: string;
+  studentName: string;
+  modality: string;
+  outcome: "CHARGED" | "COVERED" | "FREE" | "NOT_CHARGED";
+  fullMonth: boolean;
+  days: number;
+  until: string;
+  amountCents: number;
+  dueOn: string | null;
+  nextDueOn: string;
+}
+export interface PauseStudentPreview {
+  studentId: string;
+  name: string;
+  blocker: "NOT_ACTIVE" | "CLOSURE_REQUEST" | "AMOUNT_NOT_LOWER" | null;
+  modalities: { modalityRowId: string; modality: string; monthlyCents: number }[];
+  charges: PauseCharge[];
+  returns: PauseReturnLine[];
+}
+export interface PausePreview {
+  students: PauseStudentPreview[];
+  canCancel: boolean;
+}
+export interface PauseChangePreview {
+  charges: PauseCharge[];
+  canCancel: boolean;
+  back: PauseReturnLine;
+}
+export interface PausePreviewInput {
+  studentIds: string[];
+  modalityRowIds?: string[];
+  returnsOn: string;
+  mode: PauseMode;
+  amountCents?: number;
+}

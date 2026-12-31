@@ -4,8 +4,8 @@ import type { FunctionKey } from "@/features/permissions/types";
 import type { Route } from "./handlers";
 
 // RF-ORG-11 (RN-ORG-18): as funções da academia em memória, no formato do OpenAPI. O Dono muda, o Auxiliar consulta, o resto recebe 403.
-// O bloqueio por atraso vem ligado no mock, para as telas que já o mostravam continuarem iguais; na academia de verdade ele nasce desligado.
-const INITIAL: Record<FunctionKey, boolean> = { "overdue-block": true, payables: true };
+// O bloqueio por atraso e a pausa vêm ligados no mock, para as telas os mostrarem; na academia de verdade eles nascem desligados.
+const INITIAL: Record<FunctionKey, boolean> = { pause: true, "overdue-block": true, payables: true };
 const INITIAL_BLOCK = { days: 30, stopped: false };
 let block = { ...INITIAL_BLOCK };
 let enabled = { ...INITIAL };

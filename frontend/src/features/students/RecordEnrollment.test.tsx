@@ -100,8 +100,8 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     expect(names()).toEqual(["Reativar"]);
     fireEvent.click(screen.getByRole("button", { name: "Mais ações da situação" }));
     const items = screen.getAllByRole("menuitem");
-    expect(items.map((b) => b.textContent)).toEqual(["Bloquear", "Cancelar Cobranças Acumuladas"]);
-    for (const item of items) expect(item.className).toMatch(/danger/);
+    expect(items.map((b) => b.textContent)).toEqual(["Pausar", "Bloquear", "Cancelar Cobranças Acumuladas"]);
+    for (const item of items) expect(item.className.includes("danger")).toBe(item.textContent !== "Pausar");
     all.unmount();
     show(result("ready", enrollmentOf([modalityRow({ canEdit: false })])));
     expect(card()).toBeNull();

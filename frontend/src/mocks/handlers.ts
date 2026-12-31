@@ -1896,10 +1896,10 @@ const enrollmentView = (studentId: string) => {
     })),
   };
 };
-// RN-INA-06: bloquear vale para a ativa; reativar, para a bloqueada, a qualquer hora.
+// RN-INA-06: bloquear vale para a ativa; reativar, para a bloqueada ou pausada, a qualquer hora.
 const SITUATION_MOVES = {
   BLOCK: { from: (m: MockEnrollmentModality) => m.status === "ACTIVE", to: () => ({ status: "BLOCKED_MANAGEMENT" as const, blockedAt: new Date().toISOString() }), action: "student.modality_inactivated" },
-  REACTIVATE: { from: (m: MockEnrollmentModality) => m.status.startsWith("BLOCKED"), to: () => ({ status: "ACTIVE" as const, blockedAt: null }), action: "student.modality_reactivated" },
+  REACTIVATE: { from: (m: MockEnrollmentModality) => m.status.startsWith("BLOCKED") || m.status === "PAUSED", to: () => ({ status: "ACTIVE" as const, blockedAt: null, returnsOn: undefined, pause: undefined }), action: "student.modality_reactivated" },
 };
 async function changeSituation(request: Request, studentId: string, context: keyof typeof SITUATION_MOVES) {
   const body = (await request.json().catch(() => ({}))) as { modalityRowIds?: string[]; reason?: string; reasonText?: string };
@@ -1923,12 +1923,16 @@ async function changeSituation(request: Request, studentId: string, context: key
 async function changeSituationBatch(request: Request, context: keyof typeof SITUATION_MOVES) {
   const denied = studentAccess();
   if (denied) return denied;
-  const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; reason?: string; reasonText?: string };
+  const body = (await request.json().catch(() => ({}))) as { studentIds?: string[]; reason?: string; reasonText?: string; totalCents?: number };
   const bad = reasonCheck(context, body.reason, body.reasonText);
   if (bad) return studentBad(bad.field, bad.message);
   const ids = body.studentIds ?? [];
   if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
   if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (context === "REACTIVATE") {
+    if (typeof body.totalCents !== "number") return studentBad("totalCents", "obrigatório");
+    if (body.totalCents !== reactivationLines(ids).reduce((sum, l) => sum + l.amountCents, 0)) return error(409, "CONFLICT", "Conflito.", [{ field: "totalCents", message: "a conta mudou; confira o total de novo" }]);
+  }
   const move = SITUATION_MOVES[context];
   let changed = 0;
   for (const id of ids) {
@@ -1940,6 +1944,127 @@ async function changeSituationBatch(request: Request, context: keyof typeof SITU
     }
   }
   return HttpResponse.json({ changed, unchanged: ids.length - changed });
+}
+// RN-PLA-10: a conta da volta no dia `back`: os dias até o próximo vencimento do aluno, na proporção de 30 dias do plano.
+const returnLine = (studentId: string, m: MockEnrollmentModality, back: string) => {
+  const due = dueDayOf(studentId);
+  const next = firstOnOrAfter(addDays(back, 1), due);
+  const days = daysBetween(back, next);
+  const value = mockPlans.find((p) => p.id === m.planId)?.valueCents ?? 0;
+  const amountCents = Math.round((value * Math.min(days, 30)) / 30);
+  return {
+    modalityRowId: m.id, studentName: mockStudents.find((s) => s.id === studentId)?.name ?? "", modality: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "",
+    outcome: "CHARGED" as const, fullMonth: days >= 30, days, until: next, amountCents, dueOn: back, nextDueOn: next,
+  };
+};
+const managed = (m: MockEnrollmentModality) => activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT;
+const reactivationLines = (ids: string[]) =>
+  ids.flatMap((id) => (mockEnrollments[id]?.modalities ?? []).filter((m) => SITUATION_MOVES.REACTIVATE.from(m) && managed(m)).map((m) => returnLine(id, m, isoDay(new Date()))));
+async function reactivationPreview(request: Request) {
+  const denied = studentAccess();
+  if (denied) return denied;
+  const ids = ((await request.json().catch(() => ({}))) as { studentIds?: string[] }).studentIds ?? [];
+  if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
+  if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+  const lines = reactivationLines(ids);
+  return HttpResponse.json({ lines, totalCents: lines.reduce((sum, l) => sum + l.amountCents, 0) });
+}
+// RN-INA-13: a pausa. As mensalidades em aberto que vencem de hoje até a véspera da volta pedem a decisão de manter ou cancelar.
+type PauseBody = { studentIds?: string[]; modalityRowIds?: string[]; returnsOn?: string; mode?: "NO_CHARGE" | "REDUCED"; amountCents?: number; reason?: string; reasonText?: string; charges?: { chargeId: string; action: "KEEP" | "CANCEL" }[] };
+const pauseRange = (date: string | undefined) => !!date && date > isoDay(new Date()) && date <= onDay(isoDay(new Date()), Number(isoDay(new Date()).slice(8)), 6);
+const windowCharges = (rows: MockEnrollmentModality[], from: string, until: string) =>
+  mockCharges
+    .filter((c) => c.type === "MONTHLY" && c.status === "OPEN" && c.dueOn >= from && c.dueOn < until && rows.some((m) => m.id === c.modalityRowId))
+    .map((c) => {
+      const row = rows.find((m) => m.id === c.modalityRowId)!;
+      return { chargeId: c.id, modalityRowId: row.id, modality: modalityCatalog.find((x) => x.id === row.modalityId)?.name ?? "", periodStart: c.periodStart ?? c.dueOn, dueOn: c.dueOn, amountCents: c.amountCents };
+    });
+const pauseRows = (studentId: string, body: PauseBody) =>
+  (mockEnrollments[studentId]?.modalities ?? []).filter((m) => m.status === "ACTIVE" && managed(m) && (!body.modalityRowIds || body.modalityRowIds.includes(m.id)));
+const pauseBlocker = (rows: MockEnrollmentModality[], body: PauseBody) =>
+  rows.length === 0 ? "NOT_ACTIVE" : rows.some((m) => closureOpenAt(m.id)) ? "CLOSURE_REQUEST"
+    : body.mode === "REDUCED" && rows.some((m) => (body.amountCents ?? 0) >= (mockPlans.find((p) => p.id === m.planId)?.valueCents ?? 0)) ? "AMOUNT_NOT_LOWER" : null;
+async function pauseRequest(request: Request) {
+  const denied = functionOff("pause") ?? studentAccess();
+  if (denied) return denied;
+  const body = (await request.json().catch(() => ({}))) as PauseBody;
+  const ids = body.studentIds ?? [];
+  if (!batchIds(ids)) return studentBad("studentIds", "de 1 a 100, sem repetir");
+  if (ids.some((id) => !mockStudents.some((s) => s.id === id))) return error(404, "NOT_FOUND", "Não encontrado.");
+  if (!pauseRange(body.returnsOn)) return studentBad("returnsOn", "de amanhã até 6 meses");
+  if (body.mode !== "NO_CHARGE" && body.mode !== "REDUCED") return studentBad("mode", "NO_CHARGE ou REDUCED");
+  return { body, ids };
+}
+async function pausePreview(request: Request) {
+  const found = await pauseRequest(request);
+  if (found instanceof Response) return found;
+  const { body, ids } = found;
+  return HttpResponse.json({
+    canCancel: !lacks("cancelCharge"),
+    students: ids.map((id) => {
+      const rows = pauseRows(id, body);
+      return {
+        studentId: id, name: mockStudents.find((s) => s.id === id)!.name, blocker: pauseBlocker(rows, body),
+        modalities: rows.map((m) => ({ modalityRowId: m.id, modality: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "", monthlyCents: mockPlans.find((p) => p.id === m.planId)?.valueCents ?? 0 })),
+        charges: windowCharges(rows, isoDay(new Date()), body.returnsOn!),
+        returns: rows.map((m) => returnLine(id, m, body.returnsOn!)),
+      };
+    }),
+  });
+}
+async function pauseStudentsMock(request: Request) {
+  const found = await pauseRequest(request);
+  if (found instanceof Response) return found;
+  const { body, ids } = found;
+  const bad = reasonCheck("PAUSE", body.reason, body.reasonText);
+  if (bad) return studentBad(bad.field, bad.message);
+  if (body.mode === "REDUCED" && !((body.amountCents ?? 0) > 0)) return studentBad("amountCents", "informe um valor maior que zero");
+  const picked = ids.map((id) => ({ id, rows: pauseRows(id, body) }));
+  const n = picked.findIndex((p) => ["CLOSURE_REQUEST", "AMOUNT_NOT_LOWER"].includes(pauseBlocker(p.rows, body) ?? ""));
+  if (n >= 0) return rule(`studentIds[${n}]`, "esta pausa não é aceita");
+  const due = windowCharges(picked.flatMap((p) => p.rows), isoDay(new Date()), body.returnsOn!);
+  const decided = body.charges ?? [];
+  if (decided.length !== due.length || due.some((c) => !decided.some((d) => d.chargeId === c.chargeId))) return error(409, "CONFLICT", "Conflito.", [{ field: "charges", message: "as cobranças mudaram; confira a lista de novo" }]);
+  if (decided.some((d) => d.action === "CANCEL") && lacks("cancelCharge")) return notReleased();
+  decided.filter((d) => d.action === "CANCEL").forEach((d) => cancelMock(mockCharges.find((c) => c.id === d.chargeId)!, { reason: "STUDENT_PAUSED" }));
+  let changed = 0;
+  for (const { id, rows } of picked) {
+    if (rows.length === 0) continue;
+    changed++;
+    rows.forEach((m) => Object.assign(m, { status: "PAUSED", returnsOn: body.returnsOn, pause: { startsOn: isoDay(new Date()), mode: body.mode, amountCents: body.amountCents ?? null, reason: body.reason ?? null, reasonText: body.reasonText ?? null } }));
+    logStudent(id, "student.modality_paused", null);
+  }
+  return HttpResponse.json({ changed, unchanged: ids.length - changed });
+}
+const pausedRow = (studentId: string, rowId: string) => {
+  const denied = functionOff("pause") ?? studentAccess();
+  if (denied) return denied;
+  const found = modalityRowFor(studentId, rowId, true);
+  if (found instanceof Response) return found;
+  return found.row.status === "PAUSED" ? found.row : error(409, "CONFLICT", "Conflito.");
+};
+/** As que passam a vencer na pausa com a data nova: as de antes da volta atual já foram decididas. */
+const entering = (row: MockEnrollmentModality, returnsOn: string) => windowCharges([row], row.returnsOn ?? isoDay(new Date()), returnsOn);
+function pauseChangePreview(request: Request, studentId: string, rowId: string) {
+  const row = pausedRow(studentId, rowId);
+  if (row instanceof Response) return row;
+  const returnsOn = new URL(request.url).searchParams.get("returnsOn") ?? "";
+  if (!pauseRange(returnsOn)) return studentBad("returnsOn", "de amanhã até 6 meses");
+  return HttpResponse.json({ charges: entering(row, returnsOn), canCancel: !lacks("cancelCharge"), back: returnLine(studentId, row, returnsOn) });
+}
+async function changePause(request: Request, studentId: string, rowId: string) {
+  const row = pausedRow(studentId, rowId);
+  if (row instanceof Response) return row;
+  const body = (await request.json().catch(() => ({}))) as PauseBody;
+  if (!pauseRange(body.returnsOn)) return studentBad("returnsOn", "de amanhã até 6 meses");
+  if (body.returnsOn === row.returnsOn) return rule("returnsOn", "a volta já é nesse dia");
+  const due = entering(row, body.returnsOn!);
+  const decided = body.charges ?? [];
+  if (decided.length !== due.length) return error(409, "CONFLICT", "Conflito.", [{ field: "charges", message: "as cobranças mudaram; confira a lista de novo" }]);
+  decided.filter((d) => d.action === "CANCEL").forEach((d) => cancelMock(mockCharges.find((c) => c.id === d.chargeId)!, { reason: "STUDENT_PAUSED" }));
+  row.returnsOn = body.returnsOn;
+  logStudent(studentId, "student.modality_pause_changed", null);
+  return HttpResponse.json(enrollmentView(studentId));
 }
 // RN-INA-06: as vencidas em aberto dos marcados, de qualquer tipo, nas unidades de quem chama.
 const accumulatedOf = (ids: string[]) =>
@@ -6288,6 +6413,32 @@ export const routes: Route[] = [
     method: "post",
     path: "/students/reactivation",
     resolver: ({ request }) => changeSituationBatch(request, "REACTIVATE"),
+  },
+  {
+    method: "post",
+    path: "/students/reactivation/preview",
+    resolver: ({ request }) => reactivationPreview(request),
+  },
+  {
+    // RN-INA-13 (issue 1277): pausar, com a prévia antes.
+    method: "post",
+    path: "/students/pause/preview",
+    resolver: ({ request }) => pausePreview(request),
+  },
+  {
+    method: "post",
+    path: "/students/pause",
+    resolver: ({ request }) => pauseStudentsMock(request),
+  },
+  {
+    method: "get",
+    path: "/students/{id}/modalities/{modalityRowId}/pause/preview",
+    resolver: ({ request, params }) => pauseChangePreview(request, params.id as string, params.modalityRowId as string),
+  },
+  {
+    method: "put",
+    path: "/students/{id}/modalities/{modalityRowId}/pause",
+    resolver: ({ request, params }) => changePause(request, params.id as string, params.modalityRowId as string),
   },
   {
     // RF-INA-02 (issue 1277): o que vence e está em aberto de cada marcado.

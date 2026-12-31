@@ -178,7 +178,7 @@ function csrf(headers: Record<string, string>) {
 }
 
 /** Chama `/api/v1`; devolve o JSON ou lança ApiError (status 0 com a rede fora). POST/PUT/PATCH/DELETE levam o token CSRF e nunca são repetidos. FormData segue como está (multipart). */
-export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; readOnly?: boolean } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { ...init.headers };
   const form = init.body instanceof FormData;
@@ -204,7 +204,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
     throw e;
   });
-  onWriteDone?.();
+  // `readOnly`: POST que só calcula. Sem isto, a prévia guardada em consulta invalida a si mesma e se refaz sem parar.
+  if (!init.readOnly) onWriteDone?.();
   return body<T>(res);
 }
 

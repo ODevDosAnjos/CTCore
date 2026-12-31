@@ -65,6 +65,8 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
     // Dois dias: o que o aluno já usa responde 422.
     "/students/{id}/enrollment/due-day": alunos.flatMap((a) => [3, 4].map((d) => `/students/${a}/enrollment/due-day?day=${d}`)),
     "/students/{id}/modalities/{modalityRowId}/end-preview": modalidadesDoAluno.map(([a, m]) => `/students/${a}/modalities/${m}/end-preview`),
+    // Só a modalidade pausada responde 200; as demais, a recusa do contrato.
+    "/students/{id}/modalities/{modalityRowId}/pause/preview": modalidadesDoAluno.map(([a, m]) => `/students/${a}/modalities/${m}/pause/preview?returnsOn=${dia(20)}`),
     "/students/{id}/guardians/{guardianId}/data": fichas.flatMap((a) => a.guardians.map((g: any) => `/students/${a.id}/guardians/${g.guardianId}/data`)),
     "/postal-codes/{cep}": ["/postal-codes/01001000", "/postal-codes/20511000", "/postal-codes/123"],
     "/public/trial/{shortName}": ["/public/trial/mare-alta-tijuca"],

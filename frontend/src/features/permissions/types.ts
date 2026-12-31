@@ -9,5 +9,5 @@ export type Permission =
 export type PermissionMap = Record<Permission, Access>;
 
 /** Função que a academia liga e desliga (RN-ORG-18); vem em GET /permissions. Sem o campo, nada se esconde: a barreira é o servidor. */
-export type FunctionKey = "overdue-block" | "payables";
+export type FunctionKey = "pause" | "overdue-block" | "payables";
 export type FunctionMap = Partial<Record<FunctionKey, boolean>>;

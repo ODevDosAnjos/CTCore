@@ -4,6 +4,7 @@ import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
 import { App } from "@/App";
 import { SessionProvider, type SessionView } from "@/features/auth/SessionProvider";
+import { enrollmentOf, modalityRow } from "@/features/students/enrollmentFixtures";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -45,6 +46,7 @@ const TOTALS = { count: 4, amountCents: 35000, students: 2, upTo30: { count: 3, 
 
 // RN-INA-01 (#1275): os casos daqui são de academia que bloqueia, fora os do bloco "sem bloqueio".
 let blockOn = true;
+let pauseOn = true;
 let calls: URLSearchParams[];
 let posts: unknown[];
 
@@ -54,7 +56,7 @@ function setup(list?: (p: URLSearchParams) => Response | Promise<Response>, path
   window.history.replaceState(null, "", path);
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session("COORDINATOR"))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR"), functions: { "overdue-block": blockOn } })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR"), functions: { "overdue-block": blockOn, pause: pauseOn } })),
     http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
     http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: false, items: [] })),
     http.get("/api/v1/modalities", () => HttpResponse.json([])),
@@ -346,7 +348,23 @@ describe("OverduePage sem bloqueio por atraso (RN-INA-12, #1275)", () => {
     await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBe("TWO_UNPAID"));
     await screen.findAllByText("Ana Souza");
     await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
-    for (const name of ["Registrar", "Enviar Lembrete", "Bloquear", "Encerrar Modalidade"]) expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
+    for (const name of ["Registrar", "Enviar Lembrete", "Pausar", "Bloquear", "Encerrar Modalidade"]) expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
+    server.use(http.get("/api/v1/students/s1/enrollment", () => HttpResponse.json(enrollmentOf([modalityRow({ id: "r1" })]))));
+    await user.click(screen.getByRole("menuitem", { name: "Pausar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Pausar Ana" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("RN-INA-13: com a função Pausa desligada, o alerta não oferece Pausar", async () => {
+    const user = userEvent.setup();
+    pauseOn = false;
+    setup(() => HttpResponse.json({ items: [line({ daysToBlock: null })], page: 1, size: 25, total: 1, totalCents: 12000, totals: TOTALS }), "/cobrancas/atrasados?faixa=TWO_UNPAID");
+    await screen.findAllByText("Ana Souza");
+    await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
+    expect(screen.getByRole("menuitem", { name: "Bloquear" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Pausar" })).not.toBeInTheDocument();
+    pauseOn = true;
   });
 
   it("a faixa de próximos bloqueios, guardada de quando a academia bloqueava, sai do endereço", async () => {

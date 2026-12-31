@@ -9,14 +9,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
 import { OneOffChargeDialog } from "@/features/charges/OneOffChargeDialog";
-import { usePermissions } from "@/features/permissions/usePermissions";
+import { useFunctionOn, usePermissions } from "@/features/permissions/usePermissions";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { hrefOf } from "@/routes";
+import { BatchAccumulatedDialog } from "./BatchAccumulatedDialog";
+import { BatchReactivateDialog } from "./BatchReactivateDialog";
 import { BlockDialog } from "./BlockDialog";
 import { classLabel, fitsAge } from "./modalityDialogSummary";
 import { ModalityDialog, PickSelect, useClassChoices } from "./ModalityPickers";
+import { PauseDialog } from "./PauseDialog";
 import { ageRangeLabel } from "./ageRange";
-import { chargeUnits, commonClasses, commonModalities, commonUnits, hasActive, type CommonModality } from "./studentBatch";
+import { chargeUnits, commonClasses, commonModalities, commonUnits, hasActive, hasStopped, type CommonModality } from "./studentBatch";
 import type { StudentRow } from "./types";
 import { changeClassBatch } from "./useStudentRecord";
 
@@ -29,6 +32,10 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
   const { permissions } = usePermissions();
   const [changing, setChanging] = useState(false);
   const [blocking, setBlocking] = useState(false);
+  const [pausing, setPausing] = useState(false);
+  const [reactivating, setReactivating] = useState(false);
+  const [canceling, setCanceling] = useState(false);
+  const pauseOn = useFunctionOn("pause");
   const [charging, setCharging] = useState(false);
   const active = hasActive(rows);
   const modalities = commonModalities(rows);
@@ -83,6 +90,22 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
             {t(`${k}charge`)}
           </Button>
         )}
+        {manage && pauseOn && (
+          <Button writes type="button" variant="secondary" className="min-h-11" disabled={tooMany || !active} onClick={() => setPausing(true)}>
+            {t(`${k}pause`)}
+          </Button>
+        )}
+        {/* Só aparece com alguém parado entre os marcados: sem isso não há o que reativar (RNF-57). */}
+        {manage && hasStopped(rows) && (
+          <Button writes type="button" variant="secondary" className="min-h-11" disabled={tooMany} onClick={() => setReactivating(true)}>
+            {t(`${k}reactivate`)}
+          </Button>
+        )}
+        {collects && permissions?.CHARGE_CANCEL !== "NONE" && rows.some((r) => r.financialStatus === "OVERDUE") && (
+          <Button writes type="button" variant="danger" className="min-h-11" disabled={tooMany} onClick={() => setCanceling(true)}>
+            {t(`${k}cancelAccumulated`)}
+          </Button>
+        )}
         {manage && (
           <Button writes type="button" variant="danger" className="min-h-11" disabled={tooMany || !active} onClick={() => setBlocking(true)}>
             {t(`${k}block`)}
@@ -94,6 +117,9 @@ export function StudentBatchActions({ rows, tooMany, onClear, onDone }: { rows: 
       </SelectionBar>
       {charging && <OneOffChargeDialog marked={{ people: marked, units: billable }} onClose={() => setCharging(false)} onDone={onDone} />}
       {blocking && <BlockDialog students={rows} onClose={() => setBlocking(false)} onDone={onDone} />}
+      {pausing && <PauseDialog students={rows} onClose={() => setPausing(false)} onDone={onDone} />}
+      {reactivating && <BatchReactivateDialog students={rows} onClose={() => setReactivating(false)} onDone={onDone} />}
+      {canceling && <BatchAccumulatedDialog students={rows} onClose={() => setCanceling(false)} onDone={onDone} />}
       {changing && <BatchClassDialog students={rows} modalities={modalities} onClose={() => setChanging(false)} onDone={onDone} />}
     </>
   );

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BatchErrors } from "@/components/query/BatchErrors";
+import { Banner } from "@/components/ui/banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/components/ui/toast";
+import { useFunctionOn } from "@/features/permissions/usePermissions";
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { ModalityDialog } from "./ModalityPickers";
 import type { EnrollmentModality } from "./types";
@@ -38,6 +40,8 @@ type Props = { onClose: () => void; onDone: () => void } & (
 export function BlockDialog({ student, students, onClose, onDone }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
+  // RN-INA-06: quem vai ficar fora e voltar é caso de Pausar; o lembrete só aparece com a função.
+  const pauseOn = useFunctionOn("pause");
   const [picked, setPicked] = useState(student?.rows.length === 1 ? [student.rows[0].id] : []);
   const [reason, setReason] = useState(EMPTY_REASON);
   const staysActive = student && (student.keepsActive || picked.length < student.rows.length);
@@ -71,6 +75,7 @@ export function BlockDialog({ student, students, onClose, onDone }: Props) {
     >
       {(errors) => (
         <>
+          {pauseOn && <Banner tone="info">{t(`${k}block.pauseInstead`)}</Banner>}
           {student && <ModalityChecks rows={student.rows} value={picked} onChange={setPicked} error={errors.modalityRowIds} />}
           <BatchErrors errors={errors} />
         </>

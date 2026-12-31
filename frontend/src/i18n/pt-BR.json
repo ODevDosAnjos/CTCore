@@ -1077,6 +1077,8 @@
       "actions": {
         "block": "Bloquear",
         "reactivate": "Reativar",
+        "pause": "Pausar",
+        "changeDate": "Mudar Data de Volta",
         "cancel": "Cancelar Cobranças Acumuladas"
       },
       "more": "Mais ações da situação",
@@ -1085,6 +1087,7 @@
         "batchTitle": "Bloquear Alunos",
         "submit": "Bloquear",
         "blocked": "As modalidades ficam Bloqueadas pela gestão: saem das turmas e não geram cobrança nova.",
+        "pauseInstead": "Vai ficar fora e voltar? Use Pausar: a volta já fica marcada.",
         "staysActive": "{{student}} continua como aluno Ativo pelas outras modalidades.",
         "becomesInactive": "{{student}} fica como aluno Inativo.",
         "email": "O aluno ou o responsável financeiro recebe um e-mail.",
@@ -1107,6 +1110,83 @@
         "overdue_other": "Há {{count}} cobranças vencidas ({{total}}). A reativação não as quita."
       }
     },
+    "pause": {
+      "title": "Pausar {{student}}",
+      "batchTitle": "Pausar Alunos",
+      "submit": "Pausar",
+      "returnsOn": "Data de Volta",
+      "range": "Escolha uma data de amanhã até 6 meses.",
+      "during": "Cobrança Durante a Pausa",
+      "noCharge": "Não cobrar",
+      "reduced": "Cobrar um valor menor",
+      "amount": "Mensalidade Durante a Pausa",
+      "charges": "Cobranças que Vencem na Pausa",
+      "chargesHint": "As marcadas são canceladas; desmarque para manter.",
+      "cannotCancel": "Você não pode cancelar cobranças; elas continuam em aberto.",
+      "cancelCharge": "Cancelar {{what}}, vence em {{date}}, {{amount}}",
+      "noCharges": "Nenhuma cobrança em aberto vence durante a pausa.",
+      "returnCharge": "Na volta em {{date}}, a previsão é cobrar {{amount}} pelos dias até o próximo vencimento.",
+      "returnNothing": "Na volta em {{date}}, não há dias a cobrar.",
+      "paused": "As modalidades ficam Pausadas: o aluno sai da chamada e guarda a turma.",
+      "batch_one": "Todas as modalidades ativas de {{count}} aluno.",
+      "batch_other": "Todas as modalidades ativas de {{count}} alunos.",
+      "returns": "A volta é automática na data escolhida.",
+      "notice": "O aluno ou o responsável financeiro é avisado.",
+      "done": "Modalidade pausada.",
+      "doneBatch_one": "{{count}} aluno pausado.",
+      "doneBatch_other": "{{count}} alunos pausados.",
+      "already_one": "{{count}} marcado sem modalidade ativa fica como está.",
+      "already_other": "{{count}} marcados sem modalidade ativa ficam como estão.",
+      "blocker": {
+        "NOT_ACTIVE": "{{student}} não tem modalidade ativa para pausar.",
+        "CLOSURE_REQUEST": "{{student}} tem um pedido de encerramento aberto: responda antes de pausar.",
+        "AMOUNT_NOT_LOWER": "{{student}} já paga esse valor ou menos por mensalidade."
+      },
+      "changeTitle": "Mudar a Volta de {{student}}",
+      "changeSubmit": "Mudar Data",
+      "newDate": "Nova Data de Volta",
+      "current": "{{modality}}: a volta está marcada para {{date}}.",
+      "changed": "Data de volta alterada.",
+      "errors": {
+        "409": "As cobranças ou a situação mudaram. Confira a lista de novo.",
+        "403": "Você não pode fazer esta pausa.",
+        "422": "Esta pausa não é aceita. Confira os dados.",
+        "generic": "Não foi possível pausar. Tente de novo."
+      }
+    },
+    "batchReactivate": {
+      "title": "Reativar Alunos",
+      "submit": "Reativar",
+      "active": "As modalidades bloqueadas e pausadas voltam a Ativa e às turmas.",
+      "charge": "A volta cobra {{value}} pelos dias até o próximo vencimento.",
+      "nothing": "A volta não cria cobrança.",
+      "noCharge": "sem cobrança nos dias",
+      "list": "O que a volta cobra",
+      "done_one": "{{count}} aluno reativado.",
+      "done_other": "{{count}} alunos reativados.",
+      "errors": {
+        "409": "A conta mudou. Confira o total de novo.",
+        "403": "Você não pode reativar estes alunos.",
+        "generic": "Não foi possível reativar. Tente de novo."
+      }
+    },
+    "accumulated": {
+      "title": "Cancelar Cobranças Acumuladas",
+      "submit": "Cancelar Cobranças",
+      "summary_one": "Cancela {{count}} cobrança vencida ({{total}}).",
+      "summary_other": "Cancela {{count}} cobranças vencidas ({{total}}).",
+      "line_one": "{{name}}: {{count}} cobrança, {{total}}",
+      "line_other": "{{name}}: {{count}} cobranças, {{total}}",
+      "list": "Cobranças por aluno",
+      "none": "Nenhum dos marcados tem cobrança vencida que você possa cancelar.",
+      "done_one": "{{count}} cobrança cancelada.",
+      "done_other": "{{count}} cobranças canceladas.",
+      "errors": {
+        "409": "As cobranças mudaram. Confira o total de novo.",
+        "403": "Você não pode cancelar estas cobranças.",
+        "generic": "Não foi possível cancelar. Tente de novo."
+      }
+    },
     "bulk": {
       "selectOne": "Selecionar {{name}}",
       "announce": "Enviar Comunicado",
@@ -1116,6 +1196,9 @@
       "graduate": "Graduar",
       "changeClass": "Trocar de Turma",
       "block": "Bloquear",
+      "pause": "Pausar",
+      "reactivate": "Reativar",
+      "cancelAccumulated": "Cancelar Cobranças Acumuladas",
       "noActive": "Nenhum marcado tem modalidade ativa",
       "pickClass": "Escolha a turma",
       "noCommonClass": "Marque alunos da mesma turma principal",
@@ -1436,6 +1519,8 @@
         "blocked": "Bloqueada",
         "paused": "Pausada",
         "pausedUntil": "Pausada · Volta em {{date}}",
+        "pauseNoCharge": "Sem cobrança durante a pausa",
+        "pauseReduced": "{{value}} por mensalidade durante a pausa",
         "blocksOn": "Bloqueia em {{date}}",
         "named": "{{name}}: {{text}}",
         "classLabel": "Turma",
@@ -1724,6 +1809,9 @@
           "student_modality_blocked": "Modalidade Bloqueada por Atraso",
           "student_modality_inactivated": "Modalidade Bloqueada pela Gestão",
           "student_modality_reactivated": "Modalidade Reativada",
+          "student_modality_paused": "Modalidade Pausada",
+          "student_modality_pause_changed": "Data de Volta Alterada",
+          "student_modality_pause_ended": "Pausa Encerrada",
           "student_modality_transferred": "Modalidade Transferida",
           "student_class_changed": "Turma Trocada",
           "student_due_day_changed": "Dia de Vencimento Alterado",
@@ -3301,6 +3389,7 @@
     "pendingNone": "Nada fica pendente.",
     "total": "Total: {{total}}.",
     "noAmount": "sem valor",
+    "date": "{{date}}",
     "more_zero": "Nenhuma a mais.",
     "more_one": "E mais {{count}}.",
     "more_other": "E mais {{count}}.",
@@ -3322,7 +3411,16 @@
       "WARNED_STUDENTS_other": "{{count}} alunos já avisados não serão mais bloqueados.",
       "UNPAID_STUDENTS_zero": "Nenhum aluno com 2 mensalidades sem pagar.",
       "UNPAID_STUDENTS_one": "{{count}} aluno com 2 mensalidades sem pagar passa a aparecer no Precisa de Atenção.",
-      "UNPAID_STUDENTS_other": "{{count}} alunos com 2 mensalidades sem pagar passam a aparecer no Precisa de Atenção."
+      "UNPAID_STUDENTS_other": "{{count}} alunos com 2 mensalidades sem pagar passam a aparecer no Precisa de Atenção.",
+      "PAUSED_STUDENTS_zero": "Nenhum aluno pausado.",
+      "PAUSED_STUDENTS_one": "{{count}} aluno pausado volta na data.",
+      "PAUSED_STUDENTS_other": "{{count}} alunos pausados voltam na data."
+    },
+    "pause": {
+      "name": "Pausa de Aluno",
+      "description": "Para quem vai ficar um tempo fora e voltar: sem cobrança ou com valor menor, até a data de volta.",
+      "off": "Ninguém mais pode ser pausado. Quem já está pausado continua assim e volta sozinho na data.",
+      "back": "Volta em {{date}}"
     },
     "overdue-block": {
       "name": "Bloqueio por Atraso",
@@ -4582,6 +4680,9 @@
     "SCHEDULE": "Horário",
     "INJURY": "Lesão",
     "TRAVEL": "Viagem",
+    "PREGNANCY": "Gestação",
+    "WORK_STUDY": "Trabalho ou Estudo",
+    "STUDENT_PAUSED": "Modalidade Pausada",
     "DISSATISFACTION": "Insatisfação",
     "DUPLICATE_PAYMENT": "Pagamento em Duplicidade",
     "SERVICE_NOT_PROVIDED": "Serviço Não Prestado",
@@ -5362,6 +5463,7 @@
         "renegotiate": "Renegociar",
         "renegotiateFor": "Renegociar cobrança de {{student}}",
         "remind": "Enviar Lembrete",
+        "pause": "Pausar",
         "block": "Bloquear",
         "end": "Encerrar Modalidade"
       }
@@ -5436,6 +5538,7 @@
         "FULL_BENEFIT": "Benefício Integral",
         "END_REQUESTED": "Encerramento Solicitado",
         "MODALITY_ENDED": "Modalidade Encerrada",
+        "PAUSED": "Aluno Pausado",
         "OTHER": "Não Será Cobrado"
       },
       "cancel": {
@@ -6679,6 +6782,10 @@
         "title": "Modalidade Reativada",
         "text": "O pagamento reativou a modalidade de {{studentName}}."
       },
+      "PAUSE_ENDED": {
+        "title": "Pausa Encerrada",
+        "text": "A pausa de {{studentName}} acabou e a modalidade voltou."
+      },
       "MP_DISCONNECTED": {
         "title": "Pagamentos Desconectados",
         "text": "A conexão de pagamentos não está ativa em {{unitName}}."
@@ -7137,7 +7244,10 @@
     "reduced": {
       "greeting": "Olá, {{name}}",
       "note": "Agenda, avisos e graduação ficam ocultos enquanto o acesso estiver reduzido. A carteirinha continua visível, com o selo “Inativo”.",
-      "noteShort": "Agenda, avisos e graduação ficam ocultos. A carteirinha mostra o selo “Inativo”."
+      "noteShort": "Agenda, avisos e graduação ficam ocultos. A carteirinha mostra o selo “Inativo”.",
+      "notePaused": "Agenda, avisos e graduação ficam ocultos durante a pausa. A carteirinha continua visível, com o selo “Pausado”.",
+      "notePausedShort": "Agenda, avisos e graduação ficam ocultos. A carteirinha mostra o selo “Pausado”.",
+      "close": "Pedir Encerramento"
     },
     "contact": {
       "title": "Fale com a Academia",
@@ -7304,6 +7414,9 @@
       "MODALITY_BLOCKED": "Modalidade Bloqueada",
       "MODALITY_REACTIVATED": "Modalidade Reativada",
       "MODALITY_ENDED": "Modalidade Encerrada",
+      "MODALITY_PAUSED": "Modalidade Pausada",
+      "PAUSE_CHANGED": "Data de Volta Alterada",
+      "PAUSE_ENDED": "Pausa Encerrada",
       "STUDENT_MAJORITY": "Maioridade"
     },
     "role": {
@@ -8697,9 +8810,14 @@
       "canSeeRevenue": "Vê o Faturamento",
       "onlinePayment": "Pagamento Online",
       "payables": "Contas a Pagar",
-      "overdue-block": "Bloqueio por Atraso"
+      "overdue-block": "Bloqueio por Atraso",
+      "blockFrom": "Prazo do Bloqueio Desde",
+      "returnsOn": "Data de Volta",
+      "mode": "Cobrança na Pausa"
     },
     "values": {
+      "NO_CHARGE": "Sem Cobrança",
+      "REDUCED": "Valor Menor",
       "WELCOME": "Boas-vindas",
       "ANNOUNCEMENT_CANCELED_CLASS": "Aula cancelada",
       "ANNOUNCEMENT_TEACHER_CHANGE": "Troca de professor",
@@ -8882,6 +9000,7 @@
       "SUBSCRIPTION_PRICE_CANCELED": "Reajuste Cancelado",
       "PLATFORM_NOTICE": "Aviso da Plataforma",
       "MODALITY_REACTIVATED": "Modalidade Reativada",
+      "PAUSE_ENDED": "Pausa Encerrada",
       "HIGH_BENEFIT": "Benefício Alto",
       "PAYABLE": "A Pagar",
       "BLOCK_WARNING": "Aviso de Bloqueio",
