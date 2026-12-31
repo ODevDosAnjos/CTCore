@@ -346,7 +346,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
                         "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount",
-                        "classesWithoutHeadCount");
+                        "classesWithoutHeadCount", "unpaidStudentsCount");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {

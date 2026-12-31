@@ -16,6 +16,7 @@ import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.isolation.OrganizationContext;
 import br.com.ctcore.permission.Permissions;
+import br.com.ctcore.subscription.AccessRestored;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
@@ -189,7 +190,7 @@ class OverdueBlockSwitchIT extends ReminderBase {
         OverdueBlockFixtures.on(on.orgId());
         for (Tenant t : new Tenant[] {on, off}) {
             transactions.provision(t.orgId(), () -> {
-                function().restart(t.orgId());
+                function().onAccessRestored(new AccessRestored(t.orgId()));
                 return null;
             });
         }
@@ -243,6 +244,27 @@ class OverdueBlockSwitchIT extends ReminderBase {
         OverdueBlockFixtures.on(t.orgId());
         assertThat(read(owner, "/charges/overdue?faixa=TWO_UNPAID").get("total").asInt()).isZero();
         assertThat(read(owner, "/home/coordinator").at("/units/0/unpaidStudentsCount").asInt()).isZero();
+    }
+
+    @Test
+    @DisplayName("RN-INA-12: a charge within its tolerance is not unpaid yet; one charge of more than one month alerts alone only after 30 days late")
+    void toleranceAndLongPlan() {
+        Tenant t = connected();
+        UUID tolerated = adult(t, "tolerance@example.com"), longPlan = adult(t, "long-plan@example.com");
+        monthly(t, tolerated, "2026-08-10");
+        UUID recent = monthly(t, tolerated, "2026-10-02");
+        adminJdbc().update("update charge set tolerance_days = 5 where id = ?", recent);
+        UUID quarter = monthly(t, longPlan, "2026-09-05");
+        adminJdbc().update("update charge set full_months = 3 where id = ?", quarter);
+
+        block("2026-10-05");
+        assertThat(inAlert(tolerated)).isZero();
+        assertThat(inAlert(longPlan)).isZero();
+        block("2026-10-06");
+        assertThat(inAlert(longPlan)).isEqualTo(1);
+        assertThat(inAlert(tolerated)).isZero();
+        block("2026-10-08");
+        assertThat(inAlert(tolerated)).isEqualTo(1);
     }
 
     private JsonNode read(AccountPrincipal who, String path) throws Exception {
