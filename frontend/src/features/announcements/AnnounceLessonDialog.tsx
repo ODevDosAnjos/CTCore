@@ -269,11 +269,13 @@ function Form({
   const ready = typeof preview === "object";
   const summary = ready
     ? [
-        t("announcements.lesson.summary", {
-          count: preview.recipients,
-          portal: preview.portal,
-          email: preview.email,
-        }),
+        preview.channels.includes("EMAIL")
+          ? t("announcements.lesson.summary", {
+              count: preview.recipients,
+              portal: preview.portal,
+              email: preview.email,
+            })
+          : t("announcements.new.summaryPortalOnly", { count: preview.recipients }),
         ...(notice.cancelled ? [t("announcements.lesson.cancelledNote")] : []),
       ]
     : [];
@@ -448,29 +450,25 @@ function Form({
               </>
             )}
           </Field>
-          <fieldset className="flex flex-col">
-            <legend className="mb-1 text-sm font-medium">
-              {t("announcements.new.channels")}
-            </legend>
-            <div className="flex flex-wrap gap-x-4">
+          {/* D6 (issue 1289): a turma da aula cancelada já recebeu o e-mail; este aviso fica no portal (a nota vai no resumo). */}
+          {!notice.cancelled && (
+            <div className="flex flex-col items-start">
               <Checkbox
-                label={t("announcements.new.channelPortal")}
-                checked
-                disabled
-                readOnly
-              />
-              <Checkbox
-                label={t("announcements.new.channelEmail")}
+                label={t("announcements.new.important")}
+                aria-describedby="ann-lesson-important-help"
                 checked={email}
                 onChange={(e) => setEmail(e.target.checked)}
               />
-            </div>
-            {errors.channels && (
-              <p className="text-xs text-danger-foreground">
-                {errors.channels}
+              <p id="ann-lesson-important-help" className="text-sm text-muted-foreground">
+                {t("announcements.new.importantHelp")}
               </p>
-            )}
-          </fieldset>
+              {errors.channels && (
+                <p className="text-xs text-danger-foreground">
+                  {errors.channels}
+                </p>
+              )}
+            </div>
+          )}
           {scheduling && (
             <Field label={t("announcements.new.sendAt")} error={errors.sendAt}>
               {(c) => (

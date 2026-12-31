@@ -91,7 +91,7 @@ export interface RefundInput {
 // `SMS`, `NO_PHONE` e `SMS_LIMIT` (aqui e em `lastReminder`) só existem em registro antigo; nada novo os grava (RNF-42).
 export interface ChargeReminder {
   kind: "SCHEDULED" | "BLOCK_WARNING" | "MANUAL" | "CHARGE_CREATED";
-  channel: "EMAIL" | "SMS";
+  channel: "EMAIL" | "SMS" | "PORTAL";
   status: "SENT" | "SKIPPED";
   reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | "NO_PHONE" | "SMS_LIMIT" | null;
   createdAt: string;

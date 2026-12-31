@@ -2225,7 +2225,7 @@ paths:
         envia no horário. O agendamento é antes do fato de que o comunicado trata (RNF-53): com `aboutDate` (e `aboutTime`, opcional), até o início da aula; com
         `noClassDayId`, até 00:00 do primeiro dia sem aula; os dois no fuso da unidade do destino (sem hora, 00:00 do dia). `sendAt` no passado ou depois do fato: 400
         no campo `sendAt`; `aboutDate` ou `aboutTime` mal formados, ou `aboutTime` sem `aboutDate`: 400 no próprio campo. `aboutDate` e `aboutTime` não são gravados.
-        O portal é sempre um canal; `EMAIL` manda o e-mail a quem não desligou os avisos da academia e não está "Com problema"; `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
+        O portal é sempre um canal; `EMAIL` marca o comunicado como importante e manda também o e-mail, com o título no assunto, a quem não desligou os avisos da academia e não está "Com problema" (RN-COM-11); `PUSH` e qualquer outro valor são recusados (400, campo `channels`). Destino: `targetKind` `CLASS` (com `classId`),
         `MODALITY` (com `modalityId` e `unitId`), `UNIT` (com `unitId`), `STUDENTS` (alunos selecionados, com `unitId` e de 1 a 100 `studentIds` sem repetir) ou `ORGANIZATION` (a academia inteira).
         Em `STUDENTS`, todos precisam ter modalidade ativa na unidade (400 em `studentIds[n]` com o nome, nada gravado nem enviado); aluno de outra organização: 404; o Professor não envia (403). Quem envia para quê (RN-COM-01): o Coordenador para qualquer
         destino; o Administrador para turma, modalidade ou unidade da academia e para ela inteira (`ORGANIZATION`, sempre a da sessão; sem unidade no vínculo: 403); o Professor não envia (403, com ou sem chave na unidade);
@@ -2408,7 +2408,7 @@ paths:
       description: |
         `chargeIds` de 1 a 100, sem repetir (400 no campo `chargeIds`). Cobrança de outra organização ou de unidade fora do alcance: 404 para o pedido inteiro e nada é
         enviado. O resultado vem por cobrança, na ordem do pedido: `SENT`, `NO_ADDRESS` (sem e-mail), `EMAIL_PROBLEM` (endereço "Com problema"), `NOT_OPEN` (paga,
-        cancelada, renegociada, estornada ou em conferência) e `RECENT` (outro lembrete manual há menos de 24 horas). O modelo segue a data (antes, no dia ou depois
+        cancelada, renegociada, estornada ou em conferência) e `RECENT` (algum e-mail desta cobrança, automático ou manual, há menos de 24 horas). As cobranças do mesmo pagador vão num e-mail só. O modelo segue a data (antes, no dia ou depois
         do vencimento) e o envio não depende de a unidade ter ligado os lembretes automáticos. Grava `charge.reminder_sent` na auditoria por cobrança que gerou
         histórico (`SENT`, `NO_ADDRESS`, `EMAIL_PROBLEM`), sem endereço, telefone nem texto. Tudo com as linhas travadas.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -2447,7 +2447,7 @@ paths:
       description: |
         De 1 a 100 ids sem repetir; tudo ou nada. Bloqueia pela gestão as modalidades ativas de cada um nas unidades de quem chama; quem não tem nenhuma entra em `unchanged`.
         Cadastro anonimizado: 400 em `studentIds[n]`. Aluno de outra organização ou fora do alcance: 404 e nada muda. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER (com `reasonText` de 3 a 200).
-        Cada modalidade grava `student.modality_inactivated` e manda o e-mail de bloqueio depois do commit.
+        Cada modalidade grava `student.modality_inactivated`; depois do commit sai um e-mail de bloqueio por pessoa que paga.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -2464,7 +2464,7 @@ paths:
     post:
       summary: Inativa modalidades do aluno pela gestão (RF-INA-02, RN-INA-04, RN-INA-06). Coordenador e Administrador da unidade.
       description: |
-        As modalidades pedidas (ativas) passam a `BLOCKED_MANAGEMENT`, tudo ou nada. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER. Modalidade de unidade fora do alcance: 403; aluno ou modalidade de outra organização ou fora do alcance: 404; modalidade em outra situação: 409. Grava `student.modality_inactivated` e manda o e-mail.
+        As modalidades pedidas (ativas) passam a `BLOCKED_MANAGEMENT`, tudo ou nada. `reason`: STUDENT_REQUEST, TRAVEL, FINANCIAL, INJURY ou OTHER. Modalidade de unidade fora do alcance: 403; aluno ou modalidade de outra organização ou fora do alcance: 404; modalidade em outra situação: 409. Grava `student.modality_inactivated` e manda o e-mail de bloqueio.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2484,7 +2484,7 @@ paths:
     post:
       summary: Reativa modalidades bloqueadas, mesmo com débito (RN-INA-06, RN-INA-07). Coordenador e Administrador da unidade.
       description: |
-        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, tudo ou nada, e o prazo de bloqueio das cobranças delas recomeça hoje. A bloqueada pela gestão só a partir de 2 dias depois do bloqueio, no fuso da unidade (422 em `modalityRowIds`, com a data). `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated` e manda o e-mail.
+        As modalidades pedidas (bloqueadas por atraso ou pela gestão) voltam a `ACTIVE`, tudo ou nada, e o prazo de bloqueio das cobranças delas recomeça hoje. A bloqueada pela gestão só a partir de 2 dias depois do bloqueio, no fuso da unidade (422 em `modalityRowIds`, com a data). `reason`: AGREEMENT, STUDENT_REQUEST, ENTERED_BY_MISTAKE ou OTHER. Grava `student.modality_reactivated`; o aviso fica no portal, sem e-mail (RN-COM-11).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2653,8 +2653,8 @@ paths:
         inteiro, sem dizer qual. Os demais problemas vêm todos de uma vez em `items[n]` (posição na lista enviada): cobrança que não está em aberto é
         409 `CHARGE_NOT_PAYABLE` e valor diferente do confirmado é 409 `CONFLICT` (se houver os dois, `CHARGE_NOT_PAYABLE`). Idempotente (RNF-12): `requestId`
         obrigatório; o mesmo pedido devolve 200 com o mesmo resultado, sem pagar, avisar nem auditar de novo; o mesmo `requestId` com outro corpo, ou de outra
-        pessoa, é 409 `CONFLICT` sem campos. Com `sendReceipt`, o e-mail de cada recibo (e o de reativação) entra na fila e sai pela tarefa de envio, fora do
-        pedido; `receipts` conta os que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em
+        pessoa, é 409 `CONFLICT` sem campos. Com `sendReceipt`, os recibos vão num e-mail por pagador, que entra na fila e sai pela tarefa de envio, fora do
+        pedido; `receipts` conta os recibos que entraram na fila e os de pagador sem e-mail ou com o endereço "Com problema". Funciona com a assinatura em
         Somente leitura (RN-ASS-28).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
@@ -3585,7 +3585,7 @@ paths:
         Cada item de `schedule` tem o horário do próprio dia.
         Turma desativada dá 409; fora do alcance do Administrador ou de outra organização, 404. Quando o conjunto de horários muda, `scheduleChanged` é verdadeiro. As aulas que ainda não começaram acompanham na mesma transação: mudou o horário de um dia (ou o dia entrou ou saiu), são refeitas só as daquele dia, menos as canceladas à mão,
         as alteradas e as com substituto (RN-AGE-02); as dos outros dias mantêm o `id`; mudou o titular, passam a ele, menos as com substituto.
-        Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um e-mail com o que mudou (o horário novo inteiro, agrupado por início e término), um só quando horário e titular mudam juntos.
+        Com `notifyClass` (padrão verdadeiro) e aula futura afetada, a turma recebe um aviso no portal com o que mudou (o horário novo inteiro, agrupado por início e término), um só quando horário e titular mudam juntos; mudando o horário, vai também por e-mail.
         Trocar `modalityId` de turma com aluno (matrícula não encerrada, na turma principal ou em outro horário) dá 409 em `modalityId` (RN-TUR-01). Grava `class.updated`, sem o link do grupo.
       security: [{ sessionCookie: [], csrfHeader: [] }]
       parameters:
@@ -6481,7 +6481,7 @@ paths:
     post:
       summary: Recusa vários pedidos com o mesmo motivo (RF-MAT-04). Coordenador e Administrador.
       description: |
-        De 1 a 100 ids sem repetir (400 em `requestIds`); tudo ou nada. Já decidido: 409 `REQUEST_NOT_OPEN` em `requestIds[n]`. Fora do alcance ou de outra organização: 404. Os e-mails saem depois de gravar.
+        De 1 a 100 ids sem repetir (400 em `requestIds`); tudo ou nada. Já decidido: 409 `REQUEST_NOT_OPEN` em `requestIds[n]`. Fora do alcance ou de outra organização: 404. Os avisos do portal saem com a gravação, sem e-mail (RN-COM-11).
       security: [{ sessionCookie: [], csrfHeader: [] }]
       requestBody:
         required: true
@@ -6499,7 +6499,7 @@ paths:
     post:
       summary: Recusa o pedido com o motivo da lista (RF-MAT-04). Coordenador e Administrador.
       description: |
-        `reason` é um código da lista de recusa (NOT_ELIGIBLE, HAS_OVERDUE, NO_VACANCY, SCHEDULE_CONFLICT ou OTHER; senão 400 em `reason` e o pedido segue aberto) e `reasonText` (3 a 200) é obrigatório só com `OTHER`; o pedido fica `REFUSED` e o rótulo do motivo (ou o texto do `OTHER`) vai por e-mail à conta que pediu. Recusar o
+        `reason` é um código da lista de recusa (NOT_ELIGIBLE, HAS_OVERDUE, NO_VACANCY, SCHEDULE_CONFLICT ou OTHER; senão 400 em `reason` e o pedido segue aberto) e `reasonText` (3 a 200) é obrigatório só com `OTHER`; o pedido fica `REFUSED` e o rótulo do motivo (ou o texto do `OTHER`) aparece no portal da conta que pediu (sem e-mail, RN-COM-11). Recusar o
         encerramento devolve a modalidade a Ativa (sem "Encerramento solicitado"). Pedido já decidido ou expirado: 409 `REQUEST_NOT_OPEN`. Grava `portal_request.refused`
         sem o texto livre.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -10753,7 +10753,7 @@ components:
       required: [kind, channel, status, reason, createdAt, sentBy]
       properties:
         kind: { type: string, enum: [SCHEDULED, BLOCK_WARNING, MANUAL, CHARGE_CREATED], description: "CHARGE_CREATED é o aviso de cobrança nova (RN-COM-11); não conta como lembrete." }
-        channel: { type: string, enum: [EMAIL, SMS], description: "SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
+        channel: { type: string, enum: [EMAIL, SMS, PORTAL], description: "PORTAL é a cobrança nova que ficou só no portal (RN-COM-11). SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         status: { type: string, enum: [SENT, SKIPPED] }
         reason: { type: string, nullable: true, enum: [NO_ADDRESS, EMAIL_PROBLEM, NO_PHONE, SMS_LIMIT], description: "Por que não foi enviado; nulo quando enviado. SMS, NO_PHONE e SMS_LIMIT só aparecem em registro antigo; nada novo os grava (RNF-42)." }
         createdAt: { type: string, format: date-time }

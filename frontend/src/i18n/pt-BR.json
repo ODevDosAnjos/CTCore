@@ -1102,7 +1102,7 @@
         "from": "a partir de {{date}}",
         "active": "As modalidades voltam a Ativa e às turmas.",
         "deadline": "O prazo de bloqueio das cobranças recomeça hoje.",
-        "email": "O aluno ou o responsável financeiro recebe um e-mail.",
+        "email": "O aviso da reativação aparece no portal do aluno ou do responsável.",
         "done": "Modalidade reativada.",
         "overdue_one": "Há {{count}} cobrança vencida ({{total}}). A reativação não a quita.",
         "overdue_other": "Há {{count}} cobranças vencidas ({{total}}). A reativação não as quita."
@@ -1517,7 +1517,7 @@
           "classChange": "O que muda: de {{from}} para {{to}}.",
           "whenClass": "A partir de quando: agora; o aluno aparece na nova turma a partir da próxima aula.",
           "whenPlan": "A partir de quando: {{month}}. {{previous}} não muda.",
-          "notified": "Quem é avisado: o aluno, por e-mail (no menor, o responsável financeiro)."
+          "notified": "Quem é avisado: o aluno, no portal (no menor, o responsável financeiro)."
         },
         "plan": {
           "title": "Trocar Plano",
@@ -3174,7 +3174,9 @@
     "pixKeyHelp": "Usada quando o pagamento online está fora: o aluno paga na chave e envia o comprovante.",
     "remindersEnabled": "Enviar Lembretes Automáticos",
     "remindersEnabledField": "Lembretes Automáticos",
-    "remindersEnabledHelp": "Cobranças em aberto são lembradas por e-mail nos dias marcados abaixo.",
+    "remindersEnabledHelp": "Cobranças em aberto são lembradas por e-mail nos dias marcados abaixo. Os lembretes da mesma pessoa no mesmo dia vão num e-mail só.",
+    "reminderNoSecond": "Com o bloqueio por atraso ligado, não há segundo lembrete depois do vencimento: no lugar dele vai o aviso de bloqueio.",
+    "reminderBeforeCapped": "Sai 10 dias antes, quando a mensalidade é criada.",
     "remindersHour": "Horário de Envio",
     "hourOption": "{{hour}}h",
     "remindersOff": "Lembretes automáticos desligados. O aviso de bloqueio e o envio manual de lembretes continuam funcionando.",
@@ -5282,7 +5284,8 @@
       },
       "channel": {
         "EMAIL": "E-mail",
-        "SMS": "SMS"
+        "SMS": "SMS",
+        "PORTAL": "Portal"
       },
       "status": {
         "SENT": "Enviado",
@@ -5525,7 +5528,7 @@
       "summary": "Resumo",
       "summaryOriginal": "A cobrança original fica “Renegociada”.",
       "summaryBlock": "As parcelas contam para o bloqueio por atraso de {{modality}}.",
-      "summaryPortal": "{{name}} recebe as parcelas no portal e por e-mail.",
+      "summaryPortal": "{{name}} vê as parcelas no portal.",
       "submit": "Renegociar",
       "errors": {
         "past": "O vencimento não pode ser anterior a hoje.",
@@ -5613,10 +5616,8 @@
       "typeChangeNo": "Manter Meu Texto",
       "titleField": "Título",
       "bodyField": "Texto",
-      "channels": "Canais",
-      "channelPortal": "Portal do Aluno (Sempre)",
-      "channelPortalShort": "Portal",
-      "channelEmail": "E-mail",
+      "important": "Importante: enviar também por e-mail",
+      "importantHelp": "Use quando muda o dia do aluno, tem prazo ou envolve dinheiro. Sem marcar, o comunicado fica só no portal.",
       "pinnedUntil": "Fixar no topo do portal até (opcional)",
       "when": "Quando Enviar",
       "now": "Enviar Agora",
@@ -5644,7 +5645,6 @@
         "counter": "{{used}} de {{max}} caracteres · negrito, listas e links",
         "counterShort": "{{used}} / {{max}}"
       },
-      "channelPortalHint": "sempre",
       "previewWho": "Para Quem Vai",
       "previewAsShown": "Como Aparece no Portal",
       "previewPick": "Escolha o destino para ver quem recebe.",
@@ -5656,6 +5656,10 @@
       "previewOff_one": "({{count}} desligou os avisos da academia)",
       "previewOff_other": "({{count}} desligaram os avisos da academia)",
       "summaryLabel": "Resumo",
+      "previewPortalOnly": "Portal: {{portal}}, sem e-mail",
+      "summaryPortalOnly_zero": "Vai para {{count}} pessoas, só no portal.",
+      "summaryPortalOnly_one": "Vai para {{count}} pessoa, só no portal.",
+      "summaryPortalOnly_other": "Vai para {{count}} pessoas, só no portal.",
       "summaryLine_one": "Vai para {{count}} pessoa, {{email}} por e-mail.",
       "summaryLine_other": "Vai para {{count}} pessoas, {{email}} por e-mail.",
       "scheduleShort": "Agendar",
@@ -5777,7 +5781,7 @@
       "summaryLabel": "Resumo",
       "summary_one": "Vai para {{count}} pessoa ({{portal}} no portal), {{email}} por e-mail.",
       "summary_other": "Vai para {{count}} pessoas ({{portal}} no portal), {{email}} por e-mail.",
-      "cancelledNote": "Cancelar a aula não envia aviso sozinho: o aviso sai por aqui.",
+      "cancelledNote": "A turma já recebeu o e-mail do cancelamento.",
       "cancel": "Cancelar",
       "schedule": "Agendar",
       "confirmSchedule": "Confirmar Agendamento",
@@ -6036,7 +6040,7 @@
       "who": "{{student}} · {{kind}}",
       "refused": "O pedido fica Recusado.",
       "closureActive": "{{modality}} volta a ficar Ativa.",
-      "closureMessage": "{{student}} recebe a sua mensagem por e-mail e no portal.",
+      "closureMessage": "{{student}} recebe a sua mensagem no portal.",
       "reason": "Motivo da Recusa",
       "submit": "Recusar",
       "submitLabel": "Recusar pedido",
@@ -7515,7 +7519,7 @@
     },
     "preferences": {
       "title": "Preferências de E-mail",
-      "emailAnnouncements": "Comunicados da Academia",
+      "emailAnnouncements": "Comunicados Importantes",
       "saved": "Preferência salva.",
       "note": "Cobranças, lembretes, recibos e avisos de aula sempre chegam",
       "failed": "Não foi possível salvar a preferência. Tente de novo."

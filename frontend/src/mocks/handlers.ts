@@ -1951,7 +1951,7 @@ const receiptByCode = (code: string) => {
   return { r, suffix: r.suffix ?? "", amountCents: r.amountCents - refundedOf(r) + (totalRefund(r)?.amountCents ?? 0), note: r.note ?? null, canceledAt: totalRefund(r)?.refundedAt ?? null };
 };
 // RF-COB-06 (#79): histórico de lembretes por cobrança, em memória; o simulado envia só o manual; o aviso de cobrança nova vem do cenário.
-export type MockReminder = { chargeId: string; kind: "MANUAL" | "CHARGE_CREATED"; channel: "EMAIL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } | null };
+export type MockReminder = { chargeId: string; kind: "MANUAL" | "CHARGE_CREATED"; channel: "EMAIL" | "PORTAL"; status: "SENT" | "SKIPPED"; reason: "NO_ADDRESS" | "EMAIL_PROBLEM" | null; createdAt: string; sentBy: { id: string; name: string | null } | null };
 let mockReminders: MockReminder[] = [];
 const remindersOf = (id: string) => mockReminders.filter((r) => r.chargeId === id).map((r) => ({ kind: r.kind, channel: r.channel, status: r.status, reason: r.reason, createdAt: r.createdAt, sentBy: r.sentBy })).reverse();
 // Pagador: responsável financeiro do menor, senão o próprio aluno.
@@ -6906,7 +6906,7 @@ export const routes: Route[] = [
       const now = Date.now();
       const results = found.map((c) => {
         if (c!.status !== "OPEN") return { chargeId: c!.id, result: "NOT_OPEN" };
-        if (mockReminders.some((r) => r.chargeId === c!.id && r.kind === "MANUAL" && r.status === "SENT" && now - Date.parse(r.createdAt) < 86_400_000)) return { chargeId: c!.id, result: "RECENT" };
+        if (mockReminders.some((r) => r.chargeId === c!.id && r.channel === "EMAIL" && r.status === "SENT" && now - Date.parse(r.createdAt) < 86_400_000)) return { chargeId: c!.id, result: "RECENT" };
         const payer = payerOf(c!.studentId);
         const reason = !payer.email ? "NO_ADDRESS" : payer.problem ? "EMAIL_PROBLEM" : null;
         mockReminders.push({ chargeId: c!.id, kind: "MANUAL", channel: "EMAIL", status: reason ? "SKIPPED" : "SENT", reason, createdAt: new Date(now).toISOString(), sentBy: { id: session.account.id, name: session.account.name } });
