@@ -90,7 +90,7 @@ public class ManualDeactivation {
             block(who, rows, reason, ip);
             return rows;
         });
-        notify(who.organizationId(), done, SituationNotice.Change.BLOCKED);
+        notify(who.organizationId(), done);
     }
 
     /** RNF-13, D7: tudo ou nada; bloqueia as Ativas dos marcados nas unidades que o chamador gerencia; marcado sem nenhuma conta como sem mudança. */
@@ -116,7 +116,7 @@ public class ManualDeactivation {
             }
             return n;
         });
-        notify(who.organizationId(), done, SituationNotice.Change.BLOCKED);
+        notify(who.organizationId(), done);
         return new BatchResult(changed, ids.size() - changed);
     }
 
@@ -219,7 +219,7 @@ public class ManualDeactivation {
                 reason, ip));
     }
 
-    private void notify(UUID org, List<Row> rows, SituationNotice.Change change) {
-        notice.send(org, rows.stream().map(r -> new SituationNotice.Line(r.student(), r.id())).toList(), change);
+    private void notify(UUID org, List<Row> rows) {
+        notice.blocked(org, rows.stream().map(r -> new SituationNotice.Line(r.student(), r.id())).toList());
     }
 }

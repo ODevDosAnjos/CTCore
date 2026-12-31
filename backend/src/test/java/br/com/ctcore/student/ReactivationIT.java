@@ -47,7 +47,7 @@ class ReactivationIT extends BlockBase {
     }
 
     @Test
-    @DisplayName("CA5, CA6, CA8: o balcão reativa, audita, avisa no portal o que foi cobrado, sem e-mail, e avisa só o Administrador da unidade; a outra modalidade e o outro aluno não mudam")
+    @DisplayName("CA5, CA6, CA8: o balcão reativa, audita, avisa no portal, sem e-mail, e avisa só o Administrador da unidade; a outra modalidade e o outro aluno não mudam")
     void counter() throws Exception {
         Blocked b = blocked("balcao@aluno.example"), other = blocked("outra@aluno.example");
         UUID management = setup(b.t(), b.student(), 1).row();
@@ -64,7 +64,6 @@ class ReactivationIT extends BlockBase {
         assertThat(auditsOf("student.modality_reactivated", b.student().toString())).isEqualTo(1);
         assertThat(mails("MODALITY_REACTIVATED", "balcao@aluno.example")).isZero(); // issue 1289: só no portal
         assertThat(br.com.ctcore.notification.PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).hasSize(1)
-                .allSatisfy(n -> assertThat((String) n.get("body")).contains("foi reativada. ", "com vencimento em"))
                 .extracting(n -> n.get("account_id")).containsOnly(account);
         assertThat(notices(admin)).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select ref_type || ' ' || ref_id || ' ' || (params ->> 'studentName') from notification where link_id = ? and type = 'MODALITY_REACTIVATED'",

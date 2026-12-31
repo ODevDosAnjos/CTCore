@@ -98,12 +98,9 @@ public class SituationNotice {
         deliver(org, List.of(new Line(studentId, modalityRowId)), change);
     }
 
-    /** Issue 1289: os bloqueios da mesma rodada vão num e-mail por pessoa que paga; as outras mudanças seguem uma a uma. */
-    public void send(UUID org, List<Line> lines, Change change) {
-        if (change != Change.BLOCKED) {
-            lines.forEach(l -> send(org, l.student(), l.row(), change));
-            return;
-        }
+    /** Issue 1289: os bloqueios da mesma rodada vão num e-mail por pessoa que paga. */
+    public void blocked(UUID org, List<Line> lines) {
+        Change change = Change.BLOCKED;
         Map<String, List<Line>> byPayer = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
         for (Line line : lines) {
             quietly(change, () -> payers.forStudent(org, line.student()).ifPresent(to -> byPayer.computeIfAbsent(to.strip(), k -> new ArrayList<>()).add(line)));

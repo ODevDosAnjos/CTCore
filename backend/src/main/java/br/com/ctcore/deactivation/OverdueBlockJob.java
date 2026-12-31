@@ -92,7 +92,7 @@ public class OverdueBlockJob {
                     }
                 } finally {
                     // Issue 1289: um e-mail por pessoa na rodada; o que já foi bloqueado avisa mesmo se um aluno seguinte falhar.
-                    notice.send(org, told, SituationNotice.Change.BLOCKED);
+                    notice.blocked(org, told);
                 }
                 alerts.refresh(org, now);
             } catch (RuntimeException e) {

@@ -33,7 +33,7 @@ Fora do escopo: pausa e volta (#1277), envio real, SPF, DKIM e descadastro (#176
 
 ## 4. Plano técnico
 
-- Dados: `V167__email_text_and_portal_notice.sql` (`email_message.body_text`; `charge_reminder.channel` aceita `PORTAL`). Sem mudança no seed.
+- Dados: `V167__email_text_and_portal_only_notice.sql` (`email_message.body_text`; `charge_reminder.channel` aceita `PORTAL`). Sem mudança no seed.
 - Envio: `mail/EmailContent`, `mail/Letterhead`, `mail/EmailLayout`, `OutgoingEmail` e `EmailSender.send(OutgoingEmail)`.
 - Cobrança: `ReminderSender` agrupa por endereço; `ReminderJob` faz uma transação por pessoa, trava com `ChargeLocks.lock` e relê; se o grupo falhar, tenta uma a uma; `ChargeNoticeJob` e `OverdueCharges` usam o mesmo envio.
 - Demais: recibos, recusa, comprovante, plano, bloqueio, convite, comunicado e avisos de aula.
@@ -75,6 +75,12 @@ Da construção:
 - O aviso do portal do reajuste mantém a frase sem data ("a partir da próxima cobrança gerada"), igual para quem recebe.
 - A prova da divisão entre e-mail e portal está nos testes de cada fluxo (que já provavam o aviso do portal e agora provam que não há e-mail), sem um `EmailSplitIT` à parte.
 - O endereço do remetente é uma constante de teste; a configuração entra com o envio real (#176).
+
+Da junção com a #1276 (e a #1275) e a #1270:
+
+- A volta de quem foi bloqueado não tem e-mail próprio (RN-COM-11). A frase do que foi cobrado vai no aviso do portal; a cobrança da volta segue a regra da cobrança nova e, por vencer no mesmo dia, sai por e-mail. A janela "Reativar" passa a dizer isso.
+- A cobrança só dos dias continua dizendo "Mensalidade MM/aaaa · N dias" nos e-mails, depois do primeiro nome do aluno e da modalidade.
+- Quem entra com "Já treina aqui" recebe o convite sem as boas-vindas (RN-MAT-26): quem conclui a matrícula passa o sinal ao convite, do aluno adulto e dos responsáveis cadastrados nela. Responsável cadastrado antes, ou acrescentado depois, segue a regra do primeiro convite.
 
 ## 7. Prova
 
