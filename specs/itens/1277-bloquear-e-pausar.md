@@ -64,6 +64,7 @@ Fora do escopo: a conta da volta (#1276), o desenho dos e-mails (#1289), filtro 
 - A cobrança da volta sozinha só é avisada (portal e e-mail) na hora dos lembretes da unidade; a volta lançada pela gestão avisa na hora, como as demais.
 - Quem está pausado não recebe aviso de bloqueio nem mensalidade nova sem cobrança; a dívida anterior, as cobranças mantidas e a mensalidade menor continuam com os lembretes de sempre.
 - O Aviso de modalidade pausada nasce no portal, mas o portal reduzido esconde os Avisos: quem está com tudo pausado os lê ao voltar.
+- **Fim do período pago** (revisão do servidor, 31/12/2026): pausas sem cobrança se somam, cada uma contra o fim já empurrado, e conta até a volta mesmo quando a pausa passa do fim. A alternativa, parar no fim do período (`min(volta, fim)`), perdia os dias pagos e não usados, porque eles ficariam dentro da própria pausa; a RN-INA-13 pede os mesmos dias. A volta (da pausa ou de um bloqueio) não cobra dia que está no trecho empurrado. Limite conhecido: renovação gerada antes da pausa, mantida e ainda em aberto na volta não anda.
 
 Desvio do plano: `api()` ganhou `readOnly` para o POST que só calcula (as três prévias em grupo). Sem isso a prévia invalidava todas as consultas, inclusive a própria, e se refazia sem parar.
 
@@ -86,3 +87,10 @@ Etapas 3 a 8 e a junção com a #1289 (31/12/2026), só o que rodou:
 - E2e (ficha, bloqueio, alunos, pausa, portal, agenda, cobranças, comprovantes, configurações e funções): 135 testes, 128 passaram. Dos 7, 2 eram do `pausa.spec.ts` (a matrícula passou a pedir o total das cobranças, #1270), corrigidos; 5 foram tempo esgotado sob carga. Os seis arquivos afetados rodaram de novo: 47 de 47.
 - Visual: casos das telas do item gerados de novo no container (144); depois da junção mudou só `ficha-aluno-pausar` (a prévia simulada deixou de contar na volta a mensalidade que a pausa cancela). Imagens principais abertas e conferidas.
 - Não rodaram: `mvnw verify` inteiro com a trava do JaCoCo, `test:cov`, e2e e visual inteiros e o gitleaks (CI).
+
+Revisão do servidor e junção com o `c11f4926` da #1289 (31/12/2026). Rodada de correção 1, causa: produto (duas pausas sem cobrança no mesmo período pago perdiam dias, e a volta cobrava dias já empurrados).
+
+- Testes novos no `PauseIT`: três vermelhos antes (fim em 31/03 em vez de 05/04; volta cobrando 28 e 27 dias dentro da extensão) e verdes depois; casos da conta em `EnrollmentScheduleTest`.
+- `mvnw verify` inteiro em contêiner: 2573 ITs e 451 unitários, 1 falha, `EnvironmentGuardIT.refusesBeforeMigrating`, do ambiente (o banco de teste aparece como `172.17.0.1` e a guarda não o toma por local). Como a falha interrompe o Maven antes da trava, `jacoco:report` e `jacoco:check` rodaram à parte sobre a mesma execução: todas as metas cumpridas, e nenhuma linha nova em relação à #1289 sem cobertura.
+- Cobertura do front: `AlertModalityDialog` e `OverdueRows` com 100% das linhas (`src/features/charges`, 205 testes).
+- Visual: comparados 619 casos das telas que mostram texto ou moldura tocados (fichas, alunos, cobranças, início, configurações, portal, notificações); 14 divergiam, todos pelo botão "Inativar" que virou "Bloquear" atrás de um diálogo ou na barra da seleção (`aluno-encerrar-modalidade*`, `aluno-trocar-plano`, `aluno-trocar-turma*`, `ficha-mudar-dia`, `cobranca-avulsa-varios`, 1440 nos dois temas). Regerados e abertos.
