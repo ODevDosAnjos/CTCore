@@ -7897,6 +7897,7 @@ components:
             - PAYABLE_AMOUNT_NOT_CONFIRMED
             - PAYABLE_PAYMENT_CHANGED
             - AGE_RANGE_NOT_CONFIRMED
+            - CHARGES_NOT_CONFIRMED
             - RECURRENCE_NOT_ACTIVE
             - INVALID_POSTAL_CODE
             - POSTAL_CODE_NOT_FOUND

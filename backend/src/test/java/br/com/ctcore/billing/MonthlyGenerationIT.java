@@ -223,7 +223,7 @@ class MonthlyGenerationIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA14: adulto paga como ele mesmo, menor com dois responsáveis paga pelo financeiro, menor sem responsável financeiro falha")
+    @DisplayName("CA14: adulto paga como ele mesmo, menor com dois responsáveis paga pelo financeiro, menor sem responsável financeiro é cobrado sem pagador (RN-ALU-09)")
     void payer() {
         var t = tenant();
         UUID adult = row(t, "2026-10-15", 20000);
@@ -237,7 +237,10 @@ class MonthlyGenerationIT extends OrganizationBase {
         assertThat(charges(minor).get(0).get("payer_guardian_id")).isEqualTo(financial);
 
         UUID orphanStudent = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Sem Responsavel", "2015-03-03");
-        BillingFixtures.nextDue(adminJdbc(), BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), orphanStudent, 15, 20000), "2026-11-15");
-        assertThatThrownBy(() -> run(at("2026-11-05T12:00:00Z"), t)).isInstanceOf(IllegalStateException.class).hasMessageContaining("financial guardian");
+        UUID orphan = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), orphanStudent, 15, 20000);
+        BillingFixtures.nextDue(adminJdbc(), orphan, "2026-11-15");
+        run(at("2026-11-05T12:00:00Z"), t);
+        assertThat(charges(orphan)).hasSize(1);
+        assertThat(charges(orphan).get(0).get("payer_guardian_id")).isNull();
     }
 }

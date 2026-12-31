@@ -7737,6 +7737,13 @@
         "2": "Marque a confirmação e envie de novo, ou escolha outra turma."
       }
     },
+    "CHARGES_NOT_CONFIRMED": {
+      "message": "As cobranças que vão nascer mudaram. Nada foi salvo.",
+      "steps": {
+        "1": "Confira a nova quantidade e o novo total.",
+        "2": "Confirme de novo."
+      }
+    },
     "RECURRENCE_NOT_ACTIVE": {
       "message": "Esta conta não tem recorrência ativa. Nada foi salvo.",
       "steps": {

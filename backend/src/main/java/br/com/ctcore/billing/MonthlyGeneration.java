@@ -138,7 +138,6 @@ public class MonthlyGeneration {
 
     /** A próxima mensalidade de uma modalidade, a que vence em {@code dueOn} e cobre desde {@code periodStart}. */
     private static Planned next(Row r, LocalDate today, LocalDate periodStart, LocalDate dueOn) {
-        if (r.minor() && r.guardianId() == null) throw new IllegalStateException("minor student without a financial guardian: " + r.studentId());
         // RN-MAT-15: a troca de plano agendada vale a partir da primeira mensalidade gerada.
         boolean promote = r.nextPlanId() != null;
         UUID planId = promote ? r.nextPlanId() : r.planId();
@@ -147,6 +146,7 @@ public class MonthlyGeneration {
         var benefit = r.benefitId() == null ? null : new ChargePricing.BenefitTerms(r.benefitId(), r.benefitType(), r.benefitValue(), r.benefitUntil(), false);
         var slice = EnrollmentSchedule.regular(periodStart, dueOn, r.dueDay());
         var month = ChargePricing.compose(planId, planCents, benefit, bornOn(today, dueOn));
+        // RN-ALU-09: o menor sem responsável financeiro também é cobrado, sem pagador gravado.
         return new Planned(r, ChargePricing.charge(month, slice.fullMonths(), slice.days()), planName, r.minor() ? r.guardianId() : null, slice);
     }
 

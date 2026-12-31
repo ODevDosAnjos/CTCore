@@ -62,11 +62,8 @@ public class FirstCharges {
                             rs.getObject(10, LocalDate.class)))
                     .single();
             UnitTerms u = units.get(r.unitId());
-            UUID payer = null;
-            if (r.birthDate().plusYears(18).isAfter(u.today())) {
-                payer = r.guardianId();
-                if (payer == null) throw new IllegalStateException("minor student without a financial guardian: " + studentId);
-            }
+            // RN-ALU-09: o menor sem responsável financeiro também é cobrado, sem pagador gravado e sem e-mail, até o cadastro ser completado.
+            UUID payer = r.birthDate().plusYears(18).isAfter(u.today()) ? r.guardianId() : null;
             payers.put(u.unitId(), payer);
             var slice = schedule.first();
             if (slice != null) {
