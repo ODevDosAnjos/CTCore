@@ -1,7 +1,7 @@
 # 1277 — Separar "Bloquear" de "Pausar" no aluno
 
-Origem: issue #1277. Branch: `item/1277-bloquear-e-pausar`, sobre a #1269, a #1274 e a #1275.
-Tempos: construir sem medida (etapas 1 e 2 numa sessão com compactação)
+Origem: issue #1277. Branch: `item/1277-bloquear-e-pausar`, sobre a #1289, que traz a #1269, a #1270, a #1274, a #1275 e a #1276.
+Tempos: construir sem medida (sessão com compactação). Arquivos contáveis sobre a #1289: 113 (sem imagens, especificação de item e OpenAPI)
 
 <!-- Plano aprovado fora do repositório; aqui ficam o resumo, as decisões e a prova. -->
 
@@ -35,12 +35,13 @@ Fora do escopo: a conta da volta (#1276), o desenho dos e-mails (#1289), filtro 
 
 - [x] Etapa 1: Bloquear no lugar de Inativar, sem espera, reativar em grupo e cancelar acumuladas em grupo (servidor, contrato, mocks e textos).
 - [x] Etapa 2: situação Pausada no banco e nas consultas.
-- [ ] Etapa 3: pausar, mudar data e cobranças da pausa (encerrar a pausa ao encerrar a modalidade; "Não serão cobrados" com o motivo da pausa; valor menor na geração e na troca do dia de vencimento; prévia e total da reativação em grupo).
-- [ ] Etapa 4: volta na data, véspera, Avisos, e-mails e função Pausa.
-- [ ] Etapa 5: contrato, isolamento e dados pessoais.
-- [ ] Etapa 6: telas da gestão (inclui Reativar e Cancelar acumuladas na barra de seleção e um aluno pausado nos cenários do mock).
-- [ ] Etapa 7: portal (Financeiro do aluno pausado).
-- [ ] Etapa 8: ponta a ponta e imagens.
+- [x] Etapa 3: pausar, mudar data e cobranças da pausa (encerrar a pausa ao encerrar a modalidade; "Não serão cobrados" com o motivo da pausa; valor menor na geração e na troca do dia de vencimento; prévia e total da reativação em grupo, sobre a conta da volta da #1276).
+- [x] Etapa 4 (parte): volta na data, Avisos, sino e função Pausa.
+- [x] Etapa 4 (e-mails): e-mail ao pausar e na véspera da volta, e a cobrança da volta na hora dos lembretes, sobre a #1289.
+- [x] Etapa 5: contrato, isolamento e dados pessoais.
+- [x] Etapa 6: telas da gestão (ficha, lista, Atrasos e Funções).
+- [x] Etapa 7: portal do aluno pausado.
+- [x] Etapa 8: ponta a ponta e imagens.
 
 ## 6. Decisões
 
@@ -55,6 +56,16 @@ Fora do escopo: a conta da volta (#1276), o desenho dos e-mails (#1289), filtro 
 - O código de auditoria `student.modality_inactivated` fica; muda só o texto.
 - Para o Professor, a lista da turma devolve a pausada como `blocked`, com o mesmo aviso neutro.
 - A exportação dos dados leva as pausas com o motivo, também no download do portal: é dado do próprio titular.
+- O pedido de encerramento de uma modalidade pausada é aceito pelo portal; atendido, a pausa fecha (`ended_how = 'CLOSED'`). Trocar de turma, plano ou nova modalidade não oferecem a pausada.
+- O motivo da pausa não vai para a auditoria: lesão e gestação são dado de saúde.
+- Mudar a data e voltar não mandam e-mail, só Aviso no portal.
+- O e-mail da pausa sai um por pessoa que paga, pela fila e depois de gravar (no lote de irmãos, um só, com a lista).
+- O e-mail da véspera sai na hora dos lembretes, um por pessoa que paga, e ganha Aviso no portal (`PAUSE_EVE`), porque a RN-COM-11 pede que o que vai por e-mail apareça nos Avisos. Não sai no dia em que a pausa começou; data mudada avisa de novo (voltar a uma data já avisada, não).
+- A cobrança da volta sozinha só é avisada (portal e e-mail) na hora dos lembretes da unidade; a volta lançada pela gestão avisa na hora, como as demais.
+- Quem está pausado não recebe aviso de bloqueio nem mensalidade nova sem cobrança; a dívida anterior, as cobranças mantidas e a mensalidade menor continuam com os lembretes de sempre.
+- O Aviso de modalidade pausada nasce no portal, mas o portal reduzido esconde os Avisos: quem está com tudo pausado os lê ao voltar.
+
+Desvio do plano: `api()` ganhou `readOnly` para o POST que só calcula (as três prévias em grupo). Sem isso a prévia invalidava todas as consultas, inclusive a própria, e se refazia sem parar.
 
 ## 7. Prova
 
@@ -65,3 +76,13 @@ Etapas 1 e 2 (31/12/2026), só o que rodou:
 - Back-end: `ContractRoutesTest` e `OpenApiContractTest` verdes; `PausedSituationIT` (5), `ManualDeactivationIT`, `ManualReactivationIT`, `AccumulatedChargesIT`, `MigrationIT`, `OrganizationScopeCatalogIT`, `SeedDataIT` e os ITs de lista, ficha, turma, portal, exportação, anonimização e reajuste: verdes (o `StudentSimpleListIT` depois de incluir o campo `paused` no esperado).
 - JaCoCo parcial: `AccumulatedCharges`, `ManualDeactivation`, `Repricing` e as rotas novas do `ChargeController` sem linha descoberta.
 - Não rodaram: suíte inteira (só CI), e2e e visual (as imagens saem no fim do item).
+
+Etapas 3 a 8 e a junção com a #1289 (31/12/2026), só o que rodou:
+
+- `npm run typecheck`, `npx eslint` dos arquivos alterados, `npm run test:estrutura` (56 arquivos, 1091 testes), `npm run build` e `bash infra/scripts/numeracao.sh`: verdes.
+- Vitest de `account`, `announcements`, `charges`, `portal-requests`, `students`, `units`, `src/mocks` e `src/i18n` (163 arquivos, 1633 testes), e `auditoriaCampos` com `casos.test.ts`: verdes. Cobertura do front: `AlertModalityDialog` e `OverdueRows` com 100% das linhas.
+- Back-end: unitários e 1040 ITs das classes de pausa, bloqueio, volta, e-mail, cobrança, portal, matrícula, lista, início e migração; a única falha (`ManualReactivationIT` esperava o e-mail de reativação que a #1289 tirou) foi corrigida e rodou de novo com o `PauseIT`; o `PauseIT` rodou mais uma vez com o caso de falha da véspera: verdes.
+- JaCoCo parcial (soma das execuções acima): nenhuma linha nova em relação à #1289 sem cobertura.
+- E2e (ficha, bloqueio, alunos, pausa, portal, agenda, cobranças, comprovantes, configurações e funções): 135 testes, 128 passaram. Dos 7, 2 eram do `pausa.spec.ts` (a matrícula passou a pedir o total das cobranças, #1270), corrigidos; 5 foram tempo esgotado sob carga. Os seis arquivos afetados rodaram de novo: 47 de 47.
+- Visual: casos das telas do item gerados de novo no container (144); depois da junção mudou só `ficha-aluno-pausar` (a prévia simulada deixou de contar na volta a mensalidade que a pausa cancela). Imagens principais abertas e conferidas.
+- Não rodaram: `mvnw verify` inteiro com a trava do JaCoCo, `test:cov`, e2e e visual inteiros e o gitleaks (CI).
