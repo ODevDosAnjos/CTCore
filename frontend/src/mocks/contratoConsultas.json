@@ -20,7 +20,7 @@
   "/students/simple": {"status":400,"params":{"classId":{"type":"string","format":"uuid"},"lessonId":{"type":"string","format":"uuid"}}},
   "/students/{id}/history": {"status":400,"params":{"area":{"type":"string","enum":["FINANCIAL","STUDENTS"]},"period":{"type":"string","enum":["12m","all"]},"page":{"type":"integer","minimum":1},"size":{"type":"integer","enum":["25","50","100"]}}},
   "/students/{id}/enrollment/class-warnings": {"status":400,"params":{"classId":{"type":"string","format":"uuid"}}},
-  "/students/{id}/enrollment/due-day": {"status":400,"params":{"day":{"type":"integer","minimum":1,"maximum":28}}},
+  "/students/{id}/enrollment/due-day": {"status":400,"params":{"day":{"type":"integer"}}},
   "/notifications": {"status":400,"params":{"filter":{"type":"string","enum":["all","unread"]},"page":{"type":"integer","minimum":1},"size":{"type":"integer","enum":["25","50","100"]}}},
   "/portal/home": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"}}},
   "/portal/finance": {"status":400,"params":{"studentId":{"type":"string","format":"uuid"},"scope":{"type":"string","enum":["STUDENT","FAMILY"]},"year":{"type":"integer","minimum":2000,"maximum":2100}}},

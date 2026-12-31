@@ -12,16 +12,14 @@ const stub = { name: null, at: null, by: null };
 const tab = (connected: boolean, status: UnitAccount["status"] = connected ? "CONNECTED" : "NOT_CONNECTED") => (p: TabProps) => <UnitPaymentsTab {...p} coordinator={false} account={{ ...stub, status }} />;
 
 describe("UnitPaymentsTab (R4)", () => {
-  it("#748 CA2: vencimento e taxa de matrícula ficam no último cartão, depois da chave Pix; o valor só é editável com a taxa ligada", async () => {
+  it("#748 CA2: a taxa de matrícula fica no último cartão, depois da chave Pix; o valor só é editável com a taxa ligada", async () => {
     const user = userEvent.setup();
     const { draft } = renderTab(tab(true));
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings.at(-1)).toBe("Mensalidade e Matrícula");
+    expect(headings.at(-1)).toBe("Matrícula");
     expect(headings).toHaveLength(4);
-    expect(screen.getByLabelText("Dia de Vencimento")).toHaveValue("10");
-    expect(screen.queryByRole("button", { name: "Dia 20" })).not.toBeInTheDocument(); // issue 651: um dia só, sem a grade
-    fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "20" } });
-    expect(draft().dueDay).toBe(20);
+    // #1269: a academia não tem dia de vencimento; ele é de cada aluno.
+    expect(screen.queryByLabelText("Dia de Vencimento")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Valor da Taxa")).toBeDisabled();
     await user.click(screen.getByRole("switch", { name: "Cobrar Taxa de Matrícula" }));
     fireEvent.change(screen.getByLabelText("Valor da Taxa"), { target: { value: "15000" } });

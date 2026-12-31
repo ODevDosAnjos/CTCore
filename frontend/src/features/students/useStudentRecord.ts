@@ -2,7 +2,7 @@ import type { BenefitRow } from "@/features/benefits/useBenefits";
 import { api } from "@/lib/api";
 import { useApiQuery } from "@/lib/useApiQuery";
 import type { AgeConfirmation } from "./ageRange";
-import type { ChargeDecision, GraduationTimeline, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
+import type { ChargeDecision, DueDayPreview, GraduationTimeline, EndPreview, Enrollment, StudentDetail, StudentHistoryEntry, StudentRecord, StudentUpdate } from "./types";
 
 // GET de um recurso da ficha, guardado em cache: 403 vira "sem permissão" e 404 "não encontrado"; `reload` busca de novo (ex.: depois de vincular um responsável).
 // Ao recarregar, a ficha anterior segue na tela até a nova chegar (as abas e os avisos não se perdem).
@@ -43,6 +43,9 @@ export const inactivateModalities = (id: string, body: SituationBody) => api<Enr
 export const reactivateModalities = (id: string, body: SituationBody) => api<Enrollment>(`/students/${id}/reactivation`, { method: "POST", body });
 export const inactivateStudents = (body: { studentIds: string[]; reason: string; reasonText?: string }) => api<{ changed: number; unchanged: number }>("/students/inactivation", { method: "POST", body });
 export const useEndPreview = (id: string, rowId: string) => useResource<EndPreview>(`${row(id, rowId)}/end-preview`);
+// Dia de vencimento do aluno (RN-MAT-03): a prévia só é pedida com um dia válido e diferente do atual.
+export const useDueDayPreview = (id: string, day: number | null) => useResource<DueDayPreview>(day === null ? null : `/students/${id}/enrollment/due-day?day=${day}`);
+export const changeDueDay = (id: string, dueDay: number, totalCents: number) => api<Enrollment>(`/students/${id}/enrollment/due-day`, { method: "PUT", body: { dueDay, totalCents } });
 
 // Dados pessoais completos para a janela de edição (RF-ALU-04).
 export function useStudentDetail(id: string) {

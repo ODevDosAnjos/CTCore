@@ -138,8 +138,8 @@ class PlatformOverviewIT extends PlatformBase {
     }
 
     private void modality(UUID org, UUID student, String status) {
-        raw("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ?::text = 'ENDED' then now() end)", UUID.randomUUID(), org, UUID.randomUUID(), student, UUID.randomUUID(),
+        raw("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at, next_period_start, next_due_on) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ?::text = 'ENDED' then now() end, date '2100-01-10', date '2100-01-10')", UUID.randomUUID(), org, UUID.randomUUID(), student, UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), status, status);
     }
 

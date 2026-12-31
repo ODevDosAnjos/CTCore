@@ -89,7 +89,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const jiu = modalities.find((m) => m.name === "Jiu-Jitsu") ?? modalities[0];
         const muay = modalities.find((m) => m.name === "Muay Thai") ?? modalities[1];
         const row = (id: string, name: string, modality: { id: string; name: string }, type: string, value: number, reason: string, validUntil: string | null, status: string, monthly: number) => ({
-          id, student: { id: `s-${id}`, name }, unit, modality: { id: modality.id, name: modality.name }, plan: { id: "p1", name: "Kids 2x" }, modalityRowId: "r1", type, value, reason: null, reasonText: reason, grantedBy: "Carla Mendes", validUntil, status, monthlyValueCents: monthly, planValueCents: 15000, nextChargeMonth: "2026-11",
+          id, student: { id: `s-${id}`, name }, unit, modality: { id: modality.id, name: modality.name }, plan: { id: "p1", name: "Kids 2x" }, modalityRowId: "r1", type, value, reason: null, reasonText: reason, grantedBy: "Carla Mendes", validUntil, status, monthlyValueCents: monthly, planValueCents: 15000, nextDueOn: "2026-11-10",
         });
         const davi = row("b1", "Davi Nogueira", jiu, "PERCENT", 50, "Atleta da equipe kids", "2026-12-31", "ACTIVE", 7500);
         const marina = row("b4", "Marina Teixeira", jiu, "AMOUNT", 3000, "Indicação de amigo", "2026-12-31", "ACTIVE", 15000);
@@ -107,7 +107,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         override({ method: "get", path: "/students", status: 200, body: { items: [student], page: 1, size: 25, total: 1 } });
         override({ method: "get", path: `/students/${student.id}/enrollment`, status: 200, body: { id: "e1", status: "ACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [{ id: "r1", unit, modality: jiu, primaryClass: { id: "k1", name: "Kids" }, otherClasses: [], plan: { id: "p1", name: "Kids 2x" }, nextPlan: null, dueDay: 5, status: "ACTIVE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null }] } });
         const next = cenario === "davi" ? 4500 : 12000; // marina: desconto de R$ 30,00 sobre R$ 150,00 (a edição parte do atual)
-        override({ method: "post", path: "/benefits/preview", status: 200, body: { plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: cenario === "davi" ? null : aluno, newMonthlyValueCents: next, effectiveFrom: "2026-11" } });
+        override({ method: "post", path: "/benefits/preview", status: 200, body: { plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: cenario === "davi" ? null : aluno, newMonthlyValueCents: next, nextDueOn: "2026-11-10" } });
       }, beneficios);
     }
     if (organizacaoCanvas) {
@@ -181,7 +181,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             photos: ["%2364748b", "%23cbd5e1"].map((cor, i) => ({ id: `foto-${i + 1}`, url: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='${cor}'/></svg>` })),
             settings: {
               ...base.settings,
-              dueDay: 10,
               enrollmentFeeEnabled: true,
               enrollmentFeeCents: 8000,
               pixKey: "11222333000181",

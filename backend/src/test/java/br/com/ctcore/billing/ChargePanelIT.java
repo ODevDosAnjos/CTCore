@@ -55,8 +55,9 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, "2030-01-01", "ACTIVE");
         UUID id = UUID.randomUUID();
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, benefit_id, reference_month, due_on, "
-                + "plan_cents, benefit_cents, amount_cents, status, benefit_type, benefit_value) "
-                + "values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, date '2026-10-01', date '2026-10-10', 15000, 1500, 13500, 'OPEN', 'PERCENT', 10)",
+                + "plan_cents, benefit_cents, amount_cents, status, benefit_type, benefit_value, period_start, period_end, full_months) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, ?, ?, date '2026-10-01', date '2026-10-10', 15000, 1500, 13500, 'OPEN', 'PERCENT', 10, "
+                + "date '2026-10-10', date '2026-11-10', 1)",
                 id, t.orgId(), t.unitId(), s, row, plan, benefit);
         assertThat(ok(send(HttpMethod.POST, "/charges/" + id + "/payments", "{\"method\":\"CASH\",\"observation\":\"balcão\"}", admin), 201).get("receipt")).isNotNull();
 
@@ -217,6 +218,8 @@ class ChargePanelIT extends ChargeActionsBase {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 28, 15000);
         UUID plain = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), other, 28, 15000);
         UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, null, "ACTIVE");
+        BillingFixtures.nextDue(adminJdbc(), row, "2026-10-28");
+        BillingFixtures.nextDue(adminJdbc(), plain, "2026-10-28");
         transactions.provision(t.orgId(), () -> generation.runUnit(t.orgId(), t.unitId()));
         String charge = "select id from charge where enrollment_modality_id = ?";
         ok(send(HttpMethod.PUT, "/benefits/" + benefit, "{\"type\":\"AMOUNT\",\"value\":3000,\"reason\":\"PROMOTION\"}", admin), 200);

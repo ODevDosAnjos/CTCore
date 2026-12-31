@@ -27,7 +27,7 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
   it("o contrato declara as rotas, os esquemas e o selo Bolsista", () => {
     expect(Object.keys(openapi.paths["/benefits"].post.responses)).toEqual(expect.arrayContaining(["201", "400", "401", "403", "404", "409"]));
     expect(Object.keys(openapi.paths["/benefits/preview"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404"]));
-    expect(openapi.components.schemas.BenefitPreview.required).toEqual(["plan", "current", "newMonthlyValueCents", "effectiveFrom"]);
+    expect(openapi.components.schemas.BenefitPreview.required).toEqual(["plan", "current", "newMonthlyValueCents", "nextDueOn"]);
     expect(Object.keys(openapi.paths["/benefits/{id}"].put.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409"]));
     expect(openapi.components.schemas.StudentSeal.enum).toContain("SCHOLARSHIP");
   });
@@ -47,7 +47,7 @@ describe("conceder benefício x OpenAPI (RF-BEN-02, CA15)", () => {
       const p = await (await send("POST", "/benefits/preview", body(row, { type, value }))).json();
       expect(Object.keys(p).sort()).toEqual([...openapi.components.schemas.BenefitPreview.required].sort());
       expect(p).toMatchObject({ newMonthlyValueCents: monthly, current: null, plan: { valueCents: 15000 } });
-      expect(p.effectiveFrom).toMatch(/^\d{4}-\d{2}$/);
+      expect(p.nextDueOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
     expect((await (await send("GET", "/benefits")).json()).total).toBe(5);
   });

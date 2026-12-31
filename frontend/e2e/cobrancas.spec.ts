@@ -119,6 +119,8 @@ test("Recebimentos: estorno parcial aparece como Devolvido e sai do recebido", a
 
 // RF-COB-03 (issue 915): no menu; o endereço antigo leva ao novo; a linha do dia lista os alunos, com os valores à direita, e o nome abre a ficha.
 test("Próximas mensalidades: menu, endereço antigo, linha do dia até a ficha", async ({ page }) => {
+  // #1269: a tela olha 30 dias; matriculado em 10/04, a próxima vence em 10/05.
+  await page.clock.setFixedTime(new Date("2026-04-10T12:00:00-03:00"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await enroll(page);

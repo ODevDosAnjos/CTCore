@@ -81,7 +81,7 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
   const { state } = useSession();
   const firstName = (state.status === "ready" ? (state.session.account.name ?? "") : "").trim().split(" ")[0];
   const home = useResource<CoordinatorHomeData>("/home/coordinator");
-  // D8: o "Previsto" é a própria prévia da geração, para os números serem os da tela de destino.
+  // D8 (#1269): "o que vence nos próximos 30 dias" é a própria prévia (o que já nasceu e o que vai nascer), para os números serem os da tela de destino.
   const preview = useResource<GenerationPreview>("/billing/generation-preview");
   const { data } = home;
   const date = now().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: DEFAULT_TZ });
@@ -121,8 +121,8 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
     ) : (
       comparison || undefined
     );
-    // referenceMonth "aaaa-mm-dd": o mês que nasce no próximo dia 1º.
-    const [year, month] = preview.data.referenceMonth.split("-").map(Number);
+    const upcomingCents = preview.data.totalCents + preview.data.alreadyCreated.totalCents;
+    const upcomingCount = preview.data.count + preview.data.alreadyCreated.count;
 
     body = (
       <>
@@ -173,11 +173,11 @@ export function CoordinatorHomePage({ now = () => new Date() }: { now?: () => Da
             note={`${t("home.coordinator.studentsIn", { count: data.studentsIn })} · ${t("home.coordinator.studentsOut", { count: data.studentsOut })}`}
           />
           <Stat
-            label={t("home.coordinator.forecast", { month: monthName(year, month) })}
-            value={formatCurrency(preview.data.totalCents)}
+            label={t("home.coordinator.forecast")}
+            value={formatCurrency(upcomingCents)}
             note={
               <Link to={hrefOf("upcomingCharges")} className={NOTE_LINK}>
-                {t("home.coordinator.forecastCount", { count: preview.data.count })}
+                {t("home.coordinator.forecastCount", { count: upcomingCount })}
               </Link>
             }
           />

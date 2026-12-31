@@ -204,16 +204,16 @@ class OneOffChargeIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA7: a avulsa não toca o ponteiro nem as mensalidades e a geração diária a ignora")
+    @DisplayName("CA7: a avulsa não toca a próxima data nem as mensalidades e a geração diária a ignora")
     void leavesMonthlyAlone() throws Exception {
         var t = tenant();
         UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01");
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 15, 20000);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2026-11-01' where id = ?", row);
+        BillingFixtures.nextDue(adminJdbc(), row, "2026-11-15");
         assertThat(post(student, body(null, t.unitId(), "Kimono", 100, due(1)), account(t, Role.ADMINISTRATOR)).getStatus()).isEqualTo(201);
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-01"));
+        assertThat(adminJdbc().queryForObject("select next_due_on from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(LocalDate.parse("2026-11-15"));
 
-        var job = new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit,
+        var job = new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc),
                 Clock.fixed(Instant.parse("2026-11-10T12:00:00Z"), ZoneOffset.UTC)));
         job.runOnce();
         long monthly = adminJdbc().queryForObject("select count(*) from charge where type = 'MONTHLY'", Long.class);

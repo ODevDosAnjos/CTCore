@@ -150,7 +150,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
         return call(MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/conclude").contentType("application/json").content(body), who).getResponse();
     }
 
-    /** Modalidade `kind` oferecida na unidade, com turma e plano ativos; unidade com vencimento no dia 5. */
+    /** Modalidade `kind` oferecida na unidade, com turma e plano ativos. */
     private UUID[] offer(Tenant t, int kind) {
         UUID unit = t.unitId();
         var db = adminJdbc();
@@ -160,7 +160,6 @@ class PortalRequestApplyIT extends PortalRequestBase {
         db.update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 20000, 'ACTIVE')",
                 plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(db, t.orgId(), plan), "Plano " + plan, Modalities.normalize("Plano " + plan));
         db.update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), unit);
-        db.update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         return new UUID[] {modality, klass, plan};
     }
 

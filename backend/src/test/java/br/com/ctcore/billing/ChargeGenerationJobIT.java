@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** RN-COB-02, RN-COB-05, RNF-12, RNF-13: a tarefa diária grava tudo ou nada por unidade e não repete com execuções simultâneas. */
+/** RN-COB-02, RN-COB-05, RNF-12, RNF-13: a tarefa diária grava tudo ou nada por aluno e não repete com execuções simultâneas. */
 class ChargeGenerationJobIT extends OrganizationBase {
     @Autowired JdbcClient jdbc;
     @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
@@ -33,11 +33,13 @@ class ChargeGenerationJobIT extends OrganizationBase {
 
     private ChargeGenerationJob job() {
         var clock = Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC);
-        return new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, clock));
+        return new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), clock));
     }
 
     private UUID row(Tenant t, String birth) {
-        return BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", birth), 15, 20000);
+        UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", birth), 15, 20000);
+        BillingFixtures.nextDue(adminJdbc(), row, "2026-10-15");
+        return row;
     }
 
     private long charges(UUID org) {
@@ -57,26 +59,23 @@ class ChargeGenerationJobIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA15: a unidade com erro não grava nada, a outra grava e a execução informa as contagens; cada unidade que gravou tem sua auditoria")
-    void unitIsAllOrNothing() {
+    @DisplayName("CA15, #1269: o aluno com erro não grava nada, os outros gravam e a execução informa as contagens; cada unidade que gravou tem sua auditoria")
+    void studentIsAllOrNothing() {
         var good = tenant();
         var bad = tenant();
         row(good, "1990-01-01");
-        UUID first = row(bad, "1990-01-01");
-        UUID last = row(bad, "2015-03-03");
-        // A modalidade válida vem antes da que falha, para provar que o que já tinha sido gravado é desfeito.
-        adminJdbc().update("update enrollment_modality set id = ? where id = ?", new UUID(1L, 1L), first);
-        adminJdbc().update("update enrollment_modality set id = ? where id = ?", new UUID(1L << 60, 1L), last);
+        row(bad, "1990-01-01");
+        UUID orphan = row(bad, "2015-03-03"); // menor sem responsável financeiro
 
         var result = job().runOnce();
 
-        assertThat(result.failedUnits()).isGreaterThanOrEqualTo(1);
-        assertThat(result.created()).isGreaterThanOrEqualTo(1);
+        assertThat(result.failures()).isGreaterThanOrEqualTo(1);
+        assertThat(result.created()).isGreaterThanOrEqualTo(2);
         assertThat(charges(good.orgId())).isEqualTo(1);
         assertThat(runs(good.orgId())).isEqualTo(1);
-        assertThat(charges(bad.orgId())).isZero();
-        assertThat(runs(bad.orgId())).isZero();
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", Object.class, new UUID(1L, 1L))).isNull();
+        assertThat(charges(bad.orgId())).isEqualTo(1);
+        assertThat(runs(bad.orgId())).isEqualTo(1);
+        assertThat(adminJdbc().queryForObject("select next_due_on::text from enrollment_modality where id = ?", String.class, orphan)).isEqualTo("2026-10-15");
     }
 
     @Test
@@ -102,7 +101,7 @@ class ChargeGenerationJobIT extends OrganizationBase {
             pool.shutdownNow();
         }
         assertThat(charges(t.orgId())).isEqualTo(12);
-        assertThat(runs(t.orgId())).isEqualTo(2);
+        assertThat(runs(t.orgId())).isBetween(1L, 2L); // a execução que não criou nada não grava auditoria
         assertThat(adminJdbc().queryForObject("select count(distinct (enrollment_modality_id, reference_month)) from charge where organization_id = ?", Long.class, t.orgId())).isEqualTo(12);
 
         job.run();

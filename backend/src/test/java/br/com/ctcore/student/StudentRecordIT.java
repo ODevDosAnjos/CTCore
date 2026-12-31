@@ -188,9 +188,9 @@ class StudentRecordIT extends OrganizationBase {
 
     private void enroll(Tenant t, UUID student, UUID klass, UUID modality, UUID plan) {
         UUID enrollment = UUID.randomUUID();
-        adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
-        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", UUID.randomUUID(), t.orgId(), enrollment, student, t.unitId(), modality, klass, plan);
+        adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day) values (?, ?, ?, now(), 10)", enrollment, t.orgId(), student);
+        adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, next_period_start, next_due_on) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now(), date '2100-01-10', date '2100-01-10')", UUID.randomUUID(), t.orgId(), enrollment, student, t.unitId(), modality, klass, plan);
     }
 
     @Test

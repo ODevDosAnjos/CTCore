@@ -5268,7 +5268,7 @@ paths:
         modalidade em aberto: 422 em `dueDay`. Aluno anonimizado: 409.
       security: [{ sessionCookie: [] }]
       parameters:
-        - { name: day, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 28 } }
+        - { name: day, in: query, required: false, description: 'De 1 a 28; fora disso, 422.', schema: { type: integer } }
       responses:
         '200':
           description: O que mudaria.
@@ -5278,7 +5278,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: Dia inválido (UNPROCESSABLE, campo `dueDay`)., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Dia inválido (UNPROCESSABLE, campo `dueDay`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     put:
       summary: Muda o dia de vencimento do aluno (RN-MAT-03). `STUDENT_MANAGE`.
       description: |
@@ -5297,7 +5297,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { description: Dia inválido (UNPROCESSABLE, campo `dueDay`)., content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: 'Dia inválido (UNPROCESSABLE, campo `dueDay`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /students/{id}/guardians:
     post:
       summary: Liga um responsável ao aluno (RN-RSP-02, RN-RSP-06). Coordenador e Administrador.
@@ -9129,7 +9129,7 @@ components:
       type: object
       required: [from, to, days, count, totalCents, alreadyCreated, skipped]
       properties:
-        from: { type: string, format: date, description: Hoje, no fuso da unidade. }
+        from: { type: string, format: date, description: 'Hoje, no fuso da unidade.' }
         to: { type: string, format: date, description: 30 dias depois de `from`. }
         days:
           type: array
@@ -9951,7 +9951,7 @@ components:
             valueCents: { type: integer, format: int64 }
         current: { allOf: [{ $ref: '#/components/schemas/BenefitRow' }], nullable: true, description: 'Benefício não encerrado da modalidade (ativo ou vencido), se houver; com ele, a concessão dá 409 e a tela leva à edição (RN-BEN-01).' }
         newMonthlyValueCents: { type: integer, format: int64 }
-        nextDueOn: { type: string, format: date, description: Vencimento da próxima mensalidade ainda não gerada, a primeira com o benefício (RN-BEN-04). }
+        nextDueOn: { type: string, format: date, description: 'Vencimento da próxima mensalidade ainda não gerada, a primeira com o benefício (RN-BEN-04).' }
     BenefitList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -11310,7 +11310,7 @@ components:
         otherClasses: { type: array, items: { $ref: '#/components/schemas/EnrollmentNamed' } }
         plan: { $ref: '#/components/schemas/EnrollmentNamed' }
         nextPlan: { allOf: [{ $ref: '#/components/schemas/EnrollmentNamed' }], nullable: true }
-        dueDay: { type: integer, description: O dia de vencimento do aluno (RN-MAT-03), o mesmo em todas as modalidades. }
+        dueDay: { type: integer, description: 'O dia de vencimento do aluno (RN-MAT-03), o mesmo em todas as modalidades.' }
         status: { type: string, enum: [ACTIVE, BLOCKED_OVERDUE, BLOCKED_MANAGEMENT, ENDED] }
         startedAt: { type: string, format: date-time }
         endedAt: { type: string, format: date-time, nullable: true }

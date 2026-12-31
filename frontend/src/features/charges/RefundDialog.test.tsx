@@ -19,7 +19,7 @@ const detail = (p: ChargePayment = payment()): ChargeDetail => ({
     id: "c1", student: { id: "s1", name: "Bruno Lima", photoUrl: null }, unit: { id: "u1", name: "Centro" }, type: "ONE_OFF", modality: null,
     referenceMonth: null, description: "Seminário", amountCents: 15000, dueOn: "2026-12-10", status: "PAID", payment: null, daysLate: null,
   },
-  createdOn: "2026-12-01", toleranceDays: 0, composition: { plan: null, planCents: 15000, benefitType: null, benefitCents: 0, amountCents: 15000 },
+  createdOn: "2026-12-01", toleranceDays: 0, composition: { plan: null, planCents: 15000, benefitType: null, benefitCents: 0, amountCents: 15000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 },
   payer: { id: "s1", name: "Bruno Lima", kind: "STUDENT", email: null }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null,
   renegotiatedBy: null, renegotiatedAt: null, payments: [p], refunds: [], reminders: [], actions: { cancel: false, renegotiate: false, registerPayment: false, refund: true },
 });

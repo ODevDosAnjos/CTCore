@@ -35,13 +35,13 @@ const current: BenefitRow = {
   status: "ACTIVE",
   monthlyValueCents: 7500,
   planValueCents: 15000,
-  nextChargeMonth: "2026-11",
+  nextDueOn: "2026-11-10",
 };
 const previewOf = (over: Record<string, unknown> = {}) => ({
   plan: { id: "p1", name: "Kids 2x", valueCents: 15000 },
   current: null,
   newMonthlyValueCents: 4500,
-  effectiveFrom: "2026-11",
+  nextDueOn: "2026-11-10",
   ...over,
 });
 
@@ -99,7 +99,7 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(await screen.findByText("Plano: Kids 2x · R$ 150,00")).toBeInTheDocument();
     expect(screen.getByText("Benefício: bolsa de 70%")).toBeInTheDocument();
     expect(screen.getByText("Nova mensalidade: R$ 45,00")).toBeInTheDocument();
-    expect(screen.getByText("Vale a partir de nov/2026; a cobrança de out/2026 já gerada não muda.")).toBeInTheDocument();
+    expect(screen.getByText("Vale a partir da mensalidade de 10/11; a cobrança já gerada não muda.")).toBeInTheDocument();
     expect(screen.queryByText(/Acima de 50%/)).toBeNull();
     await user.click(grant());
     await waitFor(() => expect(onDone).toHaveBeenCalled());
@@ -107,12 +107,12 @@ describe("janela Conceder benefício (RF-BEN-02)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it.each([["2026-10-31", true], ["2026-11-01", false]])("#1200 CA19: validade %s com a próxima mensalidade em nov/2026", async (validUntil, never) => {
+  it.each([["2026-10-30", true], ["2026-10-31", false]])("#1200 CA19, #1269: validade %s com a próxima mensalidade em 10/11, criada em 31/10", async (validUntil, never) => {
     const user = userEvent.setup();
     setup();
     await fill(user);
     fireEvent.change(screen.getByLabelText("Validade"), { target: { value: validUntil } });
-    const text = "Com esta validade, o benefício acaba antes da mensalidade de nov/2026, que sai pelo valor do plano. Nenhuma cobrança muda.";
+    const text = "Com esta validade, o benefício acaba antes de a mensalidade de 10/11 ser criada, que sai pelo valor do plano. Nenhuma cobrança muda.";
     expect(await screen.findByText(never ? text : "Nova mensalidade: R$ 45,00")).toBeInTheDocument();
     if (never) {
       expect(screen.queryByText(/^Nova mensalidade/)).toBeNull();

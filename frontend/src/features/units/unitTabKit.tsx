@@ -29,7 +29,6 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
   coverPhoto: null,
   photos: [],
   settings: {
-    dueDay: 10,
     enrollmentFeeEnabled: false,
     enrollmentFeeCents: 0,
     pixKey: null,

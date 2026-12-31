@@ -124,11 +124,12 @@ class ModalitySituationIT extends SituationBase {
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").isNull()).isTrue();
 
         UUID late = charge(t, s, a.row(), TODAY.minusDays(40).withDayOfMonth(1));
-        adminJdbc().update("update charge set due_on = ? where id = ?", TODAY.minusDays(10), late);
+        br.com.ctcore.billing.BillingFixtures.due(adminJdbc(), late, TODAY.minusDays(10));
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").asText()).isEqualTo(TODAY.plusDays(20).toString());
         adminJdbc().update("update charge set block_pause_days = 4 where id = ?", late);
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").asText()).isEqualTo(TODAY.plusDays(24).toString());
-        adminJdbc().update("update charge set due_on = ?, block_pause_days = 0 where id = ?", TODAY.minusDays(45), late);
+        br.com.ctcore.billing.BillingFixtures.due(adminJdbc(), late, TODAY.minusDays(45));
+        adminJdbc().update("update charge set block_pause_days = 0 where id = ?", late);
         assertThat(modality(fetch(coord, path), a.row()).get("blocksOn").asText()).isEqualTo(TODAY.toString());
 
         adminJdbc().update("update charge set status = 'IN_REVIEW' where id = ?", late);

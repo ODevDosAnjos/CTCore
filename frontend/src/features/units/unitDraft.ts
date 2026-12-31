@@ -13,7 +13,6 @@ export type Draft = {
   longitude: string;
   phone: string;
   email: string;
-  dueDay: number | null;
   enrollmentFeeEnabled: boolean;
   enrollmentFeeCents: number | null;
   pixKey: string;
@@ -54,7 +53,7 @@ export const isReminderDay = (key: ReminderDayKey, text: string) => /^\d+$/.test
 export type SetDraft = <K extends keyof Draft>(key: K) => (value: Draft[K]) => void;
 /** Erros por campo: do que o usuário digitou (`problems`) ou da resposta 400 (`errors`, pela chave do servidor). */
 export type Problems = Partial<
-  Record<"cnpj" | "postalCode" | "coordinates" | "phone" | "email" | "dueDay" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | `openingHours[${number}]`, string>
+  Record<"cnpj" | "postalCode" | "coordinates" | "phone" | "email" | "onlineMethods" | `reminders.${ReminderDayKey}` | "about" | `openingHours[${number}]`, string>
 >;
 export type TabProps = { d: Draft; set: SetDraft; problems: Problems; errors: Record<string, string> };
 
@@ -74,7 +73,6 @@ export function toDraft(d: UnitDetail): Draft {
     longitude: d.longitude === null ? "" : String(d.longitude),
     phone: d.phone ?? "",
     email: d.email ?? "",
-    dueDay: s.dueDay,
     enrollmentFeeEnabled: s.enrollmentFeeEnabled,
     enrollmentFeeCents: s.enrollmentFeeCents,
     pixKey: s.pixKey && KEY_DIGITS.test(s.pixKey) ? formatCpfCnpj(s.pixKey) : (s.pixKey ?? ""),
@@ -118,7 +116,6 @@ export function toBody(d: Draft, base: Draft): UnitUpdate {
     about: blankToNull(d.about),
     openingHours: d.hours,
     settings: {
-      dueDay: d.dueDay ?? 0,
       enrollmentFeeEnabled: d.enrollmentFeeEnabled,
       enrollmentFeeCents: d.enrollmentFeeEnabled ? (d.enrollmentFeeCents ?? 0) : 0,
       pixKey: blankToNull(d.pixKey),

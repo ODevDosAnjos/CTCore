@@ -44,7 +44,6 @@ const detail = (id: string, name: string): UnitDetail => ({
   coverPhoto: null,
   photos: [],
   settings: {
-    dueDay: 10,
     enrollmentFeeEnabled: false,
     enrollmentFeeCents: 0,
     pixKey: null,
@@ -216,7 +215,6 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     await ready();
     fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "21999998888" } });
     await openTab(user, "Recebimento");
-    fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "20" } });
     await user.click(screen.getByRole("switch", { name: /^Cobrar Taxa de Matrícula$/i }));
     fireEvent.change(screen.getByLabelText("Valor da Taxa"), { target: { value: "15000" } });
     expect(screen.getByLabelText("Valor da Taxa")).toHaveValue("R$ 150,00");
@@ -234,7 +232,7 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     expect(data).toMatchObject({ phone: "21999998888", cnpj: null, latitude: null });
     expect(data).not.toHaveProperty("name");
     expect(data).not.toHaveProperty("instagram");
-    expect(settings.dueDay).toBe(20);
+    expect(settings).not.toHaveProperty("dueDay"); // #1269: o dia é do aluno
     expect(settings).toMatchObject({ enrollmentFeeEnabled: true, enrollmentFeeCents: 15000, trialLinkEnabled: true, selfRegistrationLinkEnabled: true, directoryEnabled: false, trialLimit: 2 });
     expect(settings.onlineMethods).toMatchObject({ bankSlip: true });
     expect(settings.reminders).toEqual({
@@ -346,7 +344,6 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
   });
 
   it.each([
-    ["settings.dueDay", "Recebimento", true],
     ["settings.enrollmentFeeEnabled", "Recebimento", false],
     ["settings.enrollmentFeeCents", "Recebimento", true],
     ["settings.onlineMethods", "Recebimento", true],
@@ -378,7 +375,7 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     expect(puts[0]!.body).toMatchObject({ postalCode: "20040020", latitude: null, longitude: null });
   });
 
-  it("CA5: e-mail inválido, vencimento fora da faixa ou coordenadas incompletas mostram o erro no campo, bloqueiam o Salvar e marcam a aba", async () => {
+  it("CA5: e-mail inválido ou coordenadas incompletas mostram o erro no campo, bloqueiam o Salvar e marcam a aba", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
@@ -388,14 +385,6 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     expect(screen.getByRole("tab", { name: /Dados/ })).toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
     await user.clear(screen.getByLabelText("E-mail"));
     expect(save()).toBeDisabled(); // nada mudou de fato
-    await openTab(user, "Recebimento");
-    fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "4" } });
-    expect(screen.getAllByText("Use um dia de 5 a 28.").length).toBeGreaterThan(0);
-    expect(save()).toBeDisabled();
-    // Só Recebimento fica marcada: o e-mail já foi corrigido.
-    expect(screen.getByRole("tab", { name: /Recebimento/ })).toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
-    fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "7" } });
-    await openTab(user, "Dados");
     await user.click(screen.getByText("Ajustar Latitude e Longitude"));
     await user.type(screen.getByLabelText("Latitude"), "10");
     expect(screen.getByText(/Informe latitude e longitude juntas/)).toBeInTheDocument();
@@ -408,7 +397,6 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     await ready();
     await user.type(screen.getByLabelText("E-mail"), "ruim");
     await openTab(user, "Recebimento");
-    fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "" } }); // Dados vem antes de Cobrança
     await user.type(screen.getByLabelText("Chave"), "{Enter}");
     expect(screen.getByRole("tab", { name: /Dados/ })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(screen.getByLabelText("E-mail")).toHaveFocus());
@@ -418,17 +406,17 @@ describe("Academia: dados da unidade (RF-ORG-04)", () => {
     expect(screen.getByRole("tab", { name: /Regras/ })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("#748 CA5: sem dia de vencimento, o Enter em outra aba abre Recebimento com a mensagem, sem gravar", async () => {
+  it("#748 CA5: com erro só em outra aba, o Enter abre a aba do erro com a mensagem, sem gravar", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");
     await ready();
-    await openTab(user, "Recebimento");
-    fireEvent.change(screen.getByLabelText("Dia de Vencimento"), { target: { value: "" } });
+    await openTab(user, "Regras");
+    await user.clear(screen.getByLabelText("Dias Antes do Vencimento"));
     await openTab(user, "Dados");
     expect(screen.getByRole("tab", { name: /Dados/ })).not.toContainElement(screen.getByRole("img", { name: /^Há erro nesta aba$/i }));
     await user.type(legalName(), "{Enter}");
-    expect(screen.getByRole("tab", { name: /Recebimento/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getAllByText("Use um dia de 5 a 28.").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: /Regras/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByText("Informe um número de 1 a 30.").length).toBeGreaterThan(0);
     expect(save()).toBeDisabled();
     expect(puts).toHaveLength(0);
   });

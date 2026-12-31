@@ -24,7 +24,7 @@ import org.springframework.http.HttpMethod;
 @Import(ChargeKeysIT.FixedClock.class)
 class ChargeKeysIT extends ChargeActionsBase {
     private static final Instant NOW = Instant.parse("2027-03-20T12:00:00Z");
-    private static final LocalDate NEXT = LocalDate.parse("2027-04-01");
+    private static final LocalDate NEXT = LocalDate.parse("2027-04-15");
     /** Tudo liberado menos cancelar cobrança: uma chave não vale pela outra. */
     private static final AdminKeys WITHOUT = new AdminKeys(true, false, true);
     private static final AdminKeys ONLY_CANCEL = new AdminKeys(false, true, false);
@@ -48,10 +48,10 @@ class ChargeKeysIT extends ChargeActionsBase {
         return account(t, Role.ADMINISTRATOR).withKeys(keys);
     }
 
-    /** Modalidade do aluno com a mensalidade do mês já gerada: o ponteiro está no mês seguinte. */
+    /** Modalidade cuja próxima mensalidade vence em 15/04, dentro dos 30 dias da prévia. */
     private UUID modality(Tenant t, UUID student) {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 15, 20000);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = ? where id = ?", NEXT, row);
+        BillingFixtures.nextDue(adminJdbc(), row, NEXT);
         return row;
     }
 
@@ -132,13 +132,13 @@ class ChargeKeysIT extends ChargeActionsBase {
 
         assertThat(send(HttpMethod.POST, path, WHY, admin(t, WITHOUT)).getStatus()).isEqualTo(403);
         assertThat(count("select count(*) from charge where enrollment_modality_id = ?", row)).isZero();
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(NEXT);
+        assertThat(adminJdbc().queryForObject("select next_due_on from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(NEXT);
         assertThat(audits(t, "charge.canceled")).isZero();
         assertThat(audits(t, "charge.generation_adjusted")).isZero();
 
         ok(send(HttpMethod.POST, path, WHY, admin(t, ONLY_CANCEL)), 200);
         assertThat(count("select count(*) from charge where enrollment_modality_id = ? and status = 'CANCELED'", row)).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(NEXT.plusMonths(1));
+        assertThat(adminJdbc().queryForObject("select next_due_on from enrollment_modality where id = ?", LocalDate.class, row)).isEqualTo(NEXT.plusMonths(1));
     }
 
     @Test

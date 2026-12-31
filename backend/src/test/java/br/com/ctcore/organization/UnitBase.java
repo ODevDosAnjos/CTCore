@@ -40,7 +40,6 @@ abstract class UnitBase extends OrganizationBase {
         ObjectNode n = json.createObjectNode();
         n.put("email", "contato@unidade.example"); // difere da unidade recém-criada: a primeira gravação sempre muda algo
         ObjectNode s = n.putObject("settings");
-        s.put("dueDay", 10);
         s.put("enrollmentFeeEnabled", false).put("enrollmentFeeCents", 0);
         ObjectNode r = s.putObject("reminders");
         r.putObject("before").put("enabled", true).put("days", 3);

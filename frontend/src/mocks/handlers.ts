@@ -828,8 +828,8 @@ const initialBenefits = (): MockBenefit[] => mockBenefits.map((b) => ({ ...benef
 let benefitRows = initialBenefits();
 const publicBenefit = (b: MockBenefit) => {
   const { id, student, unit, modality, plan, type, value, reason, reasonText, grantedBy, validUntil, status, monthlyValueCents } = b;
-  // RF-BEN-03: o mês a partir do qual o encerramento vale é o seguinte ao corrente (issue 651).
-  return { id, student, unit, modality, plan, modalityRowId: b.rowId ?? seededRowId(id), type, value, reason, reasonText, grantedBy, validUntil, status, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextChargeMonth: benefitEffectiveFrom() };
+  // RF-BEN-03 (#1269): o encerramento vale a partir da próxima mensalidade da modalidade.
+  return { id, student, unit, modality, plan, modalityRowId: b.rowId ?? seededRowId(id), type, value, reason, reasonText, grantedBy, validUntil, status, monthlyValueCents, planValueCents: b.planValueCents ?? 0, nextDueOn: benefitNextDueOn(b.rowId) };
 };
 /** D9: o início do benefício; o mock não guarda a data da concessão, vale hoje. */
 const benefitStart = () => isoDay(new Date());
@@ -1108,7 +1108,6 @@ const planFields = (b: PlanBody) => {
   return { ageRangeId: b.ageRangeId || null, valueCents: b.valueCents, weeklyFrequency: (b.weeklyFrequency ?? null) as PlanFreq };
 };
 const defaultUnitSettings = () => ({
-  dueDay: 10,
   enrollmentFeeEnabled: false,
   enrollmentFeeCents: 0,
   pixKey: null as string | null,
@@ -1866,10 +1865,10 @@ let studentPortalAccess = initialPortalAccess();
 let portalInvites: Record<string, number> = {};
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
 type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null };
-export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; modalities: MockEnrollmentModality[] };
+export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; dueDay?: number; modalities: MockEnrollmentModality[] };
 let mockEnrollments: Record<string, MockEnrollment> = {};
-// RN-COB-01: o dia de vencimento é o da unidade, lido na hora (como o servidor).
-const unitDueDay = (unitId: string) => unitDetail(unitId).settings.dueDay;
+// RN-COB-01: o dia de vencimento é do aluno; as matrículas dos cenários, sem o campo, vencem no dia 10.
+const dueDayOf = (studentId: string) => mockEnrollments[studentId]?.dueDay ?? 10;
 const rule = (field: string, message: string) => error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", [{ field, message }]);
 const enrollmentStatus = (studentId: string) => {
   const e = mockEnrollments[studentId];
@@ -1894,7 +1893,7 @@ const enrollmentView = (studentId: string) => {
     modalities: e.modalities.map((m) => ({
       id: m.id, unit: named(m.unitId, units.find((u) => u.id === m.unitId)?.name ?? ""), modality: named(m.modalityId, modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? ""),
       primaryClass: className(m.primaryClassId), otherClasses: m.otherClassIds.map(className), plan: planName(m.planId), nextPlan: m.nextPlanId ? planName(m.nextPlanId) : null,
-      dueDay: unitDueDay(m.unitId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null, reactivableOn: reactivableOn(m),
+      dueDay: dueDayOf(studentId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null, reactivableOn: reactivableOn(m),
     })),
   };
 };
@@ -1928,7 +1927,7 @@ const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
 // RF-COB-02 (#73): cancelar e renegociar acrescentam as situações CANCELED e RENEGOTIATED, a parcela (INSTALLMENT) e os campos do painel.
-export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; originId?: string; renegotiationId?: string; daysToBlock?: number; blocked?: boolean; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
+export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; periodStart?: string; periodEnd?: string; proratedDays?: number; originId?: string; renegotiationId?: string; daysToBlock?: number; blocked?: boolean; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
 export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
@@ -1981,6 +1980,8 @@ const chargeFor = (id: string) => {
   if (denied) return denied;
   return mockCharges.find((c) => c.id === id && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT)) ?? error(404, "NOT_FOUND", "Não encontrado.");
 };
+// RN-COB-02: o período que a mensalidade cobre; proratedCents só quando a cobrança é só de dias.
+const periodOf = (c?: MockCharge) => ({ periodStart: c?.periodStart ?? null, periodEnd: c?.periodEnd ?? null, proratedDays: c?.proratedDays ?? 0, proratedCents: c?.proratedDays ? c.amountCents : 0 });
 const chargeDetail = (c: MockCharge) => {
   const refOf = (x: MockCharge) => ({ id: x.id, type: x.type, referenceMonth: x.referenceMonth, dueOn: x.dueOn, amountCents: x.amountCents, status: x.status });
   const student = mockStudents.find((st) => st.id === c.studentId)!;
@@ -1991,7 +1992,7 @@ const chargeDetail = (c: MockCharge) => {
   const open = c.status === "OPEN";
   return {
     charge: chargeRowView(c, isoDay(new Date())), createdOn: addDays(c.dueOn, -30), toleranceDays: c.toleranceDays,
-    composition: { plan: plan ? { id: plan.id, name: plan.name } : null, planCents: plan?.valueCents ?? c.amountCents, benefitType: null, benefitCents: 0, amountCents: c.amountCents },
+    composition: { plan: plan ? { id: plan.id, name: plan.name } : null, planCents: plan?.valueCents ?? c.amountCents, benefitType: null, benefitCents: 0, amountCents: c.amountCents, ...periodOf(c) },
     payer: { id: student.id, name: student.name, kind: "STUDENT", email: student.email ?? null },
     origin: origin ? refOf(origin) : null,
     replacedBy: c.status === "RENEGOTIATED" ? mockCharges.filter((x) => x.renegotiationId === c.renegotiationId && x.originId).map(refOf) : [],
@@ -2030,38 +2031,63 @@ const chargeSituation = (c: MockCharge, today: string) => {
   return today > limit ? "OVERDUE" : c.dueOn === today ? "DUE_TODAY" : "PENDING";
 };
 const studentOverdue = (studentId: string) => mockCharges.some((c) => c.studentId === studentId && c.status === "OPEN" && chargeSituation(c, isoDay(new Date())) === "OVERDUE");
-// RF-COB-03, RN-COB-02 (issue 651): o simulado não guarda ponteiro nem roda a tarefa do dia 1º; supõe o mês corrente já gerado, então o
-// próximo mês a gerar de uma modalidade é o seguinte à última cobrança dela, e nunca antes do mês seguinte ao corrente.
-const monthDue = (ref: string, day: number) => `${ref.slice(0, 8)}${String(Math.min(day, new Date(Date.UTC(Number(ref.slice(0, 4)), Number(ref.slice(5, 7)), 0)).getUTCDate())).padStart(2, "0")}`;
-const nextMonth = (ref: string) => isoDay(new Date(Date.UTC(Number(ref.slice(0, 4)), Number(ref.slice(5, 7)), 1)));
-const nextRefOf = (row: MockEnrollmentModality) => {
-  const last = mockCharges.filter((c) => c.modalityRowId === row.id && c.type === "MONTHLY").map((c) => c.referenceMonth!).sort().pop();
-  const following = nextMonth(firstOfMonth(isoDay(new Date())));
-  return last && nextMonth(last) > following ? nextMonth(last) : following;
+// RF-COB-03, RN-COB-02 (#1269): o simulado não guarda ponteiro nem roda a tarefa diária. A próxima mensalidade de uma modalidade é a primeira data com o
+// dia do aluno a partir de hoje e depois do mês da última cobrança dela.
+const onDay = (iso: string, day: number, months = 0) => isoDay(new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1 + months, day, 12)));
+const firstOnOrAfter = (iso: string, day: number) => (onDay(iso, day) < iso ? onDay(iso, day, 1) : onDay(iso, day));
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+// RN-COB-02: cada dia avulso vale 1/30 do mês, arredondado para baixo uma vez, sem passar de um mês.
+const proRata = (netCents: number, days: number) => Math.min(netCents, Math.floor((netCents * days) / 30));
+// Fim do que a mensalidade cobre; as dos cenários, sem o campo, cobrem até o vencimento do mês seguinte.
+const periodEndOf = (c: MockCharge, day: number) => c.periodEnd ?? onDay(c.dueOn, day, 1);
+const nextDueOf = (studentId: string, row: MockEnrollmentModality) => {
+  const today = isoDay(new Date());
+  const day = dueDayOf(studentId);
+  const end = mockCharges.filter((c) => c.modalityRowId === row.id && c.type === "MONTHLY").map((c) => periodEndOf(c, day)).sort().pop() ?? "";
+  return firstOnOrAfter(end > today ? end : today, day);
 };
-const nextDueOf = (row: MockEnrollmentModality, ref: string) => monthDue(ref, unitDueDay(row.unitId));
+// O período já pago à frente numa modalidade que o aluno já teve (cobrança nem cancelada nem devolvida).
+const coveredUntil = (studentId: string, modalityId: string) => {
+  const rows = mockEnrollments[studentId]?.modalities.filter((m) => m.modalityId === modalityId).map((m) => m.id) ?? [];
+  const paid = mockCharges.filter((c) => c.type === "MONTHLY" && rows.includes(c.modalityRowId ?? "") && c.status !== "CANCELED" && c.status !== "REFUNDED");
+  return paid.map((c) => periodEndOf(c, dueDayOf(studentId))).sort().pop() ?? "";
+};
 const rowMonthly = (row: MockEnrollmentModality) => {
   const plan = mockPlans.find((p) => p.id === row.planId);
   const b = benefitRows.find((x) => x.rowId === row.id && x.status === "ACTIVE");
   const discount = plan && b ? benefitDiscount(b.type, b.value, plan.valueCents) : 0;
   return { plan, discount, amount: plan ? Math.max(0, plan.valueCents - discount) : 0 };
 };
-// 404 fora do alcance, 422 modalidade encerrada ou de valor zero; devolve a linha e o mês da próxima mensalidade.
+// 404 fora do alcance, 422 modalidade encerrada ou de valor zero; devolve a linha e o vencimento da próxima mensalidade.
 const nextChargeFor = (studentId: string, rowId: string) => {
   const found = studentFor(studentId);
   if (found instanceof Response) return found;
   const row = mockEnrollments[found.id]?.modalities.find((m) => m.id === rowId);
   if (!row || (activeRole() !== "COORDINATOR" && row.unitId !== ADMIN_UNIT)) return error(404, "NOT_FOUND", "Não encontrado.");
   if (row.status !== "ACTIVE" || rowMonthly(row).amount === 0) return rule("modalityRowId", "modalidade encerrada ou de valor zero");
-  return { row, ref: nextRefOf(row) };
+  return { row, dueOn: nextDueOf(found.id, row) };
 };
-const plusDays = (iso: string, days: number) => isoDay(new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000));
-// RN-MAT-22: o primeiro vencimento da unidade depois do mês da matrícula (que já é a primeira cobrança) e a pelo menos 15 dias dela.
-const suggestSecond = (today: string, dueDay: number) => {
-  const [y, m] = today.split("-").map(Number);
-  const next = isoDay(new Date(Date.UTC(y, m, dueDay, 12)));
-  return next < plusDays(today, 15) ? isoDay(new Date(Date.UTC(y, m + 1, dueDay, 12))) : next;
-};
+// RN-COB-01 (#1269): cada modalidade ativa passa a vencer no primeiro dia novo depois de hoje e leva os dias da diferença.
+function dueDayPreview(studentId: string, day: number) {
+  if (studentAnonymizedAt[studentId]) return error(409, "STUDENT_ANONYMIZED", "Este aluno foi anonimizado.");
+  const e = mockEnrollments[studentId];
+  if (!e) return rule("dueDay", "o aluno não tem matrícula");
+  if (!e.modalities.some(openRow)) return rule("dueDay", "o aluno não tem modalidade em aberto");
+  if (!Number.isInteger(day) || day < 1 || day > 28) return rule("dueDay", "use um dia de 1 a 28");
+  const currentDueDay = dueDayOf(studentId);
+  if (day === currentDueDay) return rule("dueDay", "o aluno já vence neste dia");
+  const tomorrow = addDays(isoDay(new Date()), 1);
+  const lines = e.modalities.filter((m) => m.status === "ACTIVE").map((row) => {
+    const currentDueOn = nextDueOf(studentId, row);
+    const start = currentDueOn > tomorrow ? currentDueOn : tomorrow;
+    const newDueOn = firstOnOrAfter(start, day);
+    const proratedDays = daysBetween(currentDueOn, newDueOn);
+    const monthly = rowMonthly(row);
+    const proratedCents = proRata(monthly.amount, proratedDays);
+    return { modalityRowId: row.id, modality: modalityCatalog.find((c) => c.id === row.modalityId)?.name ?? "", plan: monthly.plan?.name ?? "", currentDueOn, newDueOn, proratedDays, proratedCents, amountCents: monthly.amount + proratedCents };
+  });
+  return { currentDueDay, dueDay: day, lines, totalCents: lines.reduce((n, l) => n + l.amountCents, 0) };
+}
 // RN-ALU-06 (#1179): na matrícula o alcance é o da unidade do pedido, não o do aluno; aqui só precisa ser da organização.
 const enrollingStudent = (id: string) => studentAccess() ?? mockStudents.find((s) => s.id === id) ?? error(404, "NOT_FOUND", "Não encontrado.");
 const unitDenied = (unitId: string | undefined) => (activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null);
@@ -2077,8 +2103,13 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const current = mockEnrollments[found.id];
   const activeRows = current?.modalities.filter((m) => m.status === "ACTIVE") ?? [];
   const returning = Boolean(current) && activeRows.length === 0;
-  const modalities: { unitId: string; modalityId: string; planId: string; planName: string; planCents: number; discountCents: number; monthlyCents: number }[] = [];
-  const monthlyByUnit = new Map<string, number>();
+  const modalities: { unitId: string; modalityId: string; planId: string; planName: string; planCents: number; discountCents: number; monthlyCents: number; firstCents: number; proratedDays: number; nextDueOn: string }[] = [];
+  const firstByUnit = new Map<string, number>();
+  const froms: string[] = []; // desde quando a próxima mensalidade de cada modalidade cobra
+  const today = isoDay(new Date());
+  // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje; a modalidade a mais segue o dia que o aluno já tem.
+  const fresh = activeRows.length === 0;
+  const day = fresh ? Math.min(28, Number(today.slice(8))) : dueDayOf(found.id);
   for (const m of asked) {
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
@@ -2091,14 +2122,20 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
       if (type === "AMOUNT" && value! > plan.valueCents) return studentBad("value", "até o valor do plano");
       monthly = Math.max(0, plan.valueCents - benefitDiscount(type, value!, plan.valueCents));
     }
-    modalities.push({ unitId: m.unitId!, modalityId: m.modalityId!, planId: plan.id, planName: plan.name, planCents: plan.valueCents, discountCents: plan.valueCents - monthly, monthlyCents: monthly });
-    monthlyByUnit.set(m.unitId!, (monthlyByUnit.get(m.unitId!) ?? 0) + monthly);
+    // RN-COB-02 e RN-MAT-22: o mês inteiro na matrícula (ou no próprio dia), só os dias até o vencimento na modalidade a mais, nada no que já está pago.
+    const paidUntil = coveredUntil(found.id, m.modalityId!);
+    const deferred = paidUntil > today;
+    const fullMonth = !deferred && (fresh || firstOnOrAfter(today, day) === today);
+    const nextDueOn = deferred ? firstOnOrAfter(paidUntil, day) : fullMonth ? onDay(today, day, 1) : firstOnOrAfter(today, day);
+    const proratedDays = deferred || fullMonth ? 0 : daysBetween(today, nextDueOn);
+    const firstCents = deferred ? 0 : fullMonth ? monthly : proRata(monthly, proratedDays);
+    froms.push(deferred ? paidUntil : nextDueOn);
+    modalities.push({ unitId: m.unitId!, modalityId: m.modalityId!, planId: plan.id, planName: plan.name, planCents: plan.valueCents, discountCents: plan.valueCents - monthly, monthlyCents: monthly, firstCents, proratedDays, nextDueOn });
+    firstByUnit.set(m.unitId!, (firstByUnit.get(m.unitId!) ?? 0) + firstCents);
   }
-  const today = isoDay(new Date());
   const summaries = [];
-  for (const unitId of monthlyByUnit.keys()) {
+  for (const unitId of firstByUnit.keys()) {
     const settings = unitDetail(unitId).settings;
-    const dueDay = settings.dueDay; // RN-COB-01: dueDay enviado é ignorado
     // R21: a taxa já está tratada quando há cobrança de taxa do aluno na unidade ou isenção registrada; ex-aluno em retorno paga de novo.
     const handled = mockCharges.some((c) => c.type === "ENROLLMENT_FEE" && c.studentId === found.id && c.unitId === unitId) || mockStartedUnits.some((x) => x.studentId === found.id && x.unitId === unitId && x.feeExemptReason !== null);
     const standard = settings.enrollmentFeeEnabled && (returning || !handled) ? settings.enrollmentFeeCents : 0;
@@ -2114,16 +2151,18 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
         reason = reasonStored(ask.feeExemptReason, ask.feeExemptReasonText);
       }
     }
-    const second = suggestSecond(today, dueDay); // RN-MAT-22: secondDueOn enviado é ignorado
-    // RN-COB-04: a mensalidade no dia 1º do mês da segunda; o benefício vencido até lá já não vale.
-    const secondCents = asked.reduce((n, m, i) => {
-      if (m.unitId !== unitId) return n;
-      const until = m.benefit?.validUntil;
-      return n + (until && until < firstOfMonth(second) ? modalities[i].planCents : modalities[i].monthlyCents);
+    const second = modalities.filter((x) => x.unitId === unitId).map((x) => x.nextDueOn).sort()[0]!;
+    // RN-COB-03: a mensalidade nasce 10 dias antes; o benefício vencido até lá já não vale.
+    const bornOn = addDays(second, -10) > today ? addDays(second, -10) : today;
+    const secondCents = asked.reduce((n, m, k) => {
+      const row = modalities[k]!;
+      if (row.unitId !== unitId || row.nextDueOn !== second) return n;
+      const net = m.benefit?.validUntil && m.benefit.validUntil < bornOn ? row.planCents : row.monthlyCents;
+      return n + net + proRata(net, daysBetween(froms[k]!, second));
     }, 0);
     summaries.push({
-      unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason?.reason ?? null, feeExemptReasonText: reason?.reasonText ?? null,
-      firstChargeCents: (monthlyByUnit.get(unitId) ?? 0) + fee, secondDueOn: second, secondChargeCents: secondCents,
+      unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay: day, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason?.reason ?? null, feeExemptReasonText: reason?.reasonText ?? null,
+      firstChargeCents: (firstByUnit.get(unitId) ?? 0) + fee, secondDueOn: second, secondChargeCents: secondCents,
     });
   }
   const asking = new Set(asked.map((m) => m.unitId));
@@ -2181,12 +2220,14 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
   }
   if (unconfirmed.length) return ageRefusal(unconfirmed);
   const now = new Date().toISOString();
+  const today = Math.min(28, Number(now.slice(8, 10)));
   if (!current) {
-    mockEnrollments[found.id] = { id: crypto.randomUUID(), enrolledAt: now, reopenedAt: null, modalities: rows };
+    mockEnrollments[found.id] = { id: crypto.randomUUID(), enrolledAt: now, reopenedAt: null, dueDay: today, modalities: rows };
     logStudent(found.id, "student.enrolled", null);
   } else {
     if (active.length === 0) {
       current.reopenedAt = now;
+      current.dueDay = today;
       logStudent(found.id, "student.enrollment_reopened", null);
     }
     current.modalities.push(...rows);
@@ -2406,12 +2447,12 @@ function concludeMock(found: StudentDetail, body: ConclusionBody, proofOwner: st
     if (u.feeExempt) logStudent(found.id, "enrollment.fee_exempted", u.feeExemptReason, u.feeExemptReasonText);
   }
   const inviteStatus = found.minor ? "MINOR" : found.email ? "SENT" : "NO_EMAIL";
-  // R18, R19: mensalidade por modalidade (valor zero não gera) e taxa quando a unidade cobra; vencimento hoje, 5 dias de tolerância.
+  // R18, R19: mensalidade por modalidade (nada a cobrar agora não gera) e taxa quando a unidade cobra; vencimento hoje, 5 dias de tolerância.
   const today = isoDay(new Date());
   const created: MockCharge[] = [];
   body.modalities!.forEach((m, i) => {
-    const monthly = summary.modalities[i].monthlyCents;
-    if (monthly > 0) created.push({ id: crypto.randomUUID(), type: "MONTHLY", studentId: found.id, unitId: m.unitId!, modalityRowId: added[i].id, referenceMonth: firstOfMonth(today), dueOn: today, toleranceDays: 5, amountCents: monthly, status: "OPEN", description: "" });
+    const { firstCents, proratedDays, nextDueOn } = summary.modalities[i]!;
+    if (firstCents > 0) created.push({ id: crypto.randomUUID(), type: "MONTHLY", studentId: found.id, unitId: m.unitId!, modalityRowId: added[i].id, referenceMonth: firstOfMonth(today), dueOn: today, periodStart: today, periodEnd: nextDueOn, proratedDays, toleranceDays: 5, amountCents: firstCents, status: "OPEN", description: "" });
   });
   for (const u of summary.units) if (u.feeCents > 0) created.push({ id: crypto.randomUUID(), type: "ENROLLMENT_FEE", studentId: found.id, unitId: u.unitId, modalityRowId: null, referenceMonth: null, dueOn: today, toleranceDays: 5, amountCents: u.feeCents, status: "OPEN", description: "Taxa de matrícula" });
   mockCharges.push(...created);
@@ -2827,9 +2868,11 @@ const portalFinance = (url: URL) => {
     .sort((a, b) => Number(sit(b) === "OVERDUE") - Number(sit(a) === "OVERDUE") || a.dueOn.localeCompare(b.dueOn))
     .map((c) => {
       const benefitCents = c.id === SECOND_CHARGE ? 1000 : 0;
+      const period = periodOf(mockCharges.find((x) => x.id === c.id));
+      const daysOnly = period.proratedDays ? ` · ${period.proratedDays} ${period.proratedDays === 1 ? "dia" : "dias"}` : "";
       return {
-        id: c.id, studentId: c.studentId, studentName: c.studentName, type: c.referenceMonth ? "MONTHLY" : "ONE_OFF", description: c.description, referenceLabel: c.description || "Cobrança", referenceMonth: c.referenceMonth, dueOn: c.dueOn,
-        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto, paymentUnderReview: c.paymentUnderReview,
+        id: c.id, studentId: c.studentId, studentName: c.studentName, type: c.referenceMonth ? "MONTHLY" : "ONE_OFF", description: c.description, referenceLabel: `${c.description || "Cobrança"}${daysOnly}`, referenceMonth: c.referenceMonth, dueOn: c.dueOn,
+        situation: sit(c), amountCents: c.amountCents, planCents: c.amountCents + benefitCents, benefitCents, canPay: c.status === "OPEN", modality: c.modality, unit: homeUnit(c.unitId), boleto: c.boleto, paymentUnderReview: c.paymentUnderReview, ...period,
       };
     });
   return HttpResponse.json({
@@ -3116,12 +3159,14 @@ const sealsOf = (s: StudentDetail): StudentSeal[] => {
 // RF-BEN-02: validação e alvo da concessão (mesma ordem do servidor: 401/403, 400, 404, 403 fora do alcance, 400 de validade).
 type BenefitBody = { studentId?: string; modalityRowId?: string; type?: string; value?: unknown; reason?: string; reasonText?: string; validUntil?: string | null };
 const benefitDiscount = (type: string, value: number, planCents: number) => (type === "PERCENT" ? Math.floor((planCents * value + 50) / 100) : value);
-// #651: o benefício vale a partir do mês seguinte (o corrente já nasceu no dia 1º).
-const benefitEffectiveFrom = () => {
-  const now = new Date();
-  const month = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
-};
+// #1269: o benefício vale a partir da próxima mensalidade da modalidade; sem matrícula no simulado, o próximo dia 10.
+function benefitNextDueOn(rowId: string | null) {
+  for (const [studentId, e] of Object.entries(mockEnrollments)) {
+    const row = e.modalities.find((m) => m.id === rowId);
+    if (row) return nextDueOf(studentId, row);
+  }
+  return firstOnOrAfter(addDays(isoDay(new Date()), 1), 10);
+}
 const benefitTarget = async (body: BenefitBody, full: boolean) => {
   const denied = planAccess();
   if (denied) return denied;
@@ -4845,8 +4890,6 @@ export const routes: Route[] = [
       const hours = (Array.isArray(b.openingHours) ? b.openingHours : []) as OpeningPeriod[];
       const hourProblem = openingHoursProblems(hours)[0];
       if (hourProblem) bad.push({ field: `openingHours[${hourProblem.index}]`, message: hourProblem.problem });
-      if (s.dueDay == null) bad.push({ field: "settings.dueDay", message: "obrigatório" });
-      else if (!Number.isInteger(s.dueDay) || s.dueDay < 5 || s.dueDay > 28) bad.push({ field: "settings.dueDay", message: "use um dia de 5 a 28" });
       if (s.pixKey && !/^([^@\s]+@[^@\s]+\.[^@\s]+|\+55\d{10,11}|\d{11}|\d{14}|[0-9a-f-]{36})$/i.test(String(s.pixKey))) bad.push({ field: "settings.pixKey", message: "chave Pix inválida" });
       if (typeof s.remindersEnabled !== "boolean") bad.push({ field: "settings.remindersEnabled", message: "obrigatório" });
       if (!Number.isInteger(s.remindersHour) || s.remindersHour < 0 || s.remindersHour > 23) bad.push({ field: "settings.remindersHour", message: "valor entre 0 e 23" });
@@ -5188,7 +5231,7 @@ export const routes: Route[] = [
         plan: { id: t.plan.id, name: t.plan.name, valueCents: t.plan.valueCents },
         current: current ? publicBenefit(current) : null,
         newMonthlyValueCents: Math.max(0, t.plan.valueCents - benefitDiscount(t.type, t.value, t.plan.valueCents)),
-        effectiveFrom: benefitEffectiveFrom(),
+        nextDueOn: benefitNextDueOn(t.row.id),
       });
     },
   },
@@ -6579,6 +6622,37 @@ export const routes: Route[] = [
     },
   },
   {
+    // RN-COB-01 (#1269): o que mudaria com outro dia de vencimento; só lê.
+    method: "get",
+    path: "/students/{id}/enrollment/due-day",
+    resolver: ({ request, params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const day = new URL(request.url).searchParams.get("day");
+      if (!day) return studentBad("dueDay", "obrigatório");
+      const preview = dueDayPreview(found.id, Number(day));
+      return preview instanceof Response ? preview : HttpResponse.json(preview);
+    },
+  },
+  {
+    // RN-COB-01 (#1269): muda o dia; nada é cobrado na hora e o total tem de ser o que a tela mostrou (409).
+    method: "put",
+    path: "/students/{id}/enrollment/due-day",
+    resolver: async ({ request, params }) => {
+      const found = studentFor(params.id as string);
+      if (found instanceof Response) return found;
+      const body = (await request.json().catch(() => ({}))) as { dueDay?: number; totalCents?: number };
+      if (body.dueDay === undefined) return studentBad("dueDay", "obrigatório");
+      if (body.totalCents === undefined) return studentBad("totalCents", "obrigatório");
+      const preview = dueDayPreview(found.id, body.dueDay);
+      if (preview instanceof Response) return preview;
+      if (preview.totalCents !== body.totalCents) return conflict();
+      mockEnrollments[found.id]!.dueDay = body.dueDay;
+      logStudent(found.id, "student.due_day_changed", null);
+      return HttpResponse.json(enrollmentView(found.id));
+    },
+  },
+  {
     // RF-MAT-01, R1: prévia da nova matrícula; não grava nada.
     method: "post",
     path: "/students/{id}/enrollment/preview",
@@ -7040,33 +7114,33 @@ export const routes: Route[] = [
     },
   },
   {
-    // RF-COB-03, RN-COB-02 (issue 651): o que nasce no próximo dia 1º, com vencimento no dia da unidade; só lê.
+    // RF-COB-03, RN-COB-02 (#1269): as mensalidades que vencem nos próximos 30 dias e ainda não foram criadas; só lê.
     method: "get",
     path: "/billing/generation-preview",
     resolver: () => {
       const denied = studentAccess();
       if (denied) return denied;
-      const current = firstOfMonth(isoDay(new Date()));
-      const ref = nextMonth(current);
+      const today = isoDay(new Date());
+      const to = addDays(today, 30);
       const inReach = (id: string) => activeRole() === "COORDINATOR" || id === ADMIN_UNIT;
       const scope = units.filter((u) => u.active && inReach(u.id));
       type PreviewLine = { dueOn: string; unitId: string; amountCents: number } & Record<string, unknown>;
       const lines: PreviewLine[] = [];
       const skipped: unknown[] = [];
-      const previousOf = (id: string) => mockCharges.filter((c) => c.type === "MONTHLY" && c.unitId === id && c.status !== "CANCELED" && c.referenceMonth === current).reduce((t, c) => t + c.amountCents, 0);
       for (const unit of scope) {
         for (const [studentId, e] of Object.entries(mockEnrollments)) {
           const student = mockStudents.find((s) => s.id === studentId);
           for (const row of e.modalities) {
             if (!student || row.unitId !== unit.id) continue;
             const modality = modalityCatalog.find((m) => m.id === row.modalityId)?.name ?? "";
-            const skip = (reason: string) => skipped.push({ studentId, student: student.name, modality, unit: unit.name, referenceMonth: ref, reason });
+            const next = nextDueOf(studentId, row);
+            const skip = (reason: string) => skipped.push({ studentId, student: student.name, modality, unit: unit.name, dueOn: next, reason });
+            if (next > to) continue;
             if (row.status === "ENDED") {
               const again = e.modalities.some((m) => m.modalityId === row.modalityId && m.status === "ACTIVE");
-              if (!again && row.endedAt?.slice(0, 7) === current.slice(0, 7)) skip("MODALITY_ENDED");
+              if (!again && row.endedAt?.slice(0, 7) === today.slice(0, 7)) skip("MODALITY_ENDED");
               continue;
             }
-            if (nextRefOf(row) > ref) continue;
             if (closureOpenAt(row.id)) {
               skip("END_REQUESTED");
               continue;
@@ -7077,17 +7151,23 @@ export const routes: Route[] = [
               skip("FULL_BENEFIT");
               continue;
             }
-            lines.push({ dueOn: monthDue(ref, unitDueDay(unit.id)), unitId: unit.id, studentId, student: student.name, modalityRowId: row.id, modality, unit: unit.name, plan: plan.name, discountCents: discount, amountCents: amount, referenceMonth: ref, adjustable: nextRefOf(row) === ref });
+            for (let dueOn = next; dueOn <= to; dueOn = onDay(dueOn, dueDayOf(studentId), 1)) {
+              lines.push({ dueOn, unitId: unit.id, studentId, student: student.name, modalityRowId: row.id, modality, unit: unit.name, plan: plan.name, discountCents: discount, amountCents: amount, adjustable: dueOn === next });
+            }
           }
         }
       }
       const sum = (values: number[]) => values.reduce((t, v) => t + v, 0);
       const days = [...new Set(lines.map((l) => l.dueOn))].sort().map((dueOn) => {
         const ofDay = lines.filter((l) => l.dueOn === dueOn);
-        const previousTotalCents = sum([...new Set(ofDay.map((l) => l.unitId))].map(previousOf));
-        return { dueOn, generatesOn: ref, count: ofDay.length, totalCents: sum(ofDay.map((l) => l.amountCents)), previousTotalCents, lines: ofDay.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== "dueOn" && k !== "unitId"))) };
+        const generatesOn = addDays(dueOn, -10) > today ? addDays(dueOn, -10) : today;
+        return { dueOn, generatesOn, count: ofDay.length, totalCents: sum(ofDay.map((l) => l.amountCents)), lines: ofDay.map((l) => Object.fromEntries(Object.entries(l).filter(([k]) => k !== "unitId"))) };
       });
-      return HttpResponse.json({ referenceMonth: ref, days, count: lines.length, totalCents: sum(lines.map((l) => l.amountCents)), previousMonthTotalCents: sum(scope.map((u) => previousOf(u.id))), skipped });
+      const created = mockCharges.filter((c) => c.type === "MONTHLY" && (c.status === "OPEN" || c.status === "IN_REVIEW") && c.dueOn >= today && c.dueOn <= to && scope.some((u) => u.id === c.unitId));
+      return HttpResponse.json({
+        from: today, to, days, count: lines.length, totalCents: sum(lines.map((l) => l.amountCents)),
+        alreadyCreated: { count: created.length, totalCents: sum(created.map((c) => c.amountCents)) }, skipped,
+      });
     },
   },
   {
@@ -7182,25 +7262,25 @@ export const routes: Route[] = [
     },
   },
   {
-    // RN-COB-02, RN-COB-10 (#74, issue 651): cancela a mensalidade do mês seguinte ao corrente (fica CANCELED com o motivo) e avança;
-    // outro mês, ou a modalidade cujo próximo mês a gerar não é esse, 409.
+    // RN-COB-02, RN-COB-10 (#74, #1269): cancela a próxima mensalidade da modalidade, a que vence em até 30 dias (fica CANCELED com o motivo) e
+    // avança; outro vencimento, 409.
     method: "post",
     path: "/students/{id}/modalities/{modalityRowId}/next-charge/cancel",
     resolver: async ({ request, params }) => {
       const found = nextChargeFor(params.id as string, params.modalityRowId as string);
       if (found instanceof Response) return found;
-      const body = ((await request.json().catch(() => ({}))) as { reason?: unknown; reasonText?: unknown; referenceMonth?: string }) ?? {};
+      const body = ((await request.json().catch(() => ({}))) as { reason?: unknown; reasonText?: unknown; dueOn?: string }) ?? {};
       const bad = reasonCheck("CANCEL_CHARGE", body.reason, body.reasonText);
       if (bad) return studentBad(bad.field, bad.message);
       if (lacks("cancelCharge")) return notReleased();
-      if ((body.referenceMonth ?? found.ref) !== nextMonth(firstOfMonth(isoDay(new Date()))) || found.ref !== nextMonth(firstOfMonth(isoDay(new Date())))) return conflict();
+      if ((body.dueOn ?? found.dueOn) !== found.dueOn || found.dueOn > addDays(isoDay(new Date()), 30)) return conflict();
       const c: MockCharge = {
-        id: crypto.randomUUID(), type: "MONTHLY", studentId: params.id as string, unitId: found.row.unitId, modalityRowId: found.row.id, referenceMonth: found.ref,
-        dueOn: nextDueOf(found.row, found.ref), toleranceDays: 0, amountCents: rowMonthly(found.row).amount, status: "OPEN", description: "",
+        id: crypto.randomUUID(), type: "MONTHLY", studentId: params.id as string, unitId: found.row.unitId, modalityRowId: found.row.id, referenceMonth: firstOfMonth(found.dueOn),
+        dueOn: found.dueOn, periodStart: found.dueOn, periodEnd: onDay(found.dueOn, dueDayOf(params.id as string), 1), toleranceDays: 0, amountCents: rowMonthly(found.row).amount, status: "OPEN", description: "",
       };
       cancelMock(c, body);
       mockCharges.push(c);
-      return HttpResponse.json({ chargeId: c.id, referenceMonth: found.ref });
+      return HttpResponse.json({ chargeId: c.id, referenceMonth: c.referenceMonth });
     },
   },
   {
