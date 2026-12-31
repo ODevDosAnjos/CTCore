@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { vi } from "vitest";
+import { concluding } from "./concluding";
 
 // RN-ACE-32 (issue 1287): o simulado recusa o mesmo que o servidor ao Administrador sem as liberações ("restrito@exemplo.com").
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
@@ -22,7 +23,7 @@ describe("liberações do Administrador no simulado x OpenAPI", () => {
 
   it("sem a chave, cancelar e estornar são 403 e as ações do painel não vêm; renegociar e registrar pagamento continuam", async () => {
     await login("ana@exemplo.com");
-    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     expect(done.status).toBe(201);
     const id: string = (await done.json()).charges[0].id;
     const row: string = (await get(`/students/${ADULT}/enrollment`)).modalities[0].id;
@@ -41,7 +42,7 @@ describe("liberações do Administrador no simulado x OpenAPI", () => {
 
   it("sem o faturamento: total e pago nulos, só o dia de hoje e sem o resumo; por aluno os totais são dele", async () => {
     await login("ana@exemplo.com");
-    await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     await login("restrito@exemplo.com");
     const { totals } = await get("/charges");
     expect(totals.amountCents).toBeNull();

@@ -40,20 +40,20 @@ public class EmailAccountMailer implements AccountMailer {
     }
 
     @Override
-    public void invite(java.util.UUID organizationId, String to, String code) {
+    public void invite(java.util.UUID organizationId, String to, String code, boolean welcome) {
         Portal portal = transactions.provision(organizationId, () -> portal(organizationId, code));
         if (portal == null) { // equipe
             email.sendUnfiltered(organizationId, to, EmailTemplate.INVITE, inviteLink(code));
             return;
         }
-        // RN-COM-11 (issue 1289): o primeiro convite do portal é também as boas-vindas, com o texto da plataforma; o reenvio é só o convite.
+        // RN-COM-11 (issue 1289): o primeiro convite do portal é também as boas-vindas, com o texto da plataforma; o reenvio é só o convite, e quem já treina (RN-MAT-26) também.
         String subject = messages.getMessage("mail.invite.portal.subject", null, PT_BR);
         String body = messages.getMessage("mail.invite.portal.body", null, PT_BR);
-        if (portal.first()) {
-            var welcome = texts.platform(TextModel.WELCOME);
+        if (welcome && portal.first()) {
+            var model = texts.platform(TextModel.WELCOME);
             Map<String, String> values = Map.of("nome", portal.name(), "unidade", portal.unit());
-            subject = TextModels.fill(welcome.subject(), values);
-            body = TextModels.fill(welcome.body(), values) + "\n\n" + body;
+            subject = TextModels.fill(model.subject(), values);
+            body = TextModels.fill(model.body(), values) + "\n\n" + body;
         }
         email.sendUnfilteredContent(organizationId, to, EmailTemplate.INVITE, subject,
                 EmailContent.of(body, new EmailContent.Button(messages.getMessage("mail.invite.portal.button", null, PT_BR), inviteLink(code))));

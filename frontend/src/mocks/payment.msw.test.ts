@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -19,7 +20,7 @@ describe("pagamento no balcão x OpenAPI (RF-COB-04, #75, CA17)", () => {
 
   it("201 com receiptEmail, 400, 422, 409 e o PDF pelo código", async () => {
     await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-    const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+    const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
     const [charge] = (await done.json()).charges as { id: string; amountCents: number }[];
     const pay = (body: object) => send("POST", `/charges/${charge.id}/payments`, body);
     expect((await send("GET", `/charges/${charge.id}`).then((r) => r.json())).actions.registerPayment).toBe(true);

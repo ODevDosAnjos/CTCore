@@ -36,6 +36,11 @@ export function StepDone({
   const label = (c: EnrollmentCharge) => (c.type === "ENROLLMENT_FEE" ? t(`${k}fee`) : t(`${k}monthly`));
   const open = result.charges.filter((c) => paid[c.id] === undefined);
   const next = open[0];
+  // RN-MAT-26: de quem já treina nada nasce agora; a tela diz quando é a primeira mensalidade.
+  const later = result.summary.forecast.charges.filter((c) => c.bornOn !== null);
+  const firstDue = later.map((c) => c.dueOn).sort()[0];
+  const firstLater = later.filter((c) => c.dueOn === firstDue);
+  const nothingNow = result.charges.length === 0 && firstDue !== undefined;
   const lastReceipt = Object.values(paid).at(-1);
   const turma = result.enrollment.modalities[0]?.primaryClass.name ?? "";
   const invite =
@@ -70,7 +75,11 @@ export function StepDone({
           <p className="text-sm text-muted-foreground">{t(`${k}payNowText`)}</p>
           {lastReceipt !== undefined && <p className="text-sm font-medium">{t(`${k}receipt`, { number: lastReceipt })}</p>}
           {status === "ready" && !canPay && result.charges.length > 0 && <p className="text-sm text-muted-foreground">{t(guardianPays ? `${k}forbiddenGuardian` : `${k}forbidden`)}</p>}
-          {result.charges.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noCharges`)}</p>}
+          {result.charges.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              {nothingNow ? t(`${k}laterText`, { value: formatMoney(firstLater.reduce((s, c) => s + c.amountCents, 0)), date: formatDate(firstDue) }) : t(`${k}noCharges`)}
+            </p>
+          )}
           {next && (
             <>
               <p className="text-sm text-muted-foreground">{t(`${k}chargeLine`, { label: label(next), value: formatMoney(next.amountCents), date: formatDate(next.dueOn), days: next.toleranceDays })}</p>
@@ -89,7 +98,9 @@ export function StepDone({
             {portalTitle}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {result.charges.length === 0 ? t(`${k}noCharges`) : t(`${k}portalText`, { value: formatMoney(open.reduce((s, c) => s + c.amountCents, 0)) })}
+            {nothingNow
+              ? t(`${k}portalLater`, { date: formatDate(firstLater.map((c) => c.bornOn!).sort()[0]) })
+              : result.charges.length === 0 ? t(`${k}noCharges`) : t(`${k}portalText`, { value: formatMoney(open.reduce((s, c) => s + c.amountCents, 0)) })}
           </p>
         </section>
       </div>

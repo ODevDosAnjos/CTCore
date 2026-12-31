@@ -283,7 +283,7 @@ describe("lista de alunos com matrícula x OpenAPI (RF-ALU-01, RF-ALU-02, R18 a 
 });
 
 describe("cadastro rápido no mock (RF-MAT-06, CA17)", () => {
-  const quick = (rows: unknown[], dryRun = false) => send("POST", "/students/quick-registration", { unitId: CENTRO, dryRun, rows });
+  const quick = (rows: unknown[], dryRun = false, confirmedCharges = { count: 0, totalCents: 0 }) => send("POST", "/students/quick-registration", { unitId: CENTRO, dryRun, rows, confirmedCharges });
   const adult = { name: "Lia Grade", birthDate: "1990-05-10" };
   const minor = { name: "Teo Grade", birthDate: "2018-03-02", guardianName: "Rui Grade", guardianPhone: "(92) 99123-4567" };
 
@@ -311,6 +311,24 @@ describe("cadastro rápido no mock (RF-MAT-06, CA17)", () => {
     expect(record.pendingGuardian).toEqual({ name: "Rui Grade", phone: "92991234567" });
     expect((await quick([adult])).status).toBe(409);
     expect((await quick([{ ...adult, confirmDuplicate: true }])).status).toBe(201);
+  });
+
+  it("RN-MAT-26: quem já treina entra sem cobrança agora; sem o total confirmado nada é gravado", async () => {
+    await login("ana@exemplo.com");
+    const due = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    const enrolling = { modalityId: "00000000-0000-0000-0000-000000000103", classId: BJJ_CLASS, planId: "00000000-0000-0000-0000-000000000602" };
+    const row = { ...adult, name: "Caio Grade", ...enrolling, alreadyTraining: true, nextDueOn: due };
+    const check = await (await quick([row, { ...adult, name: "Dani Grade", ...enrolling, alreadyTraining: true }, { ...adult, name: "Eva Grade", nextDueOn: due }], true)).json();
+    expect(check.rows[0].forecast.count).toBe(1);
+    expect(check.rows[0].forecast.charges[0].bornOn).not.toBeNull();
+    expect(check.rows[1].errors).toEqual([{ field: "nextDueOn", message: "informe o próximo vencimento" }]);
+    expect(check.rows[2].errors[0].field).toBe("alreadyTraining");
+    const refused = await quick([row]);
+    expect(refused.status).toBe(409);
+    expect((await refused.json()).code).toBe("CHARGES_NOT_CONFIRMED");
+    expect((await (await quick([row], true)).json()).rows[0].duplicate).toBeUndefined();
+    const { totalCents } = check.rows[0].forecast;
+    expect((await quick([row], false, { count: 1, totalCents })).status).toBe(201);
   });
 
   it("issue 1292: cadastra sem endereço com os campos nulos; endereço parcial é 400 no primeiro que falta", async () => {

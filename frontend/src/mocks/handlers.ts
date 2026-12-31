@@ -1865,7 +1865,7 @@ let studentPortalAccess = initialPortalAccess();
 let portalInvites: Record<string, number> = {};
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
 type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null };
-export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; dueDay?: number; modalities: MockEnrollmentModality[] };
+export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; dueDay?: number; alreadyTraining?: boolean; modalities: MockEnrollmentModality[] };
 let mockEnrollments: Record<string, MockEnrollment> = {};
 // RN-COB-01: o dia de vencimento é do aluno; as matrículas dos cenários, sem o campo, vencem no dia 10.
 const dueDayOf = (studentId: string) => mockEnrollments[studentId]?.dueDay ?? 10;
@@ -1926,7 +1926,18 @@ type ConclusionBody = {
   portalRequestId?: string | null;
   modalities?: (ModalityBody & { benefit?: { type?: string; value?: number; reason?: string; reasonText?: string; validUntil?: string | null } | null; origin?: { levelId?: string; degree?: number; achievedOn?: string | null; proofKey?: string | null } | null })[];
   units?: { unitId?: string; feeExempt?: boolean | null; feeExemptReason?: string | null; feeExemptReasonText?: string | null; secondDueOn?: string | null }[];
+  // RN-MAT-26 (#1270): "Já treina aqui" e a confirmação do que vai nascer.
+  alreadyTraining?: boolean | null;
+  nextDueOn?: string | null;
+  confirmedCharges?: { count?: number; totalCents?: number } | null;
 };
+type MockForecastItem = { type: "MONTHLY" | "ENROLLMENT_FEE"; unitId: string; modalityId: string | null; dueOn: string; bornOn: string | null; proratedDays: number; amountCents: number };
+const forecastOf = (items: MockForecastItem[]) => {
+  const charges = items.filter((i) => i.amountCents > 0);
+  return { count: charges.length, totalCents: charges.reduce((n, i) => n + i.amountCents, 0), charges };
+};
+const notConfirmed = () => error(409, "CHARGES_NOT_CONFIRMED", "As cobranças que vão nascer mudaram ou não foram confirmadas. Confira de novo. Nada foi salvo.", [{ field: "confirmedCharges", message: "confira de novo" }]);
+const confirmedAs = (seen: ConclusionBody["confirmedCharges"], f: { count: number; totalCents: number }) => seen?.count === f.count && seen?.totalCents === f.totalCents;
 const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
@@ -2114,6 +2125,14 @@ function dueDayPreview(studentId: string, day: number) {
 // RN-ALU-06 (#1179): na matrícula o alcance é o da unidade do pedido, não o do aluno; aqui só precisa ser da organização.
 const enrollingStudent = (id: string) => studentAccess() ?? mockStudents.find((s) => s.id === id) ?? error(404, "NOT_FOUND", "Não encontrado.");
 const unitDenied = (unitId: string | undefined) => (activeRole() !== "COORDINATOR" && unitId !== ADMIN_UNIT ? error(403, "FORBIDDEN", "Sem permissão.") : null);
+// RN-MAT-26: próximo vencimento de quem já treina, de hoje a 31 dias à frente.
+function nextDueProblem(marked: boolean, informed: string) {
+  if (!marked) return informed ? 'só vale com a marca "Já treina aqui"' : null;
+  const today = isoDay(new Date());
+  if (!informed) return "informe o próximo vencimento";
+  if (informed < today) return "use uma data de hoje em diante; se já venceu e não foi pago, informe o vencimento do mês seguinte e lance o atrasado em Nova cobrança";
+  return informed > addDays(today, 31) ? `use uma data até ${addDays(today, 31).split("-").reverse().join("/")}` : null;
+}
 function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const asked = body.modalities;
   if (!Array.isArray(asked) || asked.length === 0) return studentBad("modalities", "obrigatório");
@@ -2130,9 +2149,14 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const firstByUnit = new Map<string, number>();
   const froms: string[] = []; // desde quando a próxima mensalidade de cada modalidade cobra
   const today = isoDay(new Date());
-  // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje; a modalidade a mais segue o dia que o aluno já tem.
+  const marked = body.alreadyTraining === true;
+  const informed = body.nextDueOn ?? "";
+  const problem = nextDueProblem(marked, informed);
+  if (problem) return rule("nextDueOn", problem);
+  const forecast: MockForecastItem[] = [];
+  // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje, ou no dia informado; a modalidade a mais segue o dia que o aluno já tem.
   const fresh = activeRows.length === 0;
-  const day = fresh ? Math.min(28, Number(today.slice(8))) : dueDayOf(found.id);
+  const day = fresh ? Math.min(28, Number((marked ? informed : today).slice(8))) : dueDayOf(found.id);
   for (const m of asked) {
     const plan = mockPlans.find((p) => p.id === m.planId);
     if (!plan) return error(404, "NOT_FOUND", "Não encontrado.");
@@ -2147,12 +2171,22 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
     }
     // RN-COB-02 e RN-MAT-22: o mês inteiro na matrícula (ou no próprio dia), só os dias até o vencimento na modalidade a mais, nada no que já está pago.
     const paidUntil = coveredUntil(found.id, m.modalityId!);
-    const deferred = paidUntil > today;
-    const fullMonth = !deferred && (fresh || firstOnOrAfter(today, day) === today);
-    const nextDueOn = deferred ? firstOnOrAfter(paidUntil, day) : fullMonth ? onDay(today, day, 1) : firstOnOrAfter(today, day);
-    const proratedDays = deferred || fullMonth ? 0 : daysBetween(today, nextDueOn);
-    const firstCents = deferred ? 0 : fullMonth ? monthly : proRata(monthly, proratedDays);
-    froms.push(deferred ? paidUntil : nextDueOn);
+    const deferred = !marked && paidUntil > today;
+    const fullMonth = !marked && !deferred && (fresh || firstOnOrAfter(today, day) === today);
+    // RN-MAT-26: nada é cobrado agora; a próxima cobre desde a data informada, ou desde o que já está cobrado.
+    const start = paidUntil > informed ? paidUntil : informed;
+    const later = fresh && start === informed ? informed : firstOnOrAfter(start, day);
+    const nextDueOn = marked ? later : deferred ? firstOnOrAfter(paidUntil, day) : fullMonth ? onDay(today, day, 1) : firstOnOrAfter(today, day);
+    const proratedDays = marked || deferred || fullMonth ? 0 : daysBetween(today, nextDueOn);
+    const firstCents = marked || deferred ? 0 : fullMonth ? monthly : proRata(monthly, proratedDays);
+    froms.push(marked ? start : deferred ? paidUntil : nextDueOn);
+    if (marked) {
+      const days = daysBetween(start, later);
+      const born = addDays(later, -10) > today ? addDays(later, -10) : addDays(today, 1);
+      forecast.push({ type: "MONTHLY", unitId: m.unitId!, modalityId: m.modalityId!, dueOn: later, bornOn: born, proratedDays: days, amountCents: monthly + proRata(monthly, days) });
+    } else if (firstCents > 0) {
+      forecast.push({ type: "MONTHLY", unitId: m.unitId!, modalityId: m.modalityId!, dueOn: today, bornOn: null, proratedDays, amountCents: firstCents });
+    }
     modalities.push({ unitId: m.unitId!, modalityId: m.modalityId!, planId: plan.id, planName: plan.name, planCents: plan.valueCents, discountCents: plan.valueCents - monthly, monthlyCents: monthly, firstCents, proratedDays, nextDueOn });
     firstByUnit.set(m.unitId!, (firstByUnit.get(m.unitId!) ?? 0) + firstCents);
   }
@@ -2160,12 +2194,13 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   for (const unitId of firstByUnit.keys()) {
     const settings = unitDetail(unitId).settings;
     // R21: a taxa já está tratada quando há cobrança de taxa do aluno na unidade ou isenção registrada; ex-aluno em retorno paga de novo.
-    const handled = mockCharges.some((c) => c.type === "ENROLLMENT_FEE" && c.studentId === found.id && c.unitId === unitId) || mockStartedUnits.some((x) => x.studentId === found.id && x.unitId === unitId && x.feeExemptReason !== null);
-    const standard = settings.enrollmentFeeEnabled && (returning || !handled) ? settings.enrollmentFeeCents : 0;
+    const handled = Boolean(current?.alreadyTraining) || mockCharges.some((c) => c.type === "ENROLLMENT_FEE" && c.studentId === found.id && c.unitId === unitId) || mockStartedUnits.some((x) => x.studentId === found.id && x.unitId === unitId && x.feeExemptReason !== null);
+    const standard = !marked && settings.enrollmentFeeEnabled && (returning || !handled) ? settings.enrollmentFeeCents : 0;
     const ask = body.units?.find((u) => u.unitId === unitId);
     let fee = standard;
     let reason: { reason: string | null; reasonText: string | null } | null = null;
     if (ask?.feeExempt) {
+      if (marked) return rule("feeExemptReason", "quem já treina aqui não paga taxa de matrícula");
       const bad = reasonCheck("FEE_EXEMPT", ask.feeExemptReason, ask.feeExemptReasonText, { codeField: "feeExemptReason", textField: "feeExemptReasonText" });
       if (bad) return rule(bad.field, bad.message);
       if (!settings.enrollmentFeeEnabled) return rule("feeExemptReason", "a academia não cobra taxa de matrícula");
@@ -2183,6 +2218,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
       const net = m.benefit?.validUntil && m.benefit.validUntil < bornOn ? row.planCents : row.monthlyCents;
       return n + net + proRata(net, daysBetween(froms[k]!, second));
     }, 0);
+    if (fee > 0) forecast.push({ type: "ENROLLMENT_FEE", unitId, modalityId: null, dueOn: today, bornOn: null, proratedDays: 0, amountCents: fee });
     summaries.push({
       unitId, unitName: units.find((u) => u.id === unitId)?.name ?? "", dueDay: day, firstDueOn: today, toleranceDays: 5, feeCents: fee, feeExempt: reason !== null, feeExemptReason: reason?.reason ?? null, feeExemptReasonText: reason?.reasonText ?? null,
       firstChargeCents: (firstByUnit.get(unitId) ?? 0) + fee, secondDueOn: second, secondChargeCents: secondCents,
@@ -2192,7 +2228,7 @@ function mockPreview(found: StudentDetail, body: ConclusionBody) {
   const debt = mockCharges.filter((c) => c.status === "OPEN" && c.studentId === found.id && asking.has(c.unitId));
   // RN-MAT-23: a prévia não recusa; devolve as turmas fora da faixa etária para a tela pedir a confirmação.
   const ageWarnings = mockAgeWarnings(found.birthDate, asked.flatMap((m) => [m.primaryClassId, ...(m.otherClassIds ?? [])]));
-  return { modalities, units: summaries, openDebt: { count: debt.length, totalCents: debt.reduce((n, c) => n + c.amountCents, 0) }, ageWarnings };
+  return { modalities, units: summaries, openDebt: { count: debt.length, totalCents: debt.reduce((n, c) => n + c.amountCents, 0) }, ageWarnings, forecast: forecastOf(forecast) };
 }
 // RN-GRA-09: graduação de origem só em modalidade com graduação ligada; com a exigência ligada, o comprovante é obrigatório.
 function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalities"]>[number]) {
@@ -2209,7 +2245,7 @@ function checkOrigin(studentId: string, m: NonNullable<ConclusionBody["modalitie
   return null;
 }
 // RN-MAT-01, 02, 03, 04, 19: valida e grava as modalidades do pedido (tudo ou nada); devolve a resposta de recusa ou as linhas criadas.
-function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Response | MockEnrollmentModality[] {
+function addMockModalities(found: StudentDetail, asked: ModalityBody[], paidUntil?: string, confirmed = true): Response | MockEnrollmentModality[] {
   for (const m of asked) for (const k of ["unitId", "modalityId", "primaryClassId", "planId"] as const) if (!m?.[k]) return studentBad(k, "obrigatório");
   for (const m of asked) {
     if (!units.some((u) => u.id === m.unitId)) return error(404, "NOT_FOUND", "Não encontrado.");
@@ -2242,15 +2278,19 @@ function addMockModalities(found: StudentDetail, asked: ModalityBody[]): Respons
     rows.push({ id: crypto.randomUUID(), unitId: m.unitId!, modalityId: m.modalityId!, primaryClassId: m.primaryClassId!, otherClassIds: [...new Set(m.otherClassIds ?? [])], planId: m.planId!, nextPlanId: null, status: "ACTIVE", startedAt: new Date().toISOString(), endedAt: null });
   }
   if (unconfirmed.length) return ageRefusal(unconfirmed);
+  // RN-MAT-26: só depois de validar tudo, e antes de gravar.
+  if (!confirmed) return notConfirmed();
   const now = new Date().toISOString();
-  const today = Math.min(28, Number(now.slice(8, 10)));
+  const today = Math.min(28, Number((paidUntil || now).slice(8, 10)));
+  const alreadyTraining = Boolean(paidUntil);
   if (!current) {
-    mockEnrollments[found.id] = { id: crypto.randomUUID(), enrolledAt: now, reopenedAt: null, dueDay: today, modalities: rows };
+    mockEnrollments[found.id] = { id: crypto.randomUUID(), enrolledAt: now, reopenedAt: null, dueDay: today, alreadyTraining, modalities: rows };
     logStudent(found.id, "student.enrolled", null);
   } else {
     if (active.length === 0) {
       current.reopenedAt = now;
       current.dueDay = today;
+      current.alreadyTraining = alreadyTraining;
       logStudent(found.id, "student.enrollment_reopened", null);
     }
     current.modalities.push(...rows);
@@ -2449,7 +2489,7 @@ function concludeMock(found: StudentDetail, body: ConclusionBody, proofOwner: st
     const bad = checkOrigin(proofOwner, m);
     if (bad) return bad;
   }
-  const added = addMockModalities(found, body.modalities!);
+  const added = addMockModalities(found, body.modalities!, body.alreadyTraining ? body.nextDueOn! : undefined, confirmedAs(body.confirmedCharges, summary.forecast));
   if (added instanceof Response) return added;
   approveApplied(linked);
   body.modalities!.forEach((m, i) => {
@@ -3139,7 +3179,7 @@ const confirmable = (s: StudentDetail) => {
 // RF-MAT-06: responsável informado no cadastro rápido (ainda sem conta), por aluno.
 const mockPendingGuardians: Record<string, { name: string; phone: string }> = {};
 // Conferência de cada linha do cadastro rápido, como o servidor: formato, turma e plano, duplicidade na base e no lote.
-const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
+const quickChecks = (rows: QuickRegistrationRow[], unitId: string): QuickRowCheck[] => {
   const seen = new Map<string, number>();
   return rows.map((r, index) => {
     const errors: { field: string; message: string }[] = [];
@@ -3160,6 +3200,11 @@ const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
     }
     const given = [r.modalityId, r.classId, r.planId].filter(Boolean).length;
     if (given > 0 && given < 3) for (const k of ["modalityId", "classId", "planId"] as const) if (!r[k]) bad(k, "informe modalidade, turma e plano, ou nenhum");
+    if (given === 0 && (r.alreadyTraining || r.nextDueOn)) bad("alreadyTraining", '"Já treina aqui" só vale com modalidade, turma e plano');
+    else {
+      const problem = nextDueProblem(r.alreadyTraining === true, r.nextDueOn ?? "");
+      if (problem) bad("nextDueOn", problem);
+    }
     const check: QuickRowCheck = { index, errors };
     const outOfRange = given === 3 && past ? mockAgeWarning(r.birthDate!, r.classId) : null;
     if (outOfRange) check.ageWarning = outOfRange;
@@ -3169,6 +3214,15 @@ const quickChecks = (rows: QuickRegistrationRow[]): QuickRowCheck[] => {
       if (same) check.duplicate = { id: same.id, name: same.name, photoUrl: same.photoUrl };
       if (seen.has(key)) check.duplicateOfRow = seen.get(key);
       else seen.set(key, index);
+    }
+    // RN-MAT-26: o que a linha criaria, com a mesma conta da prévia da matrícula.
+    if (given === 3 && !errors.length) {
+      const preview = mockPreview({ id: `quick-${index}`, birthDate: r.birthDate! } as StudentDetail, {
+        modalities: [{ unitId, modalityId: r.modalityId, primaryClassId: r.classId, planId: r.planId }],
+        alreadyTraining: r.alreadyTraining,
+        nextDueOn: r.nextDueOn,
+      });
+      if (!(preview instanceof Response)) check.forecast = preview.forecast;
     }
     return check;
   });
@@ -6434,7 +6488,7 @@ export const routes: Route[] = [
       if (!unit) return error(404, "NOT_FOUND", "Não encontrado.");
       if (activeRole() === "ADMINISTRATOR" && unit.id !== ADMIN_UNIT) return error(403, "FORBIDDEN", "Sem permissão.");
       if (!unit.active) return studentBad("unitId", "unidade inválida");
-      const checks = quickChecks(rows);
+      const checks = quickChecks(rows, unit.id);
       if (b.dryRun) return HttpResponse.json({ rows: checks });
       const refused = checks.flatMap((c) => c.errors.map((e) => ({ field: `rows[${c.index}].${e.field}`, message: e.message })));
       if (refused.length) return error(422, "UNPROCESSABLE", "Regra de negócio recusa o pedido.", refused);
@@ -6443,6 +6497,8 @@ export const routes: Route[] = [
       const seen = (i: number) => rows[i].ageConfirmation;
       const outOfRange = checks.filter((c) => c.ageWarning && !isConfirmed(c.ageWarning, seen(c.index) ? [seen(c.index)!] : []));
       if (outOfRange.length) return ageRefusal(outOfRange.map((c) => ({ field: `rows[${c.index}].classId`, message: mockAgeText(c.ageWarning!) })));
+      // RN-MAT-26: o total confirmado é o do lote; sem ele (ou diferente) nada é gravado.
+      if (!confirmedAs(b.confirmedCharges, forecastOf(checks.flatMap((c) => c.forecast?.charges ?? []) as MockForecastItem[]))) return notConfirmed();
       const before = { students: mockStudents, enrollments: { ...mockEnrollments } };
       const created: { id: string; name: string }[] = [];
       for (const [index, r] of rows.entries()) {
@@ -6455,7 +6511,7 @@ export const routes: Route[] = [
         mockStudents = [...mockStudents, student];
         if (minor) mockPendingGuardians[student.id] = { name: r.guardianName!.trim(), phone: onlyDigits(r.guardianPhone!) };
         if (r.modalityId) {
-          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId!, ageConfirmations: r.ageConfirmation ? [r.ageConfirmation] : [] }]);
+          const added = addMockModalities(student, [{ unitId: unit.id, modalityId: r.modalityId, primaryClassId: r.classId!, planId: r.planId!, ageConfirmations: r.ageConfirmation ? [r.ageConfirmation] : [] }], r.alreadyTraining ? r.nextDueOn : undefined);
           if (added instanceof Response) {
             mockStudents = before.students;
             Object.keys(mockEnrollments).filter((id) => !(id in before.enrollments)).forEach((id) => delete mockEnrollments[id]);

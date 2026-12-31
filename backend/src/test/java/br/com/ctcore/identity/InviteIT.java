@@ -45,7 +45,7 @@ class InviteIT extends PostgresIT {
     @BeforeEach
     void data() {
         AccountMailer mailer = new AccountMailer() {
-            public void invite(java.util.UUID org, String to, String code) { mails.add(to); }
+            public void invite(java.util.UUID org, String to, String code, boolean welcome) { mails.add(to); }
             public void passwordReset(String to, String code) {}
             public void passwordChanged(String to) {}
         };

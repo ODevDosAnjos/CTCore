@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -44,7 +45,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect((await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj()] })).status).toBe(401);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
     expect((await send("POST", `/students/${ADULT}/enrollment/preview`, { modalities: [bjj()] })).status).toBe(403);
-    expect((await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()] })).status).toBe(403);
+    expect((await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()] })).status).toBe(403);
     expect((await file("application/pdf")).status).toBe(403);
   });
 
@@ -62,6 +63,38 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
       expect(preview.modalities[0]).toMatchObject({ planCents: 20000, discountCents: 2000, monthlyCents: 18000, firstCents: 18000, proratedDays: 0, nextDueOn: "2026-07-10" });
       expect(preview.units[0]).toMatchObject({ dueDay: 10, secondDueOn: "2026-07-10" });
       expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("RN-MAT-26: quem já treina não paga nada agora; a previsão diz quando nasce; sem o total confirmado nada é gravado", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-04-20T15:00:00Z"));
+    try {
+      await login("ana@exemplo.com");
+      const sent = { modalities: [bjj()], units: [{ unitId: CENTRO }], alreadyTraining: true, nextDueOn: "2027-05-12" };
+      const preview = await (await send("POST", `/students/${ADULT}/enrollment/preview`, sent)).json();
+      expect(preview.units[0]).toMatchObject({ dueDay: 12, feeCents: 0, firstChargeCents: 0 });
+      expect(preview.forecast).toEqual({
+        count: 1,
+        totalCents: 20000,
+        charges: [expect.objectContaining({ type: "MONTHLY", dueOn: "2027-05-12", bornOn: "2027-05-02", proratedDays: 0, amountCents: 20000 })],
+      });
+      for (const [nextDueOn, message] of [[undefined, "informe o próximo vencimento"], ["2027-04-19", "use uma data de hoje em diante"], ["2027-05-22", "use uma data até 21/05/2027"]] as const) {
+        const refused = await send("POST", `/students/${ADULT}/enrollment/preview`, { ...sent, nextDueOn });
+        expect(refused.status).toBe(422);
+        expect((await refused.json()).fields[0]).toMatchObject({ field: "nextDueOn", message: expect.stringContaining(message) });
+      }
+      for (const confirmedCharges of [undefined, { count: 1, totalCents: 1 }]) {
+        const refused = await send("POST", `/students/${ADULT}/enrollment/conclude`, { ...sent, confirmedCharges });
+        expect(refused.status).toBe(409);
+        expect((await refused.json()).code).toBe("CHARGES_NOT_CONFIRMED");
+      }
+      expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
+      const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, sent);
+      expect(done.status).toBe(201);
+      expect((await done.json()).charges).toEqual([]);
     } finally {
       vi.useRealTimers();
     }
@@ -114,7 +147,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     for (const path of ["enrollment/preview", "enrollment/conclude", "modalities"]) {
       expect((await send("POST", `/students/${id}/${path}`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(404);
     }
-    expect((await send("POST", `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
+    expect((await concluding(send, `/students/${id}/enrollment/conclude`, body)).status).toBe(201);
     expect((await (await send("GET", `/students/${id}/enrollment`)).json()).modalities).toHaveLength(1);
     // já ativo na academia: a unidade de fora continua 404, antes do 409 da modalidade repetida
     expect((await send("POST", `/students/${id}/modalities`, { modalities: [bjj({ unitId: FOREIGN_UNIT })] })).status).toBe(404);
@@ -133,19 +166,19 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     await login("ana@exemplo.com");
     const judo = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000104", primaryClassId: JUDO_KIDS, planId: JUDO_PLAN };
     const body = { modalities: [{ ...judo, benefit: { type: "PERCENT", value: 10, reason: "FAMILY", decidedBy: "Mestre" } }], units: [{ unitId: CENTRO }] };
-    const done = await send("POST", `/students/${MINOR}/enrollment/conclude`, body);
+    const done = await concluding(send, `/students/${MINOR}/enrollment/conclude`, body);
     expect(done.status).toBe(201);
     const result = await done.json();
     expect(Object.keys(result).sort()).toEqual([...openapi.components.schemas.EnrollmentConcluded.required].sort());
     expect(result).toMatchObject({ termPending: true, inviteStatus: "MINOR", enrollment: { status: "ACTIVE" } });
-    expect((await send("POST", `/students/${MINOR}/enrollment/conclude`, body)).status).toBe(409);
+    expect((await concluding(send, `/students/${MINOR}/enrollment/conclude`, body)).status).toBe(409);
     expect((await (await send("GET", `/students/${MINOR}/enrollment`)).json()).modalities).toHaveLength(1);
     vi.useRealTimers();
   });
 
   it("tudo ou nada: plano inexistente não grava nada", async () => {
     await login("ana@exemplo.com");
-    expect((await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj(), bjj({ modalityId: "00000000-0000-0000-0000-000000000104", planId: "00000000-0000-0000-0000-00000000dead" })] })).status).toBe(404);
+    expect((await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj(), bjj({ modalityId: "00000000-0000-0000-0000-000000000104", planId: "00000000-0000-0000-0000-00000000dead" })] })).status).toBe(404);
     expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
   });
 
@@ -159,7 +192,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect(proofKey).toContain(ADULT);
     const origin = { levelId: "x", degree: 1, proofKey };
     // modalidade sem graduação ligada: a origem é recusada
-    expect((await send("POST", `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj({ origin })] })).status).toBe(422);
+    expect((await concluding(send, `/students/${MINOR}/enrollment/conclude`, { modalities: [bjj({ origin })] })).status).toBe(422);
   });
 
   it("#659 CA17: o contrato declara as rotas do rascunho, draftStep no lookup e o 422 de faixa etária", () => {
@@ -192,7 +225,7 @@ describe("nova matrícula x OpenAPI (RF-MAT-01, #67)", () => {
     expect((await send("DELETE", "/enrollment-drafts?cpf=52998224725")).status).toBe(204);
     expect((await (await send("GET", "/students/lookup?cpf=52998224725")).json()).draftStep).toBeNull();
     await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "MODALITIES", data: {} });
-    expect((await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).status).toBe(201);
+    expect((await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).status).toBe(201);
     expect((await send("GET", "/enrollment-drafts?cpf=52998224725")).status).toBe(404);
     expect((await send("PUT", "/enrollment-drafts", { cpf: "52998224725", step: "MODALITIES", data: {} })).status).toBe(409);
     await login("varios@exemplo.com", "00000000-0000-0000-0000-000000000013");
@@ -242,13 +275,13 @@ ${"a".repeat(64)}
       expect(body.fields).toEqual([{ field: "primaryClassId", message: `Fora da faixa etária da turma: ${warning.studentAge} anos, faixa 4 a 12` }]);
     }
     expect((await (await send("GET", `/students/${ADULT}/enrollment`)).json()).status).toBe("NONE");
-    const confirmed = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [{ ...judo, ageConfirmations: [warning] }], units: [{ unitId: CENTRO }] });
+    const confirmed = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [{ ...judo, ageConfirmations: [warning] }], units: [{ unitId: CENTRO }] });
     expect(confirmed.status).toBe(201);
   });
 
   it("#1281: a troca de turma em lote pede a confirmação por aluno; sem ela ninguém muda", async () => {
     await login("ana@exemplo.com");
-    expect((await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).status).toBe(201);
+    expect((await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj()], units: [{ unitId: CENTRO }] })).status).toBe(201);
     const ranges = await (await send("GET", "/age-ranges")).json();
     const infantil = ranges.items.find((r: { name: string }) => r.name === "Infantil");
     const { head, modality } = await (await send("GET", `/classes/${BJJ_CLASS}`)).json();

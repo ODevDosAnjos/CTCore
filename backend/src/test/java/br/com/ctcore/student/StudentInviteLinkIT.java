@@ -63,6 +63,7 @@ class StudentInviteLinkIT extends OrganizationBase {
     private String invitedAdult(Tenant t, AccountPrincipal who) throws Exception {
         ObjectNode b = json.createObjectNode().put("unitId", t.unitId().toString());
         b.putArray("rows").addObject().put("name", "Adulto Ficticio").put("birthDate", LocalDate.now().minusYears(30).toString()).put("email", ADULT_EMAIL);
+        b.putObject("confirmedCharges").put("count", 0).put("totalCents", 0);
         var r = call(MockMvcRequestBuilders.post("/api/v1/students/quick-registration").contentType("application/json").content(b.toString()), who).getResponse();
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
         return json.readTree(r.getContentAsString()).at("/students/0/id").asText();

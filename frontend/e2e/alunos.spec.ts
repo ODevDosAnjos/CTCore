@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { openAllSections } from "./support/filtros";
 import { acaoDaGaveta } from "./support/gaveta";
 import { expect, test } from "./support/msw";
+import { confirmed } from "./support/concluding";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
@@ -168,18 +169,16 @@ async function loginAna(page: Page) {
 }
 const ADULTO = "00000000-0000-0000-0000-000000000701";
 // cenário: matrícula concluída pela API simulada, que gera a mensalidade em aberto do aluno adulto
-const matricular = (page: Page) =>
-  page.evaluate(async (id) => {
-    const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" }],
-        units: [],
-      }),
-    });
+const matricular = async (page: Page) => {
+  const body = await confirmed(page, ADULTO, {
+    modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602" }],
+    units: [],
+  });
+  await page.evaluate(async ([id, sent]) => {
+    const r = await fetch(`/api/v1/students/${id as string}/enrollment/conclude`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sent) });
     if (!r.ok) throw new Error(String(r.status));
-  }, ADULTO);
+  }, [ADULTO, body] as const);
+};
 const noOverflow = (page: Page) => page.evaluate("document.documentElement.scrollWidth <= window.innerWidth");
 
 // #461 CA8: a 360 px as janelas Cancelar cobrança e Encerrar modalidade não têm rolagem lateral.

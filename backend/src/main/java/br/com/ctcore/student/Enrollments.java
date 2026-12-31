@@ -114,7 +114,7 @@ public class Enrollments {
         students.requireAccess(who);
         checkInputs(in == null ? null : in.modalities());
         return transactions.execute(() -> {
-            addLocked(who, studentId, in.modalities(), ip);
+            addLocked(who, studentId, in.modalities(), null, ip);
             return read(who, studentId);
         });
     }
@@ -150,17 +150,17 @@ public class Enrollments {
 
     /**
      * Dentro de uma transação da organização: trava o aluno (o limite de 10 e a matrícula única valem sob concorrência) e grava as modalidades. O alcance é
-     * conferido antes, pelas unidades do pedido.
+     * conferido antes, pelas unidades do pedido. {@code paidUntil} é o próximo vencimento informado de quem já treina (RN-MAT-26); nulo sem a marca.
      */
-    Added addLocked(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
+    Added addLocked(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, LocalDate paidUntil, String ip) {
         requireUnits(who, inputs);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
         students.requireNotAnonymized(who.organizationId(), studentId);
-        return doAdd(who, studentId, inputs, ip);
+        return doAdd(who, studentId, inputs, paidUntil, ip);
     }
 
-    private Added doAdd(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
+    private Added doAdd(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, LocalDate paidUntil, String ip) {
         UUID org = who.organizationId();
         record Existing(UUID id, int dueDay) {}
         var existing = jdbc.sql("select id, due_day from enrollment where organization_id = :org and student_id = :s").param("org", org)
@@ -186,21 +186,22 @@ public class Enrollments {
         requireConfirmed(pending);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
-        // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje; quem já é aluno mantém o dia que tem.
+        // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje, ou no dia informado se já treina (RN-MAT-26); quem já é aluno mantém o dia que tem.
         LocalDate today = LocalDate.ofInstant(clock.instant(), unitZone(org, inputs.get(0).unitId()));
-        int dueDay = active.isEmpty() ? DueDates.dayOf(today) : existing.orElseThrow().dueDay();
+        int dueDay = active.isEmpty() ? DueDates.dayOf(paidUntil != null ? paidUntil : today) : existing.orElseThrow().dueDay();
+        boolean marked = paidUntil != null; // a coluna diz como o aluno entrou: só a matrícula nova ou o retorno a gravam
         boolean reopened = false;
         UUID enrollmentId;
         if (existing.isEmpty()) {
             enrollmentId = UUID.randomUUID();
-            jdbc.sql("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day) values (:id, :org, :s, :now, :day)").param("id", enrollmentId)
-                    .param("org", org).param("s", studentId).param("now", now).param("day", dueDay).update();
+            jdbc.sql("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day, already_training) values (:id, :org, :s, :now, :day, :marked)")
+                    .param("id", enrollmentId).param("org", org).param("s", studentId).param("now", now).param("day", dueDay).param("marked", marked).update();
         } else {
             enrollmentId = existing.get().id();
             if (active.isEmpty()) {
                 reopened = true; // RN-MAT-19: a mesma matrícula volta; o selo Novo passa a contar de reopened_at (D8)
-                jdbc.sql("update enrollment set reopened_at = :now, due_day = :day where organization_id = :org and id = :id").param("now", now)
-                        .param("day", dueDay).param("org", org).param("id", enrollmentId).update();
+                jdbc.sql("update enrollment set reopened_at = :now, due_day = :day, already_training = :marked where organization_id = :org and id = :id")
+                        .param("now", now).param("day", dueDay).param("marked", marked).param("org", org).param("id", enrollmentId).update();
             }
         }
         UUID registered = resolved.get(0).input.unitId();
@@ -234,6 +235,10 @@ public class Enrollments {
             after.put("primaryClassId", m.primaryClassId().toString());
             after.put("planId", m.planId().toString());
             if (!ages.get(i).isEmpty()) after.put("ageRangeConfirmed", ages.get(i));
+            if (marked) {
+                after.put("alreadyTraining", true);
+                after.put("nextDueOn", paidUntil.toString());
+            }
             audit.record(new AuditEntry(actor(who), "student.modality_added", "student", studentId.toString(), m.unitId(), null, after, null, ip));
         }
         retention.restore(org, actor(who), studentId);

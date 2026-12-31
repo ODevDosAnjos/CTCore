@@ -2,6 +2,7 @@ package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 
 import br.com.ctcore.billing.DueDates;
@@ -111,7 +112,8 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(UUID student, String path, JsonNode body, AccountPrincipal who) throws Exception {
-        var request = MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(body.toString());
+        String content = "conclude".equals(path) ? Confirmations.body(body.toString(), post(student, "preview", body, who)) : body.toString();
+        var request = MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(content);
         return call(request, who).getResponse();
     }
 
@@ -397,7 +399,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(count("select count(*) from email_message where template = 'INVITE' and to_email = ?", email)).isEqualTo(1);
 
         // falha no envio
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any(), anyBoolean());
         var failing = adult(t);
         var f = ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(f.get("inviteStatus").asText()).isEqualTo("FAILED");
@@ -434,7 +436,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(count("select count(*) from email_message where template in ('INVITE', 'WELCOME') and to_email like 'gen-%'")).isZero();
 
         // falha no envio do convite: nada sai e a matrícula fica
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any(), anyBoolean());
         var failing = adult(t);
         ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(count("select count(*) from email_message where template = 'INVITE'")).isEqualTo(1);
