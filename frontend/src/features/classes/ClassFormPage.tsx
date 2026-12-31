@@ -16,15 +16,15 @@ import { FormCard } from "@/components/forms/FormPage";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
-import { classNameText, holidaysOn, VARIATIONS } from "./classText";
+import { classNameText, holidaysOn } from "./classText";
 import { hrefOf } from "@/routes";
 import { createClass, updateClass, useClass, useClassOptions, type ClassDetail, type ClassInput, type ClassOptions } from "./useClasses";
 import { ActionError } from "@/components/errors/ActionError";
 
-type FieldName = "variation" | "modality" | "ageRange" | "schedule" | `day${number}` | "head" | "assistants" | "form";
+type FieldName = "style" | "level" | "modality" | "ageRange" | "schedule" | `day${number}` | "head" | "assistants" | "form";
 type Errors = Partial<Record<FieldName, string>>;
 // Campo do servidor -> campo da tela.
-const FIELD: Record<string, FieldName> = { unitId: "form", variation: "variation", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", headTeacherId: "head", assistantIds: "assistants" };
+const FIELD: Record<string, FieldName> = { unitId: "form", style: "style", level: "level", modalityId: "modality", ageRangeId: "ageRange", schedule: "schedule", headTeacherId: "head", assistantIds: "assistants" };
 const DAYS = [1, 2, 3, 4, 5, 6, 7];
 type Hours = { from: string; to: string };
 const FIRST_HOURS: Hours = { from: "19:00", to: "20:00" };
@@ -94,7 +94,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   // A turma nova é da unidade da academia; na edição vale a dela.
   const unitId = klass?.unit.id ?? options.units[0]?.id ?? "";
   const unit = options.units.find((u) => u.id === unitId);
-  const [variation, setVariation] = useState(klass?.variation ?? "");
+  const [style, setStyle] = useState(klass?.style?.code ?? "");
+  const [level, setLevel] = useState(klass?.level?.code ?? "");
   const [ageRangeId, setAgeRangeId] = useState(klass?.ageRange?.id ?? "");
   // RN-TUR-01: cada dia marcado tem o próprio horário; o desmarcado guarda o dele para quando voltar.
   const [days, setDays] = useState(() => (klass?.schedule ?? []).map((s) => s.weekday));
@@ -123,14 +124,23 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   const newHead = !!klass && !!headId && headId !== klass.head.id;
   // R14: com o titular fora, só o nome, a Modalidade, o titular e os auxiliares aparecem até escolher outro.
   const compact = !!klass && headGone && !headId;
-  // Prévia do nome (RN-TUR-01), no mesmo formato do servidor; na edição, o nome atual até mudar faixa, variação ou horários.
-  const modalityName = klass?.modality.name ?? unit?.modalities.find((m) => m.id === modalityId)?.name;
-  const unchanged = !!klass && !changed && ageRangeId === (klass.ageRange?.id ?? "") && variation === (klass.variation ?? "");
+  // RN-MOD-05: só os estilos da modalidade escolhida; sem nenhum, o campo não aparece.
+  const modality = unit?.modalities.find((m) => m.id === modalityId);
+  const styles = modality?.styles ?? [];
+  // Prévia do nome (RN-TUR-01), no mesmo formato do servidor; na edição, o nome atual até mudar faixa, estilo, nível ou horários.
+  const modalityName = klass?.modality.name ?? modality?.name;
+  const unchanged = !!klass && !changed && ageRangeId === (klass.ageRange?.id ?? "") && style === (klass.style?.code ?? "") && level === (klass.level?.code ?? "");
   const complete = schedule.length > 0 && schedule.every((s) => !!s.startsAt);
   const generated = unchanged
     ? klass.name
     : modalityName && complete
-      ? classNameText(t, { modality: modalityName, ageRange: options.ageRanges.find((a) => a.id === ageRangeId)?.name ?? null, variation: variation || null, schedule })
+      ? classNameText(t, {
+          modality: modalityName,
+          ageRange: options.ageRanges.find((a) => a.id === ageRangeId)?.name ?? null,
+          style: styles.find((s) => s.code === style)?.name ?? null,
+          level: options.levels.find((l) => l.code === level)?.name ?? null,
+          schedule,
+        })
       : "";
   // RF-TUR-03 (D5): feriados das próximas 8 semanas nos dias da turma; na edição, só nos dias que entraram ou mudaram de horário.
   const newDays = schedule.filter((s) => !klass?.schedule.some((k) => k.weekday === s.weekday && k.startsAt === s.startsAt && k.endsAt === s.endsAt)).map((s) => s.weekday);
@@ -152,9 +162,10 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
   }
   const setHour = (day: number, part: keyof Hours, value: string) => setHours((all) => ({ ...all, [day]: { ...all[day], [part]: value } }));
 
-  // RN-TUR-05: ao trocar a modalidade, titular e auxiliares que não a ensinam saem da escolha.
+  // RN-TUR-05 e RN-MOD-05: ao trocar a modalidade, sai o estilo e saem titular e auxiliares que não a ensinam.
   function pickModality(id: string) {
     setModalityId(id);
+    setStyle("");
     const teaches = (tid: string) => unitTeachers.some((x) => x.id === tid && x.modalityIds.includes(id));
     if (!teaches(headId)) setHeadId("");
     setAssistants((a) => a.filter(teaches));
@@ -179,7 +190,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
     setFailure(null);
     if (form.touchAll()) return;
     const input: ClassInput = {
-      variation: variation || null,
+      style: style || null,
+      level: level || null,
       modalityId,
       ageRangeId: ageRangeId || null,
       schedule,
@@ -230,7 +242,8 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
             {generated || t("classes.form.namePending")}
           </output>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {/* Até quatro campos, dois por linha; a janela curta, só com a modalidade, mantém a largura de antes. */}
+        <div className={compact ? "grid grid-cols-1 gap-4 sm:grid-cols-3" : "grid grid-cols-1 gap-4 sm:grid-cols-2"}>
           <Field label={t("classes.form.modality")} error={errors.modality}>
             {(c) =>
               klass ? (
@@ -261,14 +274,28 @@ function Form({ options, klass, onClose, onSaved }: { options: ClassOptions; kla
               )}
             </Field>
           )}
-          {!compact && (
-            <Field label={t("classes.form.variation")} error={errors.variation}>
+          {!compact && styles.length > 0 && (
+            <Field label={t("classes.form.style")} error={errors.style}>
               {(c) => (
-                <Select {...c} className="min-h-11" value={variation} onChange={(e) => setVariation(e.target.value)}>
-                  <option value="">{t("classes.form.noVariation")}</option>
-                  {VARIATIONS.map((v) => (
-                    <option key={v} value={v}>
-                      {t(`classes.variations.${v}`)}
+                <Select {...c} className="min-h-11" value={style} onChange={(e) => setStyle(e.target.value)}>
+                  <option value="">{t("classes.form.noChoice")}</option>
+                  {styles.map((s) => (
+                    <option key={s.code} value={s.code}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          )}
+          {!compact && (
+            <Field label={t("classes.form.level")} error={errors.level}>
+              {(c) => (
+                <Select {...c} className="min-h-11" value={level} onChange={(e) => setLevel(e.target.value)}>
+                  <option value="">{t("classes.form.noChoice")}</option>
+                  {options.levels.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name}
                     </option>
                   ))}
                 </Select>

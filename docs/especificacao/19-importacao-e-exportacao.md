@@ -15,7 +15,7 @@ Trazer uma academia que já existe em planilha ou outro sistema em uma tarde, e 
 | Alunos e responsáveis | Nome, CPF, e-mail, telefone, nascimento, endereço, sexo/gênero, responsável (nome, CPF, e-mail, telefone), modalidade, turma, nível e grau, plano, **próximo vencimento** |
 | Dívidas antigas (arquivo à parte, opcional) | CPF do aluno, modalidade, referência, valor, vencimento original |
 | Professores | Nome, e-mail, telefone, modalidades, nível e grau |
-| Turmas | Modalidade, faixa etária, variação, dias e horários (um por dia), professor |
+| Turmas | Modalidade, faixa etária, estilo, nível ou público, dias e horários (um por dia), professor |
 | Planos | Modalidade, faixa etária, período, valor, frequência |
 | Histórico de graduações | CPF do aluno, modalidade, nível, grau, data |
 

@@ -185,7 +185,7 @@ class TrainingClassWriteIT extends OrganizationBase {
             }
             adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)", t.orgId(), head, boxe);
             b.put("modalityId", boxe);
-            b.put("variation", "GI");
+            b.put("style", "OLYMPIC");
             var r = put(id, b, coordinator);
             assertThat(r.getStatus()).as(c + r.getContentAsString()).isEqualTo(c.expected());
             boolean refused = c.expected() == 409;
@@ -193,8 +193,8 @@ class TrainingClassWriteIT extends OrganizationBase {
                 assertThat(body(r).get("code").asText()).isEqualTo("CONFLICT");
                 assertField(r, 409, "modalityId");
             }
-            assertThat(adminJdbc().queryForObject("select modality_id || '|' || coalesce(variation, '-') from training_class where id = ?", String.class, id))
-                    .isEqualTo(refused ? judo + "|-" : boxe + "|GI");
+            assertThat(adminJdbc().queryForObject("select modality_id || '|' || coalesce(style, '-') from training_class where id = ?", String.class, id))
+                    .isEqualTo(refused ? judo + "|-" : boxe + "|OLYMPIC");
         }
     }
 
@@ -315,10 +315,12 @@ class TrainingClassWriteIT extends OrganizationBase {
         var t = tenant();
         var who = who(t, Role.COORDINATOR);
         Map<String, Object> b;
-        for (String variation : new String[] {"KIDS", ""}) { // #656 CA4
-            b = valid(t, "ok");
-            b.put("variation", variation);
-            assertField(post(b, who), 400, "variation");
+        for (String field : new String[] {"style", "level"}) { // RN-MOD-05: código fora da lista, também vazio
+            for (String code : new String[] {"KIDS", ""}) {
+                b = valid(t, "ok");
+                b.put(field, code);
+                assertField(post(b, who), 400, field);
+            }
         }
         b = valid(t, "ok1");
         b.put("schedule", List.of());
@@ -350,12 +352,13 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
         assertThat(body(r).has("capacity")).isFalse();
         assertThat(body(r).has("groupLink")).isFalse();
-        assertThat(body(r).get("variation").isNull()).as("sem variação").isTrue();
+        assertThat(body(r).get("style").isNull()).as("sem estilo").isTrue();
+        assertThat(body(r).get("level").isNull()).as("sem nível").isTrue();
         UUID id = UUID.fromString(body(r).get("id").asText());
         b.put("capacity", 0);
-        b.put("variation", "KIDS");
-        assertField(put(id, b, who), 400, "variation");
-        b.put("variation", null);
+        b.put("level", "KIDS");
+        assertField(put(id, b, who), 400, "level");
+        b.put("level", null);
         assertThat(put(id, b, who).getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForObject("select capacity from training_class where id = ?", Integer.class, id)).as("a coluna fica, com o padrão do banco").isEqualTo(30);
         assertThat(adminJdbc().queryForList("select coalesce(before_data::text, '') || coalesce(after_data::text, '') from audit_log where organization_id = ? and action like 'class.%'",
@@ -363,7 +366,7 @@ class TrainingClassWriteIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#656 CA1, CA3: nome gerado com faixa e variação; o nome enviado é ignorado; auditoria com o nome e a variação")
+    @DisplayName("#656 CA1, CA3, RN-TUR-01: nome gerado com faixa, estilo e nível; o nome enviado é ignorado; auditoria com o texto, não o código")
     void generatedName() throws Exception {
         var t = tenant();
         UUID jj = modality(t, t.unitId(), "Jiu-Jitsu", true, true);
@@ -371,15 +374,20 @@ class TrainingClassWriteIT extends OrganizationBase {
         b.put("modalityId", jj);
         b.put("headTeacherId", teacherOf(t, "Mestre", t.unitId(), "Jiu-Jitsu"));
         b.put("ageRangeId", age(t));
-        b.put("variation", "NO_GI");
+        b.put("style", "NO_GI");
+        b.put("level", "BEGINNER");
         b.put("name", "adulto 10%");
         b.put("schedule", List.of(slot(3, "19:00", "20:30"), slot(1, "19:00", "20:30")));
         var r = post(b, who(t, Role.COORDINATOR));
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
-        assertThat(body(r).get("name").asText()).isEqualTo("Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h");
-        assertThat(body(r).get("variation").asText()).isEqualTo("NO_GI");
-        String audit = adminJdbc().queryForObject("select after_data::text from audit_log where organization_id = ? and action = 'class.created'", String.class, t.orgId());
-        assertThat(audit).contains("Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h").contains("NO_GI");
+        assertThat(body(r).get("name").asText()).isEqualTo("Jiu-Jitsu · Adulto · No-Gi · Iniciante · Seg e Qua 19h");
+        assertThat(body(r).get("style").get("code").asText()).isEqualTo("NO_GI");
+        assertThat(body(r).get("style").get("name").asText()).isEqualTo("No-Gi");
+        assertThat(body(r).get("level").get("code").asText()).isEqualTo("BEGINNER");
+        assertThat(body(r).get("level").get("name").asText()).isEqualTo("Iniciante");
+        assertThat(adminJdbc().queryForObject("select (after_data->>'name') || '|' || (after_data->>'style') || '|' || (after_data->>'level') "
+                + "from audit_log where organization_id = ? and action = 'class.created'", String.class, t.orgId()))
+                .isEqualTo("Jiu-Jitsu · Adulto · No-Gi · Iniciante · Seg e Qua 19h|No-Gi|Iniciante");
     }
 
     @Test
@@ -416,19 +424,19 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(unit.get("holidays").findValuesAsText("date")).containsExactlyElementsOf(expected.stream().map(h -> h.date().toString()).toList());
 
         var b = valid(t, "x");
-        b.put("variation", "NO_GI");
+        b.put("level", "ADVANCED");
         b.put("schedule", List.of(slot(1, "19:00", "20:00"), slot(3, "19:00", "20:00")));
         assertThat(post(b, who).getStatus()).isEqualTo(201);
-        var found = body(call(MockMvcRequestBuilders.get("/api/v1/classes?q=No-Gi"), who).getResponse());
+        var found = body(call(MockMvcRequestBuilders.get("/api/v1/classes?q=avancado"), who).getResponse());
         assertThat(found.get("items")).hasSize(1);
-        assertThat(found.get("items").get(0).get("name").asText()).isEqualTo("Judô · No-Gi · Seg e Qua 19h");
+        assertThat(found.get("items").get(0).get("name").asText()).isEqualTo("Judô · Avançado · Seg e Qua 19h");
         var agenda = body(call(MockMvcRequestBuilders.get("/api/v1/agenda?from=" + today + "&to=" + today.plusDays(6)), who).getResponse());
         assertThat(agenda.get("lessons")).isNotEmpty();
-        agenda.get("lessons").forEach(l -> assertThat(l.get("class").get("name").asText()).isEqualTo("Judô · No-Gi · Seg e Qua 19h"));
+        agenda.get("lessons").forEach(l -> assertThat(l.get("class").get("name").asText()).isEqualTo("Judô · Avançado · Seg e Qua 19h"));
     }
 
     @Test
-    @DisplayName("RN-TUR-01, #656 CA5: nome gerado único na unidade entre ativas (409 sem campo); variação, outra academia, desativada e editar a si mesma passam")
+    @DisplayName("RN-TUR-01, #656 CA5: nome gerado único na unidade entre ativas (409 sem campo); nível, outra academia, desativada e editar a si mesma passam")
     void uniqueName() throws Exception {
         var t = tenant();
         var who = who(t, Role.COORDINATOR);
@@ -439,8 +447,8 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(409);
         assertThat(body(r).path("fields").findValuesAsText("field")).isEmpty();
         assertThat(classCount(t)).isEqualTo(1);
-        same.put("variation", "GI");
-        assertThat(post(same, who).getStatus()).as("com variação").isEqualTo(201);
+        same.put("level", "WOMEN");
+        assertThat(post(same, who).getStatus()).as("com nível").isEqualTo(201);
         var o = tenant();
         assertThat(post(valid(o, "Outro"), who(o, Role.COORDINATOR)).getStatus()).as("outra academia").isEqualTo(201);
         assertThat(put(first, valid(t, "Ela mesma"), who).getStatus()).isEqualTo(200);
@@ -650,5 +658,123 @@ class TrainingClassWriteIT extends OrganizationBase {
         assertThat(body(options(nowhere)).get("units")).isEmpty();
         adminJdbc().update("update unit set active = false where id = ?", t.unitId()); // unidade desativada não entra nas opções
         assertThat(body(options(who(t, Role.COORDINATOR))).get("units")).isEmpty();
+    }
+
+    /** Corpo válido na modalidade dada, com titular que a ensina. */
+    private Map<String, Object> validIn(Tenant t, String modalityName, String head) {
+        var b = valid(t, head + " base");
+        b.put("modalityId", modality(t, t.unitId(), modalityName, true, true));
+        b.put("headTeacherId", teacherOf(t, head, t.unitId(), modalityName));
+        return b;
+    }
+
+    private String stored(UUID id) {
+        return adminJdbc().queryForObject("select coalesce(style, '-') || '|' || coalesce(level, '-') || '|' || name from training_class where id = ?", String.class, id);
+    }
+
+    @Test
+    @DisplayName("RN-TUR-01 (#1317): os exemplos da regra, com estilo e nível, só com nível e sem nenhum dos dois")
+    void nameExamples() throws Exception {
+        var t = tenant();
+        var who = who(t, Role.COORDINATOR);
+        var karate = validIn(t, "Karatê", "Karate");
+        karate.put("ageRangeId", age(t));
+        karate.put("style", "SHOTOKAN");
+        karate.put("level", "BEGINNER");
+        karate.put("schedule", List.of(slot(1, "19:00", "20:00"), slot(3, "19:00", "20:00")));
+        var r = post(karate, who);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        assertThat(body(r).get("name").asText()).isEqualTo("Karatê · Adulto · Shotokan · Iniciante · Seg e Qua 19h");
+
+        var judo = validIn(t, "Judô", "Judo");
+        judo.put("ageRangeId", adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Infantil'", UUID.class, t.orgId()));
+        judo.put("level", "COMPETITION");
+        judo.put("schedule", List.of(slot(2, "18:00", "19:00"), slot(4, "18:00", "19:00")));
+        assertThat(body(post(judo, who)).get("name").asText()).isEqualTo("Judô · Infantil · Competição · Ter e Qui 18h");
+
+        var boxe = validIn(t, "Boxe", "Boxe");
+        boxe.put("ageRangeId", age(t));
+        boxe.put("schedule", List.of(slot(6, "10:00", "11:00")));
+        assertThat(body(post(boxe, who)).get("name").asText()).isEqualTo("Boxe · Adulto · Sáb 10h");
+    }
+
+    @Test
+    @DisplayName("RN-MOD-05 (#1317): estilo de outra modalidade dá 400 em style na criação e na edição, sem gravar; trocar a modalidade exige trocar o estilo; editar limpa os dois")
+    void styleOfAnotherModality() throws Exception {
+        var t = tenant();
+        var who = who(t, Role.COORDINATOR);
+        for (String[] wrong : new String[][] {{"Boxe", "GI"}, {"Judô", "OLYMPIC"}, {"Jiu-Jitsu", "SHOTOKAN"}}) {
+            var b = validIn(t, wrong[0], "Errado " + wrong[0]);
+            b.put("style", wrong[1]);
+            assertField(post(b, who), 400, "style");
+        }
+        assertThat(classCount(t)).isZero();
+
+        var b = validIn(t, "Jiu-Jitsu", "Mestre");
+        b.put("style", "GI");
+        b.put("level", "BEGINNER");
+        var r = post(b, who);
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        UUID id = UUID.fromString(body(r).get("id").asText());
+
+        UUID boxe = modality(t, t.unitId(), "Boxe", true, true);
+        adminJdbc().update("insert into teacher_modality (organization_id, teacher_id, modality_id, level_id, degree) values (?, ?, ?, null, 0)",
+                t.orgId(), UUID.fromString(b.get("headTeacherId").toString()), boxe);
+        var moved = new LinkedHashMap<>(b);
+        moved.put("modalityId", boxe);
+        assertField(put(id, moved, who), 400, "style");
+        assertThat(stored(id)).isEqualTo("GI|BEGINNER|Jiu-Jitsu · Gi · Iniciante · Qua 19h");
+
+        moved.put("style", "PROFESSIONAL");
+        assertThat(put(id, moved, who).getStatus()).isEqualTo(200);
+        assertThat(stored(id)).isEqualTo("PROFESSIONAL|BEGINNER|Boxe · Profissional · Iniciante · Qua 19h");
+        var audit = json.readTree(adminJdbc().queryForObject("select jsonb_build_object('b', before_data, 'a', after_data)::text from audit_log "
+                + "where organization_id = ? and action = 'class.updated'", String.class, t.orgId()));
+        assertThat(audit.get("b").get("style").asText()).isEqualTo("Gi");
+        assertThat(audit.get("a").get("style").asText()).isEqualTo("Profissional");
+
+        moved.remove("style");
+        moved.remove("level");
+        assertThat(put(id, moved, who).getStatus()).isEqualTo(200);
+        assertThat(stored(id)).isEqualTo("-|-|Boxe · Qua 19h");
+    }
+
+    @Test
+    @DisplayName("RF-TUR-03 (#1317): opções trazem os estilos de cada modalidade em ordem, nenhum no Judô, e os cinco níveis")
+    void styleOptions() throws Exception {
+        var t = tenant();
+        for (String name : new String[] {"Jiu-Jitsu", "Judô", "Kickboxing"}) modality(t, t.unitId(), name, true, true);
+        var options = body(options(who(t, Role.COORDINATOR)));
+        Map<String, List<String>> styles = new LinkedHashMap<>();
+        options.get("units").get(0).get("modalities").forEach(m -> styles.put(m.get("name").asText(), m.get("styles").findValuesAsText("name")));
+        assertThat(styles).containsEntry("Jiu-Jitsu", List.of("Gi", "No-Gi")).containsEntry("Judô", List.of())
+                .containsEntry("Kickboxing", List.of("K-1", "Low Kick", "Full Contact", "Light Contact", "Kick Light", "Point Fighting", "Formas Musicais"));
+        assertThat(options.get("levels").findValuesAsText("code")).containsExactly("BEGINNER", "INTERMEDIATE", "ADVANCED", "COMPETITION", "WOMEN");
+        assertThat(options.get("levels").findValuesAsText("name")).containsExactly("Iniciante", "Intermediário", "Avançado", "Competição", "Feminino");
+    }
+
+    @Test
+    @DisplayName("#1317: estilo e nível respeitam a organização e o perfil nas rotas de criar, editar, abrir e nas opções")
+    void styleIsolation() throws Exception {
+        var a = tenant();
+        var b = tenant();
+        var theirs = validIn(b, "Jiu-Jitsu", "Alheio");
+        theirs.put("style", "GI");
+        var r = post(theirs, who(b, Role.COORDINATOR));
+        assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(201);
+        UUID id = UUID.fromString(body(r).get("id").asText());
+
+        var mine = validIn(a, "Jiu-Jitsu", "Invasor");
+        mine.put("style", "NO_GI");
+        mine.put("level", "WOMEN");
+        assertThat(put(id, mine, who(a, Role.COORDINATOR)).getStatus()).isEqualTo(404);
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/classes/" + id), who(a, Role.COORDINATOR)).getResponse().getStatus()).isEqualTo(404);
+        for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
+            assertThat(put(id, theirs, who(b, role)).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(post(theirs, who(b, role)).getStatus()).as(role.name()).isEqualTo(403);
+            assertThat(options(who(b, role)).getStatus()).as(role.name()).isEqualTo(403);
+        }
+        assertThat(stored(id)).isEqualTo("GI|-|Jiu-Jitsu · Gi · Qua 19h");
+        assertThat(classCount(a)).isZero();
     }
 }

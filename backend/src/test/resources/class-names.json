@@ -1,0 +1,44 @@
+[
+  {
+    "about": "faixa, estilo e nível",
+    "modality": "Karatê", "ageRange": "Adulto", "style": "Shotokan", "level": "Iniciante",
+    "schedule": [{ "weekday": 1, "startsAt": "19:00", "endsAt": "20:00" }, { "weekday": 3, "startsAt": "19:00", "endsAt": "20:00" }],
+    "name": "Karatê · Adulto · Shotokan · Iniciante · Seg e Qua 19h"
+  },
+  {
+    "about": "faixa e nível, sem estilo",
+    "modality": "Judô", "ageRange": "Infantil", "style": null, "level": "Competição",
+    "schedule": [{ "weekday": 2, "startsAt": "18:00", "endsAt": "19:00" }, { "weekday": 4, "startsAt": "18:00", "endsAt": "19:00" }],
+    "name": "Judô · Infantil · Competição · Ter e Qui 18h"
+  },
+  {
+    "about": "só a faixa",
+    "modality": "Boxe", "ageRange": "Adulto", "style": null, "level": null,
+    "schedule": [{ "weekday": 6, "startsAt": "10:00", "endsAt": "11:00" }],
+    "name": "Boxe · Adulto · Sáb 10h"
+  },
+  {
+    "about": "faixa e estilo, sem nível",
+    "modality": "Jiu-Jitsu", "ageRange": "Adulto", "style": "No-Gi", "level": null,
+    "schedule": [{ "weekday": 3, "startsAt": "19:00", "endsAt": "20:30" }, { "weekday": 1, "startsAt": "19:00", "endsAt": "20:30" }],
+    "name": "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"
+  },
+  {
+    "about": "três dias no mesmo horário",
+    "modality": "Kickboxing", "ageRange": null, "style": "K-1", "level": null,
+    "schedule": [{ "weekday": 1, "startsAt": "19:00", "endsAt": "20:00" }, { "weekday": 3, "startsAt": "19:00", "endsAt": "20:00" }, { "weekday": 5, "startsAt": "19:00", "endsAt": "20:00" }],
+    "name": "Kickboxing · K-1 · Seg, Qua e Sex 19h"
+  },
+  {
+    "about": "um horário por dia, fora de ordem",
+    "modality": "Judô", "ageRange": null, "style": null, "level": null,
+    "schedule": [{ "weekday": 6, "startsAt": "09:30", "endsAt": "10:30" }, { "weekday": 3, "startsAt": "07:00", "endsAt": "08:00" }],
+    "name": "Judô · Qua 7h, Sáb 9h30"
+  },
+  {
+    "about": "sem dias: e-mails e Início do portal",
+    "modality": "Wrestling", "ageRange": null, "style": "Estilo Livre", "level": "Avançado",
+    "schedule": [],
+    "name": "Wrestling · Estilo Livre · Avançado"
+  }
+]

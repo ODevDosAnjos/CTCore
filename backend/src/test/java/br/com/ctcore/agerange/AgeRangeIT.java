@@ -144,16 +144,17 @@ class AgeRangeIT extends OrganizationBase {
         // #656 CA7: a turma com a faixa também é renomeada.
         UUID teacher = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Prof', 'prof')", teacher, t.orgId());
-        klass(t, judo, teacher, id, "Judô · Infantil · Gi · Qua 17h, Sáb 9h", "ACTIVE");
+        UUID bjj = adminJdbc().queryForObject("select id from modality where name = 'Jiu-Jitsu'", UUID.class);
+        klass(t, bjj, teacher, id, "Jiu-Jitsu · Infantil · Gi · Avançado · Qua 17h, Sáb 9h", "ACTIVE");
         UUID cls = adminJdbc().queryForObject("select id from training_class where organization_id = ?", UUID.class, t.orgId());
-        adminJdbc().update("update training_class set variation = 'GI' where id = ?", cls);
+        adminJdbc().update("update training_class set style = 'GI', level = 'ADVANCED' where id = ?", cls);
         for (Object[] s : new Object[][] {{3, "17:00", "18:00"}, {6, "09:00", "10:00"}}) {
             adminJdbc().update("insert into training_class_schedule (organization_id, class_id, weekday, starts_at, ends_at) values (?, ?, ?, ?::time, ?::time)",
                     t.orgId(), cls, s[0], s[1], s[2]);
         }
         assertThat(send(change(id, "{\"name\":\"Kids\",\"minAge\":4,\"maxAge\":12}"), c).getStatus()).isEqualTo(200);
         assertThat(adminJdbc().queryForObject("select name || '|' || name_key from training_class where id = ?", String.class, cls))
-                .isEqualTo("Judô · Kids · Gi · Qua 17h, Sáb 9h|judo · kids · gi · qua 17h, sab 9h");
+                .isEqualTo("Jiu-Jitsu · Kids · Gi · Avançado · Qua 17h, Sáb 9h|jiu-jitsu · kids · gi · avancado · qua 17h, sab 9h");
         String row = "select name || '|' || name_key from plan where id = ?";
         assertThat(adminJdbc().queryForObject(row, String.class, plan)).isEqualTo("Judô · 2x por semana · Kids|judo · 2x por semana · kids");
         assertThat(adminJdbc().queryForObject(row, String.class, other)).isEqualTo("Judô · 2x por semana|judô · 2x por semana");

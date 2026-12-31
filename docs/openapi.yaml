@@ -3501,9 +3501,9 @@ paths:
     post:
       summary: Cria uma turma (RF-TUR-03). Coordenador e Administrador.
       description: |
-        Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Variação · dias e hora de início"
-        (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
-        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
+        Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Estilo · Nível ou público · dias e hora de início"
+        (ex.: "Karatê · Adulto · Shotokan · Iniciante · Seg e Qua 19h"), cada parte só quando houver; `name` enviado é ignorado. O nome gerado é único
+        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `style` opcional, um dos `styles` da modalidade em `GET /classes/options` (de outra modalidade: 400 em `style`); `level` opcional, da lista fixa de `levels` (outro valor: 400 em `level`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
         término depois do início; cada dia pode ter o próprio horário); sem limite de alunos; `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
@@ -9177,7 +9177,7 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED], description: Estado do vínculo TEACHER da conta; NONE sem conta ou sem vínculo. }
     ClassRow:
       type: object
-      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, status, withoutActiveHead]
+      required: [id, name, unit, modality, ageRange, style, level, schedule, head, assistants, activeStudents, status, withoutActiveHead]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -9192,7 +9192,14 @@ components:
             name: { type: string }
             minAge: { type: integer }
             maxAge: { type: integer, nullable: true }
-        variation: { $ref: '#/components/schemas/ClassVariation' }
+        style:
+          allOf: [{ $ref: '#/components/schemas/ClassChoice' }]
+          nullable: true
+          description: Estilo da modalidade (RN-MOD-05); nulo quando não há.
+        level:
+          allOf: [{ $ref: '#/components/schemas/ClassChoice' }]
+          nullable: true
+          description: Nível ou público (RN-MOD-05); nulo quando não há.
         schedule:
           type: array
           description: Um horário por dia da semana, ordenado por dia (1 segunda a 7 domingo); horas de parede da unidade (`HH:mm`).
@@ -9430,18 +9437,21 @@ components:
                       name: { type: string }
                       modality: { type: string }
             scheduleChanged: { type: boolean, description: 'Só nas respostas de PUT /classes/{id}; verdadeiro quando o conjunto de horários mudou.' }
-    ClassVariation:
-      type: string
-      nullable: true
-      description: Variação da turma (RN-MOD-05), lista fixa; nulo quando não há.
-      enum: [GI, NO_GI, BEGINNER, INTERMEDIATE, ADVANCED, COMPETITION, WOMEN]
+    ClassChoice:
+      type: object
+      required: [code, name]
+      description: Estilo ou nível ou público da turma (RN-MOD-05), código e rótulo.
+      properties:
+        code: { type: string, example: SHOTOKAN }
+        name: { type: string, example: Shotokan }
     ClassInput:
       type: object
       required: [modalityId, schedule, headTeacherId]
       description: Sem `name`, gerado pelo servidor (RN-TUR-01); se vier, é ignorado.
       properties:
         unitId: { type: string, format: uuid, description: Obrigatório na criação; ignorado na edição. }
-        variation: { $ref: '#/components/schemas/ClassVariation' }
+        style: { type: string, nullable: true, description: Código de um dos `styles` da modalidade (RN-MOD-05); ausente ou nulo = sem estilo. }
+        level: { type: string, nullable: true, enum: [BEGINNER, INTERMEDIATE, ADVANCED, COMPETITION, WOMEN], description: Nível ou público (RN-MOD-05). }
         modalityId: { type: string, format: uuid }
         ageRangeId: { type: string, format: uuid, nullable: true }
         schedule:
@@ -9477,8 +9487,12 @@ components:
             active: { type: integer, minimum: 0 }
     ClassOptions:
       type: object
-      required: [units, ageRanges]
+      required: [units, ageRanges, levels]
       properties:
+        levels:
+          type: array
+          description: Nível ou público, os mesmos para toda modalidade, na ordem da tela (RN-MOD-05).
+          items: { $ref: '#/components/schemas/ClassChoice' }
         units:
           type: array
           items:
@@ -9487,7 +9501,18 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
-              modalities: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
+              modalities:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, styles]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    styles:
+                      type: array
+                      description: Estilos da modalidade, na ordem da tela (RN-MOD-05); vazia na modalidade sem estilo.
+                      items: { $ref: '#/components/schemas/ClassChoice' }
               teachers:
                 type: array
                 description: Professores ativos da unidade, cada um com as modalidades que ensina (RN-TUR-05); a janela só oferece quem ensina a da turma.
@@ -11743,7 +11768,7 @@ components:
         date: { type: string, format: date }
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
-        title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
+        title: { type: string, description: 'Na aula de turma, modalidade, faixa, estilo e nível ou público, sem dias nem hora; na avulsa, o título dela.' }
         teacherName: { type: string, nullable: true, description: 'Só o nome (RN-POR-06a); nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }

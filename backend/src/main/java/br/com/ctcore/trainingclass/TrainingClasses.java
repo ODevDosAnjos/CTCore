@@ -53,7 +53,10 @@ public class TrainingClasses {
 
     public record Slot(int weekday, String startsAt, String endsAt) {}
 
-    public record Row(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
+    /** RN-MOD-05: código e rótulo do estilo ou do nível ou público. */
+    public record Choice(String code, String name) {}
+
+    public record Row(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Choice style, Choice level, List<Slot> schedule, Ref head,
             List<Ref> assistants, int activeStudents, String status, boolean withoutActiveHead) {}
 
     /** Turma que ficou sem professor ativo quando o titular foi inativado. */
@@ -71,17 +74,18 @@ public class TrainingClasses {
 
     public record ClassList(List<Row> items, int page, int size, long total, Counts counts) {}
 
-    public record Detail(UUID id, String name, String status, boolean withoutActiveHead, Ref unit, Ref modality, AgeRangeRef ageRange, String variation, List<Slot> schedule, Ref head,
+    public record Detail(UUID id, String name, String status, boolean withoutActiveHead, Ref unit, Ref modality, AgeRangeRef ageRange, Choice style,
+            Choice level, List<Slot> schedule, Ref head,
             List<Ref> assistants, int activeStudents, NextClass nextClass,
             List<Student> students, Deactivation deactivation,
             LastChange lastChange, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean scheduleChanged) {
         Detail withScheduleChanged(boolean changed) {
-            return new Detail(id, name, status, withoutActiveHead, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents,
+            return new Detail(id, name, status, withoutActiveHead, unit, modality, ageRange, style, level, schedule, head, assistants, activeStudents,
                     nextClass, students, deactivation, lastChange, changed);
         }
     }
 
-    private record Head(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Ref head, String status, String variation,
+    private record Head(UUID id, String name, Ref unit, Ref modality, AgeRangeRef ageRange, Ref head, String status, Choice style, Choice level,
             boolean withoutActiveHead) {}
 
     private record Loaded(long total, long active, long inactive, List<Head> heads, Map<UUID, List<Slot>> schedule, Map<UUID, List<Ref>> assistants, Map<UUID, Integer> students) {}
@@ -149,16 +153,18 @@ public class TrainingClasses {
 
         Loaded loaded = transactions.execute(() -> {
             long total = jdbc.sql("select count(*) from training_class c where " + where).params(params).query(Long.class).single();
-            List<Head> heads = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
+            List<Head> heads = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.status, c.style, ms.name, c.level, " + NO_ACTIVE_HEAD + " "
                     + "from training_class c join unit u on u.id = c.unit_id join modality m on m.id = c.modality_id "
                     + "left join age_range r on r.id = c.age_range_id join teacher h on h.id = c.head_teacher_id "
+                    + "left join modality_style ms on ms.modality_id = c.modality_id and ms.code = c.style "
                     + "where " + where + " order by " + order + " limit :limit offset :offset")
                     .params(params).param("limit", page.size()).param("offset", page.offset())
                     .query((rs, n) -> new Head(rs.getObject(1, UUID.class), rs.getString(2),
                             new Ref(rs.getObject(3, UUID.class), rs.getString(4)), new Ref(rs.getObject(5, UUID.class), rs.getString(6)),
                             rs.getObject(7, UUID.class) == null ? null
                                     : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
-                            new Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getString(13), rs.getString(14), rs.getBoolean(15))).list();
+                            new Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getString(13), style(rs.getString(14), rs.getString(15)),
+                            level(rs.getString(16)), rs.getBoolean(17))).list();
             List<UUID> ids = heads.stream().map(Head::id).toList();
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
@@ -176,7 +182,7 @@ public class TrainingClasses {
         });
         List<Row> rows = loaded.heads().stream().map(h -> {
             int students = loaded.students().get(h.id());
-            return new Row(h.id(), h.name(), h.unit(), h.modality(), h.ageRange(), h.variation(), loaded.schedule().getOrDefault(h.id(), List.of()), h.head(),
+            return new Row(h.id(), h.name(), h.unit(), h.modality(), h.ageRange(), h.style(), h.level(), loaded.schedule().getOrDefault(h.id(), List.of()), h.head(),
                     loaded.assistants().getOrDefault(h.id(), List.of()), students, h.status(),
                     h.withoutActiveHead());
         }).toList();
@@ -225,9 +231,10 @@ public class TrainingClasses {
         Set<UUID> reach = who.units() == null ? Set.of() : who.units();
         if (admin && reach.isEmpty()) throw new ApiStatusException(ErrorCode.NOT_FOUND);
         return transactions.execute(() -> {
-            var query = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.status, c.variation, " + NO_ACTIVE_HEAD + " "
+            var query = jdbc.sql("select c.id, c.name, u.id, u.name, m.id, m.name, r.id, r.name, r.min_age, r.max_age, h.id, h.name, c.status, c.style, ms.name, c.level, " + NO_ACTIVE_HEAD + " "
                     + "from training_class c join unit u on u.id = c.unit_id join modality m on m.id = c.modality_id "
                     + "left join age_range r on r.id = c.age_range_id join teacher h on h.id = c.head_teacher_id "
+                    + "left join modality_style ms on ms.modality_id = c.modality_id and ms.code = c.style "
                     + "where c.organization_id = :org and c.id = :id" + (admin ? " and c.unit_id in (:reach)" : ""))
                     .param("org", who.organizationId()).param("id", id);
             if (admin) query = query.param("reach", reach);
@@ -235,7 +242,8 @@ public class TrainingClasses {
                     new Ref(rs.getObject(3, UUID.class), rs.getString(4)), new Ref(rs.getObject(5, UUID.class), rs.getString(6)),
                     rs.getObject(7, UUID.class) == null ? null
                             : new AgeRangeRef(rs.getObject(7, UUID.class), rs.getString(8), rs.getInt(9), (Integer) rs.getObject(10)),
-                    new Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getString(13), rs.getString(14), rs.getBoolean(15)))
+                    new Ref(rs.getObject(11, UUID.class), rs.getString(12)), rs.getString(13), style(rs.getString(14), rs.getString(15)),
+                    level(rs.getString(16)), rs.getBoolean(17)))
                     .optional().orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
             Map<UUID, List<Slot>> schedule = new HashMap<>();
             Map<UUID, List<Ref>> assistants = new HashMap<>();
@@ -243,7 +251,8 @@ public class TrainingClasses {
             int students = activeStudents(id);
             int blocking = primaryStudents(id);
             LastChange last = LastChange.find(jdbc, who.organizationId(), "training_class", id, List.of("class.created", "class.updated", "class.deactivated"));
-            return new Detail(h.id(), h.name(), h.status(), h.withoutActiveHead(), h.unit(), h.modality(), h.ageRange(), h.variation(), schedule.getOrDefault(id, List.of()), h.head(),
+            return new Detail(h.id(), h.name(), h.status(), h.withoutActiveHead(), h.unit(), h.modality(), h.ageRange(), h.style(), h.level(),
+                    schedule.getOrDefault(id, List.of()), h.head(),
                     assistants.getOrDefault(id, List.of()), students, nextClass(id),
                     students(id, h.modality().id()), new Deactivation(h.status().equals("ACTIVE") && blocking == 0, blocking, primaryStudentList(id, BLOCKERS)), last, null);
         });
@@ -312,17 +321,32 @@ public class TrainingClasses {
         return activeStudents(classId);
     }
 
-    /** RN-MOD-05: variações da turma, código e rótulo (lista fixa). */
-    static final Map<String, String> VARIATIONS = Map.of("GI", "Gi", "NO_GI", "No-Gi", "BEGINNER", "Iniciante",
-            "INTERMEDIATE", "Intermediário", "ADVANCED", "Avançado", "COMPETITION", "Competição", "WOMEN", "Feminino");
+    /** RN-MOD-05: nível ou público, iguais para todas as modalidades; os estilos de cada uma ficam em {@code modality_style}. */
+    static final List<Choice> LEVELS = List.of(new Choice("BEGINNER", "Iniciante"), new Choice("INTERMEDIATE", "Intermediário"),
+            new Choice("ADVANCED", "Avançado"), new Choice("COMPETITION", "Competição"), new Choice("WOMEN", "Feminino"));
+
+    static Choice level(String code) {
+        return LEVELS.stream().filter(l -> l.code().equals(code)).findFirst().orElse(null);
+    }
+
+    /** Rótulo do nível ou público, para quem monta o nome fora deste pacote; nulo sem código. */
+    public static String levelName(String code) {
+        Choice level = level(code);
+        return level == null ? null : level.name();
+    }
+
+    private static Choice style(String code, String name) {
+        return code == null ? null : new Choice(code, name);
+    }
 
     private static final String[] DAYS = {"Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"};
 
     /**
-     * RN-TUR-01 (D2): "Modalidade · Faixa · Variação · dias e hora de início", sem faixa e variação quando não houver. Dias agrupados pela
-     * hora de início ("Seg, Qua e Sex 19h"), grupos na ordem da semana separados por ", ". Mesmo texto da V73 e de {@code classNameText}.
+     * RN-TUR-01: "Modalidade · Faixa · Estilo · Nível ou público · dias e hora de início", cada parte só quando houver. Dias agrupados pela
+     * hora de início ("Seg, Qua e Sex 19h"), grupos na ordem da semana separados por ", ". Estilo e nível chegam como texto. Mesmo texto da
+     * V163 e de {@code className} do front; os casos de {@code class-names.json} prendem os dois.
      */
-    public static String className(String modality, String ageRange, String variation, List<Slot> schedule) {
+    public static String className(String modality, String ageRange, String style, String level, List<Slot> schedule) {
         Map<String, List<Integer>> byStart = new java.util.LinkedHashMap<>();
         schedule.stream().sorted(java.util.Comparator.comparingInt(Slot::weekday))
                 .forEach(s -> byStart.computeIfAbsent(s.startsAt(), k -> new ArrayList<>()).add(s.weekday()));
@@ -334,7 +358,8 @@ public class TrainingClasses {
         List<String> parts = new ArrayList<>();
         parts.add(modality);
         if (ageRange != null) parts.add(ageRange);
-        if (variation != null) parts.add(VARIATIONS.get(variation));
+        if (style != null) parts.add(style);
+        if (level != null) parts.add(level);
         if (!groups.isEmpty()) parts.add(String.join(", ", groups));
         return String.join(" · ", parts);
     }
