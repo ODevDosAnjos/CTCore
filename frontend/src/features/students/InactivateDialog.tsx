@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BatchErrors } from "@/components/query/BatchErrors";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,22 +11,31 @@ import { inactivateModalities, inactivateStudents } from "./useStudentRecord";
 const k = "students.situation.";
 
 /** As modalidades marcadas num grupo de caixas; o erro do servidor aparece embaixo. */
-export function ModalityChecks({ rows, value, onChange, error, disabledHint }: { rows: EnrollmentModality[]; value: string[]; onChange: (v: string[]) => void; error?: string; disabledHint?: (row: EnrollmentModality) => string | undefined }) {
+export function ModalityChecks({ rows, value, onChange, error, disabledHint, detail }: { rows: EnrollmentModality[]; value: string[]; onChange: (v: string[]) => void; error?: string; disabledHint?: (row: EnrollmentModality) => string | undefined; detail?: (row: EnrollmentModality) => string | undefined }) {
   const { t } = useTranslation();
+  const id = useId();
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="text-sm font-medium">{t(`${k}modalities`)}</legend>
       {rows.map((row) => {
         const hint = disabledHint?.(row);
         const name = row.modality.name;
+        const more = hint ? undefined : detail?.(row);
         return (
-          <Checkbox
-            key={row.id}
-            label={hint ? `${name} (${hint})` : name}
-            disabled={!!hint}
-            checked={value.includes(row.id)}
-            onChange={(e) => onChange(e.target.checked ? [...value, row.id] : value.filter((x) => x !== row.id))}
-          />
+          <div key={row.id}>
+            <Checkbox
+              label={hint ? `${name} (${hint})` : name}
+              disabled={!!hint}
+              aria-describedby={more ? `${id}-${row.id}` : undefined}
+              checked={value.includes(row.id)}
+              onChange={(e) => onChange(e.target.checked ? [...value, row.id] : value.filter((x) => x !== row.id))}
+            />
+            {more && (
+              <p id={`${id}-${row.id}`} className="pl-6 text-xs text-muted-foreground">
+                {more}
+              </p>
+            )}
+          </div>
         );
       })}
       {error && <p className="text-sm text-danger-foreground">{error}</p>}
@@ -47,8 +56,8 @@ export function InactivateDialog({ student, students, onClose, onDone }: Props) 
   const [reason, setReason] = useState(EMPTY_REASON);
   const staysActive = student && (student.keepsActive || picked.length < student.rows.length);
   const summary = student
-    ? [t(`${k}inactivate.blocked`), t(`${k}inactivate.${staysActive ? "staysActive" : "becomesInactive"}`, { student: student.name.split(" ")[0] }), t(`${k}inactivate.email`)]
-    : [t(`${k}inactivate.batch`, { count: students.length }), t(`${k}inactivate.blocked`), t(`${k}inactivate.email`)];
+    ? [t(`${k}inactivate.blocked`), t(`${k}inactivate.replaced`), t(`${k}inactivate.${staysActive ? "staysActive" : "becomesInactive"}`, { student: student.name.split(" ")[0] }), t(`${k}inactivate.email`)]
+    : [t(`${k}inactivate.batch`, { count: students.length }), t(`${k}inactivate.blocked`), t(`${k}inactivate.replaced`), t(`${k}inactivate.email`)];
   return (
     <ModalityDialog
       size="sm"

@@ -114,6 +114,8 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     server.use(
       http.post("/api/v1/students/s1/inactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
       http.post("/api/v1/students/s1/reactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
+      http.get("/api/v1/students/s1/reactivation", () =>
+        HttpResponse.json({ lines: [{ modalityRowId: "m3", studentName: "Aluno Teste", modality: "Jiu-Jitsu", outcome: "CHARGED", fullMonth: false, days: 22, until: "2027-05-12", amountCents: 11733, dueOn: "2027-04-20", nextDueOn: "2027-05-12" }], totalCents: 11733 })),
       http.post("/api/v1/charges/cancel", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ canceled: 1, alreadyCanceled: 0 }))),
     );
     const overdue = [{ id: "c1", amountCents: 15000, status: "OVERDUE" }] as ChargeRow[];
@@ -158,7 +160,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(3));
     expect(sent).toEqual([
       { modalityRowIds: ["m1"], reason: "TRAVEL" },
-      { modalityRowIds: ["m3"], reason: "AGREEMENT" },
+      { modalityRowIds: ["m3"], totalCents: 11733, reason: "AGREEMENT" },
       { chargeIds: ["c1"], reason: "AGREEMENT" },
     ]);
     view.unmount();
