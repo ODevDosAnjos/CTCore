@@ -4496,6 +4496,10 @@ paths:
         em `fields`, repetível com `confirmDuplicate` igual a `true` na linha. Erro de regra de uma linha: 422 com `fields` no formato `rows[i].<campo>` (todos de uma vez).
         Turma fora da faixa etária (RN-MAT-23) não é erro da linha: a conferência a devolve em `ageWarning` e a gravação sem o mesmo valor em `ageConfirmation`
         responde 409 `AGE_RANGE_NOT_CONFIRMED` com `rows[i].classId`, depois dos erros e da duplicidade.
+        RN-MAT-26: linha matriculada pode levar `alreadyTraining` ("Já treina aqui") com `nextDueOn`, de hoje a 31 dias à frente (`rows[i].nextDueOn`);
+        a marca ou a data numa linha sem modalidade é erro (`rows[i].alreadyTraining`). A conferência devolve em `forecast` o que cada linha faz
+        nascer, e a gravação exige `confirmedCharges` com a quantidade e o total do lote inteiro (zero quando nada nasce): sem ele ou com outro número,
+        409 `CHARGES_NOT_CONFIRMED` e nada é gravado.
         Com `dryRun` igual a `true` nada é gravado (nem aluno, conta, convite, cobrança ou auditoria) e a resposta é 200 com os erros e a duplicidade de cada linha.
         Grava `student.created` por aluno, `student.modality_added` por matrícula e `student.access_granted` por conta ligada, sem CPF, e-mail, telefone nem dados do responsável.
       security: [{ sessionCookie: [], csrfHeader: [] }]
@@ -4514,7 +4518,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE, `fields` com `rows[i]`) ou faixa etária sem confirmação (AGE_RANGE_NOT_CONFIRMED, `rows[i].classId`). Nada é gravado.
+          description: Possível duplicidade (STUDENT_POSSIBLE_DUPLICATE, `fields` com `rows[i]`), faixa etária sem confirmação (AGE_RANGE_NOT_CONFIRMED, `rows[i].classId`) ou cobranças não confirmadas (CHARGES_NOT_CONFIRMED). Nada é gravado.
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
         '422':
           description: Regra de negócio recusa uma ou mais linhas (UNPROCESSABLE); `fields` traz `rows[i].<campo>`. Nada é gravado.
@@ -11484,6 +11488,8 @@ components:
         planId: { type: string, format: uuid, nullable: true }
         confirmDuplicate: { type: boolean, description: "Marca \"É outra pessoa\": aceita a duplicidade desta linha." }
         ageConfirmation: { $ref: '#/components/schemas/AgeConfirmation' }
+        alreadyTraining: { type: boolean, nullable: true, description: 'RN-MAT-26, "Já treina aqui"; só em linha com modalidade, turma e plano.' }
+        nextDueOn: { type: string, format: date, nullable: true, description: 'Próximo vencimento; obrigatório com a marca e recusado sem ela.' }
     QuickRegistrationInput:
       type: object
       required: [unitId, rows]
@@ -11491,6 +11497,7 @@ components:
         unitId: { type: string, format: uuid }
         dryRun: { type: boolean, description: "Só confere, sem gravar nada." }
         rows: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/QuickRegistrationRow' } }
+        confirmedCharges: { $ref: '#/components/schemas/ConfirmedCharges' }
     QuickRegistrationCheck:
       type: object
       required: [rows]
@@ -11520,6 +11527,7 @@ components:
                   photoUrl: { type: string, nullable: true }
               duplicateOfRow: { type: integer, minimum: 0, description: Primeira linha do lote com o mesmo nome e nascimento. }
               ageWarning: { allOf: [{ $ref: '#/components/schemas/AgeConfirmation' }], description: 'RN-MAT-23: a turma da linha está fora da faixa etária; não é erro. Devolvido em `ageConfirmation` na gravação.' }
+              forecast: { allOf: [{ $ref: '#/components/schemas/ChargeForecast' }], description: 'RN-MAT-26: o que a linha matriculada faz nascer; ausente sem modalidade ou com erro.' }
     QuickRegistrationCreated:
       type: object
       required: [created, students]

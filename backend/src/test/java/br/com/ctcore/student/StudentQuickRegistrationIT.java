@@ -99,7 +99,13 @@ class StudentQuickRegistrationIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(JsonNode body, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.post("/api/v1/students/quick-registration").contentType("application/json").content(body.toString()), who).getResponse();
+        String content = body.path("dryRun").asBoolean() || body.has("confirmedCharges") ? body.toString()
+                : Confirmations.batch(body.toString(), send(Confirmations.dryRun(body.toString()), who));
+        return send(content, who);
+    }
+
+    private MockHttpServletResponse send(String content, AccountPrincipal who) throws Exception {
+        return call(MockMvcRequestBuilders.post("/api/v1/students/quick-registration").contentType("application/json").content(content), who).getResponse();
     }
 
     private JsonNode ok(MockHttpServletResponse r, int status) throws Exception {

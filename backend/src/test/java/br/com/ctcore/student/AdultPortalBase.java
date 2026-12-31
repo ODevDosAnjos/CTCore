@@ -155,8 +155,10 @@ abstract class AdultPortalBase extends OrganizationBase {
         ObjectNode b = json.createObjectNode().put("unitId", unit.toString());
         var array = b.putArray("rows");
         for (ObjectNode r : rows) array.add(r);
+        var check = call(at("POST", "/students/quick-registration", json.readTree(Confirmations.dryRun(b.toString()))), who).getResponse();
         List<UUID> ids = new ArrayList<>();
-        for (JsonNode s : api(who, "POST", "/students/quick-registration", b, 201).get("students")) ids.add(id(s, "id"));
+        var batch = json.readTree(Confirmations.batch(b.toString(), check)); // RN-MAT-26: confirma o que a conferência anunciou
+        for (JsonNode s : api(who, "POST", "/students/quick-registration", batch, 201).get("students")) ids.add(id(s, "id"));
         return ids;
     }
 

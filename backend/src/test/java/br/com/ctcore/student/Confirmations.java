@@ -21,6 +21,26 @@ public final class Confirmations {
         return body.toString();
     }
 
+    /** A conferência do lote do cadastro rápido: o mesmo pedido, sem gravar. */
+    public static String dryRun(String batch) throws IOException {
+        return ((ObjectNode) JSON.readTree(batch)).put("dryRun", true).toString();
+    }
+
+    /** O lote com a soma do que a conferência anunciou em cada linha. */
+    public static String batch(String batch, MockHttpServletResponse check) throws IOException {
+        int count = 0;
+        long total = 0;
+        if (check.getStatus() == 200) {
+            for (JsonNode row : JSON.readTree(check.getContentAsString()).get("rows")) {
+                count += row.path("forecast").path("count").asInt(0);
+                total += row.path("forecast").path("totalCents").asLong(0);
+            }
+        }
+        ObjectNode body = (ObjectNode) JSON.readTree(batch);
+        body.putObject("confirmedCharges").put("count", count).put("totalCents", total);
+        return body.toString();
+    }
+
     /** O pedido da prévia de quem ainda não é aluno: o mesmo da conclusão, com o nascimento no lugar dos dados. */
     public static String newPreview(String conclusion) throws IOException {
         ObjectNode body = (ObjectNode) JSON.readTree(conclusion);

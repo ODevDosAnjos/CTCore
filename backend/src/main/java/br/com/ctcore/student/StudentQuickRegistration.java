@@ -4,6 +4,8 @@ import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.billing.ChargeForecast;
+import br.com.ctcore.billing.NextDueRule;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.InviteRules;
 import br.com.ctcore.identity.Role;
@@ -22,6 +24,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,15 +40,17 @@ import org.springframework.stereotype.Service;
 public class StudentQuickRegistration {
     static final int MAX_ROWS = 200;
 
+    /** {@code alreadyTraining} e {@code nextDueOn}: "Já treina aqui" e o próximo vencimento da linha matriculada (RN-MAT-26). */
     public record Row(String name, LocalDate birthDate, String phone, String email, String guardianName, String guardianPhone, UUID modalityId, UUID classId,
-            UUID planId, Boolean confirmDuplicate, AgeConfirmation ageConfirmation) {}
+            UUID planId, Boolean confirmDuplicate, AgeConfirmation ageConfirmation, Boolean alreadyTraining, LocalDate nextDueOn) {}
 
-    public record Input(UUID unitId, Boolean dryRun, List<Row> rows) {}
+    /** {@code confirmedCharges}: a quantidade e o total do lote que a tela mostrou antes de salvar (RN-MAT-26). */
+    public record Input(UUID unitId, Boolean dryRun, List<Row> rows, ChargeForecast.Confirmation confirmedCharges) {}
 
     public record Duplicate(UUID id, String name, String photoUrl) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record RowCheck(int index, List<ApiError.Field> errors, Duplicate duplicate, Integer duplicateOfRow, AgeConfirmation ageWarning) {}
+    public record RowCheck(int index, List<ApiError.Field> errors, Duplicate duplicate, Integer duplicateOfRow, AgeConfirmation ageWarning, ChargeForecast forecast) {}
 
     public record Check(List<RowCheck> rows) {}
 
@@ -97,11 +102,13 @@ public class StudentQuickRegistration {
         try {
             created = transactions.execute(() -> {
                 List<Item> list = new ArrayList<>();
-                for (Row row : in.rows()) list.add(apply(who, in.unitId(), zone, row, row.ageConfirmation(), ip));
+                List<ChargeForecast.Item> charges = new ArrayList<>();
+                for (Row row : in.rows()) list.add(apply(who, in.unitId(), zone, row, row.ageConfirmation(), ip, forecast -> charges.addAll(forecast.charges())));
+                ChargeForecast.of(charges).requireConfirmed(in.confirmedCharges()); // RN-MAT-26: o total é o do lote; a recusa desfaz tudo
                 return list;
             });
         } catch (ApiValidationException | ApiStatusException | AccessDeniedException e) { // o lote já foi desfeito; aponta as linhas
-            refuse(in, check(who, in, zone, ip, true));
+            if (!(e instanceof ApiStatusException status && status.code == ErrorCode.CHARGES_NOT_CONFIRMED)) refuse(in, check(who, in, zone, ip, true));
             throw e;
         }
         return new Created(created.size(), created);
@@ -154,6 +161,7 @@ public class StudentQuickRegistration {
             List<ApiError.Field> errors = formatErrors(row, zone);
             Duplicate[] dup = new Duplicate[1];
             AgeConfirmation[] age = new AgeConfirmation[1];
+            ChargeForecast[] forecast = new ChargeForecast[1];
             try {
                 transactions.execute(() -> {
                     if (okNameAndBirth(row, zone)) {
@@ -165,7 +173,7 @@ public class StudentQuickRegistration {
                             age[0] = enrollments.ageWarning(who.organizationId(), in.unitId(), row.classId(), row.birthDate()).orElse(null);
                         }
                         // RN-MAT-23: o aviso não é erro; o ensaio segue confirmado, para os outros erros da linha aparecerem.
-                        apply(who, in.unitId(), zone, row, age[0], ip);
+                        apply(who, in.unitId(), zone, row, age[0], ip, f -> forecast[0] = f);
                     }
                     throw new Undo();
                 });
@@ -180,7 +188,7 @@ public class StudentQuickRegistration {
             }
             Integer sameAs = null;
             if (okNameAndBirth(row, zone)) sameAs = first.putIfAbsent(Modalities.normalize(row.name()) + "|" + row.birthDate(), i);
-            out.add(new RowCheck(i, errors, dup[0], sameAs, age[0]));
+            out.add(new RowCheck(i, errors, dup[0], sameAs, age[0], errors.isEmpty() ? forecast[0] : null));
         }
         return out;
     }
@@ -223,6 +231,14 @@ public class StudentQuickRegistration {
             if (r.classId() == null) errors.add(new ApiError.Field("classId", "informe modalidade, turma e plano, ou nenhum"));
             if (r.planId() == null) errors.add(new ApiError.Field("planId", "informe modalidade, turma e plano, ou nenhum"));
         }
+        boolean marked = Boolean.TRUE.equals(r.alreadyTraining());
+        if (given == 0 && (marked || r.nextDueOn() != null)) {
+            errors.add(new ApiError.Field("alreadyTraining", "\"Já treina aqui\" só vale com modalidade, turma e plano"));
+        } else if (marked) { // RN-MAT-26: os planos de vários meses passam os meses deles (#1271)
+            NextDueRule.problem(r.nextDueOn(), today, 1).ifPresent(problem -> errors.add(new ApiError.Field("nextDueOn", problem)));
+        } else if (r.nextDueOn() != null) {
+            errors.add(new ApiError.Field("nextDueOn", "só vale com a marca \"Já treina aqui\""));
+        }
         return errors;
     }
 
@@ -235,7 +251,7 @@ public class StudentQuickRegistration {
     }
 
     /** Grava uma linha dentro da transação aberta por quem chama: aluno, responsável provisório, matrícula ou convite pendente. Linha já conferida. */
-    private Item apply(AccountPrincipal who, UUID unitId, ZoneId zone, Row r, AgeConfirmation age, String ip) {
+    private Item apply(AccountPrincipal who, UUID unitId, ZoneId zone, Row r, AgeConfirmation age, String ip, Consumer<ChargeForecast> charges) {
         String name = r.name().strip();
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         boolean adult = InviteRules.adult(r.birthDate(), today);
@@ -253,9 +269,9 @@ public class StudentQuickRegistration {
         if (r.modalityId() != null) { // mesmo caminho da "Nova matrícula": primeira cobrança e taxa da unidade; o convite fica pendente, sem e-mail (D7)
             List<AgeConfirmation> confirmed = age == null ? List.of() : List.of(age);
             var modality = new EnrollmentConclusion.ModalityRequest(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), null, null, confirmed);
-            var request = new EnrollmentConclusion.Request(List.of(modality), List.of());
+            var request = new EnrollmentConclusion.Request(List.of(modality), List.of(), null, r.alreadyTraining(), r.nextDueOn(), null);
             var inputs = List.of(new Enrollments.ModalityInput(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), confirmed));
-            conclusion.concludeInside(who, id, request, inputs, ip, new String[2], new Students.Detail[1], false, forecast -> {});
+            conclusion.concludeInside(who, id, request, inputs, ip, new String[2], new Students.Detail[1], false, charges);
         } else {
             access.invite(who, student, ip);
         }
