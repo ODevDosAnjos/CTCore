@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
-import { monthLabel, previousMonthLabel, untilMonth, valueText } from "./benefitFormat";
+import { dayMonth, untilMonth, valueText } from "./benefitFormat";
 import type { BenefitRow } from "./useBenefits";
 import { endBenefit } from "./useGrantBenefit";
 import { ActionError } from "@/components/errors/ActionError";
@@ -92,7 +92,7 @@ export function EndBenefitDialog({ benefit, onClose, onDone, onBack }: { benefit
             value={reason}
             onChange={setReason}
             error={fieldError}
-            note={t(`${k}note`, { next: monthLabel(benefit.nextChargeMonth), value: formatMoney(benefit.planValueCents), previous: previousMonthLabel(benefit.nextChargeMonth) })}
+            note={t(`${k}note`, { next: dayMonth(benefit.nextDueOn), value: formatMoney(benefit.planValueCents) })}
           />
         </form>
       )}

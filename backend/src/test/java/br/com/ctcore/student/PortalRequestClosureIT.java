@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.billing.ChargeGenerationJob;
+import br.com.ctcore.billing.MonthlyCharges;
 import br.com.ctcore.billing.MonthlyGeneration;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.ScopedAudit;
@@ -33,7 +34,7 @@ class PortalRequestClosureIT extends PortalRequestBase {
 
     private UUID charge(Tenant t, UUID student, UUID row, String month, String dueOn) {
         UUID id = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.parse(month), null, 15000, "OPEN");
-        adminJdbc().update("update charge set due_on = ?::date where id = ?", dueOn, id);
+        BillingFixtures.due(adminJdbc(), id, dueOn);
         return id;
     }
 
@@ -77,7 +78,9 @@ class PortalRequestClosureIT extends PortalRequestBase {
             assertThat(m.get("closureRequestedAt").isNull()).isEqualTo(!mine);
         }
 
-        var generation = new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC));
+        BillingFixtures.nextDue(adminJdbc(), closing.row(), "2026-11-10");
+        BillingFixtures.nextDue(adminJdbc(), other.row(), "2026-11-10");
+        var generation = new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), Clock.fixed(Instant.parse("2026-11-01T12:00:00Z"), ZoneOffset.UTC));
         new ChargeGenerationJob(transactions, jdbc, organizations, generation).runOnce();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, closing.row())).isZero();
         assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ?", Integer.class, other.row())).isEqualTo(1);

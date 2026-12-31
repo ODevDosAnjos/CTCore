@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { RowMenu } from "@/components/query/RowMenu";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
-import { formatCurrency } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { CancelNextDialog } from "./CancelNextDialog";
@@ -13,11 +13,8 @@ const LINK = "font-medium underline underline-offset-4 focus-visible:outline-non
 
 export const dayOf = (iso: string) => String(Number(iso.slice(8, 10)));
 
-/** "+ R$ 360,00", "− R$ 160,00" ou "igual" (R9, R10). */
-export function useSigned() {
-  const { t } = useTranslation();
-  return (diff: number) => (diff === 0 ? t("charges.preview.same") : `${diff > 0 ? "+" : "−"} ${formatCurrency(Math.abs(diff))}`);
-}
+/** "12/04". */
+export const shortDate = (iso: string) => formatDate(iso).slice(0, 5);
 
 /** Link do nome para a ficha do aluno. */
 export const StudentLink = ({ id, name }: { id: string; name: string }) => (
@@ -26,13 +23,16 @@ export const StudentLink = ({ id, name }: { id: string; name: string }) => (
   </Link>
 );
 
-/** Link da linha do dia: filtra a própria lista pelo dia do vencimento (`?dia=N`). */
+/** Link da linha do dia: filtra a própria lista pelo dia do vencimento (`?dia=N`). A data ao lado distingue o mesmo dia em dois meses. */
 export function DayLink({ day }: { day: PreviewDay }) {
   const { t } = useTranslation();
   return (
-    <Link to={`?dia=${dayOf(day.dueOn)}`} className={LINK}>
-      {t("charges.preview.dayChip", { day: dayOf(day.dueOn) })}
-    </Link>
+    <span className="flex flex-wrap items-baseline gap-2">
+      <Link to={`?dia=${dayOf(day.dueOn)}`} className={LINK}>
+        {t("charges.preview.dayChip", { day: dayOf(day.dueOn) })}
+      </Link>
+      <span className="text-muted-foreground tabular-nums">{shortDate(day.dueOn)}</span>
+    </span>
   );
 }
 

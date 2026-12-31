@@ -28,19 +28,20 @@ const line = (n: number, over: Partial<PreviewLine> = {}): PreviewLine => ({
   plan: "Mensal",
   discountCents: 0,
   amountCents: 10000,
-  referenceMonth: "2099-12-01",
+  dueOn: "2099-12-10",
   adjustable: true,
   ...over,
 });
-// RN-COB-01, RN-COB-02 (issue 651): um dia só, o da unidade, e tudo nasce no dia 1º do mês mostrado.
-const day = (dueOn: string, lines: PreviewLine[], previousTotalCents = 0) => ({ dueOn, generatesOn: `${dueOn.slice(0, 8)}01`, count: lines.length, totalCents: lines.reduce((t, l) => t + l.amountCents, 0), previousTotalCents, lines });
+// RN-COB-01, RN-COB-02 (#1269): cada aluno no seu dia; a mensalidade nasce 10 dias antes do vencimento.
+const day = (dueOn: string, lines: PreviewLine[]) => ({ dueOn, generatesOn: "2099-11-30", count: lines.length, totalCents: lines.reduce((t, l) => t + l.amountCents, 0), lines });
 const data = (over: Partial<GenerationPreview> = {}): GenerationPreview => ({
-  referenceMonth: "2099-12-01",
-  days: [day("2099-12-10", [line(1), line(2, { discountCents: 2000, amountCents: 8000 }), line(3), line(4), line(5, { adjustable: false })], 33000)],
+  from: "2099-11-15",
+  to: "2099-12-15",
+  days: [day("2099-12-10", [line(1), line(2, { discountCents: 2000, amountCents: 8000 }), line(3), line(4), line(5, { adjustable: false })])],
   count: 5,
   totalCents: 48000,
-  previousMonthTotalCents: 33000,
-  skipped: [{ studentId: "s9", student: "Bia Bolsista", modality: "Judô", unit: "Centro", referenceMonth: "2099-12-01", reason: "FULL_BENEFIT" }],
+  alreadyCreated: { count: 0, totalCents: 0 },
+  skipped: [{ studentId: "s9", student: "Bia Bolsista", modality: "Judô", unit: "Centro", dueOn: "2099-12-10", reason: "FULL_BENEFIT" }],
   ...over,
 });
 
@@ -101,18 +102,20 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     expect(screen.queryByRole("combobox", { name: /^Academia$/i })).toBeNull();
   });
 
-  it("CA6: três cartões e a tabela por dia; diferença menor e igual", async () => {
+  it("CA6, #1269: três cartões, a tabela por dia e a linha das já criadas", async () => {
     const { unmount } = setup();
     await loaded();
     expect(screen.getByText("Total Previsto").nextElementSibling).toHaveTextContent(/480,00/);
-    expect(screen.getByText(/em relação a novembro/)).toHaveTextContent(/^\+\s.*150,00 em relação a novembro$/);
+    expect(screen.getByText("a criar, com vencimento de 15/11 a 15/12")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Não Serão Cobrados/ })).toHaveTextContent("1");
-    expect(headers()).toEqual(["Vencimento", "Mensalidades", "Total", "Diferença"]);
-    expect(within(table()).getAllByRole("row")[1]).toHaveTextContent(/Dia 10.*5.*480,00.*\+ .*150,00/);
+    expect(headers()).toEqual(["Vencimento", "Mensalidades", "Total"]);
+    expect(within(table()).getAllByRole("row")[1]).toHaveTextContent(/Dia 1010\/12.*5.*480,00/);
     expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByText(/^Já cria/)).toBeNull();
     unmount();
-    setup({ preview: () => HttpResponse.json(data({ previousMonthTotalCents: 48000 })) });
-    expect(await screen.findByText("igual a novembro")).toBeInTheDocument();
+    setup({ preview: () => HttpResponse.json(data({ alreadyCreated: { count: 3, totalCents: 33000 } })) });
+    expect((await screen.findByText(/^Já criadas/)).textContent).toMatch(/^Já criadas: 3 mensalidades, R\$\s330,00\.$/);
+    expect(screen.getByRole("link", { name: "Ver em Cobranças" })).toHaveAttribute("href", "/cobrancas");
   });
 
   it("CA7: a linha do dia lista os alunos, o nome leva à ficha, a etiqueta volta e a busca filtra por nome", async () => {
@@ -121,7 +124,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     await loaded();
     expect(screen.queryByText("Aluno 1")).toBeNull();
     await openDay(user);
-    expect(headers()).toEqual(["Aluno", "Modalidade", "Plano", "Desconto", "Valor", "Ações"]);
+    expect(headers()).toEqual(["Aluno", "Modalidade", "Vencimento", "Plano", "Desconto", "Valor", "Ações"]);
     expect(screen.getByRole("link", { name: "Aluno 1" })).toHaveAttribute("href", "/alunos/s1");
     expect(within(table()).getByText(/− R\$.*20,00/)).toBeInTheDocument();
     await user.type(screen.getByRole("searchbox"), "aluno 2");
@@ -140,7 +143,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     const reasons = ["INVENTADO", "FULL_BENEFIT", "END_REQUESTED", "MODALITY_ENDED"];
     const texts = ["Não Será Cobrado", "Benefício Integral", "Encerramento Solicitado", "Modalidade Encerrada"];
     setup({
-      preview: () => HttpResponse.json(data({ skipped: reasons.map((reason, i) => ({ studentId: `k${i}`, student: `Fulano ${i}`, modality: "Judô", unit: "Centro", referenceMonth: "2099-12-01", reason })) })),
+      preview: () => HttpResponse.json(data({ skipped: reasons.map((reason, i) => ({ studentId: `k${i}`, student: `Fulano ${i}`, modality: "Judô", unit: "Centro", dueOn: "2099-12-10", reason })) })),
     });
     await loaded();
     const card = () => screen.getByRole("button", { name: /Não Serão Cobrados/ });
@@ -170,7 +173,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     mode = "empty";
     await user.click(retry);
-    expect(await screen.findByText("Nada a gerar no próximo dia 1º")).toBeInTheDocument();
+    expect(await screen.findByText("Nada a criar nos próximos 30 dias")).toBeInTheDocument();
     unmount();
     setup({ preview: () => HttpResponse.json(data({ days: [], count: 0, totalCents: 0 })) });
     expect(await screen.findByRole("link", { name: "Bia Bolsista" })).toBeInTheDocument();
@@ -206,7 +209,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Aplicar Benefício", "Cancelar Mensalidade"]);
   });
 
-  it("CA9: cancelar sem motivo não envia; com motivo envia o mês da linha e recarrega", async () => {
+  it("CA9: cancelar sem motivo não envia; com motivo envia o vencimento da linha e recarrega", async () => {
     const user = userEvent.setup();
     setup();
     await loaded();
@@ -220,7 +223,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
     await pickReason(user, within(dialog), "OTHER", "  Aluno viajando ");
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar mensalidade$/i }));
     await waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "OTHER", reasonText: "Aluno viajando", referenceMonth: "2099-12-01" } });
+    expect(writes[0]).toMatchObject({ method: "POST", body: { reason: "OTHER", reasonText: "Aluno viajando", dueOn: "2099-12-10" } });
     await waitFor(() => expect(calls.length).toBeGreaterThan(before));
     expect(screen.getByTestId("toast-live")).toHaveTextContent("Mensalidade cancelada.");
     // Esc fecha a janela sem gravar de novo.
@@ -261,7 +264,7 @@ describe("ChargePreviewPage: Próximas mensalidades (RF-COB-03, issue 915)", () 
   it("CA9: Aplicar benefício abre a janela da concessão com aluno e modalidade", async () => {
     const user = userEvent.setup();
     server.use(
-      http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Mensal", valueCents: 10000 }, current: null, newMonthlyValueCents: 7000, effectiveFrom: "2099-12" })),
+      http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Mensal", valueCents: 10000 }, current: null, newMonthlyValueCents: 7000, nextDueOn: "2099-12-10" })),
       http.get("/api/v1/teachers", () => HttpResponse.json({ items: [], page: 1, size: 100, total: 0 })),
     );
     setup();

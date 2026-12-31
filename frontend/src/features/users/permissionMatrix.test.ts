@@ -27,8 +27,8 @@ const rows = t.rows as Record<string, { label: string }>;
 const AGUARDA: Record<string, string> = {};
 
 describe("permissionMatrix", () => {
-  it("CA1: 31 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
-    expect(spec).toHaveLength(31);
+  it("CA1: 32 linhas na ordem de 02, cada rótulo igual à primeira coluna sem o trecho entre parênteses, sem studentsFull", () => {
+    expect(spec).toHaveLength(32);
     const norm = (x: string) => x.toLowerCase().replace(/[“”]/g, "\"");
     expect(MATRIX.map((r) => norm(rows[r.id]?.label))).toEqual(
       spec.map(([label], i) => (MATRIX[i].id in AGUARDA ? norm(rows[MATRIX[i].id].label) : label.replace(/\s*\([^)]*\)/g, "").trim().toLowerCase())),

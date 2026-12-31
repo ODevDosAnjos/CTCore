@@ -11,6 +11,7 @@ import br.com.ctcore.identity.PlatformStaff;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.modality.Modalities;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,10 +60,10 @@ public class PlatformCatalog {
         jdbc.sql("select modality_id, organizations from platform_modality_usage()").query(rs -> {
             usage.put(rs.getObject(1, UUID.class), rs.getLong(2));
         });
-        List<Entry> modalities = jdbc.sql("select id, name from modality order by name").query((rs, i) -> {
+        List<Entry> modalities = jdbc.sql("select id, name from modality").query((rs, i) -> {
             UUID id = rs.getObject(1, UUID.class);
             return new Entry(id, rs.getString(2), usage.getOrDefault(id, 0L), levels(id));
-        }).list();
+        }).list().stream().sorted(Comparator.comparing(Entry::name, Modalities.ALPHABETICAL)).toList();
         return new Catalog(modalities, openRequests());
     }
 

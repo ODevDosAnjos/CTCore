@@ -157,7 +157,7 @@ public class SeedDataIT extends PostgresIT {
         assertThat(count("select count(*) from unit where created_at between now() - interval '2 years 1 day' and now() - interval '2 years' + interval '1 day'"))
                 .isEqualTo(2);
         jdbc.update("update organization_settings set deactivation_days = 60 where organization_id = md5('ctcore-seed-org-1')::uuid");
-        jdbc.update("update unit_settings set due_day = 28, pix_key = 'synthetic-key', trial_limit = 3 where organization_id = md5('ctcore-seed-org-1')::uuid");
+        jdbc.update("update unit_settings set pix_key = 'synthetic-key', trial_limit = 3 where organization_id = md5('ctcore-seed-org-1')::uuid");
         jdbc.update("update organization_limits set students = 1 where organization_id = md5('ctcore-seed-org-1')::uuid");
         Map<String, List<String>> before = new java.util.HashMap<>();
         for (String table : new String[]{"organization", "unit", "organization_settings", "unit_settings", "organization_limits"}) {
@@ -401,7 +401,10 @@ public class SeedDataIT extends PostgresIT {
                 .containsEntry("suffix", "A").containsEntry("amount_cents", 10000L).containsEntry("canceled", false);
         assertThat(jdbc.queryForObject("select canceled_at is not null from public_receipt('SEEDRECEIPT00001')", Boolean.class)).isTrue();
         assertThat(jdbc.queryForObject("select suffix from payment_latest_receipt where payment_id = md5('ctcore-seed-payment-1')::uuid", String.class)).isEqualTo("A");
-        assertThat(count("select count(*) from enrollment_modality where next_charge_ref is not null")).isEqualTo(1);
+        // RN-COB-02 (#1269): os períodos cobrados não se cruzam (o banco recusa) e a próxima mensalidade começa depois do que já foi cobrado.
+        assertThat(count("select count(*) from charge where type = 'MONTHLY' and (period_start is null or period_end <= due_on)")).isZero();
+        assertThat(count("select count(*) from charge c join enrollment_modality em on em.id = c.enrollment_modality_id where c.type = 'MONTHLY' "
+                + "and c.status not in ('CANCELED', 'REFUNDED') and c.period_end > em.next_period_start")).isZero();
         assertThat(jdbc.queryForMap("select unit_name, number, reference, amount_cents, payer_initials from public_receipt('SEEDRECEIPT00001')"))
                 .containsEntry("number", 1).containsEntry("amount_cents", 15000L).containsEntry("reference", "Jiu-Jitsu · out/2026");
     }
