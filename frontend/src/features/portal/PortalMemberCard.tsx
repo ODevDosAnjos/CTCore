@@ -19,7 +19,7 @@ export function PortalMemberCard({ data, compact = false }: { data: PortalCardDa
       <div className="flex min-h-12 items-center gap-3 bg-brand px-5 py-3 text-brand-foreground">
         <OrgMark name={org.name} logoUrl={org.logoUrl} className="bg-brand-foreground/20 text-brand-foreground" />
         <p className="min-w-0 flex-1 break-words font-heading text-xl font-semibold uppercase">{org.name}</p>
-        <Badge tone={data.status === "ACTIVE" ? "ok" : "neutral"}>{t(`portalCard.status.${data.status}`)}</Badge>
+        <Badge tone={data.status === "ACTIVE" ? "ok" : data.status === "PAUSED" ? "info" : "neutral"}>{t(`portalCard.status.${data.status}`)}</Badge>
       </div>
       <div className="flex flex-col gap-4 p-5">
         <div className="flex items-center gap-4">
@@ -35,8 +35,10 @@ export function PortalMemberCard({ data, compact = false }: { data: PortalCardDa
         </div>
         {data.modalities.length === 0 ? (
           <div>
-            <p className="font-medium">{t("portalCard.emptyTitle")}</p>
-            <p className="text-sidebar-foreground/70">{t("portalCard.emptyText")}</p>
+            <p className="font-medium">{t(data.status === "PAUSED" ? "portalCard.pausedTitle" : "portalCard.emptyTitle")}</p>
+            <p className="text-sidebar-foreground/70">
+              {data.status === "PAUSED" && data.returnsOn ? t("portalCard.pausedText", { date: formatDate(data.returnsOn) }) : t("portalCard.emptyText")}
+            </p>
           </div>
         ) : (
           <ul aria-label={t("portalCard.modalitiesTitle")} className="flex flex-col gap-2 text-sm">

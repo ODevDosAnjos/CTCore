@@ -5,6 +5,8 @@ import { useApiQuery } from "@/lib/useApiQuery";
 export interface PortalShellData {
   organization: { name: string; logoUrl: string | null };
   reduced: boolean;
+  /** RN-INA-08: primeira data de volta quando o portal é reduzido só por pausa. */
+  pausedUntil?: string | null;
   unreadAnnouncements: number;
   /** Unidade do rodapé e do contato (reduzido: a de cadastro); nulo sem aluno matriculado. Opcional só para os testes que montam a moldura sem ela. */
   unit?: { name: string; address: string | null; phone: string | null; email?: string | null } | null;

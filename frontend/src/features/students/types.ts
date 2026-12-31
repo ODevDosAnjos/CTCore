@@ -102,7 +102,7 @@ export interface StudentInput {
 
 // Espelha StudentRow e StudentList do OpenAPI (RF-ALU-01). CPF, e-mail, telefone, endereço e emergência nunca vêm na lista.
 export type StudentSeal = "INCOMPLETE_REGISTRATION" | "EMAIL_PROBLEM" | "BIRTHDAY_TODAY" | "NEW" | "SCHOLARSHIP" | "TERM_PENDING";
-export type EnrollmentStatus = "NONE" | "ACTIVE" | "INACTIVE" | "FORMER";
+export type EnrollmentStatus = "NONE" | "ACTIVE" | "INACTIVE" | "PAUSED" | "FORMER";
 // Modalidade não encerrada na linha da lista (StudentRowModality); level é a faixa atual (issue 899), nula sem graduação ou com a graduação desligada.
 export interface StudentRowModality {
   id: string;
@@ -110,6 +110,8 @@ export interface StudentRowModality {
   modality: { id: string; name: string };
   primaryClass: { id: string; name: string };
   blocked: boolean;
+  /** RN-INA-13: modalidade pausada. */
+  paused?: boolean;
   level: { id: string; name: string; color: string; secondaryColor: string | null; degree: number } | null;
 }
 // Lista simples de turma ou aula (StudentSimple): sem CPF, contato, valores nem selos.
@@ -122,6 +124,8 @@ export interface StudentSimple {
   beltSecondaryColor: string | null;
   degree: number;
   blocked: boolean;
+  /** RN-INA-13; para o Professor vem sempre falso e a pausada chega como `blocked` (RN-CHK-05). */
+  paused?: boolean;
 }
 export interface StudentRow {
   id: string;
@@ -225,10 +229,13 @@ export interface EnrollmentModality {
   plan: EnrollmentNamed;
   nextPlan: EnrollmentNamed | null;
   dueDay: number;
-  status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED";
+  status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "PAUSED" | "ENDED";
   /** RN-INA-01: dia em que o atraso bloqueia a modalidade ativa; nulo sem atraso. */
   blocksOn: string | null;
   blockedAt: string | null;
+  /** RN-INA-13: data de volta e dados da pausa em andamento; nulos sem pausa. */
+  returnsOn?: string | null;
+  pause?: { startsOn: string; mode: "NO_CHARGE" | "REDUCED"; amountCents: number | null; reason: string | null; reasonText: string | null } | null;
   startedAt: string;
   endedAt: string | null;
   canEdit: boolean;

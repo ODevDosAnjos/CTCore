@@ -1864,7 +1864,7 @@ let studentPortalAccess = initialPortalAccess();
 // RN-ACE-29 (issue 1178): convites criados pela ficha, por e-mail; o quinto do dia dá 429.
 let portalInvites: Record<string, number> = {};
 // RN-MAT-01, 02, 03, 19 (#63): matrícula em memória, com as mesmas recusas do servidor (400, 403 fora do alcance, 404, 409 e 422).
-type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null };
+type MockEnrollmentModality = { id: string; unitId: string; modalityId: string; primaryClassId: string; otherClassIds: string[]; planId: string; nextPlanId: string | null; status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "PAUSED" | "ENDED"; startedAt: string; endedAt: string | null; blockedAt?: string | null; returnsOn?: string; pause?: { startsOn: string; mode: "NO_CHARGE" | "REDUCED"; amountCents: number | null; reason: string | null; reasonText: string | null } };
 export type MockEnrollment = { id: string; enrolledAt: string; reopenedAt: string | null; dueDay?: number; modalities: MockEnrollmentModality[] };
 let mockEnrollments: Record<string, MockEnrollment> = {};
 // RN-COB-01: o dia de vencimento é do aluno; as matrículas dos cenários, sem o campo, vencem no dia 10.
@@ -1873,7 +1873,8 @@ const rule = (field: string, message: string) => error(422, "UNPROCESSABLE", "Re
 const enrollmentStatus = (studentId: string) => {
   const e = mockEnrollments[studentId];
   if (!e) return "NONE";
-  return e.modalities.some((m) => m.status === "ACTIVE") ? "ACTIVE" : e.modalities.some(openRow) ? "INACTIVE" : "FORMER";
+  // RN-INA-13: ativa, senão bloqueada, senão pausada.
+  return e.modalities.some((m) => m.status === "ACTIVE") ? "ACTIVE" : e.modalities.some((m) => m.status.startsWith("BLOCKED")) ? "INACTIVE" : e.modalities.some((m) => m.status === "PAUSED") ? "PAUSED" : "FORMER";
 };
 const openRow = (m: { status: string }) => m.status !== "ENDED";
 const blockedStudent = (studentId: string) => !!mockEnrollments[studentId]?.modalities.some((m) => m.status.startsWith("BLOCKED"));
@@ -1891,7 +1892,7 @@ const enrollmentView = (studentId: string) => {
     modalities: e.modalities.map((m) => ({
       id: m.id, unit: named(m.unitId, units.find((u) => u.id === m.unitId)?.name ?? ""), modality: named(m.modalityId, modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? ""),
       primaryClass: className(m.primaryClassId), otherClasses: m.otherClassIds.map(className), plan: planName(m.planId), nextPlan: m.nextPlanId ? planName(m.nextPlanId) : null,
-      dueDay: dueDayOf(studentId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null,
+      dueDay: dueDayOf(studentId), status: m.status, startedAt: m.startedAt, endedAt: m.endedAt, canEdit: activeRole() === "COORDINATOR" || m.unitId === ADMIN_UNIT, closureRequestedAt: closureOpenAt(m.id), blocksOn: blocksOn(m), blockedAt: m.blockedAt ?? null, returnsOn: m.returnsOn ?? null, pause: m.pause ?? null,
     })),
   };
 };
@@ -3256,7 +3257,7 @@ const studentRowOf = (s: StudentDetail): StudentRow => {
     registeredUnit: { id: s.registeredUnitId, name: units.find((u) => u.id === s.registeredUnitId)?.name ?? "" },
     createdAt: "2026-01-10T12:00:00Z", seals: sealsOf(s), status: enrollmentStatus(s.id), financialStatus: studentOverdue(s.id) ? "OVERDUE" : "CURRENT",
     modalities: (mockEnrollments[s.id]?.modalities ?? []).filter(openRow).map((m) => ({
-      blocked: m.status !== "ACTIVE", id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
+      blocked: m.status.startsWith("BLOCKED"), paused: m.status === "PAUSED", id: m.id, unit: { id: m.unitId, name: units.find((u) => u.id === m.unitId)?.name ?? "" }, modality: { id: m.modalityId, name: modalityCatalog.find((c) => c.id === m.modalityId)?.name ?? "" },
       primaryClass: { id: m.primaryClassId, name: mockClasses.find((c) => c.id === m.primaryClassId)?.name ?? "" }, level: rowBelt(s.id, m.modalityId),
     })),
   };
@@ -6513,7 +6514,8 @@ export const routes: Route[] = [
         .filter((s) => inClass(s.id))
         .sort((a, b) => teacherKey(a.name).localeCompare(teacherKey(b.name)) || a.id.localeCompare(b.id))
         // Faixa e grau de exemplo (a graduação real chega nas #105 e #106): alternam pela posição na lista.
-        .map((s, i) => ({ id: s.id, name: s.name, photoUrl: s.photoUrl, ...SIMPLE_BELTS[i % SIMPLE_BELTS.length], blocked: inClass(s.id)!.status !== "ACTIVE" }));
+        .map((s, i) => ({ id: s.id, name: s.name, photoUrl: s.photoUrl, ...SIMPLE_BELTS[i % SIMPLE_BELTS.length], // RN-CHK-05: para o Professor a pausada chega como bloqueada.
+          blocked: role === "TEACHER" ? inClass(s.id)!.status !== "ACTIVE" : inClass(s.id)!.status.startsWith("BLOCKED"), paused: role !== "TEACHER" && inClass(s.id)!.status === "PAUSED" }));
       return HttpResponse.json(items);
     },
   },
@@ -7971,13 +7973,13 @@ export const routes: Route[] = [
       const portalUnits = [{ id: ADMIN_UNIT, name: ACADEMY, coverUrl: null as string | null }];
       // issue 789: o Professor usa a moldura do portal, sem termo; o contador é o das notificações dele (RN-NOT-03).
       if (loggedIn && activeRole() === "TEACHER") {
-        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: portalUnits });
+        return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced: false, unreadAnnouncements: unreadNotifications(), unit: null, units: portalUnits, pausedUntil: null });
       }
       const denied = portalAccess();
       if (denied) return denied;
       if (portalMine().some((s) => termPending(s.id))) return error(403, "TERM_PENDING", "Aceite o termo para continuar.");
       const reduced = current.account.email === REDUCED_ACCOUNT;
-      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: ACADEMY, address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" }, units: portalUnits });
+      return HttpResponse.json({ organization: { name: organization.name, logoUrl: organization.logoUrl }, reduced, unreadAnnouncements: reduced ? 0 : bellCount(), unit: { name: ACADEMY, address: "Rua Fictícia, 100, Centro, Rio de Janeiro", phone: "(21) 90000-0000", email: "contato@unidade.example" }, units: portalUnits, pausedUntil: null });
     },
   },
   {
@@ -8145,6 +8147,7 @@ export const routes: Route[] = [
         generatedAt: new Date().toISOString(),
         timezone: "America/Sao_Paulo",
         memberSince: inactive ? null : "2022-03-14",
+        returnsOn: null,
         modalities,
       });
     },

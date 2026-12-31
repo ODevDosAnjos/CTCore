@@ -19,7 +19,7 @@ const initials = (name: string) =>
     .map((w) => w[0].toUpperCase())
     .join("");
 
-export type SimpleStudent = Pick<StudentSimple, "id" | "name" | "photoUrl" | "belt" | "beltColor" | "beltSecondaryColor" | "degree"> & { blocked?: boolean };
+export type SimpleStudent = Pick<StudentSimple, "id" | "name" | "photoUrl" | "belt" | "beltColor" | "beltSecondaryColor" | "degree"> & { blocked?: boolean; paused?: boolean };
 
 // Linha do aluno (foto ou iniciais, nome, faixa); a mesma no painel da aula e no Início do Professor. Sem `blocked`, o selo de situação não aparece.
 // RN-INA-04: com `neutral` (Professor), o bloqueado é só "Peça para falar com a recepção", sem dizer o motivo, e a ficha dele não abre.
@@ -51,6 +51,8 @@ export function StudentSimpleRow({ s, recordHref, showNoBelt, neutral }: { s: Si
         <span className="ml-auto flex">
           {reception ? (
             <Badge tone="neutral">{t("students.simple.reception")}</Badge>
+          ) : s.paused ? (
+            <Badge tone="info">{t("students.simple.paused")}</Badge>
           ) : (
             <Badge tone={s.blocked ? "danger" : "ok"}>{t(s.blocked ? "students.simple.blocked" : "students.simple.active")}</Badge>
           )}

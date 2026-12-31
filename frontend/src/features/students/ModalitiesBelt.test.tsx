@@ -45,4 +45,10 @@ describe("ModalitiesBelt (issue 899)", () => {
     rerender(<ModalitiesBelt modalities={list} />);
     expect(screen.getByText("+2 modalidades")).toBeInTheDocument();
   });
+
+  it("RN-INA-13: a pausada leva o selo Pausada, não o de Bloqueada", () => {
+    render(<ModalitiesBelt modalities={[{ ...row(1, "Judô", null), paused: true }]} />);
+    expect(screen.getByText("Pausada")).toBeInTheDocument();
+    expect(screen.queryByText("Bloqueada")).not.toBeInTheDocument();
+  });
 });

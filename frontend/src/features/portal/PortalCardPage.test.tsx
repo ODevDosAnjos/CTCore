@@ -137,6 +137,15 @@ describe("PortalCardPage (RF-POR-03)", () => {
     expect(within(article).getByText("Nenhuma Modalidade Ativa")).toBeInTheDocument();
   });
 
+  it("RN-INA-08, RN-INA-13: aluno pausado vê o selo Pausado e a data de volta", async () => {
+    serve(card({ status: "PAUSED", modalities: [], returnsOn: "2027-04-15" }));
+    setup();
+    const article = await screen.findByRole("article");
+    expect(within(article).getByText("Pausado")).toBeInTheDocument();
+    expect(within(article).getByText("Matrícula Pausada")).toBeInTheDocument();
+    expect(within(article).getByText("Volta em 15/04/2027.")).toBeInTheDocument();
+  });
+
   it("CA4: recepção, sem Baixar imagem (RNF-57) e Voltar sem histórico vai para Meus dados", async () => {
     serve(card());
     const user = userEvent.setup();

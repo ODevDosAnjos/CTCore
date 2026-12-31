@@ -12,7 +12,7 @@ describe("moldura do portal x OpenAPI (#88)", () => {
   it("o contrato declara a rota e o formato da resposta", () => {
     expect(Object.keys(openapi.paths["/portal/shell"].get.responses)).toEqual(expect.arrayContaining(["200", "401", "403"]));
     const schema = openapi.components.schemas.PortalShell;
-    expect(schema.required).toEqual(["organization", "reduced", "unreadAnnouncements", "unit", "units"]);
+    expect(schema.required).toEqual(["organization", "reduced", "unreadAnnouncements", "unit", "units", "pausedUntil"]);
     expect(Object.keys(schema.properties.units.items.properties)).toEqual(["id", "name", "coverUrl"]);
     expect(Object.keys(schema.properties.unit.properties)).toEqual(["name", "address", "phone", "email"]);
     expect(Object.keys(schema.properties.organization.properties)).toEqual(["name", "logoUrl"]);
@@ -28,7 +28,7 @@ describe("moldura do portal x OpenAPI (#88)", () => {
     await login("prof@exemplo.com");
     const res = await send("GET", "/portal/shell");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Academia Alfa", coverUrl: null }] });
+    expect(await res.json()).toEqual({ organization: { name: "Academia Alfa", logoUrl: null }, reduced: false, unreadAnnouncements: 0, unit: null, units: [{ id: "00000000-0000-0000-0000-000000000021", name: "Academia Alfa", coverUrl: null }], pausedUntil: null });
     for (const path of ["/portal/home", "/portal/students", "/portal/announcements"]) expect((await send("GET", path)).status).toBe(403);
   });
 

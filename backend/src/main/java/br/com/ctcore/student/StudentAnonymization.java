@@ -205,6 +205,8 @@ public class StudentAnonymization {
         jdbc.sql("update student_graduation set proof_file = null, has_proof = false where organization_id = :org and student_id = :id and proof_file is not null")
                 .param("org", org).param("id", id).update();
         if (row.photo() != null) files.add(row.photo());
+        // RN-INA-13: o motivo da pausa pode ser dado de saúde.
+        jdbc.sql("update enrollment_pause set reason = null, reason_text = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         jdbc.sql("update portal_request set note = null, response = null, reason_text = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         forgetName(org, id, row);
         // RN-LGP-06 (#1288): os avisos do portal deste aluno; motivo de recusa e resposta de pedido são texto livre e podem citar o nome.

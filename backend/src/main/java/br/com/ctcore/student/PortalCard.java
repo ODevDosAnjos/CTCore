@@ -35,7 +35,7 @@ public class PortalCard {
     public record Belt(String levelName, String color, String secondaryColor, int degree) {}
 
     public record View(OrganizationProfile.Brand organization, Student student, List<Link> students, String status, LocalDate today, OffsetDateTime generatedAt,
-            String timezone, List<Modality> modalities, LocalDate memberSince) {}
+            String timezone, List<Modality> modalities, LocalDate memberSince, LocalDate returnsOn) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -81,9 +81,15 @@ public class PortalCard {
             OffsetDateTime since = jdbc.sql("select min(e.enrolled_at) from enrollment e where e.organization_id = :org and e.student_id = :sid")
                     .param("org", org).param("sid", selected).query((rs, n) -> rs.getObject(1, OffsetDateTime.class)).list().get(0);
             List<Link> links = cards.stream().map(c -> new Link(c.id(), c.name(), c.self())).toList();
-            return new View(brand, new Student(card.id(), card.name(), card.photoUrl()), links, modalities.isEmpty() ? "INACTIVE" : "ACTIVE",
+            // RN-INA-08, RN-INA-13: sem ativa nem bloqueada e com pausa em andamento, a carteirinha diz "Pausado" e a primeira volta.
+            LocalDate returnsOn = !modalities.isEmpty() ? null : jdbc.sql("select min(ep.returns_on) from enrollment_pause ep where ep.organization_id = :org "
+                    + "and ep.student_id = :sid and ep.ended_on is null and not exists (select 1 from enrollment_modality b where b.organization_id = ep.organization_id "
+                    + "and b.student_id = ep.student_id and b.status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT'))")
+                    .param("org", org).param("sid", selected).query((rs, n) -> rs.getObject(1, LocalDate.class)).list().get(0);
+            String status = !modalities.isEmpty() ? "ACTIVE" : returnsOn == null ? "INACTIVE" : "PAUSED";
+            return new View(brand, new Student(card.id(), card.name(), card.photoUrl()), links, status,
                     now.atZoneSameInstant(ZoneId.of(zone)).toLocalDate(), now, zone, modalities,
-                    since == null ? null : since.atZoneSameInstant(ZoneId.of(zone)).toLocalDate());
+                    since == null ? null : since.atZoneSameInstant(ZoneId.of(zone)).toLocalDate(), returnsOn);
         });
     }
 }

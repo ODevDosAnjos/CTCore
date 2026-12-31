@@ -60,7 +60,7 @@ public class Repricing {
 
     public Counts counts(UUID unit, UUID planId) {
         LocalDate today = today(unit);
-        return jdbc.sql("select count(*) from charge where plan_id = :plan and type = 'MONTHLY' and status = 'OPEN' and due_on >= :today")
+        return jdbc.sql("select count(*) from charge where plan_id = :plan and type = 'MONTHLY' and status = 'OPEN' and pause_id is null and due_on >= :today")
                 .param("today", today).param("plan", planId).query((rs, n) -> new Counts(rs.getInt(1))).single();
     }
 
@@ -69,12 +69,13 @@ public class Repricing {
         List<Change> adjusted = new ArrayList<>();
         List<Change> canceled = new ArrayList<>();
         if (adjustUnpaid) {
+            // RN-INA-13: a mensalidade menor da pausa tem o valor que a gestão informou e não é reajustada.
             // RN-COB-02: o reajuste refaz o valor do mesmo período: o mês inteiro, quando há um, mais os dias avulsos, sobre o valor novo com o benefício.
             record Open(Change change, long net) {}
             var open = jdbc.sql("select c.id, c.student_id, s.name, c.reference_month, c.due_on, c.amount_cents, c.benefit_type, c.benefit_value, c.full_months, "
                     + "c.prorated_days from charge c "
                     + "join student s on s.organization_id = c.organization_id and s.id = c.student_id where c.organization_id = :org and c.plan_id = :plan "
-                    + "and c.type = 'MONTHLY' and c.status = 'OPEN' and c.due_on >= :today order by c.id for update of c")
+                    + "and c.type = 'MONTHLY' and c.status = 'OPEN' and c.pause_id is null and c.due_on >= :today order by c.id for update of c")
                     .param("org", org).param("plan", planId).param("today", today)
                     .query((rs, n) -> {
                         long net = value(rs.getString(7), rs.getObject(8, Long.class), newCents);

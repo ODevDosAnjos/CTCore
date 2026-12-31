@@ -64,9 +64,12 @@ public class Enrollments {
 
     public record ModalityView(UUID id, Named unit, Named modality, Named primaryClass, List<Named> otherClasses, Named plan, Named nextPlan,
             int dueDay, String status, OffsetDateTime startedAt, OffsetDateTime endedAt, boolean canEdit, OffsetDateTime closureRequestedAt, LocalDate blocksOn,
-            OffsetDateTime blockedAt) {}
+            OffsetDateTime blockedAt, LocalDate returnsOn, PauseView pause) {}
 
-    /** {@code status}: NONE (sem matrícula), ACTIVE, INACTIVE (nenhuma ativa e alguma bloqueada) ou FORMER (ex-aluno). */
+    /** RN-INA-13: a pausa em andamento; o motivo pode ser dado de saúde e só a gestão o lê. {@code amountCents} só no valor menor. */
+    public record PauseView(LocalDate startsOn, String mode, Long amountCents, String reason, String reasonText) {}
+
+    /** {@code status}: NONE (sem matrícula), ACTIVE, INACTIVE (nenhuma ativa e alguma bloqueada), PAUSED (nenhuma ativa nem bloqueada e alguma pausada) ou FORMER. */
     public record Enrollment(UUID id, String status, OffsetDateTime enrolledAt, OffsetDateTime reopenedAt, List<ModalityView> modalities) {}
 
     private final JdbcClient jdbc;
@@ -662,7 +665,9 @@ public class Enrollments {
         Map<UUID, LocalDate> blocks = blockDates(org, studentId);
         List<ModalityView> views = jdbc.sql("select m.id, m.unit_id, u.name, m.modality_id, md.name, m.primary_class_id, c.name, m.plan_id, p.name, "
                 + "m.next_plan_id, np.name, e.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
-                + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at from enrollment_modality m "
+                + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at, ep.returns_on, ep.starts_on, ep.mode, ep.amount_cents, "
+                + "ep.reason, ep.reason_text from enrollment_modality m "
+                + "left join enrollment_pause ep on ep.organization_id = m.organization_id and ep.enrollment_modality_id = m.id and ep.ended_on is null "
                 + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id "
                 + "join enrollment e on e.organization_id = m.organization_id and e.id = m.enrollment_id "
                 + "join modality md on md.id = m.modality_id "
@@ -679,10 +684,12 @@ public class Enrollments {
                             new Named(rs.getObject(8, UUID.class), rs.getString(9)), next == null ? null : new Named(next, rs.getString(11)),
                             rs.getInt(12), rs.getString(13), rs.getObject(14, OffsetDateTime.class), rs.getObject(15, OffsetDateTime.class), edit,
                             rs.getObject(16, OffsetDateTime.class), "ACTIVE".equals(rs.getString(13)) ? blocks.get(row) : null,
-                            rs.getObject(17, OffsetDateTime.class));
+                            rs.getObject(17, OffsetDateTime.class), rs.getObject(18, LocalDate.class), rs.getObject(18, LocalDate.class) == null ? null
+                                    : new PauseView(rs.getObject(19, LocalDate.class), rs.getString(20), rs.getObject(21, Long.class), rs.getString(22), rs.getString(23)));
                 }).list();
         String status = views.stream().anyMatch(v -> "ACTIVE".equals(v.status())) ? "ACTIVE"
-                : views.stream().anyMatch(v -> !"ENDED".equals(v.status())) ? "INACTIVE" : "FORMER";
+                : views.stream().anyMatch(v -> v.status().startsWith("BLOCKED")) ? "INACTIVE"
+                : views.stream().anyMatch(v -> "PAUSED".equals(v.status())) ? "PAUSED" : "FORMER";
         return new Enrollment((UUID) header.get()[0], status, (OffsetDateTime) header.get()[1], (OffsetDateTime) header.get()[2], views);
     }
 

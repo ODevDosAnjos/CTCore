@@ -62,8 +62,8 @@ public class CoordinatorHome {
     private static final String MONTH_START = "(date_trunc('month', cast(:now as timestamptz) at time zone u.timezone) at time zone u.timezone)";
 
     /**
-     * D6: quem estava ativo no início do mês contra quem está agora, por aluno distinto. A modalidade bloqueada hoje fica fora dos dois lados (não há histórico
-     * de quando bloqueou), para "início + entradas - saídas = ativos" fechar.
+     * D6: quem estava ativo no início do mês contra quem está agora, por aluno distinto. A modalidade bloqueada ou pausada hoje fica fora dos dois lados (não há histórico
+     * de quando parou), para "início + entradas - saídas = ativos" fechar.
      */
     private static final String FLOW = "select count(*) filter (where is_now and not was), count(*) filter (where was and not is_now) from ("
             + "select bool_or(em.status = 'ACTIVE') as is_now, bool_or(em.started_at < " + MONTH_START + " and (em.ended_at is null or em.ended_at >= " + MONTH_START

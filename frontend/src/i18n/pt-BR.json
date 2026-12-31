@@ -1321,6 +1321,7 @@
           "NONE": "Sem matrícula",
           "ACTIVE": "Aluno ativo",
           "INACTIVE": "Aluno inativo",
+          "PAUSED": "Aluno pausado",
           "FORMER": "Ex-aluno"
         },
         "debt": "Débito em aberto: {{amount}}",
@@ -1433,6 +1434,8 @@
         "ended": "Encerrada",
         "active": "Ativa",
         "blocked": "Bloqueada",
+        "paused": "Pausada",
+        "pausedUntil": "Pausada · Volta em {{date}}",
         "blocksOn": "Bloqueia em {{date}}",
         "named": "{{name}}: {{text}}",
         "classLabel": "Turma",
@@ -1757,6 +1760,7 @@
       "emptyTitle": "Nenhum Aluno Ativo",
       "emptyText": "Esta turma ainda não tem alunos com modalidade ativa.",
       "blocked": "Bloqueado",
+      "paused": "Pausado",
       "reception": "Peça para falar com a recepção",
       "noRecord": "A ficha do aluno não abre sem a permissão.",
       "noBelt": "Sem graduação",
@@ -1767,6 +1771,7 @@
       "NONE": "Sem Matrícula",
       "ACTIVE": "Ativo",
       "INACTIVE": "Inativo",
+      "PAUSED": "Pausado",
       "FORMER": "Ex-aluno"
     },
     "quick": {
@@ -6978,7 +6983,9 @@
     "unread_other": "{{shown}} não lidos",
     "skip": "Ir para o Conteúdo",
     "inactive": "{{role}} · Inativo",
-    "reduced": "Seu acesso está reduzido: nenhuma modalidade está ativa no momento."
+    "paused": "{{role}} · Pausado",
+    "reduced": "Seu acesso está reduzido: nenhuma modalidade está ativa no momento.",
+    "pausedNotice": "Sua matrícula está pausada. Volta em {{date}}."
   },
   "teacherNotices": {
     "title": "Avisos",
@@ -7326,7 +7333,8 @@
     "you": "Você",
     "status": {
       "ACTIVE": "Ativo",
-      "INACTIVE": "Inativo"
+      "INACTIVE": "Inativo",
+      "PAUSED": "Pausado"
     },
     "since": "Aluno desde {{date}}",
     "validOn": "Válida em {{date}}",
@@ -7342,6 +7350,8 @@
     "noBelt": "Sem Faixa Registrada",
     "emptyTitle": "Nenhuma Modalidade Ativa",
     "emptyText": "Quando houver uma matrícula ativa, as modalidades aparecem aqui.",
+    "pausedTitle": "Matrícula Pausada",
+    "pausedText": "Volta em {{date}}.",
     "cardLabel": "Carteirinha de {{name}}"
   },
   "portalHome": {
@@ -8698,6 +8708,7 @@
       "ANNOUNCEMENT_GENERAL": "Aviso geral",
       "ACTIVE": "Ativo",
       "INACTIVE": "Inativo",
+      "PAUSED": "Pausado",
       "DEACTIVATED": "Desativado",
       "CANCELED": "Cancelado",
       "CANCELLED": "Cancelado",

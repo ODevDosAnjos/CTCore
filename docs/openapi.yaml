@@ -4841,7 +4841,7 @@ paths:
       summary: O que a janela "Anonimizar aluno" mostra (RF-LGP-04, RN-LGP-05).
       description: |
         Coordenador e Administrador, com o alcance da ficha (fora dele ou de outra organização: 404); Professor, Aluno e Responsável recebem 403.
-        `status` é a situação calculada das modalidades (`NONE` nunca matriculado, `ACTIVE`, `INACTIVE`, `FORMER`); `canAnonymize` é verdadeiro só sem
+        `status` é a situação calculada das modalidades (`NONE` nunca matriculado, `ACTIVE`, `INACTIVE`, `PAUSED`, `FORMER`); `canAnonymize` é verdadeiro só sem
         modalidade em aberto (ativa ou bloqueada), sem cobrança `OPEN` ou `IN_REVIEW` e com o aluno ainda não anonimizado. `deletionRequest` traz o pedido de exclusão
         aberto pelo portal para a conta do aluno ou dos responsáveis, ou é nulo. Só leitura, sem auditoria. Aluno já anonimizado mostra `name` "Aluno anonimizado".
       security: [{ sessionCookie: [] }]
@@ -5300,7 +5300,7 @@ paths:
     get:
       summary: Matrícula do aluno com as modalidades (RN-MAT-01, 02). Coordenador e Administrador.
       description: |
-        Aluno sem matrícula: 200 com `status` `NONE` e lista vazia. `status` é calculado das modalidades: `ACTIVE` (ao menos uma ativa), `INACTIVE` (nenhuma ativa e alguma bloqueada) ou `FORMER`.
+        Aluno sem matrícula: 200 com `status` `NONE` e lista vazia. `status` é calculado das modalidades: `ACTIVE` (ao menos uma ativa), `INACTIVE` (nenhuma ativa e alguma bloqueada), `PAUSED` (nenhuma ativa nem bloqueada e alguma pausada) ou `FORMER`.
         `canEdit` diz se quem chama altera a modalidade (Administrador só a das suas unidades).
       security: [{ sessionCookie: [] }]
       parameters:
@@ -7794,6 +7794,19 @@ components:
                           status: { type: string }
                           startedAt: { type: string, format: date-time }
                           endedAt: { type: string, format: date-time, nullable: true }
+                          pauses:
+                            type: array
+                            description: Pausas da modalidade (RN-INA-13), da mais antiga para a mais nova.
+                            items:
+                              type: object
+                              properties:
+                                startsOn: { type: string, format: date }
+                                returnsOn: { type: string, format: date }
+                                mode: { type: string, enum: [NO_CHARGE, REDUCED] }
+                                amountCents: { type: integer, nullable: true }
+                                reason: { type: string, nullable: true }
+                                reasonText: { type: string, nullable: true }
+                                endedOn: { type: string, format: date, nullable: true }
               graduations:
                 type: array
                 items:
@@ -8593,7 +8606,7 @@ components:
       required: [name, status, formerSince, activeModalities, openDebtCents, deletionRequest, anonymized, canAnonymize]
       properties:
         name: { type: string }
-        status: { type: string, enum: [NONE, ACTIVE, INACTIVE, FORMER] }
+        status: { type: string, enum: [NONE, ACTIVE, INACTIVE, PAUSED, FORMER] }
         formerSince: { type: string, format: date-time, nullable: true, description: 'Fim da última modalidade encerrada.' }
         activeModalities: { type: integer, minimum: 0 }
         openDebtCents: { type: integer, format: int64, minimum: 0, description: 'Soma das cobranças OPEN e IN_REVIEW.' }
@@ -10625,7 +10638,7 @@ components:
             id: { type: string, format: uuid }
             name: { type: string }
         createdAt: { type: string, format: date-time }
-        status: { type: string, enum: [NONE, ACTIVE, INACTIVE, FORMER], description: "Situação calculada das modalidades: NONE (Sem matrícula), ACTIVE (Ativo), INACTIVE (Inativo) ou FORMER (Ex-aluno)." }
+        status: { type: string, enum: [NONE, ACTIVE, INACTIVE, PAUSED, FORMER], description: "Situação calculada das modalidades: NONE (Sem matrícula), ACTIVE (Ativo), INACTIVE (Inativo, alguma bloqueada), PAUSED (Pausado, RN-INA-13) ou FORMER (Ex-aluno)." }
         financialStatus: { type: string, enum: [OVERDUE, CURRENT], description: "OVERDUE com cobrança aberta em atraso de qualquer tipo (D5); só nesta lista, nunca para o Professor." }
         modalities:
           type: array
@@ -10633,13 +10646,14 @@ components:
           items: { $ref: '#/components/schemas/StudentRowModality' }
     StudentRowModality:
       type: object
-      required: [id, unit, modality, primaryClass, level, blocked]
+      required: [id, unit, modality, primaryClass, level, blocked, paused]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
         modality: { $ref: '#/components/schemas/EnrollmentNamed' }
         primaryClass: { $ref: '#/components/schemas/EnrollmentNamed' }
         blocked: { type: boolean, description: Modalidade bloqueada (por atraso ou pela gestão). }
+        paused: { type: boolean, description: Modalidade pausada (RN-INA-13). }
         level:
           type: object
           nullable: true
@@ -10653,7 +10667,7 @@ components:
             degree: { type: integer, minimum: 0 }
     StudentSimple:
       type: object
-      required: [id, name, photoUrl, belt, beltColor, beltSecondaryColor, degree, blocked]
+      required: [id, name, photoUrl, belt, beltColor, beltSecondaryColor, degree, blocked, paused]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -10662,7 +10676,8 @@ components:
         beltColor: { type: string, nullable: true, description: 'Cor principal da faixa (#RRGGBB); nula até a graduação.' }
         beltSecondaryColor: { type: string, nullable: true, description: 'Cor da ponta da faixa (#RRGGBB), quando há; nula até a graduação.' }
         degree: { type: integer, minimum: 0, description: Grau na faixa; 0 até a graduação. }
-        blocked: { type: boolean, description: A modalidade do aluno nesta turma está bloqueada (RN-INA-04). }
+        blocked: { type: boolean, description: "A modalidade do aluno nesta turma está bloqueada (RN-INA-04). Para o Professor vem verdadeiro também quando está pausada (RN-CHK-05)." }
+        paused: { type: boolean, description: "A modalidade do aluno nesta turma está pausada (RN-INA-13). Sempre falso para o Professor." }
     StudentBirthday:
       type: object
       required: [id, name, photoUrl, age, ageRange, registeredUnit]
@@ -11356,7 +11371,7 @@ components:
         name: { type: string }
     EnrollmentModality:
       type: object
-      required: [id, unit, modality, primaryClass, otherClasses, plan, nextPlan, dueDay, status, startedAt, endedAt, canEdit, closureRequestedAt, blocksOn, blockedAt]
+      required: [id, unit, modality, primaryClass, otherClasses, plan, nextPlan, dueDay, status, startedAt, endedAt, canEdit, closureRequestedAt, blocksOn, blockedAt, returnsOn, pause]
       properties:
         id: { type: string, format: uuid }
         unit: { $ref: '#/components/schemas/EnrollmentNamed' }
@@ -11366,13 +11381,25 @@ components:
         plan: { $ref: '#/components/schemas/EnrollmentNamed' }
         nextPlan: { allOf: [{ $ref: '#/components/schemas/EnrollmentNamed' }], nullable: true }
         dueDay: { type: integer, description: 'O dia de vencimento do aluno (RN-MAT-03), o mesmo em todas as modalidades.' }
-        status: { type: string, enum: [ACTIVE, BLOCKED_OVERDUE, BLOCKED_MANAGEMENT, ENDED] }
+        status: { type: string, enum: [ACTIVE, BLOCKED_OVERDUE, BLOCKED_MANAGEMENT, PAUSED, ENDED] }
         startedAt: { type: string, format: date-time }
         endedAt: { type: string, format: date-time, nullable: true }
         canEdit: { type: boolean }
         closureRequestedAt: { type: string, format: date-time, nullable: true, description: "Instante do pedido de encerramento aberto (RN-MAT-18); a modalidade aparece como Encerramento solicitado." }
         blocksOn: { type: string, format: date, nullable: true, description: "Modalidade ativa com mensalidade ou parcela em atraso: dia em que o bloqueio vale (RN-INA-01). Nulo sem atraso." }
         blockedAt: { type: string, format: date-time, nullable: true, description: "Quando a modalidade foi bloqueada (RN-INA-06); nulo quando ativa." }
+        returnsOn: { type: string, format: date, nullable: true, description: "Data de volta da pausa em andamento (RN-INA-13); nulo sem pausa." }
+        pause:
+          type: object
+          nullable: true
+          description: "Pausa em andamento (RN-INA-13). O motivo pode ser dado de saúde: só esta leitura, da gestão, o traz."
+          required: [startsOn, mode, amountCents, reason, reasonText]
+          properties:
+            startsOn: { type: string, format: date }
+            mode: { type: string, enum: [NO_CHARGE, REDUCED] }
+            amountCents: { type: integer, nullable: true, description: "Valor de cada mensalidade durante a pausa; só no `REDUCED`." }
+            reason: { type: string, nullable: true }
+            reasonText: { type: string, nullable: true }
     ModalitySituationInput:
       type: object
       required: [modalityRowIds, reason]
@@ -11443,7 +11470,7 @@ components:
       required: [id, status, enrolledAt, reopenedAt, modalities]
       properties:
         id: { type: string, format: uuid, nullable: true }
-        status: { type: string, enum: [NONE, ACTIVE, INACTIVE, FORMER] }
+        status: { type: string, enum: [NONE, ACTIVE, INACTIVE, PAUSED, FORMER] }
         enrolledAt: { type: string, format: date-time, nullable: true }
         reopenedAt: { type: string, format: date-time, nullable: true }
         modalities: { type: array, items: { $ref: '#/components/schemas/EnrollmentModality' } }
@@ -12111,7 +12138,7 @@ components:
             suffix: { type: string, pattern: '^[A-Z]?$', description: 'Recibo vigente: vazio no original; A, B e assim por diante depois de cada estorno parcial (issue 104).' }
     PortalCard:
       type: object
-      required: [organization, student, students, status, today, generatedAt, timezone, modalities, memberSince]
+      required: [organization, student, students, status, today, generatedAt, timezone, modalities, memberSince, returnsOn]
       properties:
         organization:
           type: object
@@ -12135,7 +12162,8 @@ components:
               id: { type: string, format: uuid }
               name: { type: string }
               self: { type: boolean }
-        status: { type: string, enum: [ACTIVE, INACTIVE] }
+        status: { type: string, enum: [ACTIVE, INACTIVE, PAUSED], description: "`PAUSED` sem modalidade ativa nem bloqueada e com pausa em andamento (RN-INA-08, RN-INA-13)." }
+        returnsOn: { type: string, format: date, nullable: true, description: "Primeira data de volta, só no `PAUSED`." }
         today: { type: string, format: date, description: Data do dia no fuso da unidade de cadastro. }
         generatedAt: { type: string, format: date-time }
         timezone: { type: string, example: America/Sao_Paulo }
@@ -12504,7 +12532,7 @@ components:
               dueAt: { type: string, format: date-time }
     PortalShell:
       type: object
-      required: [organization, reduced, unreadAnnouncements, unit, units]
+      required: [organization, reduced, unreadAnnouncements, unit, units, pausedUntil]
       properties:
         organization:
           type: object
@@ -12513,6 +12541,7 @@ components:
             name: { type: string }
             logoUrl: { type: string, nullable: true }
         reduced: { type: boolean }
+        pausedUntil: { type: string, format: date, nullable: true, description: "Primeira data de volta, só quando o portal é reduzido por pausa, sem modalidade bloqueada (RN-INA-08); senão nulo." }
         unreadAnnouncements: { type: integer, minimum: 0 }
         unit:
           type: object

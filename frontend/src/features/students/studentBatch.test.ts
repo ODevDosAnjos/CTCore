@@ -20,6 +20,13 @@ describe("studentBatch", () => {
     }
   });
 
+  it("a pausada não conta para bloquear nem para turma comum, mas conta para cobrar (RN-INA-13)", () => {
+    const paused = { modalities: [{ ...row(false).modalities[0], paused: true }] } as unknown as StudentRow;
+    expect(hasActive([paused])).toBe(false);
+    expect(commonClasses([row(false), paused])).toEqual([]);
+    expect(chargeUnits([row(false), paused])).toEqual([{ id: "u1", name: "Centro" }]);
+  });
+
   it("para cobrar, a unidade comum conta também a modalidade bloqueada (issue 1279)", () => {
     expect(chargeUnits([row(false), row(true)])).toEqual([{ id: "u1", name: "Centro" }]);
     expect(chargeUnits([row(false), { modalities: [] } as unknown as StudentRow])).toEqual([]);

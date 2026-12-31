@@ -91,6 +91,7 @@ const studentCard = (t: TFunction, search: string, select?: (r: StudentRow) => R
           <span key={m.id} className="flex flex-wrap items-center gap-1">
             <ModalityDot name={m.modality.name} />
             {m.blocked && <StatusBadge status="BLOCKED" label={t("students.record.enrollment.blocked")} />}
+            {m.paused && <StatusBadge status="PAUSED" label={t("students.record.enrollment.paused")} />}
           </span>
         ))}
         {r.seals.length > 0 && (

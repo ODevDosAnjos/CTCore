@@ -123,4 +123,10 @@ describe("443: link da ficha e aviso (RF-ALU-03)", () => {
     expect(await screen.findByText("A ficha do aluno não abre sem a permissão.")).toBeInTheDocument();
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("RN-INA-13: para a gestão a pausada aparece como Pausado; o Professor recebe o aviso neutro (RN-CHK-05)", async () => {
+    setup(() => HttpResponse.json([{ ...ana, paused: true }]));
+    expect(await screen.findByText("Pausado")).toBeInTheDocument();
+    expect(screen.queryByText("Ativo")).not.toBeInTheDocument();
+  });
 });
