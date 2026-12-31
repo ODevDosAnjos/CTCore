@@ -58,7 +58,7 @@ class SupportTicketIT extends SupportTicketBase {
             assertThat(m.content()).contains("Synthetic ", "Pessoa Sintética", "sup-" + who.accountId() + "@example.com", "Professor", "/agenda", "trace-9",
                     "&lt;b&gt;segredo&lt;/b&gt; do texto").doesNotContain("<b>segredo");
         });
-        doThrow(new IllegalStateException("fora do ar")).when(sender).send(any(), any(), any());
+        doThrow(new IllegalStateException("fora do ar")).when(sender).send(any());
         ok(post(body("/", null, null), who), 201);
         assertThat(count("select count(*) from support_ticket where account_id = ?", who.accountId())).isEqualTo(2);
     }

@@ -50,7 +50,7 @@ function setup(list?: () => Response | Promise<Response>, role = "COORDINATOR") 
   };
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session(role))),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role) })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions(role), functions: { "overdue-block": true } })),
     http.get("/api/v1/payment-proofs", ({ request }) => {
       size = new URL(request.url).searchParams.get("size");
       return list ? list() : HttpResponse.json({ items: two, page: 1, size: 100, total: 2 });

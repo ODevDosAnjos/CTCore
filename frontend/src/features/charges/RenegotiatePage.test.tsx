@@ -28,13 +28,13 @@ const row: ChargeRow = {
 function setup({ entry = "/cobrancas/c1/renegociar" as string | { pathname: string; state: unknown }, renegotiate = true, status = 201, body = [] as object, get = 200 } = {}) {
   const sent: unknown[] = [];
   const detail: ChargeDetail = {
-    charge: row, composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 16000 }, createdOn: "2026-07-20", toleranceDays: 5, payer: { id: "s1", name: "Gabriel Rocha", kind: "STUDENT", email: null },
+    charge: row, composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 16000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 }, createdOn: "2026-07-20", toleranceDays: 5, payer: { id: "s1", name: "Gabriel Rocha", kind: "STUDENT", email: null },
     origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedAt: null, renegotiatedBy: null, payments: [], refunds: [], reminders: [],
     actions: { cancel: true, renegotiate, registerPayment: true, refund: false },
   };
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR"), functions: { "overdue-block": true } })),
     http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/charges/c1", () => HttpResponse.json(detail, { status: get })),
     http.post("/api/v1/charges/renegotiate", async ({ request }) => {
@@ -133,7 +133,7 @@ describe("RenegotiatePage (RN-COB-09)", () => {
     await ready();
     expect(within(parcels()).getAllByRole("option").map((o) => o.textContent)).toEqual(["1 parcela", "2 parcelas", "3 parcelas", "4 parcelas", "5 parcelas", "6 parcelas"]);
     expect(screen.getByText("As parcelas contam para o bloqueio por atraso de Muay Thai.")).toBeInTheDocument();
-    expect(screen.getByText("Gabriel recebe as parcelas no portal e por e-mail.")).toBeInTheDocument();
+    expect(screen.getByText("Gabriel vê as parcelas no portal.")).toBeInTheDocument();
     expect(reason()).toBeNull();
     // Regra R2 de tela: o título do cartão não repete o rótulo logo abaixo.
     expect(screen.getByRole("columnheader", { name: "Aluno e Referência" })).toBeInTheDocument();

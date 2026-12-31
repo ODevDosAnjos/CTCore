@@ -238,17 +238,19 @@ class ClassNoticesIT extends FutureLessonsBase {
     }
 
     @Test
-    @DisplayName("CA10: horário e titular juntos são um e-mail só; só o titular leva o nome dele")
+    @DisplayName("CA10, issue 1289: horário e titular juntos são um e-mail só; só o titular é aviso no portal, sem e-mail")
     void headAndSchedule() throws Exception {
         Setup s = generated(MONDAY);
-        adult(s, "adulto@example.test");
+        PortalNoticeFixtures.studentAccount(adminJdbc(), adult(s, "adulto@example.test"));
         var me = who(s.t(), Role.COORDINATOR);
         body(putClass(s.klass(), notifying(classBody(s, s.beto(), "20:00", "21:00", MONDAY)), me), 200);
         assertThat(to("CLASS_CHANGED")).containsExactly("adulto@example.test");
         assertThat(text("CLASS_CHANGED")).contains("Novo horário: Seg, das 20:00 às 21:00", "Novo professor: Beto");
         adminJdbc().update("delete from email_message");
         body(putClass(s.klass(), notifying(classBody(s, s.ana(), "20:00", "21:00", MONDAY)), me), 200);
-        assertThat(text("CLASS_CHANGED")).contains("Novo professor: Ana").doesNotContain("Novo horário");
+        assertThat(emails()).isZero();
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CLASS_CHANGED")).extracting(n -> (String) n.get("body"))
+                .filteredOn(b -> b.contains("Novo professor: Ana")).singleElement().satisfies(b -> assertThat(b).doesNotContain("Novo horário"));
         assertThat(audit(s.t(), "class.updated")).contains("\"notifyClass\": true");
     }
 
@@ -275,14 +277,15 @@ class ClassNoticesIT extends FutureLessonsBase {
         UUID later = klass(s.t(), "Outra", s.judo(), s.ana(), "ACTIVE");
         slot(s.t(), later, TUESDAY, "19:00", "20:00");
         generate(s.t());
-        adult(s, "trocou@example.test");
-        student(s, "1990-01-01", "espera@example.test", "ACTIVE", later, null);
+        PortalNoticeFixtures.studentAccount(adminJdbc(), adult(s, "trocou@example.test"));
+        PortalNoticeFixtures.studentAccount(adminJdbc(), student(s, "1990-01-01", "espera@example.test", "ACTIVE", later, null));
         var me = who(s.t(), Role.COORDINATOR);
         var r = deactivateTeacher(s.ana(), Map.of("classId", s.klass(), "teacherId", s.beto()), me);
         assertThat(r.getStatus()).as(r.getContentAsString()).isBetween(200, 204);
-        assertThat(to("CLASS_CHANGED")).containsExactly("trocou@example.test");
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CLASS_CHANGED")).hasSize(1);
         body(putClass(later, notifying(classBody(s, s.beto(), "19:00", "20:00", TUESDAY)), me), 200);
-        assertThat(to("CLASS_CHANGED")).containsExactly("espera@example.test", "trocou@example.test");
+        assertThat(PortalNoticeFixtures.rows(adminJdbc(), "CLASS_CHANGED")).hasSize(2);
+        assertThat(to("CLASS_CHANGED")).as("issue 1289: troca só de professor não manda e-mail").isEmpty();
     }
 
     @Test

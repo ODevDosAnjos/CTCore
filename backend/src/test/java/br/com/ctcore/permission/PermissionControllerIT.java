@@ -36,11 +36,15 @@ class PermissionControllerIT extends PostgresIT {
     }
 
     JsonNode call(Role role, UUID org, Set<UUID> units) throws Exception {
+        return view(role, org, units).path("permissions");
+    }
+
+    JsonNode view(Role role, UUID org, Set<UUID> units) throws Exception {
         var who = new AccountPrincipal(UUID.randomUUID(), UUID.randomUUID(), org == null ? null : UUID.randomUUID(), org, role, units);
         var response = mvc.perform(get("/api/v1/permissions").secure(true).with(authentication(
                 UsernamePasswordAuthenticationToken.authenticated(who, null, AuthorityUtils.NO_AUTHORITIES)))).andReturn().getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
-        return json.readTree(response.getContentAsString()).path("permissions");
+        return json.readTree(response.getContentAsString());
     }
 
     long auditRows() {
@@ -71,6 +75,18 @@ class PermissionControllerIT extends PostgresIT {
             assertThat(off.path(code).asText()).isEqualTo("NONE");
         }
         assertThat(auditRows()).isEqualTo(audit);
+    }
+
+    @Test
+    @DisplayName("RN-ORG-18: a gestão recebe as funções da academia; o portal, nenhuma")
+    void functions() throws Exception {
+        org();
+        for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR, Role.TEACHER}) {
+            assertThat(view(role, orgId, Set.of(unitId)).path("functions").path("payables").asBoolean()).as(role.name()).isTrue();
+        }
+        adminJdbc().update("insert into organization_function (organization_id, function_key, enabled, updated_at) values (?, 'payables', false, now())", orgId);
+        assertThat(view(Role.TEACHER, orgId, Set.of(unitId)).path("functions").path("payables").asBoolean()).isFalse();
+        assertThat(view(Role.STUDENT, orgId, Set.of()).path("functions")).isEmpty();
     }
 
     @Test

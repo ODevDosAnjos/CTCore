@@ -1,5 +1,7 @@
 package br.com.ctcore.payable;
 
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import java.util.List;
 import java.util.UUID;
@@ -13,7 +15,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * RN-CPG-03: tarefa diária (02:00 de Brasília) que garante a conta do mês corrente (fuso da unidade) das contas fixas e variáveis de cada unidade ativa. Uma transação
- * por unidade; a unidade com falha vai para o log e não impede as demais.
+ * por unidade; a unidade com falha vai para o log e não impede as demais. A academia com a função desligada é pulada (RN-ORG-18).
  */
 @Component
 public class PayableGenerationJob {
@@ -22,8 +24,10 @@ public class PayableGenerationJob {
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
     private final RecurringPayables recurring;
+    private final AcademyFunctions functions;
 
-    public PayableGenerationJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, RecurringPayables recurring) {
+    public PayableGenerationJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, RecurringPayables recurring, AcademyFunctions functions) {
+        this.functions = functions;
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.recurring = recurring;
@@ -43,7 +47,7 @@ public class PayableGenerationJob {
                     .query(UUID.class).list());
             for (UUID unit : units) {
                 try {
-                    total += transactions.provision(org, () -> recurring.runUnit(org, unit));
+                    total += transactions.provision(org, () -> functions.isOn(org, AcademyFunction.PAYABLES) ? recurring.runUnit(org, unit) : 0);
                 } catch (RuntimeException e) {
                     LOG.error("payable generation failed org={} unit={}", org, unit, e);
                 }

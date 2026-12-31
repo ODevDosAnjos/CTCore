@@ -37,7 +37,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   monthly(ID.fabio, 0, 0, d(0), 18000);
   // Em atraso (5): 25 e 59 dias, com bloqueio em 2 dias e bloqueada; a avulsa não tem bloqueio.
   monthly(ID.carla, 0, -1, d(-25), 15000, { daysToBlock: 2 });
-  add({ studentId: ID.diego, type: "INSTALLMENT", dueOn: d(-59), amountCents: 6000, description: "Parcela 2/3 · Renegociação", daysToBlock: 0 });
+  add({ studentId: ID.diego, type: "INSTALLMENT", dueOn: d(-59), amountCents: 6000, description: "Parcela 2/3 · Renegociação", blocked: true });
   add({ studentId: ID.gabriela, type: "ONE_OFF", dueOn: d(-12), amountCents: 9000, description: "Kimono" });
   add({ studentId: ID.heitor, type: "ONE_OFF", dueOn: d(-8), amountCents: 4500, description: "Camiseta do campeonato" });
   // A quinta em atraso é a do `aluno@` (portal.ts), para o total ficar em 5.
@@ -85,7 +85,7 @@ export function cobrancasCenario(ctx: CobrancasCtx, alunos: ReturnType<typeof al
   // A terceira em atraso teve o último envio pulado por e-mail com problema (canvas: "e-mail com problema").
   const problema: MockReminder = { ...reminder(overdue[2], 2), status: "SKIPPED", reason: "EMAIL_PROBLEM" };
   // O aviso de cobrança nova da avulsa "Kimono" (issue 913), anterior ao lembrete dela.
-  const novo: MockReminder = { ...reminder(overdue[2], 22), kind: "CHARGE_CREATED", sentBy: null };
+  const novo: MockReminder = { ...reminder(overdue[2], 22), kind: "CHARGE_CREATED", channel: "PORTAL", sentBy: null };
   const reminders = [novo, reminder(overdue[0], 3), reminder(overdue[1], 10), problema, reminder(overdue[3], 1)];
 
   let p = 0;

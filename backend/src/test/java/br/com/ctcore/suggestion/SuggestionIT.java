@@ -105,7 +105,7 @@ class SuggestionIT extends SuggestionBase {
             assertThat(m.content()).contains("Synthetic ", "Gestora Sintética", "Financeiro", "&lt;b&gt;negrito&lt;/b&gt; &amp; mais um texto").doesNotContain("<b>negrito");
         });
         outbox.clear();
-        doThrow(new IllegalStateException("fora do ar")).when(sender).send(any(), any(), any());
+        doThrow(new IllegalStateException("fora do ar")).when(sender).send(any());
         ok(post(body(TEXT), who), 201);
         assertThat(count("select count(*) from suggestion where account_id = ?", who.accountId())).isEqualTo(2);
     }

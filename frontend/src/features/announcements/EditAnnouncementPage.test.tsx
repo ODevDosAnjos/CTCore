@@ -88,7 +88,7 @@ describe("EditAnnouncementPage (RN-COM-06, issue 1112)", () => {
     expect(combo("Modalidade")).toHaveValue("m1");
     expect(combo("Turma")).toHaveValue("k1");
     expect(screen.getByDisplayValue("Sábado às 10h.")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /E-mail/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Importante/ })).toBeChecked();
     expect(screen.getByDisplayValue("2099-02-01")).toBeInTheDocument();
     expect(sendAt().value).toMatch(/^2099-01-15T\d{2}:00$/);
     expect(screen.queryByText("Quando Enviar")).toBeNull();
@@ -169,7 +169,7 @@ describe("EditAnnouncementPage (RN-COM-06, issue 1112)", () => {
     setup();
     await title();
     await waitFor(() => expect(previews.at(-1)).toEqual({ targetKind: "CLASS", classId: "k1", channels: ["PORTAL", "EMAIL"] }));
-    await user.click(screen.getByRole("checkbox", { name: /E-mail/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Importante/ }));
     await user.selectOptions(combo("Turma"), "");
     await waitFor(() => expect(previews.at(-1)).toEqual({ targetKind: "MODALITY", modalityId: "m1", unitId: "u1", channels: ["PORTAL"] }));
   });

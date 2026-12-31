@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useResource } from "@/features/students/useStudentRecord";
+import type { ReturnLine } from "@/features/payments/ReturnNotice";
 import { api, ApiError } from "@/lib/api";
 
 // Espelham PaymentOptions, PaymentStarted e PortalChargeLink do OpenAPI (RF-PAG-02, RN-COB-21). O total vem do servidor, sem taxa (RN-PAG-05).
@@ -15,6 +16,8 @@ export interface PaymentOptions {
   unit: { id: string; name: string };
   totalCents: number;
   pendingBoleto: PendingBoleto | null;
+  /** RN-INA-05: as modalidades bloqueadas que o pagamento traz de volta. */
+  returns: ReturnLine[];
   charges: { chargeId: string; studentId: string; studentName: string; referenceLabel: string; dueOn: string; amountCents: number; /** RN-PAG-19: há pagamento desta cobrança em conferência. */ paymentUnderReview: boolean }[];
 }
 export interface PaymentStarted {

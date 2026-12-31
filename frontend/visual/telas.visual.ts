@@ -21,7 +21,7 @@ async function sairDaMoldura(page: Page) {
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: "lista" | "administrador" | "desativar", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: "lista" | "administrador" | "desativar", faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false, bloqueio?: Caso["bloqueio"]) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -89,7 +89,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         const jiu = modalities.find((m) => m.name === "Jiu-Jitsu") ?? modalities[0];
         const muay = modalities.find((m) => m.name === "Muay Thai") ?? modalities[1];
         const row = (id: string, name: string, modality: { id: string; name: string }, type: string, value: number, reason: string, validUntil: string | null, status: string, monthly: number) => ({
-          id, student: { id: `s-${id}`, name }, unit, modality: { id: modality.id, name: modality.name }, plan: { id: "p1", name: "Kids 2x" }, modalityRowId: "r1", type, value, reason: null, reasonText: reason, grantedBy: "Carla Mendes", validUntil, status, monthlyValueCents: monthly, planValueCents: 15000, nextChargeMonth: "2026-11",
+          id, student: { id: `s-${id}`, name }, unit, modality: { id: modality.id, name: modality.name }, plan: { id: "p1", name: "Kids 2x" }, modalityRowId: "r1", type, value, reason: null, reasonText: reason, grantedBy: "Carla Mendes", validUntil, status, monthlyValueCents: monthly, planValueCents: 15000, nextDueOn: "2026-11-10",
         });
         const davi = row("b1", "Davi Nogueira", jiu, "PERCENT", 50, "Atleta da equipe kids", "2026-12-31", "ACTIVE", 7500);
         const marina = row("b4", "Marina Teixeira", jiu, "AMOUNT", 3000, "Indicação de amigo", "2026-12-31", "ACTIVE", 15000);
@@ -107,7 +107,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         override({ method: "get", path: "/students", status: 200, body: { items: [student], page: 1, size: 25, total: 1 } });
         override({ method: "get", path: `/students/${student.id}/enrollment`, status: 200, body: { id: "e1", status: "ACTIVE", enrolledAt: "2026-01-10T12:00:00Z", reopenedAt: null, modalities: [{ id: "r1", unit, modality: jiu, primaryClass: { id: "k1", name: "Kids" }, otherClasses: [], plan: { id: "p1", name: "Kids 2x" }, nextPlan: null, dueDay: 5, status: "ACTIVE", startedAt: "2026-01-10T12:00:00Z", endedAt: null, canEdit: true, closureRequestedAt: null }] } });
         const next = cenario === "davi" ? 4500 : 12000; // marina: desconto de R$ 30,00 sobre R$ 150,00 (a edição parte do atual)
-        override({ method: "post", path: "/benefits/preview", status: 200, body: { plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: cenario === "davi" ? null : aluno, newMonthlyValueCents: next, effectiveFrom: "2026-11" } });
+        override({ method: "post", path: "/benefits/preview", status: 200, body: { plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: cenario === "davi" ? null : aluno, newMonthlyValueCents: next, nextDueOn: "2026-11-10" } });
       }, beneficios);
     }
     if (organizacaoCanvas) {
@@ -181,7 +181,6 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
             photos: ["%2364748b", "%23cbd5e1"].map((cor, i) => ({ id: `foto-${i + 1}`, url: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'><rect width='4' height='3' fill='${cor}'/></svg>` })),
             settings: {
               ...base.settings,
-              dueDay: 10,
               enrollmentFeeEnabled: true,
               enrollmentFeeCents: 8000,
               pixKey: "11222333000181",
@@ -347,7 +346,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         };
         override({ method: "get", path: "/announcements/templates", status: 200, body: { templates } });
         const preview = cenario === "novo-celular" ? [33, 31, 2, 31] : [26, 24, 2, 25];
-        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL", "EMAIL"] } });
+        override({ method: "post", path: "/announcements/preview", status: 200, body: { recipients: preview[0], students: preview[1], adults: preview[1], guardians: preview[2], portal: preview[0], email: preview[3], channels: ["PORTAL"] } }); // como o servidor: só tem e-mail o comunicado "Importante" (RN-COM-11)
       }, comunicadosCanvas);
     }
     if (termoCanvas) {
@@ -778,10 +777,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const post = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", {
+        const sent = {
           modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
           units: [],
-        });
+        };
+        // RN-MAT-26: a conclusão leva o total que a prévia mostrou
+        const preview = (await (await post("/students/00000000-0000-0000-0000-000000000701/enrollment/preview", sent)).json()) as { forecast?: { count: number; totalCents: number } };
+        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", { ...sent, confirmedCharges: preview.forecast });
         // 409: o cenário do MSW (#449) já matriculou o aluno nesta modalidade
         if (!r.ok && r.status !== 409) throw new Error(`matrícula do caso: ${r.status} ${await r.text()}`);
         // "ver ficha do aluno" ligada na unidade da turma (no padrão ela vem desligada)
@@ -794,6 +796,27 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         await post("/auth/login", { email, password: "segredo123" });
       }, perfil);
     }
+    if (bloqueio === "desligado") {
+      // #1275: só o Dono desliga; o login volta ao perfil do caso
+      await page.evaluate(async (email) => {
+        const send = (method: string, url: string, body: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
+        const r = await send("PUT", "/organization/functions/overdue-block", { enabled: false });
+        if (!r.ok) throw new Error(`bloqueio do caso: ${r.status} ${await r.text()}`);
+        await send("POST", "/auth/login", { email, password: "segredo123" });
+      }, perfil);
+    }
+    if (bloqueio === "parado") {
+      await page.waitForFunction("window.__mswOverride");
+      await page.evaluate(() =>
+        (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({
+          method: "get",
+          path: "/organization/functions",
+          status: 200,
+          body: { functions: [{ key: "overdue-block", enabled: true, days: 30, stopped: "ACCOUNT_DISCONNECTED" }, { key: "payables", enabled: true }], lastChange: null },
+        }),
+      );
+    }
     // recarregar perderia a sessão simulada: navega pelo histórico
     await sairDaMoldura(page);
     await page.evaluate(`history.pushState({}, "", ${JSON.stringify(rota)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -805,7 +828,7 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // só serve para evitar a rolagem errada no clique: com a página ainda crescendo, a rolagem automática fica menor e o fundo do print oscila (#530)
   if (passos.length > 0) await assentar(page, perfil);
   // Minha conta (#490, #762): o conteúdo da aba pedida
-  if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados da academia$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
+  if (perfil && /^\/conta(\/|\?|$)/.test(rota)) await expect(page.getByRole("button", { name: /^Encerrar a sessão em/ }).or(page.getByText(/alterada (em|há)|nunca alterada|^Ativa$|^Desligada$|Sino da gestão|^Meus vínculos$|^Comunicados Importantes$|^Baixar meus dados$|^Excluir minha conta$/i)).first()).toBeVisible();
   let anterior: ReturnType<Page["getByRole"]> | undefined; // último botão clicado (o "⋯" que abre o menu)
   for (const p of passos) {
     if ("preencher" in p) await page.getByLabel(rotulo(p.preencher[0])).fill(p.preencher[1]);
@@ -844,6 +867,17 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // animação infinita (ex.: o spinner do botão em carregamento) nunca termina: o Playwright já a congela no print, então só as finitas contam
   await page.waitForFunction(`[...document.images].every((i) => i.complete && i.naturalWidth > 0) && !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().iterations !== Infinity)`);
   await page.evaluate("document.fonts.ready");
+  // o clique que troca de tela (ex.: "Concluir matrícula") rola a página, e o menu fixo pode ficar desenhado com o resto dessa rolagem, 1 px acima, conforme a carga:
+  // sem rolagem nenhuma, o menu sai da tela por um quadro e é desenhado de novo no lugar certo
+  await page.evaluate(`(async () => {
+    const menu = document.querySelector("aside");
+    if (!menu || window.scrollY > 0 || [...menu.querySelectorAll("*")].some((e) => e.scrollTop > 0)) return;
+    const quadro = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    menu.style.visibility = "hidden";
+    await quadro();
+    menu.style.visibility = "";
+    await quadro();
+  })()`);
   // a barra de troca de tela (400 ms) não pode entrar no print: esperar ela sumir correu com a barra que ainda ia aparecer (CI), então ela fica escondida
   // o fade de abertura (0 s no reduzir movimento) deixa a camada promovida e o texto sai com outro antialiasing conforme a carga (CI): sem animação nenhuma o print é estável
   await page.addStyleTag({ content: '[role="region"][aria-label="Carregando a tela"] { visibility: hidden !important; } *, *::before, *::after { animation: none !important; }' });
@@ -857,7 +891,7 @@ for (const caso of casos) {
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
         if (caso.precoDoSite) await page.route("**/api/v1/public/prices", (r) => r.fulfill(caso.precoDoSite === "falha" ? { status: 503 } : { json: { baseCents: 15000 } }));
-        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte);
+        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte, caso.bloqueio);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });

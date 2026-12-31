@@ -25,7 +25,8 @@ class SimulatedMessagingTest {
 
     @Test
     void emailAndPushLandInTheOutbox() {
-        assertThat(new SimulatedEmailSender(outbox).send("a@b.c", "Oi", "corpo")).isEqualTo(SendResult.SENT);
+        assertThat(new SimulatedEmailSender(outbox).send(new OutgoingEmail(UUID.randomUUID(), "Academia", "contato@academia.example", "a@b.c", "Oi", "corpo", "texto")))
+                .isEqualTo(SendResult.SENT);
         assertThat(new SimulatedPushSender(outbox).send("tok", "Titulo", "texto")).isEqualTo(SendResult.SENT);
 
         var l = outbox.list();
@@ -36,6 +37,9 @@ class SimulatedMessagingTest {
             assertThat(m.recipient()).isEqualTo("a@b.c");
             assertThat(m.subject()).isEqualTo("Oi");
             assertThat(m.content()).isEqualTo("corpo");
+            assertThat(m.text()).isEqualTo("texto");
+            assertThat(m.from()).isEqualTo("Academia");
+            assertThat(m.replyTo()).isEqualTo("contato@academia.example");
         });
         assertThat(l.get(1).subject()).isEqualTo("Titulo");
     }

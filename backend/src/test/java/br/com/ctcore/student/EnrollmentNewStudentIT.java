@@ -63,7 +63,8 @@ class EnrollmentNewStudentIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(String path, String body, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.post("/api/v1" + path).contentType("application/json").content(body), who).getResponse();
+        String content = "/enrollments/conclude".equals(path) ? Confirmations.body(body, post("/enrollments/preview", Confirmations.newPreview(body), who)) : body;
+        return call(MockMvcRequestBuilders.post("/api/v1" + path).contentType("application/json").content(content), who).getResponse();
     }
 
     private JsonNode tree(MockHttpServletResponse r, int status) throws Exception {

@@ -168,6 +168,7 @@ function Panel({ lesson, noticeOpen, onChanged, onNotice }: { lesson: LessonDeta
                 lessonId={lesson.id}
                 recordHref={teacherRecord ? (sid) => ({ pathname: `/agenda/aulas/${lesson.id}/alunos/${sid}`, search }) : undefined}
                 noRecordNotice={teacherRecord === false}
+                neutral={role === "TEACHER"}
               />
             </section>
           )}

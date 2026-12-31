@@ -270,7 +270,7 @@ class StudentSealsIT extends OrganizationBase {
     }
 
     private void enrolled(Tenant t, UUID student, String enrolledAt, String reopenedAt) {
-        adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at, reopened_at) values (?, ?, ?, ?::timestamptz, ?::timestamptz)",
+        adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at, reopened_at, due_day) values (?, ?, ?, ?::timestamptz, ?::timestamptz, 10)",
                 UUID.randomUUID(), t.orgId(), student, enrolledAt, reopenedAt);
     }
 

@@ -9,7 +9,8 @@ export interface BenefitPreview {
   plan: { id: string; name: string; valueCents: number };
   current: BenefitRow | null;
   newMonthlyValueCents: number;
-  effectiveFrom: string;
+  /** Vencimento da próxima mensalidade ainda não gerada, a primeira com o benefício. */
+  nextDueOn: string;
 }
 
 export interface GrantBody {

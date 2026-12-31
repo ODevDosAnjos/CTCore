@@ -34,7 +34,7 @@ class OneOffBatchIT extends OneOffBatchBase {
         var admin = account(t, Role.ADMINISTRATOR);
         UUID adult = enrolled(t, "Ana Alves", ADULT), minor = enrolled(t, "Bia Braga", MINOR);
         UUID guardian = BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2099-11-01' where student_id = ?", adult);
+        adminJdbc().update("update enrollment_modality set next_period_start = date '2099-11-01', next_due_on = date '2099-11-01' where student_id = ?", adult);
 
         var r = ok(post(body(UUID.randomUUID(), t.unitId(), null, List.of(adult, minor), "  Kimono A2  ", 25000, "2100-02-10"), admin), 201);
 
@@ -49,7 +49,7 @@ class OneOffBatchIT extends OneOffBatchBase {
                 .containsEntry("enrollment_modality_id", null).containsEntry("created_by_account_id", admin.accountId());
         assertThat(stored.get("due_on").toString()).isEqualTo("2100-02-10");
         assertThat(adminJdbc().queryForObject("select payer_guardian_id from charge where student_id = ?", UUID.class, adult)).isNull();
-        assertThat(adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where student_id = ?", LocalDate.class, adult)).isEqualTo(LocalDate.parse("2099-11-01"));
+        assertThat(adminJdbc().queryForObject("select next_due_on from enrollment_modality where student_id = ?", LocalDate.class, adult)).isEqualTo(LocalDate.parse("2099-11-01"));
         var audits = adminJdbc().queryForList("select actor_id, actor_profile, unit_id, entity_type, after_data::text as after from audit_log "
                 + "where organization_id = ? and action = 'charge.created'", t.orgId());
         assertThat(audits).hasSize(2).allSatisfy(a -> {

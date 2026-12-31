@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { Card } from "@/components/Card";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -19,6 +20,7 @@ type Asked = "connect" | "change" | "disconnect" | "online-off" | "online-on";
 // RF-PAG-01 (RN-PAG-01, 01a): a conta que recebe pela academia e a chave "Usar pagamento online". A aba é só do Coordenador.
 export function PaymentAccountsTab() {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const toast = useToast();
   const api = usePaymentAccounts();
   const [asked, setAsked] = useState<Asked>();
@@ -60,7 +62,7 @@ export function PaymentAccountsTab() {
   const confirmations = {
     connect: { title: "connectTitle", summary: "connectSummary", confirm: "connectConfirm", run: () => run(api.connect, "unitSettings.connectDone") },
     change: { title: "changeTitle", summary: "changeSummary", confirm: "changeConfirm", run: () => run(api.connect, "organization.payments.changeDone") },
-    "online-off": { title: "offTitle", summary: "offSummary", confirm: "offConfirm", run: () => run(() => api.setOnline(false), "organization.payments.offDone") },
+    "online-off": { title: "offTitle", summary: blockOn ? "offSummary" : "offSummaryNoBlock", confirm: "offConfirm", run: () => run(() => api.setOnline(false), "organization.payments.offDone") },
     "online-on": { title: "onTitle", summary: "onSummary", confirm: "onConfirm", run: () => run(() => api.setOnline(true), "organization.payments.onDone") },
   } as const;
   const confirmation = asked && asked !== "disconnect" ? confirmations[asked] : undefined;
@@ -101,7 +103,7 @@ export function PaymentAccountsTab() {
       <Card heading="h2" title={t("organization.payments.onlineTitle")}>
         <SwitchRow
           label={t("organization.payments.online")}
-          description={t(online ? "organization.payments.onlineHelp" : "organization.payments.offlineHelp")}
+          description={t(online ? "organization.payments.onlineHelp" : blockOn ? "organization.payments.offlineHelp" : "organization.payments.offlineHelpNoBlock")}
           checked={online}
           disabled={busy}
           onChange={(on) => setAsked(on ? "online-on" : "online-off")}

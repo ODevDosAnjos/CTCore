@@ -10,6 +10,8 @@ export const GROUPS = [
   { key: "dueToday", count: "dueTodayCount", screen: "collections", query: "?quick=DUE_TODAY" },
   { key: "proofs", count: "pendingProofs", screen: "paymentProofs", query: "" },
   { key: "blocking", count: "blockingSoonCount", screen: "overdue", query: "?faixa=BLOCKING_SOON" },
+  // RN-INA-12: só há contagem em academia sem bloqueio por atraso.
+  { key: "unpaid", count: "unpaidStudentsCount", screen: "overdue", query: "?faixa=TWO_UNPAID" },
   { key: "requests", count: "openRequests", screen: "requests", query: "" },
   { key: "termPending", count: "termPendingCount", screen: "students", query: "?seal=TERM_PENDING&status=ACTIVE" },
   { key: "incomplete", count: "incompleteCount", screen: "students", query: "?seal=INCOMPLETE_REGISTRATION&status=ACTIVE" },

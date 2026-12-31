@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -14,7 +15,7 @@ const bjj = (extra: Record<string, unknown> = {}) => ({
 const preview = async () => (await send("GET", "/billing/generation-preview")).json();
 const enroll = async (modality = bjj()) => {
   await login("ana@exemplo.com");
-  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
+  const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [modality], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   return (await done.json()).enrollment.modalities[0].id as string;
 };
@@ -34,12 +35,12 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     expect(Object.keys(openapi.paths["/students/{id}/modalities/{modalityRowId}/next-charge/cancel"].post.responses)).toEqual(expect.arrayContaining(["200", "400", "401", "403", "404", "409", "422"]));
   });
 
-  it("prévia vazia sem matrículas, com o mês seguinte; sem sessão 401", async () => {
+  it("prévia vazia sem matrículas, com a janela de 30 dias; sem sessão 401", async () => {
     expect((await send("GET", "/billing/generation-preview")).status).toBe(401);
     await login("ana@exemplo.com");
     const empty = await preview();
     expect(Object.keys(empty).sort()).toEqual([...openapi.components.schemas.GenerationPreview.required].sort());
-    expect(empty).toMatchObject({ referenceMonth: "2026-07-01", days: [], count: 0, totalCents: 0, skipped: [] });
+    expect(empty).toMatchObject({ from: "2026-06-10", to: "2026-07-10", days: [], count: 0, totalCents: 0, alreadyCreated: { count: 0, totalCents: 0 }, skipped: [] });
   });
 
   it("com dados: a linha vem com os campos do contrato, ajustável, e o total bate", async () => {
@@ -51,22 +52,22 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
     expect(day.lines[0]).toMatchObject({ modalityRowId: rowId, adjustable: true, amountCents: 20000 });
     expect(p.totalCents).toBe(p.days.reduce((t: number, d: { totalCents: number }) => t + d.totalCents, 0));
     expect(p.days.flatMap((d: { lines: { adjustable: boolean }[] }) => d.lines).filter((l: { adjustable: boolean }) => l.adjustable)).toHaveLength(1);
-    expect(p.previousMonthTotalCents).toBe(20000);
+    expect(p.alreadyCreated).toEqual({ count: 1, totalCents: 20000 }); // a primeira cobrança, que vence hoje
   });
 
-  it("cancelar: 400 sem motivo, 409 com mês diferente do mostrado, 200 grava e a prévia perde a linha; repetir dá 409", async () => {
+  it("cancelar: 400 sem motivo, 409 com vencimento diferente do mostrado, 200 grava e a prévia perde a linha; repetir dá 409", async () => {
     const rowId = await enroll();
-    const ref = (await preview()).days[0].lines[0].referenceMonth as string;
+    const dueOn = (await preview()).days[0].lines[0].dueOn as string;
     const path = `${next}/${rowId}/next-charge/cancel`;
     expect((await send("POST", path, { reason: "OTHER", reasonText: "   " })).status).toBe(400);
     expect((await send("POST", path, { reason: "NOPE" })).status).toBe(400);
-    expect((await send("POST", path, { reason: "DUPLICATE", referenceMonth: "1999-01-01" })).status).toBe(409);
+    expect((await send("POST", path, { reason: "DUPLICATE", dueOn: "1999-01-01" })).status).toBe(409);
     expect((await send("POST", `${next}/00000000-0000-0000-0000-00000000dead/next-charge/cancel`, { reason: "DUPLICATE" })).status).toBe(404);
-    const ok = await send("POST", path, { reason: "OTHER", reasonText: " Aluno viajando ", referenceMonth: ref });
+    const ok = await send("POST", path, { reason: "OTHER", reasonText: " Aluno viajando ", dueOn });
     expect(ok.status).toBe(200);
     expect(Object.keys(await ok.json()).sort()).toEqual([...openapi.components.schemas.NextChargeCanceled.required].sort());
     expect((await preview()).days).toEqual([]);
-    expect((await send("POST", path, { reason: "DUPLICATE", referenceMonth: ref })).status).toBe(409);
+    expect((await send("POST", path, { reason: "DUPLICATE", dueOn })).status).toBe(409);
   });
 
   it("bolsa de 100%: aparece em não cobrados e cancelar dá 422", async () => {
@@ -101,17 +102,18 @@ describe("prévia da geração e ajustes x OpenAPI (RF-COB-03, RN-COB-02, #74, #
   });
 });
 
-describe("prévia da geração: um dia só, o da unidade, gerado no dia 1º (#479, #651 CA10)", () => {
-  it("o contrato exige os campos; o dia é o da unidade, gera em 1º do mês seguinte e a diferença é com o mês corrente", async () => {
+describe("prévia da geração: o dia é o do aluno e a mensalidade nasce 10 dias antes (#1269)", () => {
+  it("o contrato exige a janela e o que já foi criado; não tem mais o mês de referência nem a diferença", async () => {
     const schema = openapi.components.schemas.GenerationPreview;
-    expect(schema.required).toContain("referenceMonth");
-    expect(schema.required).not.toContain("alreadyGeneratedCents");
-    expect(schema.properties.days.items.required).toEqual(expect.arrayContaining(["generatesOn", "previousTotalCents"]));
+    expect(schema.required).toEqual(expect.arrayContaining(["from", "to", "alreadyCreated"]));
+    expect(schema.required).not.toContain("referenceMonth");
+    expect(schema.required).not.toContain("previousMonthTotalCents");
+    expect(schema.properties.days.items.required).not.toContain("previousTotalCents");
     await enroll();
     const p = await preview();
     expect(p.days).toHaveLength(1);
     const [day] = p.days;
-    expect(day).toMatchObject({ dueOn: "2026-07-10", generatesOn: "2026-07-01", previousTotalCents: p.previousMonthTotalCents });
-    expect(day.lines[0].referenceMonth).toBe("2026-07-01");
+    expect(day).toMatchObject({ dueOn: "2026-07-10", generatesOn: "2026-06-30" });
+    expect(day.lines[0].dueOn).toBe("2026-07-10");
   });
 });

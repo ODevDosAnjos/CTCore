@@ -1,5 +1,5 @@
 import { generatePath, matchRoutes } from "react-router";
-import type { Permission, PermissionMap } from "./features/permissions/types";
+import type { FunctionKey, FunctionMap, Permission, PermissionMap } from "./features/permissions/types";
 
 // RNF-43: mapa único de rotas. Dele saem as rotas do App, o menu, o item ativo, a trilha, as abas do celular e os destinos das notificações.
 // O servidor continua sendo a barreira (403 em toda rota); o acesso daqui só evita mostrar tela que ele recusaria.
@@ -35,6 +35,8 @@ export interface AppRoute {
   area: "management" | "portal" | "both" | "platform";
   /** Nível diferente de NONE na permissão do servidor libera a rota e mostra o item no menu (D1). */
   permission?: Permission;
+  /** Função da academia (RN-ORG-18): desligada, a rota e o item de menu somem. */
+  fn?: FunctionKey;
   /** Restringe a perfis quando não há permissão equivalente (D1). */
   roles?: string[];
   /** Quando é o item do menu, a rota se marca; senão, `menu` diz qual item fica marcado. */
@@ -137,9 +139,9 @@ export const routes: AppRoute[] = [
   m("overdue", "/cobrancas/atrasados", "COLLECTIONS", "finance", "ClockAlert"),
   m("dailyReceipts", "/cobrancas/recebimentos", "COLLECTIONS", "finance", "Receipt"),
   // RF-CPG-02 (issues 793 e 795): Financeiro › Contas a Pagar.
-  m("payables", "/contas-a-pagar", "COLLECTIONS", "finance", "FileText"),
+  { ...m("payables", "/contas-a-pagar", "COLLECTIONS", "finance", "FileText"), fn: "payables" },
   // RN-CPG-07 (issue 1278): histórico da conta, em gaveta sobre a lista.
-  sub("payablePanel", "/contas-a-pagar/:id", "payables", "COLLECTIONS", { parent: "payables" }),
+  sub("payablePanel", "/contas-a-pagar/:id", "payables", "COLLECTIONS", { parent: "payables", fn: "payables" }),
   sub("chargePanel", "/cobrancas/:id", "collections", "COLLECTIONS", { parent: "collections" }),
   sub("chargeRenegotiate", "/cobrancas/:id/renegociar", "collections", "COLLECTIONS", { trail: "charges.renegotiate.title" }),
   sub("chargePreview", "/cobrancas/previa", "upcomingCharges", "COLLECTIONS", { redirect: "/cobrancas/proximas-mensalidades" }),
@@ -149,7 +151,7 @@ export const routes: AppRoute[] = [
   sub("plansList", "/planos/lista", "plans", "PLANS", { redirect: "/planos" }),
   m("benefits", "/beneficios", "BENEFITS", "finance", "Gift"),
   // RF-CPG-03 (issue 794): tela irmã da lista, aberta por um botão no cabeçalho dela; sem item de menu próprio (RNF-57, decisão do dono de 09/12/2026); marca Contas a Pagar.
-  sub("payablesSummary", "/contas-a-pagar/resumo", "payables", "REVENUE", { trail: "payables.summary.trail" }),
+  sub("payablesSummary", "/contas-a-pagar/resumo", "payables", "REVENUE", { trail: "payables.summary.trail", fn: "payables" }),
 
   // issue 789: Avisos do Professor (notificações e comunicados), só dele; sem item no menu (a moldura dele é a do portal).
   { id: "teacherNotices", path: "/avisos", area: "management", roles: ["TEACHER"], teacher: true },
@@ -248,9 +250,10 @@ export const portalTabs: PortalTabDef[] = [
   { id: "notices", routeId: "teacherNotices", icon: "Bell", roles: ["TEACHER"] },
 ];
 
-/** O mesmo critério do menu (D1): perfil da área e permissão do servidor diferente de NONE. */
-export function canAccess(r: AppRoute, role: string | undefined, permissions: PermissionMap | undefined): boolean {
+/** O mesmo critério do menu (D1): perfil da área, permissão do servidor diferente de NONE e função da academia ligada (RN-ORG-18). */
+export function canAccess(r: AppRoute, role: string | undefined, permissions: PermissionMap | undefined, functions?: FunctionMap): boolean {
   if (!role) return false;
+  if (r.fn && functions?.[r.fn] === false) return false;
   if (r.area === "platform") return false; // a equipe não tem vínculo, então não tem perfil aqui
   if (r.area === "management" && !(usesManagementShell(role) || (role === "TEACHER" && r.teacher))) return false;
   if (r.area === "portal" && isManagement(role)) return false;

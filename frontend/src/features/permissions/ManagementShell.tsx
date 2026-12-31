@@ -68,11 +68,11 @@ export function ManagementShell() {
   const many = useHasManyLinks();
   const photo = useAccountPhoto();
   const perms = useLoadPermissions();
-  const { status, permissions, retry } = perms;
+  const { status, permissions, functions, retry } = perms;
   const { pathname } = useLocation();
   // Trilha que a tela deu (nome do registro, D1 da issue 788); sem ela, o trecho fixo do mapa.
   const [screenTrail, setScreenTrail] = useState<ScreenTrail>();
-  const groups = permissions ? buildMenu(permissions, t) : [];
+  const groups = permissions ? buildMenu(permissions, t, undefined, functions) : [];
   const pending = usePendingRequests(groups.some((g) => g.items.some((i) => i.id === "requests")));
   if (!permissions) {
     return (
@@ -90,7 +90,7 @@ export function ManagementShell() {
   const accountName = account?.name || account?.email || "";
   const route = findRoute(pathname);
   // Sem acesso à rota, nenhum item fica marcado (CA13).
-  const allowed = !!route && canAccess(route, link?.role, permissions);
+  const allowed = !!route && canAccess(route, link?.role, permissions, functions);
   const trail = !allowed ? undefined : screenTrail?.parts.length ? screenTrail.parts : route?.trail ? [{ label: t(route.trail) }] : undefined;
   return (
     <PermissionsContext.Provider value={perms}>

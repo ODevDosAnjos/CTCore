@@ -63,7 +63,8 @@ class CheckoutFlowIT extends PortalPaymentBase {
         assertThat(paid.get("method").asText()).isEqualTo("CREDIT_CARD");
         assertThat(paid.get("timezone").asText()).isEqualTo("America/Sao_Paulo");
         assertThat(paid.get("receipts")).hasSize(2);
-        assertThat(count("select count(*) from email_message where template = 'PAYMENT_CONFIRMED' and to_email = 'recibo@portal.example'")).isEqualTo(2);
+        // Issue 1289: os recibos do mesmo pagamento vão num e-mail só à pessoa.
+        assertThat(count("select count(*) from email_message where template = 'PAYMENT_CONFIRMED' and to_email = 'recibo@portal.example'")).isEqualTo(1);
     }
 
     @Test

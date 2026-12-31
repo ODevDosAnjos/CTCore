@@ -1,5 +1,5 @@
 import { pickReason } from "@/test/reason";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter } from "react-router";
@@ -350,7 +350,8 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     await toSummary(user);
     expect(screen.queryByRole("radiogroup", { name: /^Dia de vencimento$/i })).toBeNull();
-    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}: o dia de vencimento da academia/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Vence em \d{2}\/\d{2}\/\d{4}, no valor de/)).toBeInTheDocument();
+    expect(screen.getByText(/^Vence todo dia \d{1,2}\.$/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Data da segunda cobrança")).toBeNull();
   });
 
@@ -358,16 +359,19 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     const user = userEvent.setup();
     server.use(
       http.get("/api/v1/units/:id", ({ params }) =>
-        params.id === "current" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { dueDay: 10, enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
+        params.id === "current" ? undefined : HttpResponse.json({ id: params.id, name: "Centro", settings: { enrollmentFeeEnabled: true, enrollmentFeeCents: 5000 } }),
       ),
     );
     await toSummary(user);
+    // a prévia do simulado usa a configuração dele (sem taxa) e recusaria a isenção: daqui em diante ela responde como a unidade que cobra
+    server.use(http.post("/api/v1/students/:id/enrollment/preview", () => HttpResponse.json({ modalities: [], units: [], openDebt: { count: 0, totalCents: 0 }, ageWarnings: [], forecast: { count: 0, totalCents: 0, charges: [] } })));
     expect(await screen.findByText(/cobra R\$ 50,00\. Isenção pede motivo\./)).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: /^Isentar a Taxa de Matrícula$/i }));
     await pickReason(user, screen, "OTHER", undefined, /Motivo da Isenção/);
     expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeDisabled(); // "Outro" sem texto não conclui (CA15)
     await pickReason(user, screen, "OTHER", "bolsa da turma", /Motivo da Isenção/);
-    expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeEnabled();
+    // RN-MAT-26: o botão volta quando chega a prévia do que está na tela
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Concluir Matrícula$/i })).toBeEnabled());
   });
 
   it("CA21: sem taxa na unidade, nada de taxa", async () => {
@@ -392,7 +396,7 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
         return HttpResponse.json(
           {
             enrollment: { id: "e1", status: "ACTIVE", enrolledAt: "2026-10-21T12:00:00Z", reopenedAt: null, modalities: [] },
-            summary: { modalities: [], units: [], openDebt: { count: 0, totalCents: 0 } },
+            summary: { modalities: [], units: [], openDebt: { count: 0, totalCents: 0 }, ageWarnings: [], forecast: { count: 0, totalCents: 0, charges: [] } },
             termPending: true,
             inviteStatus: "MINOR",
             charges: [],
@@ -501,9 +505,11 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     server.use(
       http.post("/api/v1/students/:id/enrollment/preview", () =>
         HttpResponse.json({
-          modalities: [{ unitId: "u", modalityId: "m", planId: "p", planName: "Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
+          modalities: [{ unitId: "u", modalityId: "m", planId: "p", planName: "Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000, firstCents: 20000, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: "u", unitName: "Centro", dueDay: 5, firstDueOn: "2026-10-21", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, firstChargeCents: 20000, secondDueOn: "2026-11-05", secondChargeCents: 20000 }],
           openDebt: { count: 2, totalCents: 25000 },
+          ageWarnings: [],
+          forecast: { count: 1, totalCents: 20000, charges: [] },
         }),
       ),
     );
@@ -648,10 +654,11 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
       http.post("/api/v1/students/:id/enrollment/preview", () => {
         previews++;
         return HttpResponse.json({
-          modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", planId: "00000000-0000-0000-0000-000000000602", planName: "Jiu-Jitsu Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000 }],
+          modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", planId: "00000000-0000-0000-0000-000000000602", planName: "Jiu-Jitsu Livre", planCents: 20000, discountCents: 0, monthlyCents: 20000, firstCents: 20000, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: "00000000-0000-0000-0000-000000000021", unitName: "Unidade Centro", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 20000, secondDueOn: "2026-11-10", secondChargeCents: 20000 }],
           openDebt: { count: 0, totalCents: 0 },
           ageWarnings: [warning],
+          forecast: { count: 1, totalCents: 20000, charges: [] },
         });
       }),
       http.post("/api/v1/students/:id/enrollment/conclude", () =>
@@ -729,5 +736,39 @@ describe("assistente Nova matrícula (RF-MAT-01, #67)", () => {
     await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/i }));
     await screen.findByRole("heading", { name: /está matriculado/ });
     expect(await axeViolations(second.container)).toEqual([]);
+  });
+
+  it("RN-MAT-26: \"Já treina aqui\" conclui sem cobrar nada agora, com o número confirmado; a recusa 409 pede a prévia de novo e avisa", async () => {
+    const user = userEvent.setup();
+    const sent: Record<string, unknown>[] = [];
+    await toSummary(user);
+    await user.click(screen.getByRole("switch", { name: "Já Treina Aqui" }));
+    const conclude = screen.getByRole("button", { name: /^Concluir Matrícula$/ });
+    expect(conclude).toBeDisabled();
+    const date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    fireEvent.change(screen.getByLabelText(/^Próximo Vencimento/), { target: { value: date } });
+    await waitFor(() => expect(conclude).toBeEnabled());
+    expect(screen.getByText(/^Vai nascer 1 cobrança, total/)).toBeInTheDocument();
+    server.use(
+      http.post("/api/v1/students/:id/enrollment/conclude", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ code: "CHARGES_NOT_CONFIRMED", message: "As cobranças mudaram.", fields: [{ field: "confirmedCharges", message: "confira de novo" }] }, { status: 409 });
+      }),
+    );
+    await user.click(conclude);
+    expect(await screen.findByText(/As cobranças que vão nascer mudaram/)).toBeInTheDocument();
+    expect(screen.getByText(/Etapa 3 de 4 · Resumo/)).toBeInTheDocument();
+    expect(sent[0]).toMatchObject({ alreadyTraining: true, nextDueOn: date, confirmedCharges: { count: 1, totalCents: expect.any(Number) } });
+    expect(await screen.findByRole("switch", { name: "Já Treina Aqui" })).toBeChecked();
+    expect(screen.getByLabelText(/^Próximo Vencimento/)).toHaveValue(date);
+
+    server.resetHandlers();
+    offerJiuJitsu();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Concluir Matrícula$/ })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: /^Concluir Matrícula$/ }));
+    expect(await screen.findByRole("heading", { name: /está matriculado/ })).toBeInTheDocument();
+    expect(screen.getByText(/^Nada a pagar agora\. A primeira mensalidade, de/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
+    expect(await axeViolations(document.body)).toEqual([]);
   });
 });

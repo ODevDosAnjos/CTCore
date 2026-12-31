@@ -16,6 +16,7 @@ const options = (over: Partial<PaymentOptions> = {}): PaymentOptions => ({
   unit: { id: "u1", name: "Centro" },
   totalCents: 8000,
   pendingBoleto: null,
+  returns: [],
   charges: [
     { chargeId: "c1", studentId: "s1", studentName: "Filho Um", referenceLabel: "Judô · 10/2026", dueOn: "2026-10-10", amountCents: 5000, paymentUnderReview: false },
     { chargeId: "c2", studentId: "s2", studentName: "Filho Dois", referenceLabel: "Kimono", dueOn: "2026-10-20", amountCents: 3000, paymentUnderReview: false },

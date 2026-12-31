@@ -5,9 +5,12 @@ import { RowSelect } from "@/components/query/RowSelect";
 import { Avatar, Person } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { RowMenu, type RowAction } from "@/components/query/RowMenu";
+import { useBlockOn, useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { AlertModalityDialog, type AlertAction } from "./AlertModalityDialog";
 import { ChargeActionDialogs, type ChargeDialog } from "./ChargeRowMenu";
 import { useOpenRenegotiate } from "./RenegotiatePage";
+import { SendReminderDialog } from "./SendReminderDialog";
 import type { ChargeRow, OverdueCharge } from "./types";
 
 // Referência: mensalidade e parcela mostram o tipo e o mês (MM/AAAA); as demais, a descrição ou o tipo.
@@ -29,9 +32,19 @@ export function Student({ row }: { row: OverdueCharge }) {
   return <Person name={row.student.name} size="sm" secondary={useStudentLine(row)} />;
 }
 
+// Sem a coluna Bloqueio (função desligada), quem já está bloqueado leva o selo junto do atraso.
 export function LateCell({ row }: { row: OverdueCharge }) {
   const { t } = useTranslation();
-  return <span className="whitespace-nowrap">{t("charges.overdue.daysLate", { count: row.daysLate })}</span>;
+  const blockOn = useBlockOn();
+  const late = <span className="whitespace-nowrap">{t("charges.overdue.daysLate", { count: row.daysLate })}</span>;
+  // Sem o selo, a célula fica como era: nada muda para quem bloqueia.
+  if (blockOn || !row.blocked) return late;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {late}
+      <Badge tone="danger">{t("charges.overdue.blocked")}</Badge>
+    </span>
+  );
 }
 
 // "dd/mm · e-mail", "hoje · e-mail" ou "dd/mm · e-mail com problema" (envio pulado); traço se nunca houve lembrete.
@@ -48,6 +61,7 @@ export function LastReminder({ row }: { row: OverdueCharge }) {
 export function BlockCell({ row }: { row: OverdueCharge }) {
   const { t } = useTranslation();
   const days = row.daysToBlock;
+  if (row.blocked) return <Badge tone="danger">{t("charges.overdue.blocked")}</Badge>;
   if (days === null) return <>{t("format.empty")}</>;
   if (days === 0) return <Badge tone="danger">{t("charges.overdue.blocked")}</Badge>;
   if (days <= 5) return <Badge tone="danger">{t("charges.overdue.blocksIn", { count: days })}</Badge>;
@@ -60,30 +74,45 @@ const asRow = (r: OverdueCharge): ChargeRow => ({
   dueOn: r.dueOn, status: "OVERDUE", payment: null, daysLate: r.daysLate,
 });
 
-// Ações da linha (R7): "Renegociar" na cobrança já bloqueada, "Registrar" nas demais. Ao concluir a lista recarrega.
-export function RowActions({ row, onDone }: { row: OverdueCharge; onDone: () => void }) {
+// Ações da linha (R7): "Renegociar" na cobrança já bloqueada, "Registrar" nas demais. Na lista do alerta (RN-INA-12, `alert`) entram também o lembrete,
+// Inativar e Encerrar. Ao concluir a lista recarrega.
+export function RowActions({ row, alert, onDone }: { row: OverdueCharge; alert?: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const [dialog, setDialog] = useState<ChargeDialog>();
+  const [modalityAction, setModalityAction] = useState<AlertAction>();
+  const [reminding, setReminding] = useState(false);
+  const reference = useOverdueReference();
   const openRenegotiate = useOpenRenegotiate();
-  const blocked = row.daysToBlock === 0;
+  const manages = useOptionalPermissions()?.permissions?.STUDENT_MANAGE !== "NONE";
+  const blocked = row.blocked || row.daysToBlock === 0;
   const key = blocked ? "renegotiate" : "register";
   const actions: RowAction[] = [
     { key, label: t(`charges.overdue.actions.${key}`), onSelect: () => (blocked ? openRenegotiate(row.id) : setDialog("pay")) },
   ];
+  if (alert) {
+    actions.push({ key: "remind", label: t("charges.overdue.actions.remind"), onSelect: () => setReminding(true) });
+    if (manages && row.modalityRowId && !row.blocked) {
+      actions.push({ key: "inactivate", label: t("charges.overdue.actions.inactivate"), danger: true, onSelect: () => setModalityAction("inactivate") });
+      actions.push({ key: "end", label: t("charges.overdue.actions.end"), danger: true, onSelect: () => setModalityAction("end") });
+    }
+  }
   return (
     <>
       <RowMenu label={t("charges.overdue.actions.menuFor", { student: row.student.name })} actions={actions} />
       {/* Os eventos da janela sobem pela árvore do React até a linha: este invólucro os segura. */}
       <div hidden onClick={(e) => e.stopPropagation()}>
         <ChargeActionDialogs row={asRow(row)} dialog={dialog} onClose={() => setDialog(undefined)} onDone={onDone} />
+        {reminding && <SendReminderDialog targets={[{ id: row.id, label: `${row.student.name} · ${reference(row)}` }]} onClose={() => setReminding(false)} onDone={onDone} />}
+        {modalityAction && <AlertModalityDialog row={row} action={modalityAction} onClose={() => setModalityAction(undefined)} onDone={onDone} />}
       </div>
     </>
   );
 }
 
 // Cartão do celular: mesma informação e mesmas ações da tabela, em pilha.
-export function OverdueCard({ row, checked, onToggle, onDone }: { row: OverdueCharge; checked: boolean; onToggle: (row: OverdueCharge) => void; onDone: () => void }) {
+export function OverdueCard({ row, checked, alert, onToggle, onDone }: { row: OverdueCharge; checked: boolean; alert?: boolean; onToggle: (row: OverdueCharge) => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const line = useStudentLine(row);
   return (
     <RowCard
@@ -104,11 +133,13 @@ export function OverdueCard({ row, checked, onToggle, onDone }: { row: OverdueCh
           <span>
             {t("charges.overdue.columns.lastReminder")}: <LastReminder row={row} />
           </span>
-          <span>
-            {t("charges.overdue.columns.block")}: <BlockCell row={row} />
-          </span>
+          {blockOn && (
+            <span>
+              {t("charges.overdue.columns.block")}: <BlockCell row={row} />
+            </span>
+          )}
           <span className="mt-2 flex flex-wrap gap-2">
-            <RowActions row={row} onDone={onDone} />
+            <RowActions row={row} alert={alert} onDone={onDone} />
           </span>
         </>
       }

@@ -7,6 +7,7 @@ import { useBelowMd } from "@/components/query/useBelowSm";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DateField } from "@/components/ui/date-field";
 import { RadioCard } from "@/components/ui/radio-card";
 import { Input } from "@/components/ui/field";
@@ -49,17 +50,6 @@ function Field({ id, label, error, help, children }: { id: string; label: string
     </div>
   );
 }
-
-function ChannelRow({ checked, disabled, onChange, label, hint }: { checked: boolean; disabled?: boolean; onChange?: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <label className="inline-flex min-h-11 items-center gap-2 text-sm">
-      <input type="checkbox" className="size-4 accent-brand [color-scheme:light] dark:[color-scheme:dark]" checked={checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} />
-      {label}
-      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-    </label>
-  );
-}
-
 
 // Issue 904: só a gestão envia comunicado; volta e confirma na lista.
 function useListHref() {
@@ -296,17 +286,24 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
       <BodyEditor id="ann-body" short={narrow} value={body} onChange={setBody} aria-invalid={errors.body ? true : undefined} aria-describedby={describe("ann-body", "body")} />
     </Field>
   );
+  // RN-COM-11: o portal é sempre; o e-mail só no comunicado marcado como importante.
   const channelsBlock = (
-    <fieldset id="ann-channels" tabIndex={-1} className={narrow ? "flex flex-col gap-1" : "flex flex-wrap items-start gap-x-6 gap-y-1"} aria-describedby={describe("ann-channels", "channels")}>
-      <legend className="mb-1 text-sm font-medium">{t("announcements.new.channels")}</legend>
-      <ChannelRow checked disabled label={t("announcements.new.channelPortalShort")} hint={narrow ? undefined : t("announcements.new.channelPortalHint")} />
-      <ChannelRow checked={email} onChange={setEmail} label={t("announcements.new.channelEmail")} />
+    <div id="ann-channels" tabIndex={-1} className="flex flex-col items-start">
+      <Checkbox
+        label={t("announcements.new.important")}
+        aria-describedby={[describe("ann-channels", "channels"), "ann-channels-ajuda"].filter(Boolean).join(" ")}
+        checked={email}
+        onChange={(e) => setEmail(e.target.checked)}
+      />
+      <p id="ann-channels-ajuda" className="text-sm text-muted-foreground">
+        {t("announcements.new.importantHelp")}
+      </p>
       {errors.channels && (
         <p id="ann-channels-erro" className="text-sm text-danger-foreground">
           {errors.channels}
         </p>
       )}
-    </fieldset>
+    </div>
   );
   const pinnedBlock = (
     <Field id="ann-pinnedUntil" label={t("announcements.new.pinnedUntil")} error={errors.pinnedUntil}>
@@ -349,7 +346,7 @@ function Form({ targets, templates, current }: { targets: AnnouncementTargets; t
           {channelsBlock}
           {current && pinnedBlock}
           {current && sendAtBlock}
-          <SummaryBox label={t("announcements.new.summaryLabel")} items={p ? [t("announcements.new.summaryLine", { count: p.recipients, email: p.email })] : []} />
+          <SummaryBox label={t("announcements.new.summaryLabel")} items={p ? [p.channels.includes("EMAIL") ? t("announcements.new.summaryLine", { count: p.recipients, email: p.email }) : t("announcements.new.summaryPortalOnly", { count: p.recipients })] : []} />
           {topErrorBlock}
         </div>
         <div className="flex gap-2 border-t border-divider bg-card p-3">

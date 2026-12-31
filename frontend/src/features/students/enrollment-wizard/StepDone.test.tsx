@@ -16,7 +16,7 @@ const charge = (id: string, type: "MONTHLY" | "ENROLLMENT_FEE", amountCents: num
 const result = (inviteStatus: EnrollmentConcluded["inviteStatus"], charges = [charge("c1", "MONTHLY", 15000), charge("c2", "ENROLLMENT_FEE", 8000)]): EnrollmentConcluded => ({
   studentId: "s1",
   enrollment: { id: "e", status: "ACTIVE", enrolledAt: null, reopenedAt: null, modalities: [{ primaryClass: { id: "t", name: "Jiu-Jitsu Adulto" } } as never] },
-  summary: { modalities: [], units: [], openDebt: { count: 0, totalCents: 0 }, ageWarnings: [] },
+  summary: { modalities: [], units: [], openDebt: { count: 0, totalCents: 0 }, ageWarnings: [], forecast: { count: 0, totalCents: 0, charges: [] } },
   termPending: false,
   inviteStatus,
   charges,
@@ -89,6 +89,18 @@ describe("StepDone (CA19, CA20)", () => {
     setup(result("SENT"), false, "NONE", [{ financial: false }]);
     expect(screen.getByRole("region", { name: "Aluno Paga pelo Portal" })).toBeInTheDocument();
     expect(await screen.findByText("Sem permissão para registrar pagamentos. O aluno paga pelo portal.")).toBeInTheDocument();
+  });
+
+  it("RN-MAT-26: quem já treina não paga nada agora; diz o valor e o dia da primeira mensalidade, sem Registrar Pagamento", async () => {
+    const later = (dueOn: string, bornOn: string, amountCents: number) => ({ type: "MONTHLY" as const, unitId: "u", modalityId: dueOn + amountCents, dueOn, bornOn, proratedDays: 0, amountCents });
+    const marked = result("SENT", []);
+    marked.summary.forecast = { count: 2, totalCents: 28000, charges: [later("2027-01-20", "2027-01-10", 16000), later("2027-01-20", "2027-01-10", 12000)] };
+    setup(marked, true);
+    expect(screen.getByText("Nada a pagar agora. A primeira mensalidade, de R$ 280,00, vence em 20/01/2027.", { normalizer: (s) => s.replace(/\s/g, " ") })).toBeInTheDocument();
+    expect(screen.getByText("A cobrança aparece no portal em 10/01/2027.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Registrar Pagamento$/i })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText(/valor final é zero/)).toBeNull();
   });
 
   it("sem cobranças diz que nenhuma foi criada", () => {

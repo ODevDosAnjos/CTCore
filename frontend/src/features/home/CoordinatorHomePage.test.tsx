@@ -14,7 +14,7 @@ import type { CoordinatorHomeData } from "./CoordinatorHomePage";
 
 // RF-INI-01: Início do Coordenador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
+const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, unpaidStudentsCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
   receivedCents: 2757000,
@@ -31,7 +31,8 @@ const allView: CoordinatorHomeData = {
   units: [{ ...unitZero, id: A, name: "Barra", activeStudents: 190, receivedCents: 2757000, receivedPreviousCents: 2500000, overdueCents: 385500, overdueCount: 23, pendingProofs: 4, blockingSoonCount: 2, openRequests: 2 }],
   deletionRequests: [],
 };
-const previewView = { referenceMonth: "2026-12-01", days: [], count: 180, totalCents: 3150000, previousMonthTotalCents: 0, skipped: [] };
+// #1269: o cartão soma o que vai nascer com o que já nasceu.
+const previewView = { from: "2026-11-11", to: "2026-12-11", days: [], count: 150, totalCents: 2650000, alreadyCreated: { count: 30, totalCents: 500000 }, skipped: [] };
 const pedido = { id: "r1", requestedAt: "2026-11-01T15:00:00Z", dueAt: "2026-11-21T15:00:00Z", students: [{ id: "s1", name: "Bia Souza" }, { id: "s2", name: "Caio Souza" }] };
 
 const session = (role: string): SessionView => ({
@@ -95,7 +96,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("CoordinatorHomePage (RF-INI-01)", () => {
-  it("CA2, CA8, CA9: saudação, quatro cartões, previsto da prévia sem quadro por unidade", async () => {
+  it("CA2, CA8, CA9: saudação, quatro cartões, o que vence em 30 dias vem da prévia, sem quadro por unidade", async () => {
     setup();
     await ready();
     expect(screen.getByRole("heading", { name: /^Olá, Marcos$/i, level: 1 })).toBeInTheDocument();
@@ -105,7 +106,7 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     expect(within(stat("Recebido no Mês")).getByText("10% a mais que outubro até o dia 11")).toBeInTheDocument();
     expect(stat("Em Atraso")).toHaveTextContent("23 cobranças · 13% do previsto no mês");
     expect(within(stat("Alunos Ativos")).getByText("9 entradas · 1 saída no mês")).toBeInTheDocument();
-    const forecast = stat("Previsto para 1º de dezembro");
+    const forecast = stat("Vence nos Próximos 30 Dias");
     expect(forecast).toHaveTextContent(/R\$\s31\.500,00/);
     expect(within(forecast).getByRole("link", { name: "180 mensalidades" })).toHaveAttribute("href", "/cobrancas/proximas-mensalidades");
     expect(screen.queryByRole("region", { name: /^Por unidade$/i })).not.toBeInTheDocument();
@@ -116,6 +117,15 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     const at = ["Precisa de Atenção", "Primeiros Passos", "Alunos Ativos"].map((s) => text.indexOf(s));
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at).not.toContain(-1);
+  });
+
+  it("RN-INA-12 (#1275): sem bloqueio por atraso, o grupo de 2 mensalidades sem pagar leva aos atrasos filtrados", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: [{ ...allView.units[0], blockingSoonCount: 0, unpaidStudentsCount: 3 }] }));
+    await ready();
+    expect(screen.getByText("Alunos com 2 mensalidades sem pagar")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Alunos com 2 mensalidades sem pagar/ }));
+    expect(await screen.findByTestId("where")).toHaveTextContent("/cobrancas/atrasados?faixa=TWO_UNPAID");
   });
 
   it.each([

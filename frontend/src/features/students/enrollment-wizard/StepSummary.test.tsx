@@ -1,6 +1,6 @@
 import { pickReason } from "@/test/reason";
 import { reasonValid } from "@/features/reasons/reasons";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import type { ApiError } from "@/lib/api";
 import type { StudentDetail } from "../types";
 import { buildRequest, newModality } from "./request";
 import { StepSummary } from "./StepSummary";
-import type { ConclusionRequest, UnitDraft } from "./types";
+import type { ConclusionRequest, Training, UnitDraft } from "./types";
 
 const UNIT = "00000000-0000-0000-0000-000000000021";
 const MODALITY = "00000000-0000-0000-0000-000000000103";
@@ -34,9 +34,11 @@ const detail = {
   guardians: [{ guardianId: "g", name: "Juliana Andrade", email: "j@x.example", phone: "21996407788", financial: true, access: "ACTIVE", emailProblem: false }],
 } as unknown as StudentDetail;
 
+const nowForecast = (totalCents = 21500, count = 2) => ({ count, totalCents, charges: [] });
+
 function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: ConclusionRequest) => Response } = {}) {
   server.use(
-    http.get(`/api/v1/units/${UNIT}`, () => HttpResponse.json({ id: UNIT, name: "Tijuca", settings: { dueDay: 10, enrollmentFeeEnabled: fee > 0, enrollmentFeeCents: fee } })),
+    http.get(`/api/v1/units/${UNIT}`, () => HttpResponse.json({ id: UNIT, name: "Tijuca", settings: { enrollmentFeeEnabled: fee > 0, enrollmentFeeCents: fee } })),
     http.get(`/api/v1/units/${UNIT}/modalities`, () => HttpResponse.json({ canManage: true, items: [{ id: MODALITY, name: "Jiu-Jitsu", offered: true }] })),
     http.get("/api/v1/classes", () => HttpResponse.json({ items: [{ id: CLASS, name: "Jiu-Jitsu Kids", schedule: [{ weekday: 2, startsAt: "17:00", endsAt: "18:00" }, { weekday: 4, startsAt: "17:00", endsAt: "18:00" }] }] })),
     http.post("/api/v1/students/:id/enrollment/preview", async ({ request }) => {
@@ -44,9 +46,10 @@ function stub({ fee = 8000, preview }: { fee?: number; preview?: (body: Conclusi
       if (preview) return preview(body);
       const exempt = Boolean(body.units[0]?.feeExempt);
       return HttpResponse.json({
-        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
+        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500, firstCents: 13500, proratedDays: 0, nextDueOn: "2026-11-10" }],
         units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : fee, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 13500 + fee, secondDueOn: "2026-11-10", secondChargeCents: 13500 }],
         openDebt: { count: 1, totalCents: 25000 },
+        forecast: nowForecast(),
       });
     }),
   );
@@ -57,8 +60,21 @@ const onEditStudent = vi.fn();
 const onEditModalities = vi.fn();
 const onInvalid = vi.fn<(e: ApiError) => void>();
 const onAgePending = vi.fn();
-function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptReason: { code: "", text: "" } } }: { studentDetail?: StudentDetail; initial?: UnitDraft }) {
+const onForecast = vi.fn();
+const TODAY = "2026-10-08";
+function Host({
+  studentDetail = detail,
+  initial = { feeExempt: false, feeExemptReason: { code: "", text: "" } },
+  mark = { on: false, date: "" },
+  keptDay,
+}: {
+  studentDetail?: StudentDetail;
+  initial?: UnitDraft;
+  mark?: Training;
+  keptDay?: number;
+}) {
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({ [UNIT]: initial });
+  const [training, setTraining] = useState(mark);
   const [modality, setModality] = useState(draft);
   const d = drafts[UNIT];
   return (
@@ -67,11 +83,16 @@ function Host({ studentDetail = detail, initial = { feeExempt: false, feeExemptR
         studentId="s1"
         name="Theo Andrade"
         detail={studentDetail}
-        request={buildRequest([modality], drafts)}
+        request={buildRequest([modality], drafts, training)}
         modalities={[modality]}
         unitIds={[UNIT]}
         drafts={drafts}
-        ready={!d.feeExempt || reasonValid(d.feeExemptReason)}
+        ready={training.on ? training.date !== "" : !d.feeExempt || reasonValid(d.feeExemptReason)}
+        training={training}
+        today={TODAY}
+        keptDay={keptDay}
+        onTraining={setTraining}
+        onForecast={onForecast}
         errors={{}}
         payNow={false}
         onPayNow={onPayNow}
@@ -113,7 +134,8 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(modality.getByText("10% · motivo: irmão")).toBeInTheDocument();
     expect(await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeInTheDocument();
     expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 215,00");
-    expect(screen.getByText("Vence em 10/11/2026: o dia de vencimento da academia, com pelo menos 15 dias depois da matrícula.")).toBeInTheDocument();
+    expect(screen.getByText("Vence todo dia 10.")).toBeInTheDocument();
+    expect(clean(screen.getByText(/^Vence em 10\/11\/2026/).textContent)).toBe("Vence em 10/11/2026, no valor de R$ 135,00.");
     expect(screen.queryByRole("columnheader", { name: "Por meio, com a taxa" })).toBeNull();
     expect(screen.queryByText(/^Pix /)).toBeNull();
     expect(screen.queryByText("Dia de Vencimento")).toBeNull();
@@ -121,12 +143,33 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     expect(screen.getByText("Débito anterior: 1 cobrança em aberto, R$ 250,00")).toBeInTheDocument();
   });
 
+  it("#1269: modalidade a mais cobra só os dias até o vencimento do aluno; sem nada a cobrar, diz a próxima data", async () => {
+    const answer = (firstCents: number, proratedDays: number) => () =>
+      HttpResponse.json({
+        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 16000, discountCents: 0, monthlyCents: 16000, firstCents, proratedDays, nextDueOn: "2026-10-12" }],
+        units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 12, firstDueOn: "2026-10-05", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: firstCents, secondDueOn: "2026-10-12", secondChargeCents: 16000 }],
+        openDebt: { count: 0, totalCents: 0 },
+        forecast: nowForecast(),
+      });
+    stub({ preview: answer(3733, 7) });
+    const first = render(<Host />);
+    expect(await screen.findByText("Jiu-Jitsu · 7 dias, até 12/10")).toBeInTheDocument();
+    expect(screen.getByText("Vence todo dia 12.")).toBeInTheDocument();
+    expect(clean(screen.getByRole("row", { name: /Total/ }).textContent)).toContain("R$ 37,33");
+    first.unmount();
+    stub({ preview: answer(0, 0) });
+    render(<Host />);
+    expect(await screen.findByText("Nada a pagar agora. A próxima mensalidade vence em 12/10/2026.")).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Total/ })).toBeNull();
+  });
+
   it("#1179 CA15: sem mensalidade no mês da segunda (bolsa de 100%), o cartão Segunda Cobrança não aparece; com ela, aparece", async () => {
     const answer = (secondChargeCents: number) => () =>
       HttpResponse.json({
-        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 15000, monthlyCents: 0 }],
+        modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 15000, monthlyCents: 0, firstCents: 0, proratedDays: 0, nextDueOn: "2026-11-10" }],
         units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 0, secondDueOn: "2026-11-10", secondChargeCents }],
         openDebt: { count: 0, totalCents: 0 },
+        forecast: nowForecast(),
       });
     stub({ preview: answer(0) });
     const first = render(<Host />);
@@ -160,9 +203,10 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
         asked.push(body);
         const exempt = Boolean(body.units[0]?.feeExempt);
         return HttpResponse.json({
-          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500 }],
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 1500, monthlyCents: 13500, firstCents: 13500, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: exempt ? 0 : 8000, feeExempt: exempt, feeExemptReason: exempt ? "OTHER" : null, feeExemptReasonText: exempt ? "bolsa" : null, firstChargeCents: exempt ? 13500 : 21500, secondDueOn: "2026-11-10", secondChargeCents: 13500 }],
           openDebt: { count: 0, totalCents: 0 },
+        forecast: nowForecast(),
         });
       }),
     );
@@ -179,7 +223,7 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     stub({ fee: 0 });
     render(<Host />);
     await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Isentar a Taxa de Matrícula" })).toBeNull();
     expect(screen.queryByText("Taxa de Matrícula")).toBeNull();
   });
 
@@ -222,9 +266,10 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
       preview: (body) => {
         bodies.push(body);
         return HttpResponse.json({
-          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 0, monthlyCents: 15000 }],
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 15000, discountCents: 0, monthlyCents: 15000, firstCents: 15000, proratedDays: 0, nextDueOn: "2026-11-10" }],
           units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 10, firstDueOn: "2026-10-08", toleranceDays: 5, feeCents: 0, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: 15000, secondDueOn: "2026-11-10", secondChargeCents: 15000 }],
           openDebt: { count: 0, totalCents: 0 },
+        forecast: nowForecast(),
           ageWarnings: [warning],
         }) as unknown as Response;
       },
@@ -232,13 +277,73 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     const user = userEvent.setup();
     render(<Host />);
     expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 13 a 17")).toBeInTheDocument();
-    expect(onAgePending).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onAgePending).toHaveBeenLastCalledWith(true));
     const accept = screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" });
     await user.click(accept);
     expect(accept).toBeChecked();
-    expect(onAgePending).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onAgePending).toHaveBeenLastCalledWith(false));
     await waitFor(() => expect(bodies.at(-1)!.modalities[0].ageConfirmations).toEqual([warning]));
     await user.click(accept);
-    expect(onAgePending).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onAgePending).toHaveBeenLastCalledWith(true));
+  });
+
+  it("RN-MAT-26: com \"Já treina aqui\" somem a primeira cobrança e a taxa; aparece a primeira mensalidade, quando nasce e o total", async () => {
+    const asked: ConclusionRequest[] = [];
+    const forecast = { count: 1, totalCents: 27733, charges: [{ type: "MONTHLY", unitId: UNIT, modalityId: MODALITY, dueOn: "2026-11-12", bornOn: "2026-11-02", proratedDays: 22, amountCents: 27733 }] };
+    stub({
+      preview: (body) => {
+        asked.push(body);
+        const marked = Boolean(body.alreadyTraining);
+        return HttpResponse.json({
+          modalities: [{ unitId: UNIT, modalityId: MODALITY, planId: "p", planName: "Kids 2x", planCents: 16000, discountCents: 0, monthlyCents: 16000, firstCents: marked ? 0 : 16000, proratedDays: 0, nextDueOn: "2026-11-12" }],
+          units: [{ unitId: UNIT, unitName: "Tijuca", dueDay: 12, firstDueOn: TODAY, toleranceDays: 5, feeCents: marked ? 0 : 8000, feeExempt: false, feeExemptReason: null, feeExemptReasonText: null, firstChargeCents: marked ? 0 : 24000, secondDueOn: "2026-11-12", secondChargeCents: 16000 }],
+          openDebt: { count: 0, totalCents: 0 },
+          ageWarnings: [],
+          forecast: marked ? forecast : nowForecast(24000),
+        }) as unknown as Response;
+      },
+    });
+    onForecast.mockReset();
+    const user = userEvent.setup();
+    render(<Host initial={{ feeExempt: true, feeExemptReason: { code: "OTHER", text: "bolsa" } }} />);
+    await screen.findByText("Jiu-Jitsu · out/2026 (primeiro mês)");
+    expect(clean(screen.getByText(/^Vai nascer|^Vão nascer/).textContent)).toBe("Vão nascer 2 cobranças agora, total R$ 240,00.");
+
+    await user.click(screen.getByRole("switch", { name: "Já Treina Aqui" }));
+    expect(screen.getByText("Informe o próximo vencimento para ver o que vai nascer.")).toBeInTheDocument();
+    expect(screen.queryByText("Jiu-Jitsu · out/2026 (primeiro mês)")).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Isentar a Taxa de Matrícula" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Segunda Cobrança" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /pelo portal/i })).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/^Próximo Vencimento/), { target: { value: "2026-10-20" } });
+    expect(await screen.findByText(/^Jiu-Jitsu: R\$/)).toHaveTextContent("Jiu-Jitsu: R$ 277,33, vence em 12/11/2026. A cobrança nasce em 02/11/2026. Inclui 22 dias até o vencimento.");
+    expect(screen.getByText("Vence todo dia 12.")).toBeInTheDocument();
+    expect(clean(screen.getByText(/^Vai nascer/).textContent)).toBe("Vai nascer 1 cobrança, total R$ 277,33.");
+    expect(asked.at(-1)).toMatchObject({ alreadyTraining: true, nextDueOn: "2026-10-20", units: [{ unitId: UNIT }] });
+    expect(asked.at(-1)!.units[0].feeExempt).toBeUndefined();
+    await waitFor(() => expect(onForecast).toHaveBeenLastCalledWith(forecast));
+    expect(screen.queryByText(/^Vence hoje/)).toBeNull();
+
+    // trocar a data tira o número que valia: enquanto a prévia nova não chega, não há o que confirmar
+    fireEvent.change(screen.getByLabelText(/^Próximo Vencimento/), { target: { value: TODAY } });
+    expect(onForecast).toHaveBeenLastCalledWith(undefined);
+    expect(screen.getByText("Vence hoje: a cobrança aparece amanhã. Se já foi paga, informe o vencimento do mês que vem.")).toBeInTheDocument();
+  });
+
+  it("RN-MAT-26: quem já tem dia lê que ele continua; a data recusada pelo servidor aparece no campo, sem voltar de etapa", async () => {
+    onInvalid.mockReset();
+    stub({
+      preview: (body) =>
+        body.alreadyTraining
+          ? (HttpResponse.json({ code: "UNPROCESSABLE", message: "x", fields: [{ field: "nextDueOn", message: "use uma data até 08/11/2026" }] }, { status: 422 }) as unknown as Response)
+          : (HttpResponse.json({ modalities: [], units: [], openDebt: { count: 0, totalCents: 0 }, ageWarnings: [], forecast: nowForecast(0, 0) }) as unknown as Response),
+    });
+    render(<Host mark={{ on: true, date: "" }} keptDay={12} />);
+    expect(await screen.findByRole("switch", { name: "Já Treina Aqui" })).toBeChecked();
+    expect(screen.getByText(/O vencimento continua no dia 12/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Próximo Vencimento/), { target: { value: "2027-03-01" } });
+    expect(await screen.findByText("Use uma data até 08/11/2026.")).toBeInTheDocument();
+    expect(onInvalid).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { confirmed } from "./support/concluding";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const CENTRO = "00000000-0000-0000-0000-000000000021";
@@ -84,7 +85,8 @@ test.describe("comprovantes em conferência a 360 px", () => {
       // Cenário: chave Pix na unidade e a mensalidade do aluno adulto.
       const unit = (await call(page, "GET", `/units/${CENTRO}`)) as { settings: object; version: number };
       await call(page, "PUT", `/units/${CENTRO}`, { ...unit, settings: { ...unit.settings, pixKey: "pix@alfa.test" } }, { "If-Match": String(unit.version) });
-      const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, { modalities: [BJJ], units: [{ unitId: CENTRO }] })) as { charges: { id: string }[] };
+      const enrolling = await confirmed(page, ALUNO_ADULTO, { modalities: [BJJ], units: [{ unitId: CENTRO }] });
+      const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, enrolling)) as { charges: { id: string }[] };
       const chargeId = done.charges[0].id;
 
       // Aluno: aceita o termo e envia o comprovante.

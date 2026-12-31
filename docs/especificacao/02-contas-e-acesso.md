@@ -108,6 +108,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 | Auxiliares (Pessoas › Auxiliares) | ● | — | — |
 | Dados e regras da academia | ● | U | — |
 | Nome, marca e redes da academia | ● | ○ | — |
+| Funções (o que a academia liga e desliga) | ● | ○ | — |
 | Assinatura e faturas | ● | faixa de aviso | — |
 | Auditoria | ● | U | — |
 | Relatórios | ● | U | o próprio resumo |
@@ -119,7 +120,7 @@ Uma conta por pessoa, um login único para gestão e portal, convites, seguranç
 
 `(se liberado)`: o Administrador só faz se o Coordenador liberar no vínculo dele (RN-ACE-32). Sem a liberação o botão não aparece e o servidor recusa. (Issue 1287.)
 
-**Linhas que entram com a issue de cada mudança** (decisão do dono de 29/12/2026; a tabela acima é conferida com o código por teste, então só muda junto com ele): **Check-in**, com o Professor nas turmas dele (`24`); **Funções**, que só o Coordenador muda e o Administrador consulta (RN-ORG-18). As linhas "Todas as unidades" (consolidado) e "Unidades" saíram da tabela junto com o código (issue #1268).
+**Linhas que entram com a issue de cada mudança** (decisão do dono de 29/12/2026; a tabela acima é conferida com o código por teste, então só muda junto com ele): **Check-in**, com o Professor nas turmas dele (`24`). As linhas "Todas as unidades" (consolidado) e "Unidades" saíram da tabela junto com o código (issue #1268).
 
 Conta de recebimento e a chave "Usar pagamento online" (RN-PAG-01 e 01a, em Configurações › Academia › Recebimento): só o Coordenador; o Administrador vê apenas a situação da conta, em texto.
 

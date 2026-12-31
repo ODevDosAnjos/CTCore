@@ -1,11 +1,11 @@
--- Synthetic enrollment starts (RF-MAT-01, #67, #644) over the enrollments of 14-matriculas.sql (first seeded organization, unit 1): no fee, second charge on day 10.
+-- Synthetic enrollment starts (RF-MAT-01, #67, #644) over the enrollments of 14-matriculas.sql (first seeded organization, unit 1): no fee, second charge on the due day of each student (RN-COB-01).
 -- Graduation history (RF-MOD-02) of Jiu-Jitsu students, registered by the first seeded account: student 1 has the origin graduation (proof) plus two later ones.
 insert into enrollment_start (id, organization_id, enrollment_id, unit_id, concluded_at, fee_cents, fee_exempt_reason, second_due_on)
 select md5('ctcore-seed-enrollment-start-' || e.n)::uuid, md5('ctcore-seed-org-1')::uuid, md5('ctcore-seed-enrollment-' || e.n)::uuid,
        md5('ctcore-seed-unit-1')::uuid, e.concluded_at::timestamptz, e.fee, e.reason, e.second_due_on::date
 from (values (1, '2026-01-10T12:00:00Z', 0, null, '2026-02-10'),
              (2, '2026-01-10T12:00:00Z', 5000, null, '2026-02-10'),
-             (3, '2026-02-02T12:00:00Z', 0, 'Bolsa da turma', '2026-03-10')) as e(n, concluded_at, fee, reason, second_due_on)
+             (3, '2026-02-02T12:00:00Z', 0, 'Bolsa da turma', '2026-03-02')) as e(n, concluded_at, fee, reason, second_due_on)
 on conflict do nothing;
 
 insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, proof_file, has_proof, registered_by_account_id)

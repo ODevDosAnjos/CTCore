@@ -8,6 +8,8 @@ import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { ChoiceCards } from "@/components/ui/choice-cards";
 import { Switch } from "@/components/ui/switch";
+import { DateField } from "@/components/ui/date-field";
+import { Field } from "@/components/ui/field";
 import { ApiError } from "@/lib/api";
 import { formatDate, formatPhoneDisplay } from "@/lib/format";
 import { useClassChoices } from "../ModalityPickers";
@@ -18,49 +20,51 @@ import { useResource } from "../useStudentRecord";
 import { previewEnrollment } from "./api";
 import { ageOf, maskCpf, monthYear } from "./enrollmentFormat";
 import { FirstChargeTable, type ChargeRow } from "./FirstChargeTable";
-import type { ConclusionRequest, EnrollmentPreview, ModalityDraft, PersonInfo, UnitDraft } from "./types";
+import { fullDate } from "./request";
+import type { ChargeForecast, ConclusionRequest, EnrollmentPreview, ModalityDraft, PersonInfo, Training, UnitDraft } from "./types";
 
 export interface UnitInfo {
   name: string;
   settings: {
-    dueDay: number;
     enrollmentFeeEnabled: boolean;
     enrollmentFeeCents: number;
   };
 }
 
 const WAIT_MS = 300;
-const BILLING_KEYS = ["feeExemptReason", "feeExemptReasonText"];
+const BILLING_KEYS = ["feeExemptReason", "feeExemptReasonText", "nextDueOn"];
 
 export const useUnitInfo = (unitId: string) => useResource<UnitInfo>(`/units/${unitId}`);
 
 type PreviewState =
   | { status: "idle" }
   | { status: "loading" }
-  | { status: "ready"; preview: EnrollmentPreview }
+  | { status: "ready"; preview: EnrollmentPreview; key: string }
   | { status: "invalid"; fields: Record<string, string>; message: string }
   | { status: "forbidden" }
   | { status: "error" };
 
 // Prévia do servidor (RN-COB-01, RN-MAT-05, 22) pedida ao entrar no Resumo e a cada mudança da isenção da taxa, com espera curta para não pedir a
 // cada tecla; com a isenção incompleta (motivo vazio ou "Outro" sem texto) fica a última prévia. Sem prévia ainda (Resumo retomado ou reaberto
-// com a isenção incompleta), a primeira é pedida sem a isenção, para a tela não ficar carregando sem a chave que a desfaz.
+// com a isenção incompleta), a primeira é pedida sem a isenção, para a tela não ficar carregando sem a chave que a desfaz. O mesmo com "Já treina
+// aqui" sem o próximo vencimento. `forecast` só vem quando a prévia é a do pedido atual: é o número que a conclusão confirma (RN-MAT-26).
 function usePreview(studentId: string | undefined, request: ConclusionRequest, ready: boolean) {
   const [state, setState] = useState<PreviewState>({ status: "idle" });
   const [tick, setTick] = useState(0);
   // A última prévia boa continua na tela enquanto a próxima é pedida.
-  const [last, setLast] = useState<EnrollmentPreview>();
+  const [last, setLast] = useState<{ preview: EnrollmentPreview; marked: boolean }>();
   const enabled = ready || !last;
-  const key = JSON.stringify(ready ? request : { ...request, units: request.units.map((u) => ({ unitId: u.unitId })) });
+  const key = JSON.stringify(ready ? request : { ...request, units: request.units.map((u) => ({ unitId: u.unitId })), alreadyTraining: undefined, nextDueOn: undefined });
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
     const timer = setTimeout(() => {
-      previewEnrollment(studentId, JSON.parse(key) as ConclusionRequest).then(
+      const asked = JSON.parse(key) as ConclusionRequest;
+      previewEnrollment(studentId, asked).then(
         (preview) => {
           if (!alive) return;
-          setState({ status: "ready", preview });
-          setLast(preview);
+          setState({ status: "ready", preview, key });
+          setLast({ preview, marked: Boolean(asked.alreadyTraining) });
         },
         (e) => {
           if (!alive) return;
@@ -78,6 +82,7 @@ function usePreview(studentId: string | undefined, request: ConclusionRequest, r
   return {
     state,
     last,
+    forecast: ready && state.status === "ready" && state.key === key ? state.preview.forecast : undefined,
     retry: () => {
       setState({ status: "loading" });
       setTick((n) => n + 1);
@@ -91,6 +96,8 @@ function UnitBlock({
   errors,
   preview,
   loading,
+  training,
+  marked,
   onChange,
 }: {
   unitId: string;
@@ -98,6 +105,9 @@ function UnitBlock({
   errors: Record<string, string>;
   preview: EnrollmentPreview | undefined;
   loading: boolean;
+  /** "Já treina aqui" ligada na tela, e se a prévia mostrada já é a de um pedido marcado. */
+  training: boolean;
+  marked: boolean;
   onChange: (d: UnitDraft) => void;
 }) {
   const { t } = useTranslation();
@@ -112,11 +122,40 @@ function UnitBlock({
   const modalityName = (id: string) => offered.data?.items.find((m) => m.id === id)?.name ?? "";
   const rows: ChargeRow[] = [];
   if (u && preview) {
-    for (const m of preview.modalities.filter((x) => x.unitId === unitId)) {
-      rows.push({ key: `${m.modalityId}-${m.planId}`, label: t(`${k}firstMonth`, { name: modalityName(m.modalityId), month: monthYear(u.firstDueOn) }), due: formatDate(u.firstDueOn), cents: m.monthlyCents });
+    for (const m of preview.modalities.filter((x) => x.unitId === unitId && x.firstCents > 0)) {
+      const name = modalityName(m.modalityId);
+      // RN-MAT-05: na modalidade a mais, a primeira cobrança é só dos dias até o vencimento do aluno.
+      const label = m.proratedDays > 0
+        ? t(`${k}daysRow`, { name, count: m.proratedDays, date: formatDate(m.nextDueOn).slice(0, 5) })
+        : t(`${k}firstMonth`, { name, month: monthYear(u.firstDueOn) });
+      rows.push({ key: `${m.modalityId}-${m.planId}`, label, due: formatDate(u.firstDueOn), cents: m.firstCents });
     }
     if (u.feeExempt) rows.push({ key: "fee", label: t(`${k}feeRow`), badge: t(`${k}exemptBadge`), due: formatDate(u.firstDueOn), struck: settings?.enrollmentFeeCents, cents: 0 });
     else if (u.feeCents > 0) rows.push({ key: "fee", label: t(`${k}feeRow`), due: formatDate(u.firstDueOn), cents: u.feeCents });
+  }
+  if (training) {
+    const later = marked ? (preview?.forecast.charges.filter((c) => c.unitId === unitId) ?? []) : [];
+    return (
+      <div className="flex flex-col gap-3 rounded-lg border p-4">
+        <h2 className="font-medium">{t(`${k}firstMonthly`)}</h2>
+        {u && marked ? (
+          <>
+            <p className="text-sm font-medium">{t(`${k}dueEveryDay`, { day: u.dueDay })}</p>
+            {later.length === 0 && <p className="text-sm text-muted-foreground">{t(`${k}noMonthly`)}</p>}
+            {later.map((c) => (
+              <p key={c.modalityId} className="text-sm text-muted-foreground">
+                {t(`${k}laterLine`, { name: modalityName(c.modalityId ?? ""), value: formatMoney(c.amountCents), date: formatDate(c.dueOn), born: formatDate(c.bornOn!) })}
+                {c.proratedDays > 0 && ` ${t(`${k}laterDays`, { count: c.proratedDays })}`}
+              </p>
+            ))}
+          </>
+        ) : loading ? (
+          <LoadingState />
+        ) : (
+          <p className="text-sm text-muted-foreground">{t(`${k}firstPending`)}</p>
+        )}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col gap-4">
@@ -125,8 +164,15 @@ function UnitBlock({
         <h2 className="font-medium">{t(`${k}firstCharge`)}</h2>
         {u ? (
           <>
-            <p className="text-sm text-muted-foreground">{t(`${k}firstRule`, { days: u.toleranceDays })}</p>
-            <FirstChargeTable rows={rows} total={u.firstChargeCents} />
+            <p className="text-sm font-medium">{t(`${k}dueEveryDay`, { day: u.dueDay })}</p>
+            {rows.length > 0 ? (
+              <>
+                <p className="text-sm text-muted-foreground">{t(`${k}firstRule`, { days: u.toleranceDays })}</p>
+                <FirstChargeTable rows={rows} total={u.firstChargeCents} />
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t(`${k}nothingNow`, { date: formatDate(u.secondDueOn) })}</p>
+            )}
           </>
         ) : loading ? (
           <LoadingState />
@@ -149,7 +195,7 @@ function UnitBlock({
       {u?.secondChargeCents !== 0 && (
         <div className="flex flex-col gap-3 rounded-lg border p-4">
           <h2 className="font-medium">{t(`${k}secondCharge`)}</h2>
-          <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn) }) : t(`${k}firstPending`)}</p>
+          <p className="text-sm text-muted-foreground">{u ? t(`${k}secondOn`, { date: formatDate(u.secondDueOn), value: formatMoney(u.secondChargeCents) }) : t(`${k}firstPending`)}</p>
         </div>
       )}
     </div>
@@ -157,6 +203,38 @@ function UnitBlock({
 }
 
 const first = (name: string) => name.split(" ")[0] ?? name;
+
+// RN-MAT-26: a marca e o próximo vencimento, acima das cobranças. `keptDay` é o dia de quem já tem matrícula em aberto, que não muda.
+function TrainingBlock({
+  training,
+  today,
+  keptDay,
+  error,
+  onChange,
+}: {
+  training: Training;
+  today: string;
+  keptDay?: number;
+  error?: string;
+  onChange: (t: Training) => void;
+}) {
+  const { t } = useTranslation();
+  const k = "enrollmentWizard.training.";
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 className="font-medium">{t(`${k}title`)}</h2>
+      <Switch checked={training.on} onCheckedChange={(on) => onChange({ ...training, on })} label={t(`${k}title`)} description={t(`${k}help`)} />
+      {training.on && (
+        <>
+          <Field required label={t(`${k}date`)} hint={t(keptDay ? `${k}keptDay` : `${k}dateHint`, { day: keptDay })} error={error}>
+            {(c) => <DateField {...c} value={training.date} min={today} onChange={(e) => onChange({ ...training, date: e.target.value })} />}
+          </Field>
+          {training.date === today && <Banner tone="warn">{t(`${k}today`)}</Banner>}
+        </>
+      )}
+    </div>
+  );
+}
 
 // Bloco do Resumo; "Alterar" (R10) só onde há o que alterar no assistente.
 function Card({ title, children, onEdit }: { title: string; children: ReactNode; onEdit?: () => void }) {
@@ -271,6 +349,11 @@ export function StepSummary({
   drafts,
   ready,
   errors,
+  training,
+  today,
+  keptDay,
+  onTraining,
+  onForecast,
   payNow,
   onPayNow,
   onUnitChange,
@@ -287,9 +370,15 @@ export function StepSummary({
   modalities: ModalityDraft[];
   unitIds: string[];
   drafts: Record<string, UnitDraft>;
-  /** A isenção está completa: só então a prévia é pedida de novo. */
+  /** A isenção (ou o próximo vencimento) está completa: só então a prévia é pedida de novo. */
   ready: boolean;
   errors: Record<string, string>;
+  training: Training;
+  today: string;
+  keptDay?: number;
+  onTraining: (t: Training) => void;
+  /** O que a tela mostra que vai nascer, ou nada enquanto a prévia do pedido atual não chega: sem isso não há o que confirmar. */
+  onForecast: (f: ChargeForecast | undefined) => void;
   payNow: boolean;
   onPayNow: (v: boolean) => void;
   onUnitChange: (unitId: string, d: UnitDraft) => void;
@@ -303,19 +392,20 @@ export function StepSummary({
 }) {
   const { t } = useTranslation();
   const k = "enrollmentWizard.summary.";
-  const { state, last, retry } = usePreview(studentId, request, ready);
+  const { state, last, forecast, retry } = usePreview(studentId, request, ready);
+  useEffect(() => onForecast(forecast), [forecast]); // eslint-disable-line react-hooks/exhaustive-deps
   const billing = state.status === "invalid" && Object.keys(state.fields).some((f) => BILLING_KEYS.includes(f));
   const invalid = state.status === "invalid" && !billing ? state : undefined;
   useEffect(() => {
     if (invalid) onInvalid(new ApiError(422, invalid.message, Object.entries(invalid.fields).map(([field, message]) => ({ field, message }))));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [invalid]);
-  const ageWarnings = last?.ageWarnings ?? [];
+  const ageWarnings = last?.preview.ageWarnings ?? [];
   const agePending = pendingAge(ageWarnings, modalities.flatMap((m) => m.ageConfirmations ?? []));
   useEffect(() => onAgePending(agePending), [agePending]); // eslint-disable-line react-hooks/exhaustive-deps
   if (state.status === "forbidden") return <ForbiddenState />;
   if (state.status === "error") return <ErrorState onRetry={retry} />;
-  const preview = last;
+  const preview = last?.preview;
   if (!preview) return <LoadingState />;
   const shown = { ...errors, ...(state.status === "invalid" ? state.fields : {}) };
   const financial = detail?.guardians.find((g) => g.financial);
@@ -382,6 +472,7 @@ export function StepSummary({
         ))}
       </div>
       <section aria-label={t(`${k}charges`)} className="flex flex-col gap-4">
+        <TrainingBlock training={training} today={today} keptDay={keptDay} error={shown.nextDueOn} onChange={onTraining} />
         {unitIds.map((id) => (
           <UnitBlock
             key={id}
@@ -390,16 +481,25 @@ export function StepSummary({
             errors={shown}
             preview={preview}
             loading={state.status === "loading"}
+            training={training.on}
+            marked={last.marked}
             onChange={(d) => onUnitChange(id, d)}
           />
         ))}
+        {/* RN-MAT-26: quantas cobranças nascem e o total, antes de concluir. */}
+        {shown.confirmedCharges && <Banner tone="warn">{shown.confirmedCharges}</Banner>}
+        <p role="status" className="text-sm font-medium">
+          {training.on && !(fullDate(training.date) && last.marked)
+            ? t("enrollmentWizard.training.pending")
+            : t(`enrollmentWizard.training.${training.on ? "total" : "totalNow"}`, { count: preview.forecast.count, value: formatMoney(preview.forecast.totalCents) })}
+        </p>
       </section>
       <Card title={t(`${k}term`)}>
         <p className="text-sm">
           {t(`${k}termText`, { who: payer, student: first(name) })}
         </p>
       </Card>
-      <div className="sm:hidden">
+      {!training.on && <div className="sm:hidden">
         <ChoiceCards
           legend={t(`${k}payment`)}
           value={payNow ? "now" : "portal"}
@@ -415,7 +515,7 @@ export function StepSummary({
             },
           ]}
         />
-      </div>
+      </div>}
     </div>
   );
 }

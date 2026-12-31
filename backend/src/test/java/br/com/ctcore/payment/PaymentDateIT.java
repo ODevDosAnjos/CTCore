@@ -34,7 +34,8 @@ class PaymentDateIT extends PaymentOnlineBase {
     }
 
     private void due(UUID charge, String day) {
-        adminJdbc().update("update charge set due_on = ?::date, tolerance_days = 0 where id = ?", day, charge);
+        BillingFixtures.due(adminJdbc(), charge, day);
+        adminJdbc().update("update charge set tolerance_days = 0 where id = ?", charge);
     }
 
     /** O link nasceu em {@code created}; o provedor aprovou em {@code paidAt} (nulo: não informa), e o ctcore só processa agora. */
@@ -120,15 +121,16 @@ class PaymentDateIT extends PaymentOnlineBase {
         BillingFixtures.guardian(adminJdbc(), t.orgId(), student, true);
         // Vencimento no dia 7: hoje a mensalidade do mês só volta em janeiro; ontem ainda seria a de dezembro.
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 7, 10000);
-        adminJdbc().update("update enrollment_modality set status = 'BLOCKED_OVERDUE', next_charge_ref = date '2026-12-01' where id = ?", row);
+        adminJdbc().update("update enrollment_modality set status = 'BLOCKED_OVERDUE' where id = ?", row);
+        BillingFixtures.nextDue(adminJdbc(), row, "2026-12-07"); // a data que passou enquanto a modalidade estava bloqueada
         UUID c = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.of(2026, 11, 1), null, 10000, "OPEN");
         due(c, "2026-11-07");
         Instant yesterday = Instant.parse("2026-12-07T15:00:00Z");
         approved(t, c, 10000, "2026-12-07T12:00:00Z", yesterday);
 
         assertThat(paidAt(c)).isEqualTo(yesterday);
-        assertThat(adminJdbc().queryForMap("select status, next_charge_ref::text as next from enrollment_modality where id = ?", row))
-                .containsEntry("status", "ACTIVE").containsEntry("next", "2027-01-01");
+        assertThat(adminJdbc().queryForMap("select status, next_due_on::text as next from enrollment_modality where id = ?", row))
+                .containsEntry("status", "ACTIVE").containsEntry("next", "2027-01-07");
         assertThat(count("select count(*) from charge where id = ? and payer_guardian_id is null", c)).isEqualTo(1);
     }
 }

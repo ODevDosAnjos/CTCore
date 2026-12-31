@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { Person } from "@/components/ui/avatar";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/features/charges/ChargeCards";
@@ -10,12 +11,14 @@ import { GroupActions, type ProofHandlers } from "./ProofRows";
 // R9: o primeiro comprovante da fila em destaque, com tudo o que a pessoa confere antes de confirmar. A imagem é a que o aluno enviou (D8).
 export function ProofFeatured({ group, onDecide, onReview }: { group: ProofGroup } & ProofHandlers) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const first = group.items[0];
   const rows: [string, string][] = [
     [t("paymentProofs.featured.amount"), formatCurrency(group.totalCents)],
     [t("paymentProofs.featured.sentAt"), t("paymentProofs.featured.sentValue", { date: formatDate(group.sentAt), time: formatTime(group.sentAt) })],
     [t("paymentProofs.featured.key"), first.unitPixKey ?? t("format.empty")],
-    [t("paymentProofs.featured.block"), t("paymentProofs.featured.blockPaused")],
+    // RN-INA-02: o prazo pausado só se diz em academia que bloqueia por atraso.
+    ...(blockOn ? [[t("paymentProofs.featured.block"), t("paymentProofs.featured.blockPaused")] as [string, string]] : []),
   ];
   return (
     <section aria-label={t("paymentProofs.featured.label", { student: group.studentName })} className="grid gap-6 rounded-card border bg-card p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:p-6">

@@ -39,6 +39,7 @@ export type Caso = {
   modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   precoDoSite?: "vigente" | "falha"; // issue 1146: o site não usa MSW; a rota do preço é simulada no navegador (preço de lançamento, ou 503)
+  bloqueio?: "desligado" | "parado"; // #1275: antes de abrir a tela, a Coordenação desliga o bloqueio por atraso, ou Funções o mostra parado pela conta desconectada (o MSW começa com ele ligado)
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -56,6 +57,21 @@ const recebimentosComDevolucao = {
   byMethod: [{ method: "CASH", count: 2, totalCents: 40000, refundedCents: 5000 }, { method: "PIX_KEY", count: 1, totalCents: 20000, refundedCents: 0 }, { method: "TRANSFER", count: 0, totalCents: 0, refundedCents: 10000 }],
   byRegistrar: [{ registeredBy: { id: "00000000-0000-0000-0000-000000001265", name: "Ana" }, count: 3, totalCents: 60000, byMethod: [{ method: "CASH", count: 2, totalCents: 40000 }, { method: "PIX_KEY", count: 1, totalCents: 20000 }] }],
 };
+// #1275: a mesma modalidade com 2 mensalidades em atraso; o cenário do MSW não tem, para as imagens de Atrasos não mudarem.
+const mensalidadeEmAtraso = (n: number, referenceMonth: string, dueOn: string, daysLate: number) => ({
+  id: `00000000-0000-0000-0000-0000000012${n}5`, student: { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null }, unit: { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca" },
+  modality: { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" }, modalityRowId: "00000000-0000-0000-0000-000000001275", type: "MONTHLY", referenceMonth, description: "", amountCents: 18000,
+  dueOn, daysLate, daysToBlock: null, blocked: false, lastReminder: null, payer: { name: "Aluno Adulto Fictício", phone: "21900000001" },
+});
+const atrasadosComDuasMensalidades = {
+  items: [mensalidadeEmAtraso(1, "2026-09-01", "2026-09-10", 49), mensalidadeEmAtraso(2, "2026-10-01", "2026-10-10", 19)],
+  page: 1, size: 25, total: 2, totalCents: 36000,
+  totals: { count: 2, amountCents: 36000, students: 1, upTo30: { count: 1, amountCents: 18000 }, over30: { count: 1, amountCents: 18000 } },
+};
+const alunoBloqueadoNaAula = [
+  { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null, belt: "Azul", beltColor: "#1D4ED8", beltSecondaryColor: null, degree: 2, blocked: false },
+  { id: "00000000-0000-0000-0000-000000000702", name: "Paulo Exemplo", photoUrl: null, belt: "Branca", beltColor: "#FFFFFF", beltSecondaryColor: null, degree: 0, blocked: true },
+];
 const totaisDoMes = (month: string, receivedCents: number, refundedCents: number, receivedCount: number) => ({
   month, receivedCents, refundedCents, receivedCount, paidCents: 120000, paidCount: 1, paidByCategory: [{ category: "MATERIAL_EQUIPMENT", totalCents: 120000, count: 1 }],
   resultCents: receivedCents - 120000, toPayCents: 18000, toPayCount: 1, toConfirmCount: 0,
@@ -73,7 +89,25 @@ const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
 
+// #1274 (RN-ORG-18): a academia do Dono com Contas a Pagar desligada, só na resposta de /permissions.
+const contasDesligada = {
+  path: "/permissions", status: 200,
+  body: {
+    permissions: Object.fromEntries("HOME STUDENT_VIEW STUDENT_RECORD STUDENT_CONTACTS STUDENT_MANAGE BENEFITS PLANS COLLECTIONS REFUND CHARGE_CANCEL RENEGOTIATION REVENUE CLASSES_MANAGE AGENDA_VIEW AGENDA_EDIT NO_CLASS_DAYS GRADUATION ANNOUNCEMENTS TRIAL_CLASSES TEACHERS STAFF_USERS UNIT_SETTINGS ORGANIZATION_SETTINGS FUNCTIONS SUBSCRIPTION AUDIT REPORTS EXPORT_LISTS EXPORT_FULL IMPORT SUPPORT_ACCESS REQUIRE_ADMIN_TWO_FACTOR".split(" ").map((code) => [code, "FULL"])),
+    functions: { payables: false },
+  },
+};
+
 // #469: aluno fictício adulto (Carla, só com Judô, do MSW) e os passos que preenchem a etapa 2
+// #1269: detalhe de uma mensalidade que cobra só 7 dias.
+const cobrancaDeDias = {
+  charge: { id: "00000000-0000-0000-0000-000000000c01", student: { id: "00000000-0000-0000-0000-000000000721", name: "Bruno Alves Fictício", photoUrl: null }, unit: { id: "00000000-0000-0000-0000-000000000021", name: "Academia Alfa" }, type: "MONTHLY", modality: { id: "00000000-0000-0000-0000-000000000104", name: "Judô" }, referenceMonth: "2026-10-01", description: null, amountCents: 3500, dueOn: "2026-10-29", status: "DUE_TODAY", payment: null, daysLate: null, createdBy: null },
+  createdOn: "2026-10-29", toleranceDays: 5,
+  composition: { plan: { id: "00000000-0000-0000-0000-000000000601", name: "Judô Mensal" }, planCents: 15000, benefitType: null, benefitCents: 0, amountCents: 3500, periodStart: "2026-10-29", periodEnd: "2026-11-05", proratedDays: 7, proratedCents: 3500 },
+  payer: { id: "00000000-0000-0000-0000-000000000721", name: "Bruno Alves Fictício", kind: "STUDENT", email: "bruno.alves@alfa.test" },
+  origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], refunds: [], reminders: [],
+  actions: { cancel: true, renegotiate: true, registerPayment: true, refund: false },
+};
 const matriculaRota = "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000722";
 // #481: o aluno do canvas na janela Conceder benefício (o MSW do caso devolve só ele na busca)
 const escolhaDavi: Passo[] = [{ preencher: ["Buscar aluno pelo nome (mínimo 2 letras)", "Davi"] }, { clicar: "Davi Nogueira" }, { escolher: ["Modalidade", "Jiu-Jitsu"] }];
@@ -181,6 +215,7 @@ export const casos: Caso[] = [
   { nome: "portal-financeiro", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }] },
   { nome: "portal-pix-chave", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Enviar comprovante de Pix" }], aguardar: "[role=dialog] button[aria-label='Copiar chave' i], [role=dialog] button:has-text('Copiar chave')" },
   { nome: "portal-pagamento", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Pagar R')" }, // issue 98: janela Pagar (a 390 px é página cheia)
+  { nome: "portal-pagamento-volta", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { responder: { method: "get", path: "/portal/payments/options", status: 200, body: {"online": true, "unit": {"id": "00000000-0000-0000-0000-000000000021", "name": "Tijuca"}, "totalCents": 34000, "pendingBoleto": null, "charges": [{"chargeId": "00000000-0000-0000-0000-0000000007e1", "studentId": "00000000-0000-0000-0000-000000000701", "studentName": "Bruno Carvalho", "referenceLabel": "Muay Thai · set/2026", "dueOn": "2026-09-10", "amountCents": 16000, "paymentUnderReview": false}, {"chargeId": "00000000-0000-0000-0000-0000000007e2", "studentId": "00000000-0000-0000-0000-000000000701", "studentName": "Bruno Carvalho", "referenceLabel": "Jiu-Jitsu · out/2026", "dueOn": "2026-10-10", "amountCents": 18000, "paymentUnderReview": false}], "returns": [{"modalityRowId": "m2", "studentName": "Bruno Carvalho", "modality": "Muay Thai", "outcome": "CHARGED", "fullMonth": false, "days": 22, "until": "2026-11-05", "amountCents": 11733, "dueOn": "2026-10-07", "nextDueOn": "2026-11-05"}]} } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] button:has-text('Pagar R')" }, // issue 1276: o aviso de quem volta
   // issue 1005: a volta da página do provedor (o Pagar da janela leva a ?pagamento=, e a situação vem do servidor)
   { nome: "portal-pagamento-confirmado", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, status: "APPROVED", result: "PAID", method: "CREDIT_CARD", paidAt: "2026-10-07T12:00:00Z", timezone: "America/Sao_Paulo", receipts: [{ chargeId: "00000000-0000-0000-0000-0000000007c1", reference: "Muay Thai · set/2026", number: 7, code: "RC-MOCK-visual" }] } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Pagamento Confirmado')" },
   { nome: "portal-pagamento-sem-baixa", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, status: "APPROVED", result: "UNDER_REVIEW", method: "CREDIT_CARD", paidAt: null, timezone: null, receipts: [] } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Pagamento Recebido, Sem Baixa')" },
@@ -188,7 +223,7 @@ export const casos: Caso[] = [
   { nome: "portal-pagamento-nao-concluido", rota: "/portal/financeiro", perfil: aluno, financeiroCanvas: true, passos: [{ clicar: "Selecionar Muay Thai · set/2026", papel: "checkbox" }, { clicar: "Selecionar Jiu-Jitsu · out/2026", papel: "checkbox" }, { clicar: "Pagar R\\$" }, { responder: { method: "get", path: "/portal/payments/00000000-0000-0000-0000-0000000007e9", status: 200, body: { id: "00000000-0000-0000-0000-0000000007e9", status: "CREATED", method: null, amountCents: 34000, checkoutUrl: "/portal/financeiro", expiresAt: null, boleto: null, paidAt: null, timezone: null, receipts: [], result: "NOT_COMPLETED" } } }, { clicar: "Pagar R\\$" }], aguardar: "[role=dialog] :text('Não Concluído')" },
   { nome: "simulador-pagamento", rota: "/simulador/pagamento/demo", aguardar: "input[type=radio]" }, // issue 1005: a página do provedor no modo simulado
   { nome: "portal-informacoes", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true },
-  { nome: "portal-informacoes-aviso", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados da academia", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
+  { nome: "portal-informacoes-aviso", rota: "/conta?aba=meus-dados", perfil: aluno, informacoesCanvas: true, passos: [{ clicar: "Preferências de e-mail", seExistir: true }, { clicar: "Comunicados Importantes", papel: "switch" }] }, // #778: o aviso de sucesso aberto depois de desligar os comunicados por e-mail (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "portal-carteirinha", rota: "/portal/carteirinha", perfil: aluno },
   { nome: "portal-carteirinha-filhos", rota: "/portal/carteirinha", perfil: familia },
   { nome: "portal-pedidos", rota: "/portal/pedidos", perfil: aluno, pedidosCanvas: "lista" },
@@ -208,6 +243,8 @@ export const casos: Caso[] = [
   { nome: "alunos-cadastro-rapido-erro", rota: "/alunos/cadastro-rapido", perfil: ana, passos: [{ preencher: ["Nome da linha 1", "A"] }, { preencher: ["Nascimento da linha 1", "10/10/2030"] }, { preencher: ["Telefone da linha 1", "123"] }, { clicar: "Adicionar linha" }] },
   // #1281: criança em turma de adultos; o aviso e a confirmação ficam na célula da turma.
   { nome: "alunos-cadastro-rapido-fora-da-faixa", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [{ preencher: ["Nome da linha 1", "Criança Fictícia"] }, { preencher: ["Nascimento da linha 1", "12/04/2016"] }, { preencher: ["Responsável da linha 1", "Responsável Fictício"] }, { preencher: ["Telefone do Responsável da linha 1", "21990000000"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { rolarAte: "Turma da linha 1" }], aguardar: "td label:has-text('Confirmo a entrada')" },
+  // #1270 (RN-MAT-26): o resumo do que vai nascer, antes de salvar.
+  { nome: "alunos-cadastro-rapido-resumo", rota: "/alunos/cadastro-rapido", perfil: ana, oferta: true, passos: [{ preencher: ["Nome da linha 1", "Aluno Antigo Fictício"] }, { preencher: ["Nascimento da linha 1", "05/03/1990"] }, { escolher: ["Modalidade da linha 1", "Jiu-Jitsu"] }, { escolher: ["Plano da linha 1", "Jiu-Jitsu Livre"] }, { escolher: ["Turma da linha 1", "Jiu-Jitsu Adulto"] }, { preencher: ["Próximo Vencimento da linha 1", "10/11/2026"] }, { clicar: "Salvar 1 aluno" }], aguardar: "[role=dialog] li" },
   { nome: "professores", rota: "/professores", perfil: ana },
   { nome: "agenda", rota: "/agenda", perfil: ana },
   { nome: "agenda-painel", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: ana, matricula: true },
@@ -235,6 +272,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-selecao", rota: "/cobrancas", perfil: ana, matricula: true, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }] }, // issue 799
   // issue 1279: a janela do pagamento em grupo, com as atrasadas marcadas (a tabela marca todas; no cartão, uma a uma)
   { nome: "cobrancas-selecao-pagar", rota: "/cobrancas?status=OVERDUE", perfil: ana, passos: [{ clicar: "Selecionar Todas", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Gabriela", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Heitor", papel: "checkbox", seExistir: true }, { clicar: "Registrar Pagamento$" }] },
+  { nome: "cobrancas-pagamento-grupo-volta", rota: "/cobrancas?status=OVERDUE", perfil: ana, passos: [{ responder: { method: "get", path: "/charges/return-preview", status: 200, body: {"returns": [{"modalityRowId": "m1", "studentName": "Gabriela Fictícia", "modality": "Jiu-Jitsu", "outcome": "CHARGED", "fullMonth": false, "days": 22, "until": "2026-11-05", "amountCents": 11733, "dueOn": "2026-10-07", "nextDueOn": "2026-11-05"}, {"modalityRowId": "m2", "studentName": "Heitor Fictício", "modality": "Judô", "outcome": "COVERED", "fullMonth": false, "days": 0, "until": "2026-11-05", "amountCents": 0, "dueOn": null, "nextDueOn": "2026-11-05"}]} } }, { clicar: "Selecionar Todas", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Gabriela", papel: "checkbox", seExistir: true }, { clicar: "Selecionar cobrança de Heitor", papel: "checkbox", seExistir: true }, { clicar: "Registrar Pagamento$" }], aguardar: "[role=dialog] :text('volta hoje')" }, // issue 1276
   { nome: "cobrancas-totais-filtro", rota: "/cobrancas?status=PENDING,DUE_TODAY,OVERDUE,IN_REVIEW", perfil: ana, matricula: true }, // issue 912: o cartão Em aberto marcado e a lista filtrada
   { nome: "cobrancas-atrasados-faixa", rota: "/cobrancas/atrasados?faixa=OVER_30", perfil: ana }, // issue 912: o cartão Mais de 30 dias marcado
   { nome: "cobrancas-somente-leitura", rota: "/cobrancas", perfil: ana, assinatura: "READ_ONLY" }, // issue 132 (RF-ASS-05): Nova cobrança desabilitada com o motivo
@@ -245,6 +283,7 @@ export const casos: Caso[] = [
   { nome: "cobrancas-atrasados-envio", rota: "/cobrancas/atrasados", perfil: ana, passos: [{ clicar: "Selecionar(?! Todas)", papel: "checkbox" }, { clicar: "Enviar Lembrete por E-mail" }, { clicar: "Enviar$" }], aguardar: "[role=dialog] [role=status]" },
   { nome: "cobrancas-conferencia", rota: "/cobrancas/conferencia", perfil: ana },
   { nome: "cobrancas-conferencia-janela", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ clicar: "Conferir comprovante de Lucas" }] },
+  { nome: "cobrancas-conferencia-volta", rota: "/cobrancas/conferencia", perfil: ana, passos: [{ responder: { method: "get", path: "/charges/return-preview", status: 200, body: {"returns": [{"modalityRowId": "m1", "studentName": "Lucas Fictício", "modality": "Jiu-Jitsu", "outcome": "CHARGED", "fullMonth": false, "days": 22, "until": "2026-11-05", "amountCents": 11733, "dueOn": "2026-10-07", "nextDueOn": "2026-11-05"}]} } }, { clicar: "Conferir comprovante de Lucas" }, { clicar: "Confirmar " }], aguardar: "[role=dialog] :text('volta hoje')" }, // issue 1276
   { nome: "cobrancas-recebimentos", rota: "/cobrancas/recebimentos", perfil: admin },
   { nome: "cobrancas-recebimentos-devolvido", rota: "/cobrancas/recebimentos", perfil: admin, falha: { path: "/billing/daily-receipts", status: 200, body: recebimentosComDevolucao } },
   { nome: "cobrancas-sem-faturamento", rota: "/cobrancas", perfil: restrito, matricula: true }, // issue 1287: sem Total, Pago nem caixas de seleção; fica o Em aberto
@@ -276,6 +315,7 @@ export const casos: Caso[] = [
   { nome: "configuracoes-assinatura-pagamento", rota: "/configuracoes/assinatura?aba=pagamento", perfil: ana },
   { nome: "configuracoes-organizacao", rota: "/configuracoes/academia", perfil: ana, organizacaoCanvas: true },
   { nome: "configuracoes-organizacao-regras", rota: "/configuracoes/academia?aba=regras", perfil: ana, organizacaoCanvas: true }, // issue 798: aba Regras agrupada por tema
+  { nome: "configuracoes-lembretes-sem-bloqueio", rota: "/configuracoes/academia?aba=regras", perfil: ana, bloqueio: "desligado", fullPage: true }, // issue 1289: sem bloqueio, os quatro lembretes; com ele (caso acima), o segundo depois sai
   { nome: "configuracoes-organizacao-recebimento", rota: "/configuracoes/academia?aba=recebimento", perfil: ana, organizacaoCanvas: true }, // issue 1006: contas de recebimento
   { nome: "configuracoes-faixas-aviso", rota: "/configuracoes/academia?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }, { preencher: ["Nome da faixa", "Master"] }, { preencher: ["Idade mínima", "50"] }, { clicar: "Salvar" }] }, // #778: o aviso de sucesso aberto depois de salvar uma faixa etária (MSW); sem canvas do aviso, o Toast está em docs/design/README.md
   { nome: "configuracoes", rota: "/configuracoes", perfil: admin }, // GMConfig e GMConfigUnidade são de 360 px: a comparação é feita à mão (D5 da #435)
@@ -302,6 +342,21 @@ export const casos: Caso[] = [
   { nome: "modo-suporte-motivo", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: "plataforma@exemplo.com", modoSuporte: true, passos: [{ responder: { method: "put", path: "/organization/admin-two-factor", status: 422, body: { code: "SUPPORT_REASON_REQUIRED", message: "m", fields: [], traceId: "t" } } }, { clicar: "Exigir Duas Etapas", papel: "switch" }, { clicar: "Sim, exigir" }] }, // issue 133: janela Motivo da alteração
   { nome: "configuracoes-importar-exportar", rota: "/configuracoes/dados-e-seguranca?aba=importar-exportar", perfil: admin, fullPage: true }, // issue 152: o Administrador alcança uma unidade só
   { nome: "configuracoes-termos", rota: "/configuracoes/academia?aba=termos", perfil: ana, termosCanvas: true },
+  // #1274 (RF-ORG-11): a aba Funções, a janela de desligar e o que muda com Contas a Pagar desligada.
+  { nome: "configuracoes-funcoes", rota: "/configuracoes/academia?aba=funcoes", perfil: ana },
+  { nome: "configuracoes-funcoes-auxiliar", rota: "/configuracoes/academia?aba=funcoes", perfil: admin },
+  // #1275: bloqueio por atraso opcional: as janelas de ligar e desligar, o cartão parado, o alerta de 2 mensalidades sem pagar e o aviso neutro ao Professor.
+  { nome: "funcoes-bloqueio-ligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, bloqueio: "desligado", passos: [{ clicar: "Bloqueio por Atraso", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "funcoes-bloqueio-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Bloqueio por Atraso", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "funcoes-bloqueio-parado", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, bloqueio: "parado" },
+  { nome: "inicio-duas-mensalidades", rota: "/", perfil: ana, bloqueio: "desligado" },
+  { nome: "cobrancas-atrasados-sem-bloqueio", rota: "/cobrancas/atrasados", perfil: ana, bloqueio: "desligado" },
+  { nome: "cobrancas-atrasados-duas-mensalidades", rota: "/cobrancas/atrasados?faixa=TWO_UNPAID", perfil: ana, bloqueio: "desligado", falha: { path: "/charges/overdue", status: 200, body: atrasadosComDuasMensalidades } },
+  { nome: "agenda-painel-professor-bloqueado", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: prof, matricula: true, falha: { path: "/students/simple", status: 200, body: alunoBloqueadoNaAula } },
+  { nome: "configuracoes-funcoes-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Contas a Pagar", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "configuracoes-funcoes-desligar-sem-pendencia", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ responder: { method: "get", path: "/organization/functions/payables/pending", status: 200, body: { groups: [] } } }, { clicar: "Contas a Pagar", papel: "switch" }], aguardar: "text=Nada fica pendente." },
+  { nome: "contas-a-pagar-desligada", rota: "/contas-a-pagar", perfil: ana, falha: contasDesligada },
+  { nome: "professor-editar-sem-remuneracao", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana, falha: contasDesligada },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
   // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
@@ -458,8 +513,11 @@ export const casos: Caso[] = [
   // Janelas de ação com os blocos Resumo, Motivo e cartões de escolha (#461). Bruno (cenário do MSW) tem cobrança em aberto ligada à modalidade.
   { nome: "cobranca-cancelar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Cancelar cobrança")] },
   { nome: "cobranca-painel", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }] },
+  // #1269: a cobrança só de dias (modalidade a mais), com os dias e o período na composição.
+  { nome: "cobranca-painel-dias", rota: "/cobrancas", perfil: ana, passos: [{ responder: { method: "get", path: "/charges/:id", status: 200, body: cobrancaDeDias } }, { clicar: "Abrir cobrança de" }], aguardar: "[role=dialog] :text('Período:')" },
   { nome: "cobranca-painel-avulsa", rota: "/cobrancas/00000000-0000-0000-0000-000000000c05", perfil: ana }, // issue 913: item da avulsa, avisos enviados e nome do aluno como link
   { nome: "cobranca-registrar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }] },
+  { nome: "cobranca-registrar-volta", rota: "/cobrancas", perfil: ana, passos: [{ responder: { method: "get", path: "/charges/return-preview", status: 200, body: {"returns": [{"modalityRowId": "m1", "studentName": "Aluno Fictício", "modality": "Jiu-Jitsu", "outcome": "CHARGED", "fullMonth": false, "days": 22, "until": "2026-11-05", "amountCents": 11733, "dueOn": "2026-10-07", "nextDueOn": "2026-11-05"}]} } }, { clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }], aguardar: "[role=dialog] :text('volta hoje')" }, // issue 1276: quem volta ao registrar
   // RF-PAG-08 (issue 104): paga no balcão (dinheiro, o meio padrão), fecha o recibo e abre Estornar no Parcial.
   { nome: "cobranca-estornar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, { clicar: "Registrar pagamento" }, { clicar: "Registrar pagamento" }, { clicar: "Fechar" }, ...viaMais("Estornar"), { clicar: "Parcial", papel: "radio" }] },
   { nome: "cobranca-renegociar", rota: "/cobrancas", perfil: ana, passos: [{ clicar: "Abrir cobrança de" }, ...viaMais("Renegociar")] },
@@ -478,6 +536,9 @@ export const casos: Caso[] = [
   // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  // #1270 (RN-MAT-26): quem já treina não paga nada agora.
+  { nome: "matricula-resumo-ja-treina", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Já Treina Aqui", papel: "switch" }, { preencher: ["Próximo Vencimento *", "2026-11-10"] }], aguardar: "text=Vai nascer 1 cobrança" },
+  { nome: "matricula-concluida-ja-treina", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Já Treina Aqui", papel: "switch" }, { preencher: ["Próximo Vencimento *", "2026-11-10"] }, { clicar: "Concluir matrícula" }] },
   // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos.
   { nome: "matricula-fora-da-faixa", rota: "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000727", perfil: ana, oferta: true, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }], aguardar: "label:has-text('Confirmo a entrada')" },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },
@@ -500,9 +561,11 @@ export const casos: Caso[] = [
   // Abas da ficha do aluno (#467): AlunoMatricula, AlunoFinanceiro, AlunoGraduacoes, AlunoHistorico e AlunoResponsaveis. GMFicha* têm 360 px (D5 da #435).
   { nome: "ficha-aluno-matricula", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   // Issue 110 (RF-INA-02): o cartão Situação do aluno (Diego, bloqueado por atraso) e as três janelas.
+  { nome: "ficha-mudar-dia", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mudar Dia" }, { preencher: ["Novo Dia *", "20"] }], aguardar: "[role=dialog] :text('Próximo vencimento')" }, // #1269: o que muda, antes de confirmar
   { nome: "ficha-aluno-situacao", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-inativar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Inativar$" }] },
   { nome: "ficha-aluno-reativar", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] },
+  { nome: "ficha-aluno-reativar-ja-paga", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ responder: { method: "get", path: "/students/00000000-0000-0000-0000-000000000723/reactivation", status: 200, body: {"lines": [{"modalityRowId": "m1", "studentName": "Diego Fictício", "modality": "Jiu-Jitsu", "outcome": "COVERED", "fullMonth": false, "days": 0, "until": "2026-11-05", "amountCents": 0, "dueOn": null, "nextDueOn": "2026-11-05"}], "totalCents": 0} } }, { clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] }, // issue 1276: já cobrada, nada a cobrar
   { nome: "ficha-aluno-cancelar-acumuladas", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mais ações da situação" }, { clicar: "Cancelar Cobranças Acumuladas", papel: "menuitem" }] },
   { nome: "ficha-aluno-financeiro", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Financeiro", papel: "tab" }] },
   { nome: "ficha-aluno-graduacoes", rota: "/alunos/00000000-0000-0000-0000-000000000701", perfil: ana, passos: [{ clicar: "Graduações", papel: "tab" }] },

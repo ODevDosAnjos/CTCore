@@ -42,7 +42,7 @@ class PortalRequestBatchRefuseIT extends PortalRequestBase {
         assertThat(body(ok).get("refused").asInt()).isEqualTo(2);
         assertThat(requests("status = 'REFUSED' and response_code = 'NO_VACANCY' and decided_at is not null")).isEqualTo(3);
         assertThat(auditsOf("portal_request.refused", c)).isEqualTo(1);
-        assertThat(adminJdbc().queryForObject("select count(*) from email_message where to_email like 'lote-%'", Integer.class)).isGreaterThanOrEqualTo(3);
+        assertThat(adminJdbc().queryForObject("select count(*) from email_message where to_email like 'lote-%'", Integer.class)).isZero(); // issue 1289: a recusa é só no portal
     }
 
     @Test

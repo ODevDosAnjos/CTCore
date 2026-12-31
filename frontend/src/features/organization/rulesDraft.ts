@@ -1,8 +1,7 @@
 import type { OrganizationRules } from "./useOrganization";
 
-// RF-ORG-01 (D1): faixas das regras da organização, as mesmas do servidor (OrganizationRules.java).
+// RF-ORG-01 (D1): faixas das regras da organização, as mesmas do servidor (OrganizationRules.java). O prazo do bloqueio fica em Funções (#1275).
 export const RANGES = {
-  deactivationDays: [15, 90],
   formerStudentRetentionMonths: [1, 60],
   trialRetentionMonths: [1, 60],
 } as const;
@@ -10,21 +9,18 @@ export type NumericRule = keyof typeof RANGES;
 
 /** Valores como a pessoa digita (texto), até virarem número no salvar. */
 export interface RulesDraft {
-  deactivationDays: string;
   formerStudentRetentionMonths: string;
   trialRetentionMonths: string;
   notifyGraduation: boolean;
 }
 
 export const toDraft = (r: OrganizationRules): RulesDraft => ({
-  deactivationDays: String(r.deactivationDays),
   formerStudentRetentionMonths: String(r.formerStudentRetentionMonths),
   trialRetentionMonths: String(r.trialRetentionMonths),
   notifyGraduation: r.notifyGraduation,
 });
 
 export const toRules = (d: RulesDraft): OrganizationRules => ({
-  deactivationDays: Number(d.deactivationDays),
   formerStudentRetentionMonths: Number(d.formerStudentRetentionMonths),
   trialRetentionMonths: Number(d.trialRetentionMonths),
   notifyGraduation: d.notifyGraduation,

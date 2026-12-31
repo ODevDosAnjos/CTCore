@@ -70,7 +70,11 @@ class AnnouncementCreateIT extends AnnouncementBase {
         assertThat(outbox.list()).as("#1183: o pedido só põe na fila").isEmpty();
         assertThat(count("select count(*) from email_message where announcement_id = ?", id)).isEqualTo(3);
         queue.run();
-        var sent = outbox.list().stream().filter(m -> m.recipient().equals("envio-1@example.test")).findFirst().orElseThrow().content();
+        var message = outbox.list().stream().filter(m -> m.recipient().equals("envio-1@example.test")).findFirst().orElseThrow();
+        // Issue 1289: o assunto é o título, e o que pode ser desligado diz como.
+        assertThat(message.subject()).isEqualTo("Reunião de pais");
+        var sent = message.content();
+        assertThat(message.text()).contains("Para não receber comunicados por e-mail, desligue em Minha Conta › Meus Dados.");
         assertThat(sent).contains("Atenção", "Reunião de pais<br><br>Atenção", "o site (https://exemplo.test/x)", "&lt;b&gt;", "&amp;").doesNotContain("**");
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'announcement.create' and after_data::text not like '%Texto%' "
                 + "and after_data::text not like '%exemplo.test%' and after_data::text like '%Reunião de pais%'", t.orgId())).isEqualTo(1);

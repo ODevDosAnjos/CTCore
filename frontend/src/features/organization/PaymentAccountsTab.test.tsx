@@ -7,6 +7,7 @@ import { queryClient } from "@/lib/queryClient";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
+import { BlockFunction } from "@/test/BlockFunction";
 import { PaymentAccountsTab } from "./PaymentAccountsTab";
 
 // A confirmação de senha tem teste próprio; aqui ela só devolve o token.
@@ -15,12 +16,14 @@ vi.mock("@/features/auth/ReauthDialog", () => ({
 }));
 
 const login = (email = "ana@exemplo.com") => fetch("/api/v1/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: "segredo123" }) });
-const show = () => {
+const show = (blockOn = true) => {
   queryClient.clear();
   return render(
     <ToastProvider>
       <MemoryRouter>
-        <PaymentAccountsTab />
+        <BlockFunction on={blockOn}>
+          <PaymentAccountsTab />
+        </BlockFunction>
       </MemoryRouter>
     </ToastProvider>,
   );
@@ -79,6 +82,19 @@ describe("PaymentAccountsTab (RF-PAG-01)", () => {
     await user.click(online());
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Sim, Ligar" }));
     await waitFor(() => expect(online()).toBeChecked());
+  });
+
+  it("#1275: sem bloqueio por atraso, desligar o pagamento online não fala em bloqueio", async () => {
+    await login();
+    const user = userEvent.setup();
+    show(false);
+    await screen.findByRole("heading", { name: "Nenhuma Conta Conectada" });
+    await user.click(online());
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).not.toHaveTextContent(/bloque/i);
+    await user.click(within(dialog).getByRole("button", { name: "Sim, Desligar" }));
+    await waitFor(() => expect(online()).not.toBeChecked());
+    expect(screen.getByText("Sem pagamento online.")).toBeInTheDocument();
   });
 
   it("CA6: provedor desligado avisa e nenhuma conta aparece", async () => {

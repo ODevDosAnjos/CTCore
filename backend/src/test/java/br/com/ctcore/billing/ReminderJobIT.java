@@ -3,7 +3,6 @@ package br.com.ctcore.billing;
 import br.com.ctcore.notification.PortalNoticeFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import br.com.ctcore.mail.EmailTemplate;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,24 +33,25 @@ class ReminderJobIT extends ReminderBase {
     }
 
     @Test
-    @DisplayName("CA2: no dia, 3 e 10 dias depois, um modelo cada; 2 dias antes (sem dia configurado) não envia")
+    @DisplayName("CA2: no dia, 3 e 10 dias depois, um e-mail só com as três e o modelo da mais séria; 2 dias antes (sem dia configurado) não envia")
     void defaultDays() {
         var t = tenant();
         UUID s = adult(t, "rem-dias@example.com");
         UUID due = charge(t, s, "2026-10-05", "OPEN"), three = charge(t, s, "2026-10-02", "OPEN"), ten = charge(t, s, "2026-09-25", "OPEN"), none = charge(t, s, "2026-10-07", "OPEN");
         outbox.clear();
-        assertThat(job().runOnce()).isEqualTo(3);
-        assertThat(mails("rem-dias%")).extracting(m -> m.get("template")).containsExactlyInAnyOrder("REMINDER_DUE", "REMINDER_OVERDUE", "REMINDER_OVERDUE");
+        assertThat(job().runOnce()).isEqualTo(1);
+        flush();
+        assertThat(mails("rem-dias%")).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "REMINDER_OVERDUE")
+                .containsEntry("subject", "Lembrete: você tem cobranças em aberto"));
         assertThat(history(due)).hasSize(1);
         assertThat(history(three)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 3));
         assertThat(history(ten)).singleElement().satisfies(h -> assertThat(h).containsEntry("offset_days", 10));
         assertThat(history(none)).isEmpty();
         // RN-COB-21 (issue 98, CA8; issue 1290): no dia e depois do vencimento, o botão "Pagar agora" leva ao pagamento da cobrança.
         var contents = outbox.list().stream().filter(m -> m.recipient().equals("rem-dias@example.com")).map(m -> m.content()).toList();
-        for (UUID c : new UUID[] {due, three, ten}) {
-            assertThat(contents).filteredOn(x -> x.contains(PayLinkFixtures.link(c))).singleElement()
-                    .satisfies(x -> assertThat(x).contains("Pagar agora").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
-        }
+        assertThat(contents).singleElement().satisfies(x -> assertThat(x).contains("Você tem 3 cobranças em aberto.", PayLinkFixtures.link(due), PayLinkFixtures.link(three),
+                PayLinkFixtures.link(ten), "Pagar", "/portal/financeiro", "Se já pagou, desconsidere este e-mail.").doesNotContain(PayLinkFixtures.link(none))
+                .doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
     }
 
     @Test
@@ -77,7 +77,7 @@ class ReminderJobIT extends ReminderBase {
                 t.unitId());
         UUID minusOne = charge(t, s, "2026-10-06", "OPEN"), five = charge(t, s, "2026-09-30", "OPEN"), due = charge(t, s, "2026-10-05", "OPEN");
         UUID standardBefore = charge(t, s, "2026-10-08", "OPEN"), standardAfter = charge(t, s, "2026-10-02", "OPEN");
-        assertThat(job().runOnce()).isEqualTo(2);
+        assertThat(job().runOnce()).isEqualTo(1); // as duas, do mesmo aluno, num e-mail só
         assertThat(history(minusOne)).hasSize(1);
         assertThat(history(five)).hasSize(1);
         for (UUID none : new UUID[] {due, standardBefore, standardAfter}) assertThat(history(none)).isEmpty();
@@ -175,10 +175,9 @@ class ReminderJobIT extends ReminderBase {
         UUID bad = charge(t, adult(t, "rem-erro@example.com"), "2026-10-08", "OPEN");
         UUID good = charge(t, adult(t, "rem-boa@example.com"), "2026-10-08", "OPEN");
         var clock = java.time.Clock.fixed(java.time.Instant.parse(NOON), java.time.ZoneOffset.UTC);
-        var real = new ReminderSender(jdbc, email, notices(clock), clock, PayLinkFixtures.links(jdbc));
-        var failing = Mockito.spy(real);
-        Mockito.doThrow(new IllegalStateException("rem-erro@example.com")).when(failing).send(ArgumentMatchers.any(), ArgumentMatchers.eq(bad),
-                ArgumentMatchers.any(), ArgumentMatchers.any(), ArgumentMatchers.any(EmailTemplate.class), ArgumentMatchers.any(), ArgumentMatchers.any());
+        var failing = Mockito.spy(sender(email, clock));
+        Mockito.doThrow(new IllegalStateException("rem-erro@example.com")).when(failing).send(ArgumentMatchers.any(),
+                ArgumentMatchers.argThat(items -> items != null && items.stream().anyMatch(i -> i.charge().equals(bad))), ArgumentMatchers.any());
         var logs = captureLogs();
         try {
             new ReminderJob(transactions, jdbc, organizations, failing, clock).runOnce();

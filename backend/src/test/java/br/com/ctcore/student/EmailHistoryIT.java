@@ -93,7 +93,7 @@ class EmailHistoryIT extends StudentAnonymizationBase {
         email(student, "problema@envios.example");
         adminJdbc().update("update student set email_problem_at = now() where id = ?", student);
 
-        mailer.invite(t.orgId(), "problema@envios.example", "codigo");
+        mailer.invite(t.orgId(), "problema@envios.example", "codigo", true);
 
         var row = adminJdbc().queryForMap("select organization_id, status from email_message where to_email = 'problema@envios.example'");
         assertThat(row.get("organization_id")).isEqualTo(t.orgId());

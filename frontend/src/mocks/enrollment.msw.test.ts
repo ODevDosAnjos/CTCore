@@ -39,7 +39,9 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
     expect((await send("GET", "/students/00000000-0000-0000-0000-00000000ffff/enrollment")).status).toBe(404);
   });
 
-  it("sem matrícula, 200 com NONE; matricula, acrescenta com o dia da unidade (o dueDay enviado é ignorado, #651) e devolve o formato do contrato", async () => {
+  it("sem matrícula, 200 com NONE; matricula com o dia do cadastro, acrescenta no mesmo dia (o dueDay enviado é ignorado, #1269) e devolve o formato do contrato", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-12T15:00:00Z"));
     await login("ana@exemplo.com");
     expect(await (await send("GET", `/students/${ADULT}/enrollment`)).json()).toEqual({ id: null, status: "NONE", enrolledAt: null, reopenedAt: null, modalities: [] });
     const created = await send("POST", `/students/${ADULT}/modalities`, { modalities: [bjj({ otherClassIds: [] })] });
@@ -47,13 +49,14 @@ describe("matrícula x OpenAPI (RN-MAT-01, 02, 03, 04, 19)", () => {
     const first = await created.json();
     expect(Object.keys(first).sort()).toEqual([...openapi.components.schemas.Enrollment.required].sort());
     expect(Object.keys(first.modalities[0]).sort()).toEqual([...openapi.components.schemas.EnrollmentModality.required].sort());
-    expect(first).toMatchObject({ status: "ACTIVE", modalities: [{ dueDay: 10, canEdit: true, nextPlan: null }] });
+    expect(first).toMatchObject({ status: "ACTIVE", modalities: [{ dueDay: 12, canEdit: true, nextPlan: null }] });
     // RN-MAT-23 (#659): o adulto não cabe na Judô Infantil; vai para uma turma de Judô sem faixa etária.
     const free = await (await send("POST", "/classes", { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000104", schedule: [{ weekday: 6, startsAt: "09:00", endsAt: "10:00" }], headTeacherId: "00000000-0000-0000-0000-000000000502" })).json();
     const added = await (await send("POST", `/students/${ADULT}/modalities`, { modalities: [judo({ primaryClassId: free.id, dueDay: 7 })] })).json();
     expect(added.id).toBe(first.id);
-    expect(added.modalities.map((m: { dueDay: number }) => m.dueDay)).toEqual([10, 10]);
+    expect(added.modalities.map((m: { dueDay: number }) => m.dueDay)).toEqual([12, 12]);
     expect(await (await send("GET", `/students/${ADULT}/enrollment`)).json()).toEqual(added);
+    vi.useRealTimers();
   });
 
   it("recusas: 400 sem campo, 404 de turma inexistente, 409 de modalidade repetida, 422 de plano inativo e turma errada", async () => {

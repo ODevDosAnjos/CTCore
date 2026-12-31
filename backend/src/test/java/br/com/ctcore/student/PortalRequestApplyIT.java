@@ -49,7 +49,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
     }
 
     @Test
-    @DisplayName("CA1, CA8: trocar a turma com portalRequestId muda a turma, aprova o pedido, audita as duas coisas e manda um e-mail; sem ele, o pedido não muda")
+    @DisplayName("CA1, CA8: trocar a turma com portalRequestId muda a turma, aprova o pedido, audita as duas coisas e avisa no portal, sem e-mail; sem ele, o pedido não muda")
     void classChangeApproves() throws Exception {
         World w = world();
         PortalNoticeFixtures.link(adminJdbc(), w.t().orgId(), w.acc(), "STUDENT");
@@ -66,7 +66,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select decided_at is not null from portal_request where id = ?", Boolean.class, UUID.fromString(w.classId()))).isTrue();
         assertThat(auditsOf("portal_request.approved", w.classId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'student.class_changed' and entity_id = ?", Integer.class, w.student().toString())).isEqualTo(2);
-        assertThat(mails(w.acc())).isEqualTo(1);
+        assertThat(mails(w.acc())).isZero(); // issue 1289: a aprovação é só no portal
         // #1288: o desfecho vira aviso do portal de quem pediu.
         assertThat(PortalNoticeFixtures.rows(adminJdbc(), "REQUEST_APPROVED")).singleElement().satisfies(n -> {
             assertThat(n.get("account_id")).isEqualTo(w.acc());
@@ -87,7 +87,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
         assertThat(status(w.planId())).isEqualTo("APPROVED");
         assertThat(status(w.classId())).isEqualTo("OPEN");
         assertThat(auditsOf("portal_request.approved", w.planId())).isEqualTo(1);
-        assertThat(mails(w.acc())).isEqualTo(1);
+        assertThat(mails(w.acc())).isZero(); // issue 1289: a aprovação é só no portal
     }
 
     @Test
@@ -147,10 +147,12 @@ class PortalRequestApplyIT extends PortalRequestBase {
     }
 
     private MockHttpServletResponse conclude(AccountPrincipal who, UUID student, String body) throws Exception {
-        return call(MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/conclude").contentType("application/json").content(body), who).getResponse();
+        String url = "/api/v1/students/" + student + "/enrollment/";
+        var preview = call(MockMvcRequestBuilders.post(url + "preview").contentType("application/json").content(body), who).getResponse();
+        return call(MockMvcRequestBuilders.post(url + "conclude").contentType("application/json").content(Confirmations.body(body, preview)), who).getResponse();
     }
 
-    /** Modalidade `kind` oferecida na unidade, com turma e plano ativos; unidade com vencimento no dia 5. */
+    /** Modalidade `kind` oferecida na unidade, com turma e plano ativos. */
     private UUID[] offer(Tenant t, int kind) {
         UUID unit = t.unitId();
         var db = adminJdbc();
@@ -160,7 +162,6 @@ class PortalRequestApplyIT extends PortalRequestBase {
         db.update("insert into plan (id, organization_id, unit_id, modality_id, age_range_id, name, name_key, value_cents, status) values (?, ?, ?, ?, ?, ?, ?, 20000, 'ACTIVE')",
                 plan, t.orgId(), unit, modality, EnrollmentFixtures.planAgeRange(db, t.orgId(), plan), "Plano " + plan, Modalities.normalize("Plano " + plan));
         db.update("insert into unit_settings (organization_id, unit_id) values (?, ?) on conflict do nothing", t.orgId(), unit);
-        db.update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         return new UUID[] {modality, klass, plan};
     }
 
@@ -197,7 +198,7 @@ class PortalRequestApplyIT extends PortalRequestBase {
         assertThat(adminJdbc().queryForObject("select count(*) from enrollment_modality where student_id = ?", Integer.class, s)).isEqualTo(rows + 1);
         assertThat(adminJdbc().queryForObject("select count(*) from charge where student_id = ?", Integer.class, s)).isGreaterThan(0);
         assertThat(auditsOf("portal_request.approved", id)).isEqualTo(1);
-        assertThat(mails(acc)).isEqualTo(1);
+        assertThat(mails(acc)).isZero(); // issue 1289: a aprovação é só no portal
     }
 
     @Test

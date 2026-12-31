@@ -38,6 +38,7 @@ export const MATRIX: MatrixRow[] = [
   row("staffUsers", "STAFF_USERS", "people", COORD_ONLY),
   row("unitSettings", "UNIT_SETTINGS", "settings"),
   row("orgSettings", "ORGANIZATION_SETTINGS", "settings", ["FULL/ALL", "READ/ALL", "NONE"]),
+  row("functions", "FUNCTIONS", "settings", ["FULL/ALL", "READ/ALL", "NONE"]),
   row("subscription", "SUBSCRIPTION", "settings", ["FULL/ALL", "NOTICE/ALL", "NONE"]),
   row("audit", "AUDIT", "settings"),
   row("reports", "REPORTS", "operation", ["FULL/ALL", "FULL/UNITS", "OWN/CLASSES"]),

@@ -6,6 +6,8 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.communication.AnnouncementText;
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.notification.NotificationRetentionJob;
 import br.com.ctcore.notification.PortalNoticeType;
@@ -30,7 +32,10 @@ import org.springframework.stereotype.Component;
 class PortalNoticeReader {
     static final String FROM = " from portal_notice pn join portal_notice_recipient pr on pr.organization_id = pn.organization_id and pr.notice_id = pn.id "
             + "join student s on s.organization_id = pr.organization_id and s.id = pr.student_id";
-    private static final String VISIBLE = " where pn.organization_id = :org and pr.account_id = :acc and pn.created_at > :since and (" + PortalShell.LINKED + ")";
+    /** RN-INA-03 (#1275): o aviso de bloqueio já enviado some do portal enquanto a academia não bloqueia por atraso, e volta se ela religar. */
+    static final String SHOWN = "(pn.type <> 'BLOCK_WARNING' or " + AcademyFunctions.onSql(AcademyFunction.OVERDUE_BLOCK, "pn.organization_id") + ")";
+    private static final String VISIBLE = " where pn.organization_id = :org and pr.account_id = :acc and pn.created_at > :since and " + SHOWN + " and ("
+            + PortalShell.LINKED + ")";
     static final String UNREAD = "pr.read_at is null and pr.dismissed_at is null";
 
     private final JdbcClient jdbc;
@@ -71,7 +76,8 @@ class PortalNoticeReader {
     int dismissAll(UUID org, UUID account) {
         return (int) jdbc.sql("update portal_notice_recipient pr set dismissed_at = :now from portal_notice pn, student s where pr.organization_id = :org "
                 + "and pr.account_id = :acc and pn.organization_id = pr.organization_id and pn.id = pr.notice_id and pn.created_at > :since "
-                + "and s.organization_id = pr.organization_id and s.id = pr.student_id and (" + PortalShell.LINKED + ") and " + UNREAD + " returning pr.notice_id")
+                + "and s.organization_id = pr.organization_id and s.id = pr.student_id and " + SHOWN + " and (" + PortalShell.LINKED + ") and " + UNREAD
+                + " returning pr.notice_id")
                 .param("org", org).param("acc", account).param("since", since()).param("now", now()).query(UUID.class).list().stream().distinct().count();
     }
 

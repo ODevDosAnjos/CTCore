@@ -61,10 +61,11 @@ public final class EnrollmentFixtures {
         UUID enrollment = db.queryForList("select id from enrollment where student_id = ?", UUID.class, student).stream().findFirst().orElse(null);
         if (enrollment == null) {
             enrollment = UUID.randomUUID();
-            db.update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, org, student);
+            db.update("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day) values (?, ?, ?, now(), 10)", enrollment, org, student);
         }
         db.update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
-                + "status, started_at, ended_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ? = 'ENDED' then now() end)",
+                + "status, started_at, ended_at, next_period_start, next_due_on) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ? = 'ENDED' then now() end, date '2100-01-10', date '2100-01-10')",
                 row, org, enrollment, student, unit, modality, klass, plan, status, status);
         if (other != null) db.update("insert into enrollment_modality_class (organization_id, modality_row_id, class_id) values (?, ?, ?)", org, row, other);
         return new Enrolled(row, klass, plan, teacher);

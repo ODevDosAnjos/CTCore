@@ -48,7 +48,7 @@ describe("régua de textos (R9)", () => {
     ["notifications.time.days", {}, "há 1 dia", "há 2 dias"],
     ["charges.preview.cardLine", { total: "R$ 90,00" }, "1 mensalidade · R$ 90,00", "2 mensalidades · R$ 90,00"],
     ["platform.organization.discount.couponCycles", {}, "1 ciclo", "2 ciclos"],
-    ["organization.rules.daysOption", {}, "1 dia", "2 dias"],
+    ["academyFunctions.overdue-block.daysOption", {}, "1 dia", "2 dias"],
     ["organization.rules.monthsOption", {}, "1 mês", "2 meses"],
   ])("#1200 CA11: %s com um item usa o singular", (chave, valores, um, dois) => {
     const t = i18n.t.bind(i18n) as (k: string, v: object) => string;

@@ -9,9 +9,11 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.billing.ChargeLocks;
+import br.com.ctcore.billing.PayLinks;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.mail.EmailContent;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.NotificationType;
@@ -103,11 +105,13 @@ public class PaymentProofs {
     private final EmailService email;
     private final MessageSource messages;
     private final Clock clock;
+    private final PayLinks payLinks;
 
     public PaymentProofs(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, PortalTerms terms, Payments payments,
             Students students, FileStorage storage, AuditService audit, Notifications notifications, EmailService email, MessageSource messages, Clock clock,
-            PortalNotices portalNotices) {
+            PortalNotices portalNotices, PayLinks payLinks) {
         this.portalNotices = portalNotices;
+        this.payLinks = payLinks;
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.permissions = permissions;
@@ -384,8 +388,9 @@ public class PaymentProofs {
     private void mailRefused(UUID org, String to, String reference, String reason) {
         if (to == null) return;
         try {
-            email.sendText(org, to, EmailTemplate.PROOF_REFUSED, messages.getMessage("mail.proof-refused.subject", null, PT_BR),
-                    messages.getMessage("mail.proof-refused.body", new Object[] {reference, reason}, PT_BR));
+            email.sendContent(org, to, EmailTemplate.PROOF_REFUSED, messages.getMessage("mail.proof-refused.subject", null, PT_BR),
+                    EmailContent.of(messages.getMessage("mail.proof-refused.body", new Object[] {reference, reason}, PT_BR),
+                            new EmailContent.Button(messages.getMessage("mail.button.financial", null, PT_BR), payLinks.portal())));
         } catch (RuntimeException e) {
             LOG.warn("payment proof refusal e-mail not sent cause={}", e.getClass().getSimpleName());
         }

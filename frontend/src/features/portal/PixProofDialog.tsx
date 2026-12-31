@@ -11,14 +11,24 @@ import { useToast } from "@/components/ui/toast";
 import { SummaryBox } from "@/components/ui/summary-box";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { ReturnNotice, type ReturnLine } from "@/features/payments/ReturnNotice";
 import { pixKeyType, sendProof, usePixInstructions } from "./usePixProof";
 import { ActionError } from "@/components/errors/ActionError";
 
-type Props = { chargeIds: string[]; onClose: () => void; onSent?: () => void; /** Nome das cobranças ("A e B"), mostrado no celular. */ description?: string };
+type Props = {
+  chargeIds: string[];
+  onClose: () => void;
+  onSent?: () => void;
+  /** Nome das cobranças ("A e B"), mostrado no celular. */
+  description?: string;
+  /** RN-INA-05: as modalidades que o pagamento traz de volta depois de conferido. */
+  returns?: ReturnLine[];
+  showStudent?: boolean;
+};
 
 // RF-COB-05, RF-POR-05: janela "Pix na chave com comprovante" para uma ou várias cobranças da mesma unidade; o servidor confere quem paga e o arquivo.
 // Abaixo de 640 px é página cheia (canvas PortalMPixChave).
-export function PixProofDialog({ chargeIds, onClose, onSent, description }: Props) {
+export function PixProofDialog({ chargeIds, onClose, onSent, description, returns = [], showStudent }: Props) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const narrow = useBelowSm();
@@ -157,6 +167,7 @@ export function PixProofDialog({ chargeIds, onClose, onSent, description }: Prop
               ))}
             </ul>
           )}
+          <ReturnNotice returns={returns} moment="onPayment" showStudent={showStudent} />
           <div className="flex flex-col gap-2">
             {!narrow && <span className="text-sm font-medium">{t("pixProof.proof")}</span>}
             <div className="flex flex-col items-center gap-2 rounded-md border border-dashed p-5 text-center">

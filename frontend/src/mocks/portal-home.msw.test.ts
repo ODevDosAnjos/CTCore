@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -42,7 +43,7 @@ describe("Início do portal x OpenAPI (RF-POR-02, #89)", () => {
 
   it("aluno: a resposta bate com o contrato e traz a mensalidade da matrícula; aluno de fora da conta é 404", async () => {
     await login("ana@exemplo.com");
-    await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [BJJ], units: [{ unitId: CENTRO }] });
+    await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [BJJ], units: [{ unitId: CENTRO }] });
     await login("varios@exemplo.com", STUDENT_LINK);
     const pending = await (await send("GET", "/portal/term")).json();
     await send("POST", `/portal/students/${ADULT}/term-acceptance`, { version: pending[0].term.version });
