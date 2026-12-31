@@ -127,7 +127,6 @@ public class EnrollmentConclusion {
     private final TrainingClasses classes;
     private final FirstCharges firstCharges;
     private final MonthlyCharges monthlyCharges;
-    private final WelcomeEmail welcome;
     private final EnrollmentDrafts drafts;
     private final PortalRequests requests;
     private final StudentRegistration registration;
@@ -136,7 +135,7 @@ public class EnrollmentConclusion {
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
-            TrainingClasses classes, FirstCharges firstCharges, MonthlyCharges monthlyCharges, WelcomeEmail welcome, EnrollmentDrafts drafts, PortalRequests requests,
+            TrainingClasses classes, FirstCharges firstCharges, MonthlyCharges monthlyCharges, EnrollmentDrafts drafts, PortalRequests requests,
             StudentRegistration registration, StudentGuardians guardians, StudentAccess access) {
         this.monthlyCharges = monthlyCharges;
         this.access = access;
@@ -156,7 +155,6 @@ public class EnrollmentConclusion {
         this.clock = clock;
         this.classes = classes;
         this.firstCharges = firstCharges;
-        this.welcome = welcome;
     }
 
     private static ApiStatusException rule(String field, String message) {
@@ -268,7 +266,7 @@ public class EnrollmentConclusion {
                     transactions.execute(() -> students.byCpf(who.organizationId(), clean.cpf())).orElseThrow(() -> e));
         }
         guardians.send(who.organizationId(), guardianMails);
-        return afterCommit(who, done.studentId(), done, mail, seen[0]);
+        return afterCommit(who, done.studentId(), done, mail);
     }
 
     /** R4: grava tudo ou nada; a segunda chamada com a mesma modalidade é 409 e não muda nada. */
@@ -288,19 +286,14 @@ public class EnrollmentConclusion {
             return concluded;
         });
         if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
-        return afterCommit(who, studentId, done, mail, seen[0]);
+        return afterCommit(who, studentId, done, mail);
     }
 
-    /** Os e-mails saem depois do commit: boas-vindas e, para o adulto, o convite. */
-    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail, Students.Detail student) {
-        String unitName = done.summary().units().get(0).unitName(); // D6: a primeira unidade da matrícula
-        if (mail[1] == null) {
-            if (student.minor()) welcome.send(who.organizationId(), studentId, student.name(), unitName, true, null); // o convite dos responsáveis saiu no cadastro
-            return done;
-        }
+    /** O convite do adulto sai depois do commit; as boas-vindas vão dentro dele (issue 1289) e o dos responsáveis saiu no cadastro. */
+    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail) {
+        if (mail[1] == null) return done;
         try {
             invites.sendInvite(who.organizationId(), mail[0], mail[1]);
-            welcome.send(who.organizationId(), studentId, student.name(), unitName, false, mail[0]);
             return new Concluded(studentId, done.enrollment(), done.summary(), done.termPending(), "SENT", done.charges());
         } catch (RuntimeException e) { // R8: a matrícula já está gravada; a falha fica no log (sem e-mail nem código)
             LOG.warn("Student invite e-mail was not sent after enrollment: {}", e.getClass().getSimpleName());

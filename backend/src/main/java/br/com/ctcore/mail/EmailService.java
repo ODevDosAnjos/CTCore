@@ -115,6 +115,11 @@ public class EmailService {
         return store(organizationId, null, true, to, template, args);
     }
 
+    /** {@link #sendUnfiltered} whose subject and content come ready. */
+    public UUID sendUnfilteredContent(UUID organizationId, String to, EmailTemplate template, String subject, EmailContent content) {
+        return insert(organizationId, null, true, to, template, oneLine(subject), render(letterhead(organizationId, template), content));
+    }
+
     /**
      * RN-COM-12: an organization e-mail whose subject and text come ready (the organization's own text of a model). Same opt-out and problem rules as
      * {@link #send(UUID, String, EmailTemplate, Object...)}; the text is escaped here, so a field value never becomes markup.

@@ -414,7 +414,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#85 CA23: boas-vindas ao adulto convidado e a cada responsável do menor; texto próprio; falha não desfaz")
+    @DisplayName("#85 CA23, issue 1289: o primeiro convite do adulto é também as boas-vindas, sem e-mail à parte; o menor não recebe nada na conclusão; falha não desfaz")
     void welcome() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
@@ -423,25 +423,21 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var adult = adult(t);
         String email = adminJdbc().queryForObject("select email from student where id = ?", String.class, adult);
         ok(post(adult, "conclude", body(modality(o, 10)), c), 201);
-        var mails = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email = ?", email);
-        assertThat(mails).hasSize(1);
-        assertThat(mails.get(0).get("subject")).isEqualTo("Boas-vindas à " + unit);
+        var mails = adminJdbc().queryForList("select template, subject from email_message where to_email = ? and template in ('INVITE', 'WELCOME')", email);
+        assertThat(mails).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "INVITE").containsEntry("subject", "Boas-vindas à " + unit));
 
-        // texto próprio salvo antes não vale mais (issue 920, D1)
-        adminJdbc().update("insert into text_model (id, organization_id, key, subject, body, updated_by_account_id) values (?, ?, 'WELCOME', 'Oi {nome}', 'Corpo {unidade}', ?)",
-                UUID.randomUUID(), t.orgId(), c.accountId());
+        // menor: o convite dos responsáveis saiu no cadastro, com as boas-vindas
         var minor = student(t, null, LocalDate.now().minusYears(10));
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
         ok(post(minor, "conclude", body(modality(o, 10)), c), 201);
-        var guardians = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email like 'gen-%'");
-        assertThat(guardians).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Boas-vindas à " + unit));
+        assertThat(count("select count(*) from email_message where template in ('INVITE', 'WELCOME') and to_email like 'gen-%'")).isZero();
 
-        // falha no envio do convite: nenhuma boas-vindas e a matrícula fica
+        // falha no envio do convite: nada sai e a matrícula fica
         doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
         var failing = adult(t);
         ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
-        assertThat(count("select count(*) from email_message where template = 'WELCOME'")).isEqualTo(3);
+        assertThat(count("select count(*) from email_message where template = 'INVITE'")).isEqualTo(1);
     }
 
     @Test
