@@ -38,6 +38,7 @@ class MinorRecipientIT extends ReminderBase {
     /** Uma cobrança por caminho: aviso de cobrança nova, lembrete do dia, aviso de bloqueio e envio manual; nenhuma com pagador gravado. */
     private List<UUID> everyPath(Tenant t, UUID student) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID notice = charge(t, student, "2026-10-10", "OPEN");
         adminJdbc().update("update charge set notified_at = null where id = ?", notice);
         UUID due = charge(t, student, "2026-10-05", "OPEN");

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { Banner } from "@/components/ui/banner";
 import { useToast } from "@/components/ui/toast";
 import type { ChargeRow } from "@/features/charges/types";
@@ -15,6 +16,7 @@ const k = "students.situation.";
 // RN-INA-06 e 07: reativa mesmo com débito; a bloqueada pela gestão ainda na carência aparece desabilitada, com a data.
 export function ReactivateDialog({ student, overdue, onClose, onDone }: { student: { id: string; name: string; rows: EnrollmentModality[] }; overdue: ChargeRow[]; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const toast = useToast();
   const today = todayIso();
   const waiting = (row: EnrollmentModality) =>
@@ -32,7 +34,7 @@ export function ReactivateDialog({ student, overdue, onClose, onDone }: { studen
       state="ready"
       submitLabel={t(`${k}reactivate.submit`)}
       canSubmit={picked.length > 0 && reasonValid(reason)}
-      summary={[t(`${k}reactivate.active`), t(`${k}reactivate.deadline`), t(`${k}reactivate.email`)]}
+      summary={[t(`${k}reactivate.active`), ...(blockOn ? [t(`${k}reactivate.deadline`)] : []), t(`${k}reactivate.email`)]}
       reason={{ label: t(`${k}reason`), value: reason, onChange: setReason, context: "REACTIVATE" }}
       work={async () => {
         await reactivateModalities(student.id, { modalityRowIds: picked, reason: reason.code, ...reasonBody(reason) });

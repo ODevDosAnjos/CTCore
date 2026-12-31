@@ -21,7 +21,7 @@ async function sairDaMoldura(page: Page) {
   await page.evaluate(`window.__queryDropInactive?.(); window.scrollTo(0, 0)`);
 }
 
-async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: Caso["modalidadesCanvas"], faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false) {
+async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] = [], matricula = false, aguardar?: string, oferta = false, dias = false, titularInativo = false, falha?: Caso["falha"], planosCanvas = false, beneficios?: "lista" | "davi" | "marina", organizacaoCanvas = false, unidadeCanvas?: Caso["unidadeCanvas"], modalidadesCanvas?: Caso["modalidadesCanvas"], faixasCanvas = false, usuariosCanvas = false, termosCanvas = false, comunicadosCanvas?: Caso["comunicadosCanvas"], inicioCanvas?: Caso["inicioCanvas"], termoCanvas?: Caso["termoCanvas"], agendaCanvas = false, avisosCanvas = false, financeiroCanvas = false, informacoesCanvas = false, pedidosCanvas?: Caso["pedidosCanvas"], reduzidoCanvas = false, feriadoHoje = false, pedidosAprovar = false, naoLidas?: number, assinatura?: Caso["assinatura"], faixaAviso = false, modoSuporte = false, bloqueio?: Caso["bloqueio"]) {
   if (perfil) {
     await page.goto("/entrar");
     await page.getByLabel("E-mail").fill(perfil);
@@ -783,6 +783,27 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
         await post("/auth/login", { email, password: "segredo123" });
       }, perfil);
     }
+    if (bloqueio === "desligado") {
+      // #1275: só o Dono desliga; o login volta ao perfil do caso
+      await page.evaluate(async (email) => {
+        const send = (method: string, url: string, body: unknown) => fetch(`/api/v1${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        await send("POST", "/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
+        const r = await send("PUT", "/organization/functions/overdue-block", { enabled: false });
+        if (!r.ok) throw new Error(`bloqueio do caso: ${r.status} ${await r.text()}`);
+        await send("POST", "/auth/login", { email, password: "segredo123" });
+      }, perfil);
+    }
+    if (bloqueio === "parado") {
+      await page.waitForFunction("window.__mswOverride");
+      await page.evaluate(() =>
+        (globalThis as unknown as { __mswOverride?: (spec: unknown) => void }).__mswOverride?.({
+          method: "get",
+          path: "/organization/functions",
+          status: 200,
+          body: { functions: [{ key: "overdue-block", enabled: true, days: 30, stopped: "ACCOUNT_DISCONNECTED" }, { key: "payables", enabled: true }], lastChange: null },
+        }),
+      );
+    }
     // recarregar perderia a sessão simulada: navega pelo histórico
     await sairDaMoldura(page);
     await page.evaluate(`history.pushState({}, "", ${JSON.stringify(rota)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -846,7 +867,7 @@ for (const caso of casos) {
         await page.emulateMedia({ colorScheme: t.colorScheme, reducedMotion: "reduce" });
         await page.clock.setFixedTime(AGORA);
         if (caso.precoDoSite) await page.route("**/api/v1/public/prices", (r) => r.fulfill(caso.precoDoSite === "falha" ? { status: 503 } : { json: { baseCents: 15000 } }));
-        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte);
+        await abrir(page, caso.rota, caso.perfil, caso.passos, caso.matricula, caso.aguardar, caso.oferta, caso.dias, caso.titularInativo, caso.falha, caso.planosCanvas, caso.beneficios, caso.organizacaoCanvas, caso.unidadeCanvas, caso.modalidadesCanvas, caso.faixasCanvas, caso.usuariosCanvas, caso.termosCanvas, caso.comunicadosCanvas, caso.inicioCanvas, caso.termoCanvas, caso.agendaCanvas, caso.avisosCanvas, caso.financeiroCanvas, caso.informacoesCanvas, caso.pedidosCanvas, caso.reduzidoCanvas, caso.feriadoHoje, caso.pedidosAprovar, caso.naoLidas, caso.assinatura, caso.faixaAviso, caso.modoSuporte, caso.bloqueio);
         // #778: o aviso de resultado some em 5 s e o print não pode depender disso; só os casos de aviso o mostram
         if (!caso.nome.includes("aviso")) await page.addStyleTag({ content: '[data-testid="toast-live"], [role="alert"]:has(> [data-tone]) { visibility: hidden !important; }' });
         await expect(page).toHaveScreenshot(`${caso.nome}-${l.nome}-${t.nome}.png`, { fullPage: caso.fullPage });

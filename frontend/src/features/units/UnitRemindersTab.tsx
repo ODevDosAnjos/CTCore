@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { Card } from "@/components/Card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,6 +18,7 @@ const TEXT_BLOCK = "min-w-0 flex-[1_1_12rem]";
 // Seção Lembretes (aba Regras, RN-COB-17): quatro lembretes fixos, cada um com a chave e, fora o do dia, o campo do dia; o geral, a hora e o aviso fixo.
 export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const toggle = (key: (typeof REMINDERS)[number], enabled: boolean) => set("reminders")({ ...d.reminders, [key]: { ...d.reminders[key], enabled } });
   const setDays = (key: ReminderDayKey, days: string) => set("reminders")({ ...d.reminders, [key]: { ...d.reminders[key], days } });
   // Com o dia inválido, o título usa o nome do lembrete.
@@ -31,7 +33,7 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
       <Card heading="h2" title={t("unitSettings.sections.reminders")}>
         <div className="flex flex-col gap-2">
           <SwitchRow label={t("unitSettings.remindersEnabled")} description={t("unitSettings.remindersEnabledHelp")} checked={d.remindersEnabled} onChange={set("remindersEnabled")} />
-          {!d.remindersEnabled && <p className="text-sm">{t("unitSettings.remindersOff")}</p>}
+          {!d.remindersEnabled && <p className="text-sm">{t(blockOn ? "unitSettings.remindersOff" : "unitSettings.remindersOffNoBlock")}</p>}
           <Err text={errors["settings.reminders"]} />
           <ul className="flex flex-col divide-y">
             {REMINDERS.map((key) => (
@@ -60,14 +62,16 @@ export function UnitRemindersTab({ d, set, problems, errors }: TabProps) {
                 </div>
               </li>
             ))}
-            <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-              <Switch label={t("unitSettings.blockNoticeTitle")} checked disabled onCheckedChange={() => undefined} />
-              <div className={TEXT_BLOCK}>
-                <p className="text-sm font-medium">{t("unitSettings.blockNoticeTitle")}</p>
-                <p className="text-xs text-muted-foreground">{t("unitSettings.blockNoticeText")}</p>
-              </div>
-              <Badge tone="neutral">{t("unitSettings.alwaysOn")}</Badge>
-            </li>
+            {blockOn && (
+              <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <Switch label={t("unitSettings.blockNoticeTitle")} checked disabled onCheckedChange={() => undefined} />
+                <div className={TEXT_BLOCK}>
+                  <p className="text-sm font-medium">{t("unitSettings.blockNoticeTitle")}</p>
+                  <p className="text-xs text-muted-foreground">{t("unitSettings.blockNoticeText")}</p>
+                </div>
+                <Badge tone="neutral">{t("unitSettings.alwaysOn")}</Badge>
+              </li>
+            )}
           </ul>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>

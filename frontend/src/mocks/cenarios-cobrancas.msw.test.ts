@@ -57,9 +57,8 @@ describe("cenário de cobranças (#449)", () => {
     const body = await get("/charges/overdue");
     expect(body.total).toBe(5);
     expect(body.totalCents).toBe(body.items.reduce((s: number, r: { amountCents: number }) => s + r.amountCents, 0));
-    const days = body.items.map((r: { daysToBlock: number | null }) => r.daysToBlock);
-    expect(days).toContain(0);
-    expect(days).toContain(2);
+    expect(body.items.some((r: { blocked: boolean }) => r.blocked)).toBe(true);
+    expect(body.items.map((r: { daysToBlock: number | null }) => r.daysToBlock)).toContain(2);
     expect(body.items.filter((r: { lastReminder: unknown }) => r.lastReminder).length).toBeGreaterThanOrEqual(1);
     expect(body.items.map((r: { daysLate: number }) => r.daysLate)).toEqual(expect.arrayContaining([25, 59]));
   });

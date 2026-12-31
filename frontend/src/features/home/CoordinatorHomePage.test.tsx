@@ -14,7 +14,7 @@ import type { CoordinatorHomeData } from "./CoordinatorHomePage";
 
 // RF-INI-01: Início do Coordenador com o MSW de uma academia.
 const A = "00000000-0000-0000-0000-0000000012a1";
-const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
+const unitZero = { overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, unpaidStudentsCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0, classesWithoutHeadCount: 0 };
 const allView: CoordinatorHomeData = {
   activeStudents: 190,
   receivedCents: 2757000,
@@ -117,6 +117,15 @@ describe("CoordinatorHomePage (RF-INI-01)", () => {
     const at = ["Precisa de Atenção", "Primeiros Passos", "Alunos Ativos"].map((s) => text.indexOf(s));
     expect(at).toEqual([...at].sort((a, b) => a - b));
     expect(at).not.toContain(-1);
+  });
+
+  it("RN-INA-12 (#1275): sem bloqueio por atraso, o grupo de 2 mensalidades sem pagar leva aos atrasos filtrados", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR", () => HttpResponse.json({ ...allView, units: [{ ...allView.units[0], blockingSoonCount: 0, unpaidStudentsCount: 3 }] }));
+    await ready();
+    expect(screen.getByText("Alunos com 2 mensalidades sem pagar")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Alunos com 2 mensalidades sem pagar/ }));
+    expect(await screen.findByTestId("where")).toHaveTextContent("/cobrancas/atrasados?faixa=TWO_UNPAID");
   });
 
   it.each([

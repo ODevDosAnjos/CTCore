@@ -167,6 +167,7 @@
       "dueToday": "Vencimentos de hoje",
       "proofs": "Comprovantes em conferência",
       "blocking": "Bloqueios nos próximos 5 dias",
+      "unpaid": "Alunos com 2 mensalidades sem pagar",
       "requests": "Pedidos do portal",
       "termPending": "Termos pendentes",
       "incomplete": "Cadastros incompletos",
@@ -604,7 +605,7 @@
       "payables": "contas a pagar, conta, contas, despesa, despesas, aluguel, fornecedor",
       "plans": "plano, planos, preço, valor",
       "benefits": "benefício, benefícios, desconto, bolsa, cortesia",
-      "academySettings": "academia, organização, unidade, endereço, horário de funcionamento, modalidades, faixas etárias, recebimento, regras, termos, textos, funções, ligar, desligar",
+      "academySettings": "academia, organização, unidade, endereço, horário de funcionamento, modalidades, faixas etárias, recebimento, regras, termos, textos, funções, ligar, desligar, bloqueio por atraso",
       "subscription": "assinatura, plano do sistema, fatura do ctcore, pagamento do sistema",
       "dataSecurity": "dados, segurança, duas etapas, senha, lgpd, privacidade, importar, planilha, modelo"
     },
@@ -701,12 +702,9 @@
     "logoError": "Não foi possível atualizar a logo. Tente de novo.",
     "rules": {
       "groups": {
-        "billing": "Cobrança",
         "students": "Alunos",
         "trial": "Aulas Experimentais"
       },
-      "deactivationDays": "Prazo para Bloquear por Atraso",
-      "deactivationDaysHint": "15 a 90 dias",
       "formerStudentRetentionMonths": "Acesso de Ex-aluno ao Histórico",
       "trialRetentionMonths": "Guardar Aulas Experimentais sem Matrícula",
       "trialRetentionMonthsHint": "Depois, os dados são anonimizados",
@@ -714,15 +712,10 @@
       "notifyGraduationHint": "A marcação já vem ligada no registro e pode ser mudada a cada vez",
       "on": "Ligado",
       "off": "Desligado",
-      "days": "dias",
       "months": "meses",
       "range": "Use um número inteiro de {{min}} a {{max}}.",
-      "daysOption_one": "{{count}} dia",
-      "daysOption_other": "{{count}} dias",
       "monthsOption_one": "{{count}} mês",
-      "monthsOption_other": "{{count}} meses",
-      "other": "Outro",
-      "otherDays": "Quantidade de Dias"
+      "monthsOption_other": "{{count}} meses"
     },
     "coordination": {
       "title": "Dono",
@@ -808,8 +801,10 @@
       "online": "Usar pagamento online",
       "onlineHelp": "O aluno paga pelo link e pelo portal, na conta conectada.",
       "offlineHelp": "Sem pagamento online. O bloqueio por atraso continua valendo.",
+      "offlineHelpNoBlock": "Sem pagamento online.",
       "offTitle": "Desligar o Pagamento Online",
       "offSummary": "Não é criado pagamento online novo. O bloqueio por atraso continua. O que já foi pago ou está em andamento não muda.",
+      "offSummaryNoBlock": "Não é criado pagamento online novo. O que já foi pago ou está em andamento não muda.",
       "offConfirm": "Sim, Desligar",
       "offDone": "Pagamento online desligado.",
       "onTitle": "Ligar o Pagamento Online",
@@ -1763,6 +1758,7 @@
       "emptyTitle": "Nenhum Aluno Ativo",
       "emptyText": "Esta turma ainda não tem alunos com modalidade ativa.",
       "blocked": "Bloqueado",
+      "reception": "Peça para falar com a recepção",
       "noRecord": "A ficha do aluno não abre sem a permissão.",
       "noBelt": "Sem graduação",
       "active": "Ativo",
@@ -3177,6 +3173,7 @@
     "remindersHour": "Horário de Envio",
     "hourOption": "{{hour}}h",
     "remindersOff": "Lembretes automáticos desligados. O aviso de bloqueio e o envio manual de lembretes continuam funcionando.",
+    "remindersOffNoBlock": "Lembretes automáticos desligados. O envio manual de lembretes continua funcionando.",
     "reminderBefore_one": "{{count}} dia antes do vencimento",
     "reminderBefore_other": "{{count}} dias antes do vencimento",
     "reminderOnDue": "No Dia do Vencimento",
@@ -3199,7 +3196,7 @@
       "before": "Com o link de pagamento",
       "due": "Com o link de pagamento",
       "afterFirst": "Tom cordial, sem ameaça",
-      "afterSecond": "Informa a data de bloqueio"
+      "afterSecond": "Tom mais direto"
     },
     "channelEmail": "E-mail",
     "blockNoticeTitle": "5 Dias Antes do Bloqueio",
@@ -3307,7 +3304,52 @@
       "RECURRING_PAYABLES_other": "{{count}} contas mensais param de ser criadas.",
       "TEACHER_PAY_zero": "Nenhum professor com remuneração.",
       "TEACHER_PAY_one": "{{count}} professor com remuneração deixa de gerar conta.",
-      "TEACHER_PAY_other": "{{count}} professores com remuneração deixam de gerar conta."
+      "TEACHER_PAY_other": "{{count}} professores com remuneração deixam de gerar conta.",
+      "BLOCKED_STUDENTS_zero": "Nenhum aluno bloqueado por atraso.",
+      "BLOCKED_STUDENTS_one": "{{count}} aluno bloqueado por atraso continua bloqueado.",
+      "BLOCKED_STUDENTS_other": "{{count}} alunos bloqueados por atraso continuam bloqueados.",
+      "WARNED_STUDENTS_zero": "Nenhum aluno avisado.",
+      "WARNED_STUDENTS_one": "{{count}} aluno já avisado não será mais bloqueado.",
+      "WARNED_STUDENTS_other": "{{count}} alunos já avisados não serão mais bloqueados.",
+      "UNPAID_STUDENTS_zero": "Nenhum aluno com 2 mensalidades sem pagar.",
+      "UNPAID_STUDENTS_one": "{{count}} aluno com 2 mensalidades sem pagar passa a aparecer no Precisa de Atenção.",
+      "UNPAID_STUDENTS_other": "{{count}} alunos com 2 mensalidades sem pagar passam a aparecer no Precisa de Atenção."
+    },
+    "overdue-block": {
+      "name": "Bloqueio por Atraso",
+      "description": "Tira da turma quem deve há mais tempo que o prazo. O aluno é avisado 5 dias antes.",
+      "off": "Ninguém mais é bloqueado por atraso. Quem chegar a 2 mensalidades sem pagar passa a aparecer no Precisa de Atenção.",
+      "keeps": "Nada é apagado. Ligando de novo, o aluno é avisado antes de qualquer bloqueio.",
+      "blockedLink": "Ver Alunos Bloqueados",
+      "deadline_zero": "Prazo: {{count}} dias",
+      "deadline_one": "Prazo: {{count}} dia",
+      "deadline_other": "Prazo: {{count}} dias",
+      "change": "Alterar Prazo",
+      "turnOnTitle": "Ligar Bloqueio por Atraso",
+      "turnOnConfirm": "Sim, ligar",
+      "changeTitle": "Mudar o Prazo do Bloqueio",
+      "changeConfirm": "Sim, mudar",
+      "saved": "Prazo do bloqueio salvo.",
+      "daysLegend": "Prazo para Bloquear",
+      "daysOption_zero": "{{count}} dias",
+      "daysOption_one": "{{count}} dia",
+      "daysOption_other": "{{count}} dias",
+      "other": "Outro",
+      "otherDays": "Quantidade de Dias",
+      "daysSuffix": "dias",
+      "daysHint": "15 a 90 dias",
+      "range": "Use um número inteiro de 15 a 90.",
+      "reached_zero": "Nenhum aluno passou do prazo. Quem passar daqui em diante é avisado 5 dias antes do bloqueio.",
+      "reached_one": "{{count}} aluno já passou do prazo, ou passa até {{blockOn}}. Ele recebe o aviso em {{warnOn}} e, se não pagar, é bloqueado em {{blockOn}}.",
+      "reached_other": "{{count}} alunos já passaram do prazo, ou passam até {{blockOn}}. Eles recebem o aviso em {{warnOn}} e, se não pagarem, são bloqueados em {{blockOn}}.",
+      "due": "{{name}} · vencimento {{date}} · {{amount}}",
+      "withoutContact_zero": "Todos têm como ser avisados.",
+      "withoutContact_one": "{{count}} não tem e-mail nem acesso ao portal: avise pessoalmente.",
+      "withoutContact_other": "{{count}} não têm e-mail nem acesso ao portal: avise pessoalmente.",
+      "term": "Confira se o seu termo de matrícula fala do bloqueio por atraso.",
+      "stopped": "Ligado, mas parado: a conta do Mercado Pago não está conectada.",
+      "stoppedDialog": "A conta do Mercado Pago não está conectada: ninguém é bloqueado enquanto isso.",
+      "openReceiving": "Abrir Recebimento"
     },
     "payables": {
       "name": "Contas a Pagar",
@@ -5265,6 +5307,7 @@
       "open": "Atrasos",
       "title": "Atrasos",
       "blockingSoon": "Bloqueiam nos próximos 5 dias",
+      "twoUnpaid": "2 mensalidades sem pagar",
       "notice": "Os lembretes por e-mail são automáticos.",
       "configure": "Configurar",
       "emptyTitle": "Nenhuma Cobrança em Atraso",
@@ -5308,7 +5351,10 @@
         "register": "Registrar",
         "registerFor": "Registrar pagamento de {{student}}",
         "renegotiate": "Renegociar",
-        "renegotiateFor": "Renegociar cobrança de {{student}}"
+        "renegotiateFor": "Renegociar cobrança de {{student}}",
+        "remind": "Enviar Lembrete",
+        "inactivate": "Inativar",
+        "end": "Encerrar Modalidade"
       }
     },
     "daily": {
@@ -6615,6 +6661,10 @@
       "CLASS_WITHOUT_TEACHER": {
         "title": "Turma sem Professor Ativo",
         "text": "{{className}} ficou sem titular: {{teacherName}} foi inativado."
+      },
+      "TWO_UNPAID_MONTHS": {
+        "title": "2 Mensalidades sem Pagar",
+        "text": "{{studentName}} chegou a 2 mensalidades de {{modalityName}} sem pagar."
       },
       "MODALITY_REACTIVATED": {
         "title": "Modalidade Reativada",
@@ -8263,6 +8313,7 @@
       "notification_read_all": "Notificações Marcadas como Lidas",
       "organization_admin_two_factor_update": "Exigência de Duas Etapas Alterada",
       "organization_function_update": "Função Ligada ou Desligada",
+      "organization_overdue_block_days_update": "Prazo do Bloqueio Alterado",
       "organization_coordination_transferred": "Academia Transferida para Outro Dono",
       "onboarding_step_saved": "Etapa do Assistente Salva",
       "onboarding_step_skipped": "Etapa do Assistente Pulada",
@@ -8577,7 +8628,7 @@
       "pixKeyFallbackEnabled": "Chave Pix Alternativa",
       "requireOriginProof": "Exigir Comprovante de Origem",
       "rules": "Regras",
-      "deactivationDays": "Dias até Inativar",
+      "deactivationDays": "Prazo do Bloqueio",
       "formerStudentRetentionMonths": "Meses de Guarda de Ex-aluno",
       "trialRetentionMonths": "Meses de Guarda de Experimental",
       "crossUnitTraining": "Treino entre Unidades",
@@ -8632,7 +8683,8 @@
       "canCancelCharge": "Pode Cancelar Cobrança",
       "canSeeRevenue": "Vê o Faturamento",
       "onlinePayment": "Pagamento Online",
-      "payables": "Contas a Pagar"
+      "payables": "Contas a Pagar",
+      "overdue-block": "Bloqueio por Atraso"
     },
     "values": {
       "WELCOME": "Boas-vindas",
@@ -8852,6 +8904,7 @@
       "LINK": "Página da Academia",
       "TRIAL_REQUEST": "Pedido de Aula Experimental",
       "CLASS_WITHOUT_TEACHER": "Turma sem Professor",
+      "TWO_UNPAID_MONTHS": "2 Mensalidades sem Pagar",
       "RG": "RG",
       "CNH": "CNH",
       "PASSPORT": "Passaporte",

@@ -34,7 +34,7 @@ function setup({ entry = "/cobrancas/c1/renegociar" as string | { pathname: stri
   };
   server.use(
     http.get("/api/v1/auth/session", () => HttpResponse.json(session)),
-    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR") })),
+    http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR"), functions: { "overdue-block": true } })),
     http.get("/api/v1/units/current", () => new HttpResponse(null, { status: 404 })),
     http.get("/api/v1/charges/c1", () => HttpResponse.json(detail, { status: get })),
     http.post("/api/v1/charges/renegotiate", async ({ request }) => {

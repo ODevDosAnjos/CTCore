@@ -101,9 +101,8 @@ test("@critical academia, aba Regras: abrir pelo endereço, editar, salvar, volt
   await expect(page.getByRole("heading", { name: "Academia", level: 1 })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Menu Principal" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
-  for (const group of ["Cobrança", "Alunos", "Aulas Experimentais"]) await expect(page.getByRole("heading", { name: group, level: 2 })).toBeVisible();
-  await page.getByRole("radio", { name: "Outro" }).check();
-  await page.getByLabel("Quantidade de Dias").fill("20");
+  for (const group of ["Alunos", "Aulas Experimentais"]) await expect(page.getByRole("heading", { name: group, level: 2 })).toBeVisible();
+  await page.getByLabel("Guardar Aulas Experimentais sem Matrícula").fill("3");
   await page.getByRole("button", { name: "Salvar Regras da Academia" }).click();
   await expect(page.getByText("Dados salvos.")).toBeVisible();
   // Sair e voltar à tela refaz a consulta ao "servidor" simulado (recarregar a página o reiniciaria).
@@ -111,7 +110,7 @@ test("@critical academia, aba Regras: abrir pelo endereço, editar, salvar, volt
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, "/configuracoes/academia?aba=regras");
   await expect(page.getByRole("tab", { name: "Regras", selected: true })).toBeVisible();
-  await expect(page.getByLabel("Quantidade de Dias")).toHaveValue("20");
+  await expect(page.getByLabel("Guardar Aulas Experimentais sem Matrícula")).toHaveValue("3");
   await page.setViewportSize({ width: 360, height: 740 });
   expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -122,7 +121,7 @@ test("@critical academia, aba Regras: abrir pelo endereço, editar, salvar, volt
   await page.getByRole("button", { name: /Academia Alfa Gestão · Auxiliar/ }).click();
   await expect(page.getByRole("heading", { name: /Bem-vindo ao ctcore|^Olá/ })).toBeVisible();
   await open(page, "/configuracoes/academia?aba=regras");
-  await expect(page.getByRole("radio", { name: "30 dias" })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: "12 meses" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Salvar Regras da Academia" })).toHaveCount(0);
 });
 

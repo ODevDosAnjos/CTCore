@@ -4,7 +4,6 @@ import { useApiQuery } from "@/lib/useApiQuery";
 
 // RF-ORG-01: as regras da organização (OrganizationRules do OpenAPI).
 export interface OrganizationRules {
-  deactivationDays: number;
   formerStudentRetentionMonths: number;
   trialRetentionMonths: number;
   notifyGraduation: boolean;

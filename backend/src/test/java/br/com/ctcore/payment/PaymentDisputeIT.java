@@ -74,7 +74,7 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         UUID late = charge(t, "Maria Souza", 10000, "OPEN");
         UUID later = charge(t, "João Lima", 5000, "OPEN");
         // Vencida em 01/12 com 5 dias de tolerância: em 08/12 (relógio fixo) já está em atraso; a outra vence em 2100.
-        adminJdbc().update("update charge set due_on = date '2026-12-01', tolerance_days = 5 where id = ?", late);
+        adminJdbc().update("update charge set due_on = date '2026-12-01', tolerance_days = 5, block_not_before = date '2026-12-20' where id = ?", late);
         var attempt = paidByCard(t, late, later);
         sim().dispute(attempt.providerId());
         confirmations.apply(t.orgId(), attempt.id());
@@ -84,6 +84,8 @@ class PaymentDisputeIT extends PaymentOnlineBase {
         assertThat(attemptStatus(attempt.id())).isEqualTo("CHARGED_BACK");
         for (UUID c : List.of(late, later)) {
             assertThat(chargeStatus(c)).isEqualTo("OPEN");
+            // #1275: the date a late warning had pushed does not survive the reopening.
+            assertThat(adminJdbc().queryForObject("select block_not_before::text from charge where id = ?", String.class, c)).isNull();
             assertThat(adminJdbc().queryForObject("select status from payment where charge_id = ?", String.class, c)).isEqualTo("REFUNDED");
             var refund = adminJdbc().queryForMap("select kind, origin, reason_code, refunded_by_account_id, amount_cents from payment_refund where charge_id = ?", c);
             assertThat(refund).containsEntry("kind", "TOTAL").containsEntry("origin", "CHARGEBACK").containsEntry("reason_code", null).containsEntry("refunded_by_account_id", null);

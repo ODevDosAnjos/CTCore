@@ -155,7 +155,7 @@ class OverdueBlockJobIT extends BlockBase {
         Mockito.when(inService.ids()).thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID()));
         var tx = Mockito.mock(OrganizationTransactions.class);
         Mockito.when(tx.execute(any(Supplier.class))).thenThrow(new IllegalStateException("falha")).thenReturn(List.of());
-        new OverdueBlockJob(tx, null, inService, null, null, Clock.systemUTC()).run();
+        new OverdueBlockJob(tx, null, inService, null, null, null, Clock.systemUTC()).run();
         Mockito.verify(tx, Mockito.times(2)).execute(any());
     }
 }

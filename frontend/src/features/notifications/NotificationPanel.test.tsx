@@ -112,6 +112,9 @@ describe("notificationActions", () => {
     expect(notificationTarget({ type: "PORTAL_REQUEST", refType: "portal_request", refId: "x" })).toBe("/operacao/pedidos");
     expect(notificationTarget({ type: "PAYMENT_PROOF", refType: "payment_proof", refId: "x" })).toBe("/cobrancas/conferencia");
     expect(notificationTarget({ type: "CLOSURE_REQUEST", refType: "portal_request", refId: "x" })).toBe("/operacao/pedidos");
+    // RN-INA-12 (#1275): a ficha do aluno; sem o id, os atrasos na faixa do alerta.
+    expect(notificationTarget({ type: "TWO_UNPAID_MONTHS", refType: "student", refId: null, params: { studentId: "s1" } })).toBe("/alunos/s1");
+    expect(notificationTarget({ type: "TWO_UNPAID_MONTHS", refType: "student", refId: null })).toBe("/cobrancas/atrasados?faixa=TWO_UNPAID");
     const now = new Date("2026-10-24T12:00:00Z");
     expect(relativeTime("2026-10-24T11:59:40Z", now)).toEqual({ key: "now", count: 0 });
     expect(relativeTime("2026-10-24T11:15:00Z", now)).toEqual({ key: "minutes", count: 45 });

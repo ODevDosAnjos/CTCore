@@ -669,7 +669,7 @@ paths:
         as cobranças com vencimento no mês, fora canceladas, renegociadas e estornadas; `overdueCents` e `overdueCount` as em atraso, de
         qualquer mês. Valores em centavos. `studentsIn` e `studentsOut` comparam, por aluno distinto, quem estava ativo no início do mês com
         quem está ativo agora (modalidade bloqueada hoje fica fora dos dois lados). Por unidade: `pendingProofs` conta os comprovantes
-        pendentes por aluno e envio; `dueTodayCount`, `blockingSoonCount` (ver `faixa=BLOCKING_SOON` em `/charges/overdue`) e
+        pendentes por aluno e envio; `dueTodayCount`, `blockingSoonCount` (ver `faixa=BLOCKING_SOON` em `/charges/overdue`), `unpaidStudentsCount` e
         `openRequests`; `termPendingCount`, `incompleteCount` e `emailProblemCount` são o `total` de `GET /students` ativos com o selo. `deletionRequests` traz os pedidos de exclusão de dados abertos da organização (RF-LGP-03), sem filtro de unidade. Administrador, Professor e portal
         recebem 403.
       security: [{ sessionCookie: [] }]
@@ -1575,6 +1575,48 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /organization/functions/overdue-block/preview:
+    get:
+      summary: Quem o bloqueio por atraso alcança ao ligar ou ao mudar o prazo (RN-INA-01, #1275). Só o Dono.
+      description: |
+        Lido antes de confirmar. `warnOn` é o dia em que o aviso sai (amanhã, na hora dos lembretes) e `blockOn`, o primeiro dia em que alguém pode ser bloqueado
+        (hoje mais 6). Entram os alunos com cobrança em atraso que conta para o bloqueio (mensalidade ou parcela, de modalidade ativa) cujo vencimento mais
+        `days` não passa de `blockOn`: todos recebem o aviso antes. `count` é o total, `withoutContact` os que não têm e-mail nem acesso ao portal e `items`, até
+        5, os de atraso mais antigo (`date` é o vencimento mais antigo; `amountCents`, a soma). Não depende da conta de recebimento. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: days, in: query, required: true, description: "Prazo escolhido, em dias.", schema: { type: integer, minimum: 15, maximum: 90 } }
+      responses:
+        '200':
+          description: A prévia.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OverdueBlockPreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions/overdue-block/days:
+    put:
+      summary: Grava o prazo do bloqueio por atraso (RF-ORG-01, RN-INA-01, #1275). Só o Dono.
+      description: |
+        Idempotente, sem `If-Match`; vale com a função ligada ou desligada. Com ela ligada, um prazo novo dá a mesma proteção de ligar: ninguém é bloqueado sem
+        aviso, nem antes de 6 dias. Mudança de valor grava `organization.overdue_block_days.update` na auditoria; gravar o valor atual não grava nada. Fora de 15 a
+        90, ou sem um inteiro em `days`: 400 no campo `days`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                days: { type: integer, minimum: 15, maximum: 90 }
+      responses:
+        '200':
+          description: Funções depois da mudança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/coordination-transfer:
     post:
       summary: Transfere a coordenação a um Administrador ativo (RF-ORG-06). Só o Coordenador.
@@ -2343,7 +2385,7 @@ paths:
         As cobranças em atraso (mesma regra de "Em atraso" de `GET /charges`, RN-COB-07: abertas e passadas do vencimento mais a tolerância), do alcance de quem chama
         (o Coordenador vê todas; o Administrador só as das unidades dele). Cada linha traz aluno, unidade, tipo,
         referência, vencimento, valor gravado em centavos (sem juros), `daysLate` (hoje na unidade menos o vencimento), `lastReminder` (data e canal do último lembrete
-        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula, parcela de uma delas e unidade sem conta conectada) e o pagador
+        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula, parcela de uma delas, modalidade que não está ativa, unidade sem conta conectada e academia com o bloqueio por atraso desligado), `blocked` e `modalityRowId` (a modalidade da matrícula, para as ações da linha) e o pagador
         (responsável financeiro do menor; nome e telefone). `sort` fora de `daysLate`, `amount`, `student`: 400. Padrão
         `sort=daysLate,desc`. Professor, Aluno e Responsável: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2352,7 +2394,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade ou parcela de mensalidade, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade ou parcela de mensalidade, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5) ou `TWO_UNPAID` (cobranças em atraso das modalidades ativas com 2 mensalidades sem pagar, ou uma de plano de vários meses vencida há mais de 30 dias, em academia sem bloqueio por atraso; RN-INA-12); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON, TWO_UNPAID] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -7422,7 +7464,7 @@ components:
     AcademyFunctionKey:
       type: string
       description: Função que a academia liga e desliga (RN-ORG-18). Cada função nova acrescenta a sua.
-      enum: [payables]
+      enum: [overdue-block, payables]
     AcademyFunctionList:
       type: object
       required: [functions, lastChange]
@@ -7435,7 +7477,31 @@ components:
             properties:
               key: { $ref: '#/components/schemas/AcademyFunctionKey' }
               enabled: { type: boolean }
+              days: { type: integer, minimum: 15, maximum: 90, description: "Só em `overdue-block`: o prazo do bloqueio, em dias." }
+              stopped:
+                type: string
+                enum: [ACCOUNT_DISCONNECTED]
+                description: "Só em `overdue-block`, e ausente quando nada o para: a conta de recebimento está sem conexão (ou nunca foi conectada), então ninguém é bloqueado (RN-INA-02)."
         lastChange: { $ref: '#/components/schemas/LastChange' }
+    OverdueBlockPreview:
+      type: object
+      required: [warnOn, blockOn, count, withoutContact, items]
+      properties:
+        warnOn: { type: string, format: date }
+        blockOn: { type: string, format: date }
+        count: { type: integer, minimum: 0 }
+        withoutContact: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [id, label, date, amountCents]
+            properties:
+              id: { type: string, format: uuid, description: Aluno. }
+              label: { type: string, description: Nome do aluno. }
+              date: { type: string, format: date }
+              amountCents: { type: integer, format: int64 }
     AcademyFunctionPending:
       type: object
       required: [groups]
@@ -7448,8 +7514,8 @@ components:
             properties:
               kind:
                 type: string
-                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração."
-                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY]
+                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração. Do bloqueio por atraso (só alunos, sem itens): BLOCKED_STUDENTS, bloqueados por atraso, que continuam assim; WARNED_STUDENTS, avisados que não serão mais bloqueados; UNPAID_STUDENTS, com 2 mensalidades sem pagar, que passam para o Precisa de atenção."
+                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY, BLOCKED_STUDENTS, WARNED_STUDENTS, UNPAID_STUDENTS]
               count: { type: integer }
               amountCents: { type: integer, format: int64, nullable: true }
               items:
@@ -8028,10 +8094,9 @@ components:
         coordinator: { $ref: '#/components/schemas/Coordinator' }
     OrganizationRules:
       type: object
-      description: 'Regras da organização (RF-ORG-01).'
-      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
+      description: 'Regras da organização (RF-ORG-01). O prazo do bloqueio por atraso fica em Funções (`PUT /organization/functions/overdue-block/days`).'
+      required: [formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
       properties:
-        deactivationDays: { type: integer, minimum: 15, maximum: 90 }
         formerStudentRetentionMonths: { type: integer, minimum: 1, maximum: 60, description: 'Meses. O PATCH aceita 3, 6, 12 ou o valor já salvo (RN-ORG-16).' }
         trialRetentionMonths: { type: integer, minimum: 1, maximum: 60 }
         notifyGraduation: { type: boolean, description: 'Padrão da marcação "Avisar o aluno" ao registrar graduação (RN-GRA-10).' }
@@ -8091,7 +8156,7 @@ components:
               name: { type: string }
     CoordinatorHomeUnit:
       type: object
-      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
+      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, unpaidStudentsCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -8103,6 +8168,7 @@ components:
         dueTodayCount: { type: integer, minimum: 0 }
         pendingProofs: { type: integer, minimum: 0 }
         blockingSoonCount: { type: integer, minimum: 0 }
+        unpaidStudentsCount: { type: integer, minimum: 0, description: 'Alunos com modalidade no alerta de 2 mensalidades sem pagar (`faixa=TWO_UNPAID`, RN-INA-12); zero com o bloqueio por atraso ligado.' }
         openRequests: { type: integer, minimum: 0 }
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
@@ -8140,13 +8206,14 @@ components:
         lessonsToday: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeLesson' } }
     AdministratorHomeUnit:
       type: object
-      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
+      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, unpaidStudentsCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         overdueCount: { type: integer, minimum: 0 }
         pendingProofs: { type: integer, minimum: 0 }
         blockingSoonCount: { type: integer, minimum: 0 }
+        unpaidStudentsCount: { type: integer, minimum: 0, description: 'Alunos com modalidade no alerta de 2 mensalidades sem pagar (`faixa=TWO_UNPAID`, RN-INA-12); zero com o bloqueio por atraso ligado.' }
         openRequests: { type: integer, minimum: 0 }
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
@@ -8693,7 +8760,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER, TWO_UNPAID_MONTHS]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -10718,7 +10785,7 @@ components:
         sentBy: { type: object, nullable: true, required: [id, name], description: "Quem enviou, só no manual.", properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
     OverdueCharge:
       type: object
-      required: [id, student, unit, modality, type, referenceMonth, description, amountCents, dueOn, daysLate, daysToBlock, lastReminder, payer]
+      required: [id, student, unit, modality, type, referenceMonth, description, amountCents, dueOn, daysLate, daysToBlock, lastReminder, payer, blocked, modalityRowId]
       properties:
         id: { type: string, format: uuid }
         student:
@@ -10754,6 +10821,8 @@ components:
           required: [name, phone]
           description: Responsável financeiro do menor, ou o próprio aluno.
           properties: { name: { type: string }, phone: { type: string, nullable: true } }
+        blocked: { type: boolean, description: "A modalidade da cobrança está bloqueada, por atraso ou pela gestão." }
+        modalityRowId: { type: string, format: uuid, nullable: true, description: "Modalidade da matrícula do aluno (a de `modalities[].id` na ficha); nula nas cobranças avulsas." }
     OverdueList:
       allOf:
         - $ref: '#/components/schemas/Page'

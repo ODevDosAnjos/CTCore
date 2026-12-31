@@ -11,11 +11,13 @@ import br.com.ctcore.organization.LastChange;
 import br.com.ctcore.permission.Access;
 import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,9 +28,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class AcademyFunctionSettings {
     static final String ACTION = "organization.function.update";
-    private static final String ENTITY = "organization_function";
+    public static final String ENTITY = "organization_function";
+    /** RN-INA-01 (#1275): the deadline of the block is the setting of its card; its change is the last change of the tab too. */
+    public static final String BLOCK_DAYS_ACTION = "organization.overdue_block_days.update";
 
-    public record Item(String key, boolean enabled) {}
+    public record Item(String key, boolean enabled, @JsonInclude(JsonInclude.Include.NON_NULL) Integer days,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String stopped) {}
 
     public record View(List<Item> functions, LastChange lastChange) {}
 
@@ -101,8 +106,13 @@ public class AcademyFunctionSettings {
     }
 
     private View view(UUID org) {
-        List<Item> items = Arrays.stream(AcademyFunction.values()).filter(f -> functions.released(org, f))
-                .map(f -> new Item(f.key(), functions.isOn(org, f))).toList();
-        return new View(items, LastChange.findByType(jdbc, org, ENTITY, List.of(ACTION)));
+        List<Item> items = Arrays.stream(AcademyFunction.values()).filter(f -> functions.released(org, f)).map(f -> item(org, f)).toList();
+        return new View(items, LastChange.findByType(jdbc, org, ENTITY, List.of(ACTION, BLOCK_DAYS_ACTION)));
+    }
+
+    private Item item(UUID org, AcademyFunction function) {
+        FunctionHooks.Setting setting = hooks.stream().filter(h -> h.function() == function).map(h -> h.settings(org)).filter(Objects::nonNull)
+                .findFirst().orElse(null);
+        return new Item(function.key(), functions.isOn(org, function), setting == null ? null : setting.days(), setting == null ? null : setting.stopped());
     }
 }

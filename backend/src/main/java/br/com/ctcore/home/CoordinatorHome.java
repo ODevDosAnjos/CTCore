@@ -29,8 +29,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class CoordinatorHome {
     public record UnitView(UUID id, String name, long activeStudents, long receivedCents, long receivedPreviousCents, long overdueCents, long overdueCount,
-            long dueTodayCount, long pendingProofs, long blockingSoonCount, long openRequests, long termPendingCount, long incompleteCount, long emailProblemCount,
-            long classesWithoutHeadCount) {}
+            long dueTodayCount, long pendingProofs, long blockingSoonCount, long unpaidStudentsCount, long openRequests, long termPendingCount,
+            long incompleteCount, long emailProblemCount, long classesWithoutHeadCount) {}
 
     public record StudentRef(UUID id, String name) {}
 
@@ -123,6 +123,9 @@ public class CoordinatorHome {
             // Um item por aluno e envio, como a tela de conferência (RN-COB-14).
             Map<UUID, Long> proofs = counts("select unit_id, count(distinct (student_id, sent_at)) from payment_proof where organization_id = :org "
                     + "and status = 'PENDING' and unit_id in (:units) group by unit_id", params);
+            // RN-INA-12 (#1275): só há quem esteja no alerta em academia sem bloqueio por atraso.
+            Map<UUID, Long> unpaid = counts("select m.unit_id, count(distinct m.student_id) from enrollment_modality m where m.organization_id = :org "
+                    + "and m.unit_id in (:units) and " + Charges.IN_UNPAID_ALERT + " group by m.unit_id", params);
             Map<UUID, Long> withoutHead = classes.withoutActiveHeadByUnit(who.organizationId(), units.stream().map(UnitScope.Reachable::id).toList());
             List<UUID> ids = units.stream().map(UnitScope.Reachable::id).toList();
             Instant now = ((OffsetDateTime) params.get("now")).toInstant();
@@ -144,7 +147,7 @@ public class CoordinatorHome {
                 long[] seal = seals.getOrDefault(u.id(), NO_SEALS);
                 return new UnitView(u.id(), u.name(), active.getOrDefault(u.id(), 0L), month.getOrDefault(u.id(), ReceivedMoney.Sum.NONE).netCents(),
                         previous.getOrDefault(u.id(), ReceivedMoney.Sum.NONE).netCents(), m.overdue(), m.overdueCount(), m.dueToday(),
-                        proofs.getOrDefault(u.id(), 0L), m.blockingSoon(), requests.getOrDefault(u.id(), 0L), seal[0], seal[1], seal[2],
+                        proofs.getOrDefault(u.id(), 0L), m.blockingSoon(), unpaid.getOrDefault(u.id(), 0L), requests.getOrDefault(u.id(), 0L), seal[0], seal[1], seal[2],
                         withoutHead.getOrDefault(u.id(), 0L));
             }).toList();
             return new PerUnit(rows, month.values().stream().mapToLong(ReceivedMoney.Sum::refundedCents).sum(), money.values().stream().mapToLong(Money::monthDue).sum(),

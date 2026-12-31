@@ -41,6 +41,12 @@ export const useOptionalPermissions = () => useContext(PermissionsContext);
 /** RN-ORG-18: para um pedaço de tela que só existe com a função. Sem moldura ou sem a resposta, vale ligada. */
 export const useFunctionOn = (key: FunctionKey) => useOptionalPermissions()?.functions?.[key] !== false;
 
+/**
+ * RN-INA-01 (#1275): a academia bloqueia por atraso. Ao contrário de {@link useFunctionOn}, sem a resposta vale desligado: nenhum texto promete bloqueio por
+ * engano.
+ */
+export const useBlockOn = () => useOptionalPermissions()?.functions?.["overdue-block"] === true;
+
 export function usePermissions(): PermissionsValue {
   const value = useContext(PermissionsContext);
   if (!value) throw new Error("usePermissions fora da moldura da gestão");
