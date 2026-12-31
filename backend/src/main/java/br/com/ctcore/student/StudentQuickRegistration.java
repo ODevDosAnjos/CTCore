@@ -255,7 +255,7 @@ public class StudentQuickRegistration {
             var modality = new EnrollmentConclusion.ModalityRequest(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), null, null, confirmed);
             var request = new EnrollmentConclusion.Request(List.of(modality), List.of());
             var inputs = List.of(new Enrollments.ModalityInput(unitId, r.modalityId(), r.classId(), List.of(), r.planId(), confirmed));
-            conclusion.concludeInside(who, id, request, inputs, ip, new String[2], new Students.Detail[1], false);
+            conclusion.concludeInside(who, id, request, inputs, ip, new String[2], new Students.Detail[1], false, forecast -> {});
         } else {
             access.invite(who, student, ip);
         }

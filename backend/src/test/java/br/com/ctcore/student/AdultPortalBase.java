@@ -124,11 +124,15 @@ abstract class AdultPortalBase extends OrganizationBase {
     JsonNode enroll(AccountPrincipal who, Offer o, ObjectNode student) throws Exception {
         ObjectNode b = enrollment(o);
         b.set("student", student);
-        return api(who, "POST", "/enrollments/conclude", b, 201);
+        String body = b.toString();
+        var preview = call(at("POST", "/enrollments/preview", json.readTree(Confirmations.newPreview(body))), who).getResponse();
+        return api(who, "POST", "/enrollments/conclude", json.readTree(Confirmations.body(body, preview)), 201);
     }
 
     JsonNode enrollAgain(AccountPrincipal who, Offer o, UUID student) throws Exception {
-        return api(who, "POST", "/students/" + student + "/enrollment/conclude", enrollment(o), 201);
+        String path = "/students/" + student + "/enrollment/";
+        var preview = call(at("POST", path + "preview", enrollment(o)), who).getResponse();
+        return api(who, "POST", path + "conclude", json.readTree(Confirmations.body(enrollment(o).toString(), preview)), 201);
     }
 
     JsonNode enrollAdult(AccountPrincipal who, Offer o, String name, String email) throws Exception {
