@@ -489,6 +489,9 @@ export const casos: Caso[] = [
   // Item 659: sem a etapa Vencimento (RN-MAT-22), Continuar em Modalidades leva direto ao Resumo.
   { nome: "matricula-resumo", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }] },
   { nome: "matricula-concluida", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Concluir matrícula" }] },
+  // #1270 (RN-MAT-26): quem já treina não paga nada agora.
+  { nome: "matricula-resumo-ja-treina", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Já Treina Aqui", papel: "switch" }, { preencher: ["Próximo Vencimento *", "2026-11-10"] }], aguardar: "text=Vai nascer 1 cobrança" },
+  { nome: "matricula-concluida-ja-treina", rota: matriculaRota, perfil: ana, oferta: true, passos: [...modalidade, { clicar: "Continuar" }, { clicar: "Já Treina Aqui", papel: "switch" }, { preencher: ["Próximo Vencimento *", "2026-11-10"] }, { clicar: "Concluir matrícula" }] },
   // #1281: o Heitor (10 anos no relógio do teste) na turma de adultos.
   { nome: "matricula-fora-da-faixa", rota: "/alunos/nova-matricula?aluno=00000000-0000-0000-0000-000000000727", perfil: ana, oferta: true, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }, { escolher: ["Turma principal", "Jiu-Jitsu Adulto"] }, { escolher: ["Plano", "Jiu-Jitsu Livre"] }], aguardar: "label:has-text('Confirmo a entrada')" },
   { nome: "conta-aluno-pagina", rota: "/conta?aba=seguranca", perfil: aluno, informacoesCanvas: true },

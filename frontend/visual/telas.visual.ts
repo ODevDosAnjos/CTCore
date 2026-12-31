@@ -777,10 +777,13 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
       await page.evaluate(async (email) => {
         const post = (url: string, body: unknown) => fetch(`/api/v1${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
         await post("/auth/login", { email: "ana@exemplo.com", password: "segredo123" });
-        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", {
+        const sent = {
           modalities: [{ unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],
           units: [],
-        });
+        };
+        // RN-MAT-26: a conclusão leva o total que a prévia mostrou
+        const preview = (await (await post("/students/00000000-0000-0000-0000-000000000701/enrollment/preview", sent)).json()) as { forecast?: { count: number; totalCents: number } };
+        const r = await post("/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", { ...sent, confirmedCharges: preview.forecast });
         // 409: o cenário do MSW (#449) já matriculou o aluno nesta modalidade
         if (!r.ok && r.status !== 409) throw new Error(`matrícula do caso: ${r.status} ${await r.text()}`);
         // "ver ficha do aluno" ligada na unidade da turma (no padrão ela vem desligada)

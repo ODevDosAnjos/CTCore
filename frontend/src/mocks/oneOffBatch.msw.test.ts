@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -14,7 +15,7 @@ const JIU_ADULTO = "00000000-0000-0000-0000-000000000601";
 const JUDO_INFANTIL = "00000000-0000-0000-0000-000000000602";
 const day = (plus: number) => new Date(Date.now() + plus * 86_400_000).toISOString().slice(0, 10);
 const enroll = async (student: string) => {
-  const done = await send("POST", `/students/${student}/enrollment/conclude`, {
+  const done = await concluding(send, `/students/${student}/enrollment/conclude`, {
     modalities: [student === MINOR
       ? { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000104", primaryClassId: JUDO_INFANTIL, planId: "00000000-0000-0000-0000-000000000601" }
       : { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: JIU_ADULTO, planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }],

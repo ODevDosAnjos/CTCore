@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
+import { confirmed } from "./support/concluding";
 
 async function open(page: Page, path: string) {
   await page.evaluate(`history.pushState({}, "", ${JSON.stringify(path)}); dispatchEvent(new PopStateEvent("popstate"))`);
@@ -23,7 +24,8 @@ async function enroll(page: Page) {
     ["PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true }],
     ["POST", "/students/00000000-0000-0000-0000-000000000701/enrollment/conclude", { modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602", dueDay: 5 }], units: [{ unitId: CENTRO }] }],
   ];
-  for (const [method, path, body] of calls) {
+  for (const [method, path, sent] of calls) {
+    const body = path.endsWith("/conclude") ? await confirmed(page, path.split("/")[2], sent as object) : sent;
     const status = await page.evaluate(
       async ([m, p, b]) => (await fetch(`/api/v1${p}`, { method: m as string, headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) })).status,
       [method, path, body] as const,

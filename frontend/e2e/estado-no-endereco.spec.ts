@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { confirmed } from "./support/concluding";
 
 const UNIT = "/configuracoes/academia";
 
@@ -134,10 +135,10 @@ test("@critical Cobranças: abrir e fechar mantém o filtro; o endereço antigo 
   await login(page);
   await call(page, "PUT", `/modalities/${JIU_JITSU}/activation`, { active: true });
   await call(page, "PUT", `/units/${CENTRO}/modalities/${JIU_JITSU}`, { offered: true });
-  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, {
+  const done = (await call(page, "POST", `/students/${ALUNO_ADULTO}/enrollment/conclude`, await confirmed(page, ALUNO_ADULTO, {
     modalities: [{ unitId: CENTRO, modalityId: JIU_JITSU, primaryClassId: TURMA_ADULTO, planId: PLANO_LIVRE, dueDay: 5 }],
     units: [{ unitId: CENTRO }],
-  })) as { charges: { id: string }[] };
+  }))) as { charges: { id: string }[] };
   const id = done.charges[0].id;
 
   await open(page, `/cobrancas?studentId=${ALUNO_ADULTO}`);

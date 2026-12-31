@@ -14,19 +14,20 @@ import { useEnrollment, useResource } from "../useStudentRecord";
 import { ageOf } from "./enrollmentFormat";
 import { FooterBar } from "./FooterBar";
 import { concludeEnrollment, concludeNew, discardDraft, getDraft } from "./api";
-import { buildRequest, isMinorOn, modalityFilled, newModality, toStudentInput } from "./request";
+import { buildRequest, firstOnOrAfter, fullDate, isMinorOn, modalityFilled, newModality, NOT_TRAINING, toStudentInput } from "./request";
 import { StepDone } from "./StepDone";
 import { StepModalities } from "./StepModalities";
 import { StepStudent, type StudentProblem } from "./StepStudent";
 import { StepSummary } from "./StepSummary";
-import { emptyStudentDraft, type EnrollmentConcluded, type EnrollmentDraft, type ModalityDraft, type PersonInfo, type UnitDraft, type WizardStudent } from "./types";
+import { emptyStudentDraft, type ChargeForecast, type EnrollmentConcluded, type EnrollmentDraft, type ModalityDraft, type PersonInfo, type Training, type UnitDraft, type WizardStudent } from "./types";
 import { DRAFT_STEPS, useEnrollmentDraft } from "./useEnrollmentDraft";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActionError } from "@/components/errors/ActionError";
+import { DEFAULT_TZ } from "@/lib/format";
 
 // RN-MAT-22 (item 659): sem a etapa Vencimento; a taxa, a isenção e a segunda cobrança ficam no Resumo.
 const STEPS = ["student", "modalities", "summary", "done"] as const;
-const BILLING_FIELDS = new Set(["feeExemptReason", "feeExemptReasonText", "units"]);
+const BILLING_FIELDS = new Set(["feeExemptReason", "feeExemptReasonText", "units", "nextDueOn"]);
 // Campos do aluno: a recusa deles na conclusão volta à etapa 1.
 const STUDENT_FIELDS = new Set(["name", "birthDate", "cpf", "email", "phone", "postalCode", "street", "number", "complement", "district", "city", "state", "emergencyName", "emergencyRelationship", "emergencyPhone", "guardians"]);
 const emptyUnit = (): UnitDraft => ({ feeExempt: false, feeExemptReason: EMPTY_REASON });
@@ -57,6 +58,8 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const [attempt, setAttempt] = useState(0); // remonta o Resumo, para pedir a prévia de novo
   const [drafts, setDrafts] = useState<Record<string, UnitDraft>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [training, setTraining] = useState<Training>(NOT_TRAINING); // RN-MAT-26
+  const [forecast, setForecast] = useState<ChargeForecast>(); // o que o Resumo mostra que vai nascer; a conclusão confirma
   const [editing, setEditing] = useState(false); // uma modalidade em edição na etapa 2
   const [busy, setBusy] = useState(false);
   const [network, setNetwork] = useState(false);
@@ -75,7 +78,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const saving = useEnrollmentDraft(
     cpf,
     step,
-    student ? { modalities, units: drafts } : { student: draft, modalities, units: drafts },
+    student ? { modalities, units: drafts, training } : { student: draft, modalities, units: drafts, training },
     student ? loaded && resumable : cleared === draft.cpf && draft.name.trim().length > 0,
   );
 
@@ -84,6 +87,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     // RN-MAT-23: a confirmação da faixa etária é de quem conclui; o rascunho reaberto pede de novo.
     setModalities(saved.data.modalities?.length ? saved.data.modalities.map((m) => ({ ...m, ageConfirmations: [] })) : fresh());
     setDrafts(saved.data.units ?? {});
+    setTraining(saved.data.training ?? NOT_TRAINING);
     setStep(Math.max(min, DRAFT_STEPS.indexOf(saved.step)));
   }
 
@@ -124,6 +128,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     setLoaded(false);
     setModalities(fresh());
     setDrafts({});
+    setTraining(NOT_TRAINING);
   }
 
   async function continueDraft(s: WizardStudent | undefined, pending: EnrollmentDraft | undefined) {
@@ -143,6 +148,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     await discardDraft(draftCpf).catch(() => undefined);
     setModalities(fresh());
     setDrafts({});
+    setTraining(NOT_TRAINING);
     if (s) return confirm({ ...s, draftStep: undefined });
     setDraft({ ...emptyStudentDraft(), cpf: draftCpf });
     setCleared(draftCpf);
@@ -168,13 +174,21 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   const active = (enrollment.data?.modalities ?? []).filter(isOpen);
   const unitIds = [...new Set(modalities.map((m) => m.unitId).filter(Boolean))];
   const full: Record<string, UnitDraft> = Object.fromEntries(unitIds.map((id) => [id, { ...emptyUnit(), ...drafts[id] }]));
-  const request = buildRequest(modalities, full);
+  const request = buildRequest(modalities, full, training);
+  const today = now().toLocaleDateString("sv-SE", { timeZone: DEFAULT_TZ });
+  const keptDay = active[0]?.dueDay;
+  // Ao ligar a marca, quem já tem dia de vencimento recebe a próxima data dele; sem pagar agora, não há pagamento a registrar.
+  function changeTraining(next: Training) {
+    if (next.on && !training.on) setPayNow(false);
+    setErrors({});
+    setTraining(next.on && !next.date && keptDay ? { on: true, date: firstOnOrAfter(today, keptDay) } : next);
+  }
 
   const age = person?.birthDate ? ageOf(person.birthDate, now()) : undefined;
   const valid = [
     true,
     !editing && modalities.length > 0 && modalities.every(modalityFilled) && !modalities.some((m) => blocked[m.key]),
-    unitIds.every((id) => !full[id].feeExempt || reasonValid(full[id].feeExemptReason)),
+    training.on ? fullDate(training.date) : unitIds.every((id) => !full[id].feeExempt || reasonValid(full[id].feeExemptReason)),
     true,
   ];
 
@@ -183,6 +197,13 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
     // RN-MAT-23: o servidor pede a confirmação que o Resumo não tinha; a prévia nova traz o aviso, sem voltar de etapa.
     if (e.code === "AGE_RANGE_NOT_CONFIRMED") {
       setErrors({});
+      setAttempt((n) => n + 1);
+      return setStep(2);
+    }
+    // RN-MAT-26: o número confirmado já não é o do servidor; a prévia é pedida de novo e nada foi salvo.
+    if (e.code === "CHARGES_NOT_CONFIRMED") {
+      setErrors({ confirmedCharges: t("apiErrors.CHARGES_NOT_CONFIRMED.message") });
+      setForecast(undefined);
       setAttempt((n) => n + 1);
       return setStep(2);
     }
@@ -202,17 +223,18 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
   }
 
   async function conclude() {
-    if (concluding.current) return;
+    if (concluding.current || !forecast) return;
     concluding.current = true;
     setBusy(true);
     setNetwork(false);
     setErrors({});
     saving.stop();
+    const body = { ...request, confirmedCharges: { count: forecast.count, totalCents: forecast.totalCents } };
     try {
       setResult(
         student
-          ? await concludeEnrollment(student.id, embedded?.requestId ? { ...request, portalRequestId: embedded.requestId } : request)
-          : await concludeNew(toStudentInput(draft, confirmDuplicate, now()), request),
+          ? await concludeEnrollment(student.id, embedded?.requestId ? { ...body, portalRequestId: embedded.requestId } : body)
+          : await concludeNew(toStudentInput(draft, confirmDuplicate, now()), body),
       );
       setStep(3);
     } catch (e) {
@@ -304,6 +326,11 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
             drafts={full}
             ready={valid[2]}
             errors={errors}
+            training={training}
+            today={today}
+            keptDay={keptDay}
+            onTraining={changeTraining}
+            onForecast={setForecast}
             payNow={payNow}
             onPayNow={setPayNow}
             onUnitChange={(id, d) => setDrafts((p) => ({ ...p, [id]: d }))}
@@ -330,7 +357,7 @@ function Wizard({ now, embedded }: { now: () => Date; embedded?: EmbeddedWizard 
                 <ArrowRight aria-hidden="true" />
               </Button>
             ) : (
-              <Button writes type="button" className="min-h-11" disabled={busy || !valid[2] || agePending} onClick={() => void conclude()}>
+              <Button writes type="button" className="min-h-11" disabled={busy || !valid[2] || agePending || !forecast} onClick={() => void conclude()}>
                 <Check aria-hidden="true" />
                 {t("enrollmentWizard.summary.conclude")}
               </Button>
