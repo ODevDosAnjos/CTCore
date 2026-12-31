@@ -93,3 +93,10 @@ Rodado na construção (31/12/2026), com o Docker local e a trava das tarefas pe
 - Não rodou: suíte inteira do front, `mvn verify` completo, e2e, suíte visual inteira e `build` (ficam para a verificação e o CI).
 
 Arquivos contáveis (código, testes, contrato e textos): 100.
+
+Depois da junção com a #1276 e a #1270:
+
+- Back-end: `test-compile` verde; testes rápidos verdes; 1.100 testes de integração (e-mail, bloqueio, volta, matrícula, cadastro rápido e os das classes em conflito), com 1 falha numa asserção nova, corrigida e rodada de novo; depois do último ajuste no bloqueio, as classes de bloqueio e volta de novo, verdes.
+- Front-end: `typecheck`, `lint`, `test:estrutura` (1.081), `auditoriaCampos`, os testes alterados pelos três itens (35 arquivos, 500 testes) e `numeracao.sh`, verdes.
+- E2e: ficha, bloqueio, cadastro rápido, alunos, comunicados, matrícula, cobranças, comprovantes, configurações, filtros, portal, pedidos, convite, agenda, turmas, graduações e planos. Uma falha (lembretes da unidade ainda esperava o segundo lembrete depois), corrigida e rodada de novo.
+- Visual: os 68 casos que os três itens mudam gerados de novo (272 passaram); ficaram as que mudaram de fato. Em `matricula-concluida-1440` a diferença local era de 1 px no menu, e ficou a referência da #1270.
