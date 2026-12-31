@@ -179,6 +179,32 @@ describe("ModalitiesTab", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Desativar"]);
   });
 
+  it("issue 1318: sem níveis o cartão não tem botão e 'Criar Graduação' fica no menu; salvo o primeiro nível, o botão aparece", async () => {
+    const user = userEvent.setup();
+    setup("COORDINATOR");
+    items = [modality("m1", "Boxe", true)];
+    server.use(
+      http.get("/api/v1/modalities/:id/graduation", () => HttpResponse.json({ enabled: false, requireOriginProof: false, canManage: true, levels: [], catalogLevels: [] })),
+      http.get("/api/v1/age-ranges", () => HttpResponse.json({ canManage: true, items: [], lastChange: null })),
+      http.put("/api/v1/modalities/:id/graduation", async ({ request }) => {
+        const body = (await request.json()) as object;
+        items = [modality("m1", "Boxe", true, true, { graduationEnabled: true, levelCount: 1 })];
+        return HttpResponse.json({ ...body, canManage: true, catalogLevels: [] });
+      }),
+    );
+    await ready();
+    expect(within(block("Suas Modalidades")).queryByRole("button", { name: /^Graduação/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Ações de Boxe$/i }));
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Criar Graduação", "Desativar"]);
+    await user.click(screen.getByRole("menuitem", { name: /^Criar Graduação$/i }));
+    const dialog = await screen.findByRole("dialog", { name: /^Graduação · Boxe$/i });
+    await user.click(await within(dialog).findByRole("button", { name: /^Adicionar Nível$/i }));
+    await user.type(within(dialog).getByLabelText("Nome do nível 1"), "Branca");
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    expect(await within(block("Suas Modalidades")).findByRole("button", { name: /Graduação\s*Boxe/ })).toBeInTheDocument();
+    expect(within(block("Suas Modalidades")).getByText("Graduação · 1 nível")).toBeInTheDocument();
+  });
+
   it("issue 633 CA4: o botão Graduação do cartão abre a janela da modalidade", async () => {
     const user = userEvent.setup();
     setup("COORDINATOR");

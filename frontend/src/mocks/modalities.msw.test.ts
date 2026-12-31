@@ -182,20 +182,20 @@ describe("modalidades: uma lista só (issue 1268)", () => {
 });
 
 describe("modalidades: contagens do cartão e padrão do catálogo (issue 633, D1 e D3)", () => {
-  it("activeClasses e activeStudents só nas ativas; catalogLevels sem id no Jiu-Jitsu e vazio no Judô", async () => {
+  it("activeClasses e activeStudents só nas ativas; catalogLevels sem id no Jiu-Jitsu e vazio no Boxe", async () => {
     await login("ana@exemplo.com");
     const items = await (await list()).json();
     const id = (name: string) => items.find((m: { name: string }) => m.name === name).id;
     const boxe = items.find((m: { name: string }) => m.name === "Boxe");
     expect([boxe.activeClasses, boxe.activeStudents]).toEqual([0, 0]);
     await activate(id("Jiu-Jitsu"), { active: true });
-    await activate(id("Judô"), { active: true });
+    await activate(id("Boxe"), { active: true });
     const bjj = (await (await list()).json()).find((m: { name: string }) => m.name === "Jiu-Jitsu");
     expect(bjj.activeClasses).toBeGreaterThan(0);
     expect(bjj.activeStudents).toBeGreaterThanOrEqual(0);
     const view = await (await fetch(`/api/v1/modalities/${id("Jiu-Jitsu")}/graduation`)).json();
     expect(view.catalogLevels.length).toBeGreaterThan(0);
     for (const l of view.catalogLevels) expect("id" in l).toBe(false);
-    expect((await (await fetch(`/api/v1/modalities/${id("Judô")}/graduation`)).json()).catalogLevels).toEqual([]);
+    expect((await (await fetch(`/api/v1/modalities/${id("Boxe")}/graduation`)).json()).catalogLevels).toEqual([]);
   });
 });

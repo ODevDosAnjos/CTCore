@@ -1,33 +1,14 @@
 // RF-PNL-05: catálogo de modalidades e pedidos do painel, em memória, com as regras do servidor (só o Dono). Dados fictícios.
 import type { CatalogLevel, PlatformCatalog, PlatformModality, PlatformModalityRequest } from "@/features/platform/usePlatformCatalog";
+import { defaultLevels } from "./graduationDefaults";
 
 type Out = { status: number; body?: unknown };
 
 const NAMES = ["Boxe", "Capoeira", "Defesa pessoal", "Jiu-Jitsu", "Judô", "Karatê", "Kickboxing", "Krav Magá", "Kung Fu", "Luta Livre", "MMA", "Muay Thai", "Taekwondo", "Wrestling"];
 const modalityId = (i: number) => `00000000-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`;
 
-// O padrão do Jiu-Jitsu da migração (19 níveis).
-const belt = (name: string, color: string, secondaryColor: string | null, maxDegree: number, minAge: number, maxAge: number | null): CatalogLevel => ({ name, color, secondaryColor, maxDegree, minAge, maxAge, kids: maxAge !== null });
-const jiuJitsu = (): CatalogLevel[] => [
-  ...(
-    [
-      ["Cinza", "#808080", 4],
-      ["Amarela", "#FFD700", 7],
-      ["Laranja", "#FF8C00", 10],
-      ["Verde", "#228B22", 13],
-    ] as const
-  ).flatMap(([name, color, age]) => [belt(`${name} e Branca`, color, "#FFFFFF", 4, age, 15), belt(name, color, null, 4, age, 15), belt(`${name} e Preta`, color, "#000000", 4, age, 15)]),
-  belt("Branca", "#FFFFFF", null, 4, 16, null),
-  belt("Azul", "#0000CD", null, 4, 16, null),
-  belt("Roxa", "#800080", null, 4, 16, null),
-  belt("Marrom", "#8B4513", null, 4, 18, null),
-  belt("Preta", "#000000", null, 6, 19, null),
-  belt("Coral", "#FF4040", "#000000", 0, 31, null),
-  belt("Vermelha", "#DC143C", null, 0, 41, null),
-];
-
 const USAGE: Record<string, number> = { "Jiu-Jitsu": 12, "Muay Thai": 5, Judô: 2 };
-const initialModalities = (): PlatformModality[] => NAMES.map((name, i) => ({ id: modalityId(i), name, organizations: USAGE[name] ?? 0, levels: name === "Jiu-Jitsu" ? jiuJitsu() : [] }));
+const initialModalities = (): PlatformModality[] => NAMES.map((name, i) => ({ id: modalityId(i), name, organizations: USAGE[name] ?? 0, levels: defaultLevels(name) }));
 const request = (n: number, name: string, note: string | null, organization: string, createdAt: string): PlatformModalityRequest => ({
   id: `00000000-0000-0000-0000-00000000d00${n}`,
   name,

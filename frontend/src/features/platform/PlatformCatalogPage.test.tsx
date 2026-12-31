@@ -58,7 +58,7 @@ describe("PlatformCatalogPage (RF-PNL-05)", () => {
     expect(await screen.findByRole("heading", { name: "Pedidos de Modalidade Nova (2)" })).toBeInTheDocument();
     expect((await row("Sambo")).getByText("Team Rocha")).toBeInTheDocument();
     const jiu = await row("Jiu-Jitsu");
-    expect(jiu.getByText("19 níveis")).toBeInTheDocument();
+    expect(jiu.getByText("20 níveis")).toBeInTheDocument();
     expect(jiu.getByText("12")).toBeInTheDocument();
     expect((await row("Boxe")).getByText("Sem graduação")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: "Catálogo" }).length).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe("PlatformCatalogPage (RF-PNL-05)", () => {
   it("CA5: edita a graduação padrão; o erro abre a linha do nível", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(await screen.findByRole("button", { name: "Editar graduação de Judô" }));
+    await user.click(await screen.findByRole("button", { name: "Editar graduação de Wrestling" }));
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.queryByText(/Sem faixa etária/)).not.toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: /Adicionar/ }));
@@ -127,7 +127,7 @@ describe("PlatformCatalogPage (RF-PNL-05)", () => {
     fireEvent.change(dialog.getByLabelText("Cor do nível 1"), { target: { value: "#112233" } });
     await user.click(dialog.getByRole("button", { name: "Salvar" }));
     expect(await screen.findByText("Graduação padrão salva.")).toBeInTheDocument();
-    expect(await (await row("Judô")).findByText("1 nível")).toBeInTheDocument();
+    expect(await (await row("Wrestling")).findByText("1 nível")).toBeInTheDocument();
   });
 
   it("CA11: abaixo de 640 px vira cartões", async () => {
