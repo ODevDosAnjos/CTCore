@@ -24,6 +24,7 @@ class ProofBlockDateIT extends ChargeActionsBase {
     /** Mensalidade (prazo de bloqueio de 30 dias) de unidade com conta conectada, vencida há {@code daysAgo} dias, cada uma de um aluno. */
     private UUID monthly(Tenant t, int daysAgo, String status, int paused) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID c = charge(t, t.unitId(), student(t), today().minusDays(daysAgo), 15000, status);
         BillingFixtures.monthly(adminJdbc(), c);
         adminJdbc().update("update charge set notified_at = now(), block_pause_days = ? where id = ?", paused, c);

@@ -3,6 +3,7 @@ package br.com.ctcore.payment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 
+import br.com.ctcore.db.OverdueBlockFixtures;
 import br.com.ctcore.identity.Role;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -149,6 +150,24 @@ class PaymentAccountRouteIT extends PaymentAccountBase {
         assertThat(accountOfUnit(t.unitId())).isEqualTo(account);
         assertThat(stateOf(t.unitId())).isEqualTo("CONNECTED");
         assertThat(audits(t, "organization.online_payment_changed")).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("RN-INA-01 (#1275): turning online payment off with the account disconnected gives the block for overdue a new first day; with the account connected it does not")
+    void onlinePaymentOffRestartsTheBlock() throws Exception {
+        var t = tenant();
+        var coordinator = new Member(t, Role.COORDINATOR, "Coord", t.unitId());
+        UUID account = connectedAccount(coordinator);
+        OverdueBlockFixtures.on(t.orgId());
+        String floor = "select block_starts_on::text from organization_settings where organization_id = ?";
+
+        send(setOnlinePayment(false), coordinator.principal());
+        assertThat(adminJdbc().queryForObject(floor, String.class, t.orgId())).isNull();
+        send(setOnlinePayment(true), coordinator.principal());
+        assertThat(send(disconnect(account, coordinator.reauth), coordinator.principal()).getStatus()).isEqualTo(204);
+        assertThat(send(setOnlinePayment(false), coordinator.principal()).getStatus()).isEqualTo(204);
+
+        assertThat(adminJdbc().queryForObject(floor, String.class, t.orgId())).isNotNull();
     }
 
     @Test

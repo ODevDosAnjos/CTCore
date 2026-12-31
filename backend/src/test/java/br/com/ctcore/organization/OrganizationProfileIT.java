@@ -72,11 +72,10 @@ class OrganizationProfileIT extends OrganizationBase {
         }
     }
 
-    static final String RULES_DEFAULT = "{\"deactivationDays\":30,\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"notifyGraduation\":true}";
+    static final String RULES_DEFAULT = "{\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6,\"notifyGraduation\":true}";
 
-    static String rules(int days, int former, int trial) {
-        return "{\"deactivationDays\":" + days + ",\"formerStudentRetentionMonths\":" + former + ",\"trialRetentionMonths\":" + trial
-                + ",\"notifyGraduation\":true}";
+    static String rules(int former, int trial) {
+        return "{\"formerStudentRetentionMonths\":" + former + ",\"trialRetentionMonths\":" + trial + ",\"notifyGraduation\":true}";
     }
 
     @Test
@@ -93,32 +92,33 @@ class OrganizationProfileIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA13 / RF-ORG-01: PATCH com rules grava as quatro regras, sobe a versão e audita antes e depois; sem rules mantém")
+    @DisplayName("CA13 / RF-ORG-01: PATCH com rules grava as três regras, sobe a versão e audita antes e depois; sem rules mantém")
     void rulesUpdate() throws Exception {
         var a = tenant();
         var coordinator = who(a, Role.COORDINATOR);
-        var view = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 6, 3) + "}"), a, Role.COORDINATOR);
-        assertThat(view.path("rules").toString()).isEqualTo(rules(45, 6, 3));
+        var view = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(6, 3) + "}"), a, Role.COORDINATOR);
+        assertThat(view.path("rules").toString()).isEqualTo(rules(6, 3));
         assertThat(view.path("version").asInt()).isEqualTo(1);
+        // #1275: o prazo do bloqueio saiu das regras (fica em Funções) e o PATCH não mexe nele.
         assertThat(adminJdbc().queryForObject("select deactivation_days || '/' || trial_retention_months from organization_settings where organization_id = ?",
-                String.class, a.orgId())).isEqualTo("45/3");
+                String.class, a.orgId())).isEqualTo("30/3");
         var rows = audit(a, "organization.update");
         assertThat(rows).hasSize(1);
-        assertThat(rows.get(0).get("b").toString()).contains("\"deactivationDays\": 30").doesNotContain("crossUnitTraining");
-        assertThat(rows.get(0).get("a").toString()).contains("\"deactivationDays\": 45").doesNotContain("crossUnitTraining");
+        assertThat(rows.get(0).get("b").toString()).contains("\"trialRetentionMonths\": 6").doesNotContain("deactivationDays", "crossUnitTraining");
+        assertThat(rows.get(0).get("a").toString()).contains("\"trialRetentionMonths\": 3").doesNotContain("deactivationDays", "crossUnitTraining");
         // omitido: as regras ficam; igual: nada muda
-        assertThat(ok(patch("{\"name\":\"Dojo\"}"), a, Role.COORDINATOR).path("rules").toString()).isEqualTo(rules(45, 6, 3));
-        var same = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 6, 3) + "}"), a, Role.COORDINATOR);
+        assertThat(ok(patch("{\"name\":\"Dojo\"}"), a, Role.COORDINATOR).path("rules").toString()).isEqualTo(rules(6, 3));
+        var same = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(6, 3) + "}"), a, Role.COORDINATOR);
         assertThat(same.path("version").asInt()).isEqualTo(1);
         assertThat(audit(a, "organization.update")).hasSize(1);
         // RN-GRA-10: a chave de aviso da graduação nasce ligada e o Coordenador a desliga, com auditoria
-        var off = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 6, 3).replace("\"notifyGraduation\":true", "\"notifyGraduation\":false") + "}"), a,
+        var off = ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(6, 3).replace("\"notifyGraduation\":true", "\"notifyGraduation\":false") + "}"), a,
                 Role.COORDINATOR);
         assertThat(off.path("rules").path("notifyGraduation").asBoolean()).isFalse();
         assertThat(audit(a, "organization.update").get(1).get("a").toString()).contains("\"notifyGraduation\": false");
-        ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 6, 3) + "}"), a, Role.COORDINATOR);
+        ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(6, 3) + "}"), a, Role.COORDINATOR);
         // só regra mudou: a versão sobe e a auditoria traz as regras
-        assertThat(ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(45, 6, 4) + "}"), a, Role.COORDINATOR).path("version").asInt()).isEqualTo(4);
+        assertThat(ok(patch("{\"name\":\"Dojo\",\"rules\":" + rules(6, 4) + "}"), a, Role.COORDINATOR).path("version").asInt()).isEqualTo(4);
         assertThat(audit(a, "organization.update")).hasSize(4);
     }
 
@@ -127,15 +127,13 @@ class OrganizationProfileIT extends OrganizationBase {
     void rulesValidation() throws Exception {
         var a = tenant();
         String[][] bad = {
-            {"deactivationDays", rules(14, 12, 6)}, {"deactivationDays", rules(91, 12, 6)},
-            {"formerStudentRetentionMonths", rules(30, 0, 6)}, {"formerStudentRetentionMonths", rules(30, 24, 6)},
-            {"trialRetentionMonths", rules(30, 12, 0)},
-            {"deactivationDays", "{\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6}"},
-            {"notifyGraduation", "{\"deactivationDays\":30,\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6}"}};
+            {"formerStudentRetentionMonths", rules(0, 6)}, {"formerStudentRetentionMonths", rules(24, 6)},
+            {"trialRetentionMonths", rules(12, 0)},
+            {"notifyGraduation", "{\"formerStudentRetentionMonths\":12,\"trialRetentionMonths\":6}"}};
         for (String[] b : bad) invalid(patch("{\"name\":\"Outro\",\"rules\":" + b[1] + "}"), a, "rules." + b[0]);
         assertThat(adminJdbc().queryForObject("select name || version from organization where id = ?", String.class, a.orgId())).isEqualTo("Synthetic " + a.orgId() + "0");
-        ok(patch("{\"name\":\"Faixa\",\"rules\":" + rules(15, 3, 60) + "}"), a, Role.COORDINATOR);
-        ok(patch("{\"name\":\"Faixa\",\"rules\":" + rules(90, 12, 1) + "}"), a, Role.COORDINATOR);
+        ok(patch("{\"name\":\"Faixa\",\"rules\":" + rules(3, 60) + "}"), a, Role.COORDINATOR);
+        ok(patch("{\"name\":\"Faixa\",\"rules\":" + rules(12, 1) + "}"), a, Role.COORDINATOR);
     }
 
     @Test
@@ -143,10 +141,10 @@ class OrganizationProfileIT extends OrganizationBase {
     void retentionKeepsSavedValue() throws Exception {
         var a = tenant();
         adminJdbc().update("update organization_settings set former_student_retention_months = 24 where organization_id = ?", a.orgId());
-        assertThat(ok(patch("{\"name\":\"Geral\",\"rules\":" + rules(30, 24, 6) + "}"), a, Role.COORDINATOR).path("rules").path("formerStudentRetentionMonths").asInt())
+        assertThat(ok(patch("{\"name\":\"Geral\",\"rules\":" + rules(24, 6) + "}"), a, Role.COORDINATOR).path("rules").path("formerStudentRetentionMonths").asInt())
                 .isEqualTo(24);
-        ok(patch("{\"name\":\"Geral\",\"rules\":" + rules(30, 3, 6) + "}"), a, Role.COORDINATOR);
-        invalid(patch("{\"name\":\"Geral\",\"rules\":" + rules(30, 24, 6) + "}"), a, "rules.formerStudentRetentionMonths");
+        ok(patch("{\"name\":\"Geral\",\"rules\":" + rules(3, 6) + "}"), a, Role.COORDINATOR);
+        invalid(patch("{\"name\":\"Geral\",\"rules\":" + rules(24, 6) + "}"), a, "rules.formerStudentRetentionMonths");
     }
 
     @Test
@@ -154,10 +152,10 @@ class OrganizationProfileIT extends OrganizationBase {
     void rulesIsolated() throws Exception {
         var a = tenant();
         var b = tenant();
-        assertThat(call(patch("{\"name\":\"Hack\",\"rules\":" + rules(60, 12, 6) + "}"), who(a, Role.ADMINISTRATOR)).getResponse().getStatus()).isEqualTo(403);
-        ok(patch("{\"name\":\"A\",\"rules\":" + rules(60, 12, 6) + "}"), a, Role.COORDINATOR);
+        assertThat(call(patch("{\"name\":\"Hack\",\"rules\":" + rules(12, 6) + "}"), who(a, Role.ADMINISTRATOR)).getResponse().getStatus()).isEqualTo(403);
+        ok(patch("{\"name\":\"A\",\"rules\":" + rules(3, 6) + "}"), a, Role.COORDINATOR);
         assertThat(ok(get(), b, Role.COORDINATOR).path("rules").toString()).isEqualTo(RULES_DEFAULT);
-        assertThat(adminJdbc().queryForObject("select deactivation_days from organization_settings where organization_id = ?", Integer.class, b.orgId())).isEqualTo(30);
+        assertThat(adminJdbc().queryForObject("select former_student_retention_months from organization_settings where organization_id = ?", Integer.class, b.orgId())).isEqualTo(12);
         assertThat(call(get(), who(a, Role.TEACHER)).getResponse().getStatus()).isEqualTo(403);
     }
 

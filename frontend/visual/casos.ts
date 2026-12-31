@@ -20,7 +20,7 @@ export type Caso = {
   organizacaoCanvas?: boolean; // #482: antes de abrir a tela, a organização "Academia Leão" do canvas (Marcos Leão, regras 30, 12, 6, 2 e "Depende do plano") e a Administradora Carla Mendes na lista de quem pode receber a coordenação
   unidadeCanvas?: "conectada" | "desconectada" | "expirada"; // #483: antes de abrir a tela, a unidade "Tijuca" do canvas (dados e taxas) com a conta do Mercado Pago conectada ou desconectada
   faixasCanvas?: boolean; // #486: antes de abrir a tela, as três faixas do canvas com "Usada em" e a última alteração de Marcos Leão
-  modalidadesCanvas?: "lista" | "administrador" | "desativar"; // #485: antes de abrir a tela, Jiu-Jitsu (19 níveis; 6 turmas, 84 alunos) e Muay Thai (8; graduação desligada na janela) ativas, Judô ativo sem turma (issue 633) e o resto do catálogo disponível; administrador mostra só as duas, em consulta; desativar recusa o Muay Thai (3 turmas, 63 alunos)
+  modalidadesCanvas?: "lista" | "administrador" | "desativar" | "judo"; // #485: antes de abrir a tela, Jiu-Jitsu (20 níveis; 6 turmas, 84 alunos) e Muay Thai (11; graduação desligada na janela) ativas, Boxe ativo sem turma e sem níveis (issues 633 e 1318; em "judo", o Judô com o padrão desligado) e o resto do catálogo disponível; administrador mostra só as três, em consulta; desativar recusa o Muay Thai (3 turmas, 63 alunos)
   usuariosCanvas?: boolean; // #487: antes de abrir a tela, a equipe do canvas que a regra permite à Coordenação (Carla Mendes e Diego Alves, Administradores, e o convite pendente de Paula Ribeiro)
   termosCanvas?: boolean; // #488: antes de abrir a tela, o termo de matrícula na versão 3 e as versões 3, 2 e 1 do canvas com 187, 142 e 96 aceites
   comunicadosCanvas?: "lista" | "curta" | "limite" | "novo" | "novo-celular"; // #491: antes de abrir a tela, a unidade "Tijuca" e os comunicados do canvas (lista: cinco, 0 hoje; curta: agendado e enviado, 3 de 20; limite: 20 de 20; novo e novo-celular: a turma e a prévia do canvas)
@@ -39,6 +39,7 @@ export type Caso = {
   modoSuporte?: boolean; // issue 133: antes de abrir a tela, a equipe da plataforma entra em modo suporte na Team Rocha
   faixaAviso?: boolean; // issue 142: antes de abrir a tela, dois avisos da plataforma no ar (um importante) na faixa do topo
   precoDoSite?: "vigente" | "falha"; // issue 1146: o site não usa MSW; a rota do preço é simulada no navegador (preço de lançamento, ou 503)
+  bloqueio?: "desligado" | "parado"; // #1275: antes de abrir a tela, a Coordenação desliga o bloqueio por atraso, ou Funções o mostra parado pela conta desconectada (o MSW começa com ele ligado)
   falha?: { path: string; status: number; body?: object }; // #476: antes de abrir a tela, o MSW responde com este status nesta rota (estado de erro)
   passos?: Passo[];
   aguardar?: string; // seletor do conteúdo final da janela aberta pelos passos (ex.: o QR); o print só sai com ele presente
@@ -56,6 +57,21 @@ const recebimentosComDevolucao = {
   byMethod: [{ method: "CASH", count: 2, totalCents: 40000, refundedCents: 5000 }, { method: "PIX_KEY", count: 1, totalCents: 20000, refundedCents: 0 }, { method: "TRANSFER", count: 0, totalCents: 0, refundedCents: 10000 }],
   byRegistrar: [{ registeredBy: { id: "00000000-0000-0000-0000-000000001265", name: "Ana" }, count: 3, totalCents: 60000, byMethod: [{ method: "CASH", count: 2, totalCents: 40000 }, { method: "PIX_KEY", count: 1, totalCents: 20000 }] }],
 };
+// #1275: a mesma modalidade com 2 mensalidades em atraso; o cenário do MSW não tem, para as imagens de Atrasos não mudarem.
+const mensalidadeEmAtraso = (n: number, referenceMonth: string, dueOn: string, daysLate: number) => ({
+  id: `00000000-0000-0000-0000-0000000012${n}5`, student: { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null }, unit: { id: "00000000-0000-0000-0000-000000000021", name: "Tijuca" },
+  modality: { id: "00000000-0000-0000-0000-000000000103", name: "Jiu-Jitsu" }, modalityRowId: "00000000-0000-0000-0000-000000001275", type: "MONTHLY", referenceMonth, description: "", amountCents: 18000,
+  dueOn, daysLate, daysToBlock: null, blocked: false, lastReminder: null, payer: { name: "Aluno Adulto Fictício", phone: "21900000001" },
+});
+const atrasadosComDuasMensalidades = {
+  items: [mensalidadeEmAtraso(1, "2026-09-01", "2026-09-10", 49), mensalidadeEmAtraso(2, "2026-10-01", "2026-10-10", 19)],
+  page: 1, size: 25, total: 2, totalCents: 36000,
+  totals: { count: 2, amountCents: 36000, students: 1, upTo30: { count: 1, amountCents: 18000 }, over30: { count: 1, amountCents: 18000 } },
+};
+const alunoBloqueadoNaAula = [
+  { id: "00000000-0000-0000-0000-000000000701", name: "Aluno Adulto Fictício", photoUrl: null, belt: "Azul", beltColor: "#1D4ED8", beltSecondaryColor: null, degree: 2, blocked: false },
+  { id: "00000000-0000-0000-0000-000000000702", name: "Paulo Exemplo", photoUrl: null, belt: "Branca", beltColor: "#FFFFFF", beltSecondaryColor: null, degree: 0, blocked: true },
+];
 const totaisDoMes = (month: string, receivedCents: number, refundedCents: number, receivedCount: number) => ({
   month, receivedCents, refundedCents, receivedCount, paidCents: 120000, paidCount: 1, paidByCategory: [{ category: "MATERIAL_EQUIPMENT", totalCents: 120000, count: 1 }],
   resultCents: receivedCents - 120000, toPayCents: 18000, toPayCount: 1, toConfirmCount: 0,
@@ -72,6 +88,15 @@ const restrito = "restrito@exemplo.com"; // Administrador sem as liberações (i
 const aluno = "aluno@exemplo.com"; // Aluno adulto, portal completo
 const familia = "familia@exemplo.com"; // Responsável com dois filhos
 const reduzido = "reduzido@exemplo.com"; // Aluno sem modalidade ativa, portal reduzido
+
+// #1274 (RN-ORG-18): a academia do Dono com Contas a Pagar desligada, só na resposta de /permissions.
+const contasDesligada = {
+  path: "/permissions", status: 200,
+  body: {
+    permissions: Object.fromEntries("HOME STUDENT_VIEW STUDENT_RECORD STUDENT_CONTACTS STUDENT_MANAGE BENEFITS PLANS COLLECTIONS REFUND CHARGE_CANCEL RENEGOTIATION REVENUE CLASSES_MANAGE AGENDA_VIEW AGENDA_EDIT NO_CLASS_DAYS GRADUATION ANNOUNCEMENTS TRIAL_CLASSES TEACHERS STAFF_USERS UNIT_SETTINGS ORGANIZATION_SETTINGS FUNCTIONS SUBSCRIPTION AUDIT REPORTS EXPORT_LISTS EXPORT_FULL IMPORT SUPPORT_ACCESS REQUIRE_ADMIN_TWO_FACTOR".split(" ").map((code) => [code, "FULL"])),
+    functions: { payables: false },
+  },
+};
 
 // #469: aluno fictício adulto (Carla, só com Judô, do MSW) e os passos que preenchem a etapa 2
 // #1269: detalhe de uma mensalidade que cobra só 7 dias.
@@ -313,6 +338,21 @@ export const casos: Caso[] = [
   { nome: "modo-suporte-motivo", rota: "/configuracoes/dados-e-seguranca?aba=duas-etapas", perfil: "plataforma@exemplo.com", modoSuporte: true, passos: [{ responder: { method: "put", path: "/organization/admin-two-factor", status: 422, body: { code: "SUPPORT_REASON_REQUIRED", message: "m", fields: [], traceId: "t" } } }, { clicar: "Exigir Duas Etapas", papel: "switch" }, { clicar: "Sim, exigir" }] }, // issue 133: janela Motivo da alteração
   { nome: "configuracoes-importar-exportar", rota: "/configuracoes/dados-e-seguranca?aba=importar-exportar", perfil: admin, fullPage: true }, // issue 152: o Administrador alcança uma unidade só
   { nome: "configuracoes-termos", rota: "/configuracoes/academia?aba=termos", perfil: ana, termosCanvas: true },
+  // #1274 (RF-ORG-11): a aba Funções, a janela de desligar e o que muda com Contas a Pagar desligada.
+  { nome: "configuracoes-funcoes", rota: "/configuracoes/academia?aba=funcoes", perfil: ana },
+  { nome: "configuracoes-funcoes-auxiliar", rota: "/configuracoes/academia?aba=funcoes", perfil: admin },
+  // #1275: bloqueio por atraso opcional: as janelas de ligar e desligar, o cartão parado, o alerta de 2 mensalidades sem pagar e o aviso neutro ao Professor.
+  { nome: "funcoes-bloqueio-ligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, bloqueio: "desligado", passos: [{ clicar: "Bloqueio por Atraso", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "funcoes-bloqueio-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Bloqueio por Atraso", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "funcoes-bloqueio-parado", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, bloqueio: "parado" },
+  { nome: "inicio-duas-mensalidades", rota: "/", perfil: ana, bloqueio: "desligado" },
+  { nome: "cobrancas-atrasados-sem-bloqueio", rota: "/cobrancas/atrasados", perfil: ana, bloqueio: "desligado" },
+  { nome: "cobrancas-atrasados-duas-mensalidades", rota: "/cobrancas/atrasados?faixa=TWO_UNPAID", perfil: ana, bloqueio: "desligado", falha: { path: "/charges/overdue", status: 200, body: atrasadosComDuasMensalidades } },
+  { nome: "agenda-painel-professor-bloqueado", rota: "/agenda/aulas/00000000-0000-0000-0000-000000000601-2026-11-09-19:00", perfil: prof, matricula: true, falha: { path: "/students/simple", status: 200, body: alunoBloqueadoNaAula } },
+  { nome: "configuracoes-funcoes-desligar", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ clicar: "Contas a Pagar", papel: "switch" }], aguardar: "[role=dialog] li" },
+  { nome: "configuracoes-funcoes-desligar-sem-pendencia", rota: "/configuracoes/academia?aba=funcoes", perfil: ana, passos: [{ responder: { method: "get", path: "/organization/functions/payables/pending", status: 200, body: { groups: [] } } }, { clicar: "Contas a Pagar", papel: "switch" }], aguardar: "text=Nada fica pendente." },
+  { nome: "contas-a-pagar-desligada", rota: "/contas-a-pagar", perfil: ana, falha: contasDesligada },
+  { nome: "professor-editar-sem-remuneracao", rota: "/professores/00000000-0000-0000-0000-000000000501/editar", perfil: ana, falha: contasDesligada },
   { nome: "conta", rota: "/conta?aba=seguranca", perfil: ana },
   // Acesso, conta, organização, unidades e usuários (#419). Estados e janelas abrem pelos passos.
   // Escolha de organização (#489): o login de "varios@" entra sem vínculo ativo e cai na página de escolha.
@@ -413,7 +453,9 @@ export const casos: Caso[] = [
   { nome: "configuracoes-modalidade-desativar", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "desativar", passos: [{ clicar: "Ações de Muay Thai" }, { clicar: "Desativar", papel: "menuitem" }] },
   { nome: "configuracoes-modalidades-graduacao", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }] }, // issue 633: pelo botão do cartão
   { nome: "configuracoes-modalidades-graduacao-desligada", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Muay Thai" }] }, // issue 633: desligada, só a chave e a frase
-  { nome: "configuracoes-modalidades-graduacao-nivel", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }, { clicar: "Azul" }] }, // issue 633: o editor com a linha do Azul aberta
+  { nome: "configuracoes-modalidades-graduacao-nivel", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Graduação.?Jiu-Jitsu" }, { clicar: "Personalizar Níveis" }, { clicar: "Azul" }] }, // issue 633: o editor com a linha do Azul aberta
+  { nome: "configuracoes-modalidades-graduacao-criar", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Ações de Boxe" }, { clicar: "Criar Graduação", papel: "menuitem" }] }, // issue 1318: sem níveis, a janela abre ligada e na edição
+  { nome: "configuracoes-modalidades-graduacao-judo", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "judo", passos: [{ clicar: "Graduação.?Judô" }, { clicar: "Graduação Ligada", papel: "switch" }, { clicar: "Personalizar Níveis" }] }, // issue 1318: lista única, com os níveis de duas cores
   { nome: "configuracoes-modalidades-pedido", rota: "/configuracoes/academia?aba=modalidades", perfil: ana, modalidadesCanvas: "lista", passos: [{ clicar: "Não achei minha modalidade" }] }, // D7: o canvas não desenha esta janela; o caso só guarda a referência do teste visual
   { nome: "configuracoes-faixa-nova", rota: "/configuracoes/academia?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Nova faixa etária" }] }, // #486: o canvas ConfigFaixas não desenha esta janela (só a lista), como na modalidades-pedido; o caso só guarda a referência do teste visual
   { nome: "configuracoes-faixa-editar", rota: "/configuracoes/academia?aba=faixas-etarias", perfil: ana, faixasCanvas: true, passos: [{ clicar: "Editar Infantil" }] }, // issue 817: a janela com Excluir no rodapé, à esquerda
@@ -432,6 +474,7 @@ export const casos: Caso[] = [
   { nome: "turma-desativar", rota: "/turmas/00000000-0000-0000-0000-000000000602", perfil: ana, passos: [{ clicar: "Desativar" }] },
   // issue 801: Nova turma e Editar turma são telas (modelo Formulário); a ficha da turma é tela com abas.
   { nome: "turma-nova", rota: "/turmas/nova", perfil: ana },
+  { nome: "turma-nova-estilo", rota: "/turmas/nova", perfil: ana, passos: [{ escolher: ["Modalidade", "Jiu-Jitsu"] }] }, // #1317: modalidade com lista mostra o campo Estilo
   { nome: "turma-editar", rota: "/turmas/00000000-0000-0000-0000-000000000601/editar", perfil: ana, passos: [{ preencher: ["Término de Segunda-feira", "21:00"] }], fullPage: true },
   { nome: "turma-titular-inativo", rota: "/turmas/00000000-0000-0000-0000-000000000607/editar", perfil: ana, titularInativo: true },
   { nome: "turmas-sem-professor", rota: "/turmas?withoutActiveHead=true", perfil: ana, titularInativo: true }, // #1185

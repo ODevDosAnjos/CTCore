@@ -1,11 +1,13 @@
 import { generatePath } from "react-router";
 import { menuGroups, routes } from "@/routes";
-import type { Permission } from "./types";
+import type { FunctionKey, Permission } from "./types";
 
 export interface CatalogItem {
   id: string;
   permission: Permission;
   href: string;
+  /** Função da academia (RN-ORG-18) de que o item depende. */
+  fn?: FunctionKey;
   /** D7: só vira true no item que entrega a tela; o menu nunca aponta para endereço inexistente. */
   available: boolean;
   /** Ícone (lucide-react) do menu lateral; o mapa nome -> componente fica em `components/layout/icons.ts`. */
@@ -28,6 +30,7 @@ export const menuCatalog: CatalogGroup[] = menuGroups.map((g) => ({
       id: r.id,
       permission: r.permission as Permission,
       href: generatePath(r.path),
+      fn: r.fn,
       icon: r.item!.icon,
       available: !r.item!.state,
     })),

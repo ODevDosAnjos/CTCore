@@ -57,6 +57,14 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
     expect(field).toHaveAccessibleDescription("Use um dia diferente do 1º lembrete depois.");
   });
 
+  it("#1275: sem bloqueio por atraso, não há aviso de bloqueio nem texto que fale nele", () => {
+    renderTab(tab, unitFixture({ remindersEnabled: false }), {}, {}, false);
+    expect(document.body).not.toHaveTextContent(/bloque/i);
+    expect(screen.getByText("Lembretes automáticos desligados. O envio manual de lembretes continua funcionando.")).toBeInTheDocument();
+    expect(screen.getByText("Tom mais direto")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox", { name: /^E-mail$/i })).toHaveLength(4);
+  });
+
   it("CA12: sem Push (RNF-57), E-mail é o canal e o aviso de bloqueio é fixo", () => {
     renderTab(tab);
     expect(screen.queryByRole("switch", { name: /^Push$/i })).not.toBeInTheDocument();

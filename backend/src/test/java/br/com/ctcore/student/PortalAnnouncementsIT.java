@@ -485,6 +485,26 @@ class PortalAnnouncementsIT extends PortalTermBase {
     }
 
     @Test
+    @DisplayName("#1275 RN-INA-03: o aviso de bloqueio some do sino, da lista e da abertura com o bloqueio desligado, e volta quando a academia religa")
+    void blockWarningFollowsTheFunction() throws Exception {
+        Tenant t = tenant();
+        UUID acc = account("bloqueio@portal.example");
+        UUID student = student(t, "Aluno Aviso", "1990-01-01", acc);
+        enroll(t, student, "ACTIVE", 0);
+        UUID warning = automatic(t, "BLOCK_WARNING", "FINANCIAL", "2026-12-01T12:00:00Z", null, "charge", UUID.randomUUID(), acc, student);
+
+        br.com.ctcore.db.OverdueBlockFixtures.off(t.orgId());
+        assertThat(bell(t, acc, Role.STUDENT)).isZero();
+        assertThat(list(t, acc, Role.STUDENT, "").get("items")).isEmpty();
+        assertThat(postTo(portal(t, acc, Role.STUDENT), "/" + warning + "/open").getStatus()).isEqualTo(404);
+        assertThat(body(postTo(portal(t, acc, Role.STUDENT), "/read-all")).get("dismissed").asInt()).isZero();
+
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
+        assertThat(bell(t, acc, Role.STUDENT)).isEqualTo(1);
+        assertThat(ids(list(t, acc, Role.STUDENT, ""))).containsExactly(warning.toString());
+    }
+
+    @Test
     @DisplayName("#1288: comunicados e automáticos numa lista só, na ordem, com filtros, contagens por aluno e o mesmo número no sino e no Início; o de 12 meses não aparece")
     void automaticsInTheList() throws Exception {
         Family f = family();

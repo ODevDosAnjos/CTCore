@@ -39,6 +39,7 @@ export interface AdministratorHomeUnit extends Ref {
   overdueCount: number;
   pendingProofs: number;
   blockingSoonCount: number;
+  unpaidStudentsCount: number;
   openRequests: number;
   termPendingCount: number;
   incompleteCount: number;

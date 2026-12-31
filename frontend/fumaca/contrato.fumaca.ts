@@ -45,6 +45,8 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
   const u = unidades[0];
   const tabela: Record<string, string[]> = {
     "/agenda": [`/agenda?from=${dia(0)}&to=${dia(6)}`],
+    "/organization/functions/{key}/pending": ["/organization/functions/payables/pending"],
+    "/organization/functions/overdue-block/preview": ["/organization/functions/overdue-block/preview?days=30"],
     "/no-class-days/preview": [`/no-class-days/preview?unitIds=${u}&startsOn=${dia(20)}&endsOn=${dia(22)}`],
     "/billing/daily-receipts": [`/billing/daily-receipts?unitId=${u}`, `/billing/daily-receipts?unitId=${u}&from=${dia(-60)}&to=${dia(0)}`],
     "/graduations/context": alunos.map((a) => `/graduations/context?studentId=${a}`),

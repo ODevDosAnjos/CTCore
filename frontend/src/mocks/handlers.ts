@@ -10,6 +10,7 @@ import { platformAction, platformOrganizationDetail, platformOrganizationList, p
 import { isCalendarDate } from "@/lib/format";
 import { latestDate, newsContent } from "@/features/news/content";
 import { platformActiveNotices, platformNotices, platformPublishedNotes, platformReleaseNotes, resetPlatformNotices } from "./platformNotices";
+import { defaultLevels } from "./graduationDefaults";
 import { platformCatalog, resetPlatformCatalog } from "./platformCatalog";
 import { platformCoupons, resetPlatformCoupons } from "./platformCoupons";
 import { platformPrices, publicPrices, resetPlatformPrices } from "./platformPrices";
@@ -21,6 +22,8 @@ import { platformTeam, resetPlatformTeam } from "./platformTeam";
 import { ALL_KEYS, mockPermissions, NO_KEYS, type MockKeys } from "./permissions";
 import { mockSearch } from "./busca";
 import { payableRoutes } from "./payables";
+import { functionOff, functionRoutes, mockFunctions, resetMockFunctions } from "./functions";
+import { MANAGEMENT_ROLES } from "@/routes";
 import { importRoutes, resetImports } from "./imports";
 import { resetSupportTickets, supportTicketRoutes } from "./supportTickets";
 import { platformSuggestionRoutes, resetSuggestions, suggestionRoutes } from "./suggestions";
@@ -358,6 +361,7 @@ export const resetMockSession = () => {
   resetPlatformAccounts();
   resetPlatformCatalog();
   resetSuggestions();
+  resetMockFunctions();
   resetSupport();
   resetSupportTickets();
   resetImports();
@@ -441,12 +445,11 @@ const initialOrganization = {
   youtube: null as string | null,
   version: 0,
   lastChange: null as MockLastChange,
-  rules: { deactivationDays: 30, formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
+  rules: { formerStudentRetentionMonths: 12, trialRetentionMonths: 6, notifyGraduation: true },
   coordinator: { name: "Ana", email: "ana@exemplo.com", twoFactorEnabled: true } as { name: string | null; email: string; twoFactorEnabled: boolean } | null,
 };
 // RF-ORG-01: faixas das regras da organização (as mesmas do servidor).
 const ruleRanges: [string, number, number][] = [
-  ["deactivationDays", 15, 90],
   ["trialRetentionMonths", 1, 60],
 ];
 // RNF-15: If-Match com a versão lida; ausente ou não numérico é 428, versão diferente da atual é 409.
@@ -485,6 +488,8 @@ const POSTAL_CODES: Record<string, { street: string; district: string; city: str
   "80010000": { street: "Rua XV de Novembro", district: "Centro", city: "Curitiba", state: "PR" },
   "90010000": { street: "Rua dos Andradas", district: "Centro Histórico", city: "Porto Alegre", state: "RS" },
 };
+// RN-INA-03 e 12 (#1275): quem bloqueia vê os próximos bloqueios; quem não bloqueia, os alunos com 2 mensalidades sem pagar.
+const blockCounts = () => (mockFunctions()["overdue-block"] ? { blockingSoonCount: 2, unpaidStudentsCount: 0 } : { blockingSoonCount: 0, unpaidStudentsCount: 3 });
 const activeRole = () => current.links.find((l) => l.id === current.activeLinkId)?.role;
 const isPortal = () => activeRole() === "STUDENT" || activeRole() === "GUARDIAN";
 // RN-ACE-32 (issue 1287): o que o Dono liberou ao vínculo ativo; só o Administrador depende disto.
@@ -623,6 +628,19 @@ const unitsAccess = () => {
 // Modalidades (RF-MOD-01), em memória: catálogo fixo de 14, ativas por organização e pedidos enviados.
 const MODALITY_NAMES = ["Boxe", "Capoeira", "Defesa pessoal", "Jiu-Jitsu", "Judô", "Karatê", "Kickboxing", "Krav Magá", "Kung Fu", "Luta Livre", "MMA", "Muay Thai", "Taekwondo", "Wrestling"];
 const modalityCatalog = MODALITY_NAMES.map((name, i) => ({ id: `00000000-0000-0000-0000-0000000001${String(i).padStart(2, "0")}`, name }));
+// RN-MOD-05: a lista da migração V163, [código, rótulo] por modalidade; `classes.msw.test.ts` cobra que sejam iguais.
+export const MODALITY_STYLES: Record<string, [string, string][]> = {
+  "Jiu-Jitsu": [["GI", "Gi"], ["NO_GI", "No-Gi"]],
+  Karatê: [["SHOTOKAN", "Shotokan"], ["GOJU_RYU", "Goju-ryu"], ["SHITO_RYU", "Shito-ryu"], ["WADO_RYU", "Wado-ryu"], ["KYOKUSHIN", "Kyokushin"]],
+  Taekwondo: [["WT", "WT"], ["ITF", "ITF"]],
+  Kickboxing: [["K1", "K-1"], ["LOW_KICK", "Low Kick"], ["FULL_CONTACT", "Full Contact"], ["LIGHT_CONTACT", "Light Contact"], ["KICK_LIGHT", "Kick Light"], ["POINT_FIGHTING", "Point Fighting"], ["MUSICAL_FORMS", "Formas Musicais"]],
+  Wrestling: [["FREESTYLE", "Estilo Livre"], ["GRECO_ROMAN", "Greco-Romana"]],
+  Capoeira: [["ANGOLA", "Angola"], ["REGIONAL", "Regional"], ["CONTEMPORARY", "Contemporânea"]],
+  Boxe: [["OLYMPIC", "Olímpico"], ["PROFESSIONAL", "Profissional"]],
+  "Kung Fu": [["SHAOLIN_NORTH", "Shaolin do Norte"], ["WING_CHUN", "Wing Chun"], ["PRAYING_MANTIS", "Louva-a-Deus"], ["HUNG_GAR", "Hung Gar"], ["TAI_CHI", "Tai Chi"], ["SANDA", "Sanda"]],
+};
+const stylesOf = (modality: string) => (MODALITY_STYLES[modality] ?? []).map(([code, name]) => ({ code, name }));
+const CLASS_LEVELS = [["BEGINNER", "Iniciante"], ["INTERMEDIATE", "Intermediário"], ["ADVANCED", "Avançado"], ["COMPETITION", "Competição"], ["WOMEN", "Feminino"]].map(([code, name]) => ({ code, name }));
 const activeModalities = new Set<string>();
 // RN-MOD-03 (#1198): as desativadas nesta sessão; o plano delas sai da lista e do resumo e volta se forem reativadas.
 const turnedOff = new Set<string>();
@@ -631,10 +649,7 @@ const unitModalities = new Map<string, Set<string>>();
 type MockLevel = { id: string; name: string; color: string; secondaryColor: string | null; maxDegree: number; minAge: number | null; maxAge: number | null; kids: boolean };
 type MockGraduation = { enabled: boolean; requireOriginProof: boolean; levels: MockLevel[] };
 const graduations = new Map<string, MockGraduation>();
-const jiuJitsuDefault = (): MockLevel[] =>
-  [["Branca", "#FFFFFF", 4, 16], ["Azul", "#0000CD", 4, 16], ["Roxa", "#800080", 4, 16], ["Marrom", "#8B4513", 4, 18], ["Preta", "#000000", 6, 19]].map(
-    ([name, color, maxDegree, minAge]) => ({ id: crypto.randomUUID(), name: name as string, color: color as string, secondaryColor: null, maxDegree: maxDegree as number, minAge: minAge as number, maxAge: null, kids: false }),
-  );
+const newLevels = (name: string): MockLevel[] => defaultLevels(name).map((l) => ({ ...l, id: crypto.randomUUID() }));
 const graduationOf = (id: string) => graduations.get(id) ?? { enabled: false, requireOriginProof: false, levels: [] };
 // Issue 1268: uma lista só; "ativa" é a ativada na academia e oferecida na unidade dela.
 const offeredModality = (id: string) => units.some((u) => u.active && unitModalities.get(u.id)?.has(id));
@@ -649,9 +664,8 @@ const modalityView = (m: { id: string; name: string }, canManage: boolean) => {
     : Object.values(mockEnrollments).filter((e) => e.modalities.some((x) => x.modalityId === m.id && x.status === "ACTIVE" && inScope(x.unitId))).length;
   return { ...m, active, canManage, graduationEnabled: graduationOf(m.id).enabled, levelCount: graduationOf(m.id).levels.length, activeClasses, activeStudents };
 };
-// issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo"; só o Jiu-Jitsu tem padrão no simulado.
-const catalogLevelsOf = (id: string) =>
-  modalityCatalog.find((m) => m.id === id)?.name === "Jiu-Jitsu" ? jiuJitsuDefault().map((l) => ({ ...l, id: undefined })) : [];
+// issue 633 D3: padrão do catálogo, sem id, para o "Voltar ao padrão do catálogo" (RN-GRA-01, issue 1318).
+const catalogLevelsOf = (id: string) => defaultLevels(modalityCatalog.find((m) => m.id === id)?.name ?? "");
 let modalityRequests: { id: string; name: string; note: string | null; status: string; createdAt: string }[] = [];
 // Faixas etárias (RF-MOD-04), em memória: as três padrão; nome único sem acento nem maiúsculas.
 type MockAgeRange = { id: string; name: string; minAge: number; maxAge: number | null };
@@ -1301,7 +1315,7 @@ const teacherDetail = (t: MockTeacher) => {
     .filter((c) => c.status === "ACTIVE" && (c.head === id || c.assistants.includes(id)))
     .map((c) => ({ id: c.id, name: c.name, role: c.head === id ? "HEAD" : "ASSISTANT", modalityId: c.modalityId, unitName: units.find((u) => u.id === c.unitId)?.name ?? "", schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })) }));
   // Último acesso fixo para quem tem conta ativa; o simulado não gera aulas, então substituições e próximas aulas vêm vazias.
-  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: true, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" ? (teacherPays[id] ?? NO_PAY) : null };
+  return { id, name, photoUrl, directoryConsent, status, modalities, units, access, lastChange: { at: "2026-01-10T12:00:00Z", by: "Ana Coordenadora" }, ...NO_PERSONAL, ...teacherContacts[id], classes, upcomingClasses: [], substitutions: [], lastAccessAt: access === "ACTIVE" ? "2026-11-10T10:10:00Z" : null, canChangeIdentity: true, management: teacherManagement(t), remuneration: activeRole() === "COORDINATOR" && !functionOff("payables") ? (teacherPays[id] ?? NO_PAY) : null };
 };
 // RN-ACE-27: o vínculo de Administrador da mesma conta é a linha de /users com o e-mail do cadastro (aberta: PENDING ou ACTIVE).
 const adminRowOf = (t: MockTeacher) => {
@@ -1394,7 +1408,7 @@ const TEACHER_HOME_ROSTER = [
 ];
 const TEACHER_JOAO = "00000000-0000-0000-0000-000000000502";
 const TEACHER_MARCOS = "00000000-0000-0000-0000-000000000503";
-export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; variation?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
+export type MockClass = { scenario?: { activeStudents: number; roster: { id: string; name: string; primary: boolean }[] }; id: string; name: string; unitId: string; modalityId: string; ageRange: string | null; style?: string | null; level?: string | null; schedule: [number, string, string][]; head: string; assistants: string[]; status: string; blocking?: number; blockers?: { id: string; name: string; modality: string }[]; lastChange?: MockLastChange };
 // `blocking` (alunos com a turma como principal) é só do simulado: o servidor só o traz com a matrícula (Sprint 07).
 const initialClasses = (): MockClass[] => [
   { id: "00000000-0000-0000-0000-000000000601", name: "Jiu-Jitsu Adulto", unitId: ADMIN_UNIT, modalityId: modalityCatalog[3].id, ageRange: "Adulto", schedule: [[1, "19:00", "20:00"], [3, "19:00", "20:00"]], head: TEACHER_ANA, assistants: [TEACHER_JOAO], status: "ACTIVE", lastChange: { at: "2026-09-20T13:05:00Z", by: "Carla Mendes" } },
@@ -1415,7 +1429,8 @@ const classRow = (c: MockClass) => {
     unit: { id: unit.id, name: unit.name },
     modality: { id: c.modalityId, name: modalityCatalog.find((m) => m.id === c.modalityId)!.name },
     ageRange: range ?? null,
-    variation: c.variation ?? null,
+    style: stylesOf(modalityCatalog.find((m) => m.id === c.modalityId)!.name).find((s) => s.code === c.style) ?? null,
+    level: CLASS_LEVELS.find((l) => l.code === c.level) ?? null,
     schedule: c.schedule.map(([weekday, startsAt, endsAt]) => ({ weekday, startsAt, endsAt })),
     head: person(c.head),
     assistants: c.assistants.map(person),
@@ -1716,15 +1731,18 @@ const eventBad = (b: Partial<MockEvent>) => {
   return null;
 };
 const dayConflict = () => error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.", [{ field: "startsOn", message: "já existe dia sem aula neste período" }]);
-// Rótulos fixos do simulado (os da tela vêm do pt-BR).
-const VARIATION_LABELS: Record<string, string> = { GI: "Gi", NO_GI: "No-Gi", BEGINNER: "Iniciante", INTERMEDIATE: "Intermediário", ADVANCED: "Avançado", COMPETITION: "Competição", WOMEN: "Feminino" };
+// Dias do nome gerado, fixos no simulado (os da tela vêm do pt-BR).
 const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 // RF-TUR-03: validação como no servidor; devolve o erro 400/409 ou a turma já no formato interno.
-type ClassInput = { unitId?: string; variation?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
+type ClassInput = { unitId?: string; style?: string | null; level?: string | null; modalityId?: string; ageRangeId?: string | null; schedule?: { weekday?: number; startsAt?: string; endsAt?: string }[]; headTeacherId?: string; assistantIds?: string[]; notifyClass?: boolean };
 const classBad = (field: string, message = "inválido") => error(400, "VALIDATION_ERROR", "Dados inválidos.", [{ field, message }]);
 const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): Omit<MockClass, "id" | "status"> | Response => {
-  if (b.variation != null && !(b.variation in VARIATION_LABELS)) return classBad("variation", "valor inválido");
+  const level = b.level == null ? null : CLASS_LEVELS.find((l) => l.code === b.level);
+  if (level === undefined) return classBad("level", "valor inválido");
   if (!b.modalityId || !teacherOptions().some((m) => m.id === b.modalityId)) return classBad("modalityId");
+  const modality = modalityCatalog.find((m) => m.id === b.modalityId)!.name;
+  const style = b.style == null ? null : stylesOf(modality).find((s) => s.code === b.style);
+  if (style === undefined) return classBad("style", "escolha um estilo da modalidade");
   const range = b.ageRangeId ? ageRanges.find((r) => r.id === b.ageRangeId) : null;
   if (b.ageRangeId && !range) return classBad("ageRangeId");
   const time = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -1737,13 +1755,11 @@ const classFromInput = (b: ClassInput, unitId: string, self: MockClass | null): 
   if (new Set(assistants).size !== assistants.length || assistants.includes(b.headTeacherId) || !assistants.every(usable)) return classBad("assistantIds");
   const sorted = [...slots].sort((a, c) => a.weekday! - c.weekday!);
   // RN-TUR-01: nome gerado, como no servidor; repetido entre ativas da unidade dá 409 sem campo.
-  const modality = modalityCatalog.find((m) => m.id === b.modalityId)!.name;
-  const variation = b.variation ?? null;
-  const name = className({ modality, ageRange: range?.name ?? null, variation: variation && VARIATION_LABELS[variation], schedule: sorted.map((s) => ({ weekday: s.weekday!, startsAt: s.startsAt! })) }, (d) => DAY_LABELS[d - 1]);
+  const name = className({ modality, ageRange: range?.name ?? null, style: style?.name ?? null, level: level?.name ?? null, schedule: sorted.map((s) => ({ weekday: s.weekday!, startsAt: s.startsAt! })) }, (d) => DAY_LABELS[d - 1]);
   if (mockClasses.some((c) => c !== self && c.unitId === unitId && c.status === "ACTIVE" && teacherKey(c.name) === teacherKey(name))) {
     return error(409, "CONFLICT", "Os dados entram em conflito com algo que já existe.");
   }
-  return { name, variation, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants };
+  return { name, style: style?.code ?? null, level: level?.code ?? null, unitId, modalityId: b.modalityId, ageRange: range?.name ?? null, schedule: sorted.map((s) => [s.weekday!, s.startsAt!, s.endsAt!]), head: b.headTeacherId, assistants };
 };
 // RF-PRO-03: opções do formulário (modalidades ativas; as dos professores fixos contam como ativas) e validação como no servidor.
 const SEEDED_MODALITIES = [3, 4, 0].map((i) => modalityCatalog[i].id);
@@ -1875,7 +1891,7 @@ const openRow = (m: { status: string }) => m.status !== "ENDED";
 const blockedStudent = (studentId: string) => !!mockEnrollments[studentId]?.modalities.some((m) => m.status.startsWith("BLOCKED"));
 // RN-INA-01: o mock usa os dias até o bloqueio da própria cobrança em atraso.
 const blocksOn = (m: { id: string; status: string }) =>
-  m.status !== "ACTIVE" ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
+  m.status !== "ACTIVE" || !mockFunctions()["overdue-block"] ? null : (mockCharges.filter((c) => c.modalityRowId === m.id && c.status === "OPEN" && c.daysToBlock !== undefined).map((c) => dayShift(c.daysToBlock!)).sort()[0] ?? null);
 // RN-INA-07: a bloqueada pela gestão só volta à mão 2 dias depois.
 const reactivableOn = (m: MockEnrollmentModality) => (m.status === "BLOCKED_MANAGEMENT" && m.blockedAt ? isoDay(new Date(Date.parse(m.blockedAt) + 2 * 86_400_000)) : null);
 const enrollmentView = (studentId: string) => {
@@ -1934,7 +1950,7 @@ const mockProofs = new Map<string, string>();
 const mockStartedUnits: { studentId: string; unitId: string; feeCents: number; feeExemptReason: string | null; secondDueOn: string }[] = [];
 // RN-COB-12, RN-MAT-05 (#71): cobranças, pagamentos e recibos em memória (o simulado paga só no balcão, uma cobrança por vez).
 // RF-COB-02 (#73): cancelar e renegociar acrescentam as situações CANCELED e RENEGOTIATED, a parcela (INSTALLMENT) e os campos do painel.
-export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; periodStart?: string; periodEnd?: string; proratedDays?: number; originId?: string; renegotiationId?: string; daysToBlock?: number; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
+export type MockCharge = { id: string; type: "MONTHLY" | "ENROLLMENT_FEE" | "INSTALLMENT" | "ONE_OFF"; studentId: string; unitId: string; modalityRowId: string | null; referenceMonth: string | null; dueOn: string; toleranceDays: number; amountCents: number; status: "OPEN" | "IN_REVIEW" | "PAID" | "CANCELED" | "RENEGOTIATED" | "REFUNDED"; description: string; reason?: string; reasonText?: string; canceledAt?: string; periodStart?: string; periodEnd?: string; proratedDays?: number; originId?: string; renegotiationId?: string; daysToBlock?: number; blocked?: boolean; modalityName?: string; createdBy?: { id: string; name: string } | null; renegotiatedBy?: { id: string; name: string }; renegotiatedAt?: string };
 let mockCharges: MockCharge[] = [];
 // RF-PAG-08 (issue 104): um MockReceipt por pagamento; `code`, `suffix` e `note` são do recibo vigente e `canceled` guarda os recibos que os estornos parciais cancelaram.
 export type MockRefund = { key: string; kind: "TOTAL" | "PARTIAL"; amountCents: number; reason: string | null; reasonText: string | null; refundedAt: string; by: { id: string; name: string } | null; /** Feito no provedor, sem pessoa nem motivo (RN-PAG-14). */ origin?: "PROVIDER" };
@@ -4254,7 +4270,7 @@ export const routes: Route[] = [
     path: "/permissions",
     resolver: () =>
       loggedIn
-        ? HttpResponse.json({ permissions: mockPermissions(current.links.find((l) => l.id === current.activeLinkId)?.role, sessionKeys()) })
+        ? HttpResponse.json({ permissions: mockPermissions(activeRole(), sessionKeys()), functions: MANAGEMENT_ROLES.includes(activeRole() ?? "") ? mockFunctions() : {} })
         : unauthenticated(),
   },
   {
@@ -4416,7 +4432,7 @@ export const routes: Route[] = [
       if (active) {
         activeModalities.add(found.id);
         turnedOff.delete(found.id);
-        if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: found.name === "Jiu-Jitsu" ? jiuJitsuDefault() : [] });
+        if (!graduations.has(found.id)) graduations.set(found.id, { enabled: false, requireOriginProof: false, levels: newLevels(found.name) });
       } else {
         activeModalities.delete(found.id);
         turnedOff.add(found.id);
@@ -4782,9 +4798,9 @@ export const routes: Route[] = [
       const denied = unitsAccess();
       if (denied) return denied;
       const chosen = units.filter((u) => u.active).sort((a, b) => a.name.localeCompare(b.name));
-      const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
+      const zero = { activeStudents: 0, receivedCents: 0, receivedPreviousCents: 0, overdueCents: 0, overdueCount: 0, dueTodayCount: 0, pendingProofs: 0, blockingSoonCount: 0, unpaidStudentsCount: 0, openRequests: 0, termPendingCount: 0, incompleteCount: 0, emailProblemCount: 0 };
       const fixed: Record<string, typeof zero> = {
-        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
+        "00000000-0000-0000-0000-000000000021": { activeStudents: 128, receivedCents: 1845000, receivedPreviousCents: 1710000, overdueCents: 287500, overdueCount: 17, dueTodayCount: 4, pendingProofs: 3, ...blockCounts(), openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1 },
       };
       const rows = chosen.map((u) => ({ id: u.id, name: u.name, ...(fixed[u.id] ?? zero), classesWithoutHeadCount: classesWithoutHeadCount(u.id) }));
       const sum = (k: keyof typeof zero) => rows.reduce((total, r) => total + r[k], 0);
@@ -4837,7 +4853,7 @@ export const routes: Route[] = [
       ]);
       const n = (value: number) => (chosen.length ? value : 0);
       const pendings = {
-        overdueCount: 17, pendingProofs: 3, blockingSoonCount: 2, openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1,
+        overdueCount: 17, pendingProofs: 3, ...blockCounts(), openRequests: 2, termPendingCount: 5, incompleteCount: 7, emailProblemCount: 1,
       };
       return HttpResponse.json({
         receivedTodayCents: n(54000),
@@ -5544,12 +5560,13 @@ export const routes: Route[] = [
           .map((u) => ({
             id: u.id,
             name: u.name,
-            modalities: teacherOptions().map(({ id, name }) => ({ id, name })),
+            modalities: teacherOptions().map(({ id, name }) => ({ id, name, styles: stylesOf(name) })),
             teachers: mockTeachers.filter((t) => t.status === "ACTIVE" && t.units.some((x) => x.id === u.id)).map(({ id, name, modalities }) => ({ id, name, modalityIds: modalities.map((m) => m.id) })),
             // RF-TUR-03 (D5): feriados nacionais de hoje até 56 dias depois.
             holidays: nextHolidays(todayLocal()).filter((h) => h.date < fmtLocal(new Date(Date.now() + 56 * 86_400_000))),
           })),
         ageRanges: ageRanges.map(({ id, name, minAge, maxAge }) => ({ id, name, minAge, maxAge })),
+        levels: CLASS_LEVELS,
       });
     },
   },
@@ -5977,7 +5994,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as TeacherInput;
       const made = teacherFromInput(body, null);
       if (made instanceof Response) return made;
-      const refused = payBad(body.remuneration, made.units.map((u) => u.id), true) ?? teacherTaken(made.contact, null);
+      const refused = (body.remuneration ? functionOff("payables") : null) ?? payBad(body.remuneration, made.units.map((u) => u.id), true) ?? teacherTaken(made.contact, null);
       if (refused) return refused;
       const { contact, ...fields } = made;
       const created: MockTeacher = { id: crypto.randomUUID(), photoUrl: null, classCount: 0, status: "ACTIVE", access: "NONE", ...fields };
@@ -5997,7 +6014,7 @@ export const routes: Route[] = [
       const body = (await request.json().catch(() => ({}))) as TeacherInput;
       const made = teacherFromInput(body, found);
       if (made instanceof Response) return made;
-      const refused = payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
+      const refused = (body.remuneration ? functionOff("payables") : null) ?? payBad(body.remuneration, made.units.map((u) => u.id), found.status === "ACTIVE");
       if (refused) return refused;
       const old = teacherContacts[found.id];
       const newEmail = (made.contact.email ?? "").toLowerCase() !== (old?.email ?? "").toLowerCase();
@@ -6912,24 +6929,27 @@ export const routes: Route[] = [
       if (![25, 50, 100].includes(size)) bad.push({ field: "size", message: "deve ser 25, 50 ou 100" });
       if (!["daysLate", "amount", "student"].includes(sortField) || !["asc", "desc"].includes(sortDir)) bad.push({ field: "sort", message: "use campo,asc ou campo,desc com um campo permitido" });
       const faixa = p.get("faixa");
-      if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
+      if (faixa !== null && !["UP_TO_30", "OVER_30", "BLOCKING_SOON", "TWO_UNPAID"].includes(faixa)) bad.push({ field: "faixa", message: "inválido" });
       if (bad.length) return error(400, "VALIDATION_ERROR", "Dados inválidos.", bad);
       const today = isoDay(new Date());
       const days = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
       const q = teacherKey((p.get("q") ?? "").trim());
-      const found = mockCharges
-        .filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT))
+      const blockOn = mockFunctions()["overdue-block"];
+      const overdue = mockCharges.filter((c) => c.status === "OPEN" && chargeSituation(c, today) === "OVERDUE" && (activeRole() === "COORDINATOR" || c.unitId === ADMIN_UNIT));
+      // RN-INA-12 (#1275): sem bloqueio, a modalidade com 2 mensalidades ou parcelas em atraso entra no alerta.
+      const unpaid = (row: string | null) => !blockOn && row !== null && overdue.filter((o) => o.modalityRowId === row && (o.type === "MONTHLY" || o.type === "INSTALLMENT")).length >= 2;
+      const found = overdue
         .map((c) => {
           const v = chargeRowView(c, today);
           const payer = payerOf(c.studentId);
           const last = mockReminders.filter((r) => r.chargeId === c.id && r.kind !== "CHARGE_CREATED").pop();
           return {
             id: c.id, student: v.student, unit: v.unit, modality: v.modality, type: c.type, referenceMonth: c.referenceMonth, description: c.description, amountCents: c.amountCents, dueOn: c.dueOn,
-            daysLate: days(today, c.dueOn), daysToBlock: c.daysToBlock ?? null, lastReminder: last ? { at: last.createdAt, channel: last.channel, status: last.status, reason: last.reason } : null, payer: { name: payer.name, phone: payer.phone },
+            daysLate: days(today, c.dueOn), daysToBlock: blockOn ? (c.daysToBlock ?? null) : null, blocked: !!c.blocked, modalityRowId: c.modalityRowId, lastReminder: last ? { at: last.createdAt, channel: last.channel, status: last.status, reason: last.reason } : null, payer: { name: payer.name, phone: payer.phone },
           };
         })
         .filter((r) => teacherKey(r.student.name).includes(q))
-        .filter((r) => !faixa || (faixa === "BLOCKING_SOON" ? r.daysToBlock !== null && r.daysToBlock <= 5 : faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
+        .filter((r) => !faixa || (faixa === "TWO_UNPAID" ? unpaid(r.modalityRowId) : faixa === "BLOCKING_SOON" ? r.daysToBlock !== null && r.daysToBlock <= 5 : faixa === "UP_TO_30" ? r.daysLate <= 30 : r.daysLate > 30))
         .sort((a, b) => {
           const by = sortField === "amount" ? a.amountCents - b.amountCents : sortField === "student" ? teacherKey(a.student.name).localeCompare(teacherKey(b.student.name)) : a.daysLate - b.daysLate;
           return (sortDir === "asc" ? by : -by) || a.id.localeCompare(b.id);
@@ -8776,7 +8796,8 @@ export const routes: Route[] = [
   ...signupRoutes,
   ...onboardingRoutes({ access: () => organizationAccess(true), email: () => current.account.email }),
   ...simulatorRoutes,
-  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: ACADEMY }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" } }),
+  ...payableRoutes({ access: studentAccess, role: activeRole, revenue: () => !lacks("revenue"), unitNames: { [ADMIN_UNIT]: ACADEMY }, centro: ADMIN_UNIT, actor: session.account.name, teacher: { id: TEACHER_ANA, name: "Ana Professora" }, teacherPays: () => Object.values(teacherPays).filter((p) => p.kind !== "NONE").length }),
+  ...functionRoutes({ access: studentAccess, role: activeRole, actor: session.account.name }),
   ...importRoutes({ access: auditRole, role: activeRole, centro: ADMIN_UNIT, actor: session.account.name }),
   {
     method: "post",

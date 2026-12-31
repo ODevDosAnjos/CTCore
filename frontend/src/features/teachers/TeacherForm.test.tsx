@@ -1,5 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { mockPermissions } from "@/mocks/permissions";
+import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
 import { setDevicePrefersDark } from "@/test/device";
 import { detail, openNew, sent, setup, state, stubImageApis } from "@/test/teacherKit";
@@ -108,6 +111,17 @@ describe("TeacherForm (RN-PRO-03, RF-PRO-03, issue 660)", () => {
 });
 
 describe("Remuneração no cadastro do professor (RN-PRO-10, issue 926)", () => {
+  it("RN-ORG-18 (#1274): com Contas a Pagar desligada a seção some e o PUT não leva remuneração", async () => {
+    const user = userEvent.setup();
+    setup({ path: "/professores/t1/editar" });
+    server.use(http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: mockPermissions("COORDINATOR"), functions: { payables: false } })));
+    await screen.findByLabelText("Nome Completo *");
+    await waitFor(() => expect(screen.queryByRole("radio", { name: /^Valor Fixo Mensal$/i })).toBeNull());
+    await user.click(screen.getByRole("button", { name: /^Salvar$/i }));
+    await screen.findByRole("heading", { name: /^Ana Souza$/i, level: 1 });
+    expect(sent[0].body).not.toHaveProperty("remuneration");
+  });
+
   it("o Coordenador escolhe o fixo, vê os erros de campo e o PUT leva a remuneração", async () => {
     const user = userEvent.setup();
     setup({ path: "/professores/t1/editar" });

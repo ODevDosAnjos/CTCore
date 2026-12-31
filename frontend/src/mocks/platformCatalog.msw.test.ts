@@ -16,6 +16,13 @@ describe("MSW do catálogo do painel", () => {
     for (const role of ["SUPPORT", undefined]) expect(platformCatalog(role, "GET", "/platform/modalities", null, {}).status).toBe(403);
   });
 
+  it("RN-GRA-01: nove modalidades com padrão e cinco sem; cada padrão passa na gravação", () => {
+    const empty = list().modalities.filter((m) => m.levels.length === 0).map((m) => m.name);
+    expect(empty).toEqual(["Boxe", "Defesa pessoal", "Kung Fu", "MMA", "Wrestling"]);
+    expect(list().modalities.find((m) => m.name === "Jiu-Jitsu")!.levels).toHaveLength(20);
+    for (const m of list().modalities.filter((m) => m.levels.length > 0)) expect(put(m.id, m.levels).status, m.name).toBe(204);
+  });
+
   it("CA4: nome curto, longo ou equivalente é recusado em name", () => {
     for (const name of ["", "A", "A".repeat(61), "judo"]) expect(field(post({ name }))).toBe("name");
     expect(post({ name: "Sambo" }).status).toBe(201);

@@ -7,6 +7,7 @@ import {
   SessionProvider,
   type SessionView,
 } from "@/features/auth/SessionProvider";
+import { defaultLevels } from "@/mocks/graduationDefaults";
 import { mockPermissions } from "@/mocks/permissions";
 import { server } from "@/mocks/server";
 import { axeViolations } from "@/test/axe";
@@ -129,7 +130,20 @@ const rowsOf = (dialog: HTMLElement) => within(dialog).queryAllByTestId("graduat
 const levelNames = (dialog: HTMLElement) => rowsOf(dialog).map((r) => r.querySelector(".font-medium")!.textContent);
 const rowButton = (dialog: HTMLElement, name: string) =>
   within(dialog).getByRole("button", { name: new RegExp(`^${name}`) });
-const ready = (dialog: HTMLElement) => within(dialog).findAllByTestId("graduation-row");
+// Issue 1318: com o padrão pronto, os níveis ficam atrás de "Personalizar Níveis".
+const ready = async (user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) => {
+  await user.click(await within(dialog).findByRole("button", { name: /^Personalizar Níveis$/i }));
+  return within(dialog).findAllByTestId("graduation-row");
+};
+// Sem níveis o cartão não tem botão: a janela abre por "Criar Graduação", no menu "⋯".
+async function create(name = "Jiu-Jitsu") {
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: /^Academia$/i, level: 1 });
+  await screen.findByRole("button", { name: new RegExp(`^Ações de ${name}$`, "i") });
+  await rowAction(user, document.body, `Ações de ${name}`, "Criar Graduação");
+  return { user, dialog: await screen.findByRole("dialog") };
+}
+const withIds = (name: string) => defaultLevels(name).map((l, i) => ({ ...l, id: `d${i}` }));
 
 describe("GraduationDialog", () => {
   it("issue 633 CA5: desligada, o Coordenador vê só a chave e a frase; os níveis gravados ficam fora da tela", async () => {
@@ -170,7 +184,7 @@ describe("GraduationDialog", () => {
           : HttpResponse.json({ canManage: true, items: RANGES, lastChange: null }),
       graduation: { levels: [] },
     });
-    const { user, dialog } = await open();
+    const { user, dialog } = await create();
     await user.click(await within(dialog).findByRole("button", { name: /^Tentar de Novo$/i }));
     expect(await within(dialog).findByText("Nenhum Nível Ainda")).toBeInTheDocument();
   });
@@ -184,7 +198,7 @@ describe("GraduationDialog", () => {
   it("issue 633 CA6: desligar e salvar leva os mesmos níveis com enabled false; ligar sem nível mostra o erro e não envia", async () => {
     setup("COORDINATOR");
     const { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     await user.click(within(dialog).getByRole("switch", { name: /^Graduação Ligada$/i }));
     expect(rowsOf(dialog)).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
@@ -195,8 +209,8 @@ describe("GraduationDialog", () => {
 
   it("issue 633 CA6: ligar com zero níveis mostra o erro sem enviar", async () => {
     setup("COORDINATOR", { graduation: { enabled: false, levels: [] } });
-    const { user, dialog } = await open();
-    await user.click(await within(dialog).findByRole("switch", { name: /^Graduação Ligada$/i }));
+    const { user, dialog } = await create();
+    expect(await within(dialog).findByRole("switch", { name: /^Graduação Ligada$/i })).toBeChecked();
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Inclua ao menos um nível para ligar a graduação.");
     expect(puts).toEqual([]);
@@ -205,14 +219,14 @@ describe("GraduationDialog", () => {
   it("issue 633 CA8: 'Voltar ao padrão do catálogo' troca os níveis da janela sem gravar; Cancelar mantém os anteriores", async () => {
     setup("COORDINATOR");
     let { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     await user.click(within(dialog).getByRole("button", { name: /^Voltar ao Padrão do Catálogo$/i }));
     expect(levelNames(dialog)).toEqual(["Cinza", "Preta"]);
     expect(puts).toEqual([]);
     await user.click(within(dialog).getByRole("button", { name: /^Cancelar$/i }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     ({ user, dialog } = await open());
-    await ready(dialog);
+    await ready(user, dialog);
     expect(levelNames(dialog)).toEqual(["Branca", "Azul", "Roxa"]);
     await user.click(within(dialog).getByRole("button", { name: /^Voltar ao Padrão do Catálogo$/i }));
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
@@ -222,15 +236,15 @@ describe("GraduationDialog", () => {
 
   it("issue 633 CA8: sem padrão no catálogo o botão não aparece", async () => {
     setup("COORDINATOR", { name: "Judô", graduation: { catalogLevels: [] } });
-    const { dialog } = await open("Judô");
-    await ready(dialog);
+    const { user, dialog } = await open("Judô");
+    await ready(user, dialog);
     expect(within(dialog).queryByRole("button", { name: /Voltar ao padrão/ })).toBeNull();
   });
 
   it("issue 633 CA9, CA10: sequência das cores em ordem com nomes; grupo por faixa etária com título e recolher", async () => {
     setup("COORDINATOR");
     const { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     const sequence = within(dialog).getByRole("list", { name: /^Sequência das cores dos níveis$/i });
     expect(within(sequence).getAllByRole("img").map((i) => i.getAttribute("aria-label"))).toEqual(["Branca", "Azul", "Roxa"]);
     const group = within(dialog).getByRole("button", { name: /^Adulto · 18 anos ou mais · 3 níveis$/i });
@@ -245,7 +259,7 @@ describe("GraduationDialog", () => {
   it("issue 633 CA11: clicar na linha abre só ela com os campos; erro num nível fechado abre a linha dele", async () => {
     setup("COORDINATOR");
     const { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     expect(within(dialog).queryByLabelText(/Nome do nível/)).toBeNull();
     await user.click(rowButton(dialog, "Azul"));
     expect(rowButton(dialog, "Azul")).toHaveAttribute("aria-expanded", "true");
@@ -270,7 +284,7 @@ describe("GraduationDialog", () => {
       put: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "levels[2].name", message: "nome repetido" }] }, { status: 400 }),
     });
     const { user, dialog } = await open();
-    await ready(dialog);
+    await within(dialog).findByRole("button", { name: /^Personalizar Níveis$/i });
     await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
     expect(await within(dialog).findByLabelText("Nome do nível 3")).toHaveAccessibleDescription("Nome repetido.");
   });
@@ -278,7 +292,7 @@ describe("GraduationDialog", () => {
   it("issue 633 CA12: arrastar Roxa sobre Azul muda a ordem, a sequência e o PUT; pelo teclado, 'Descer nível 2' leva Azul para depois de Roxa", async () => {
     setup("COORDINATOR");
     const { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     let rows = rowsOf(dialog);
     fireEvent.dragStart(rows[2]);
     fireEvent.dragOver(rows[1]);
@@ -299,12 +313,12 @@ describe("GraduationDialog", () => {
     expect(puts[0].levels.map((l) => l.id)).toEqual(["n1", "n3", "n2"]);
   });
 
-  it("issue 633 CA13: Excluir fica no '⋯' da linha; sem lixeira visível; a ordem gravada segue os grupos", async () => {
+  it("issue 633 CA13: Excluir fica no '⋯' da linha; sem lixeira visível; a ordem gravada é a mostrada", async () => {
     setup("COORDINATOR", {
-      graduation: { levels: [level("n1", "Branca"), { ...level("n2", "Cinza"), minAge: 4, maxAge: 15, kids: true }, level("n3", "Roxa")] },
+      graduation: { levels: [{ ...level("n2", "Cinza"), minAge: 4, maxAge: 15, kids: true }, level("n1", "Branca"), level("n3", "Roxa")] },
     });
     const { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     expect(within(dialog).queryByRole("button", { name: /Remover|Excluir/ })).toBeNull();
     expect(levelNames(dialog)).toEqual(["Cinza", "Branca", "Roxa"]);
     await rowAction(user, dialog, "Ações do nível 2", "Excluir");
@@ -322,7 +336,7 @@ describe("GraduationDialog", () => {
   it("CA6 (antigo): grau máximo vai de 0 a 10 e idade de 0 a 120; o dígito a mais não entra", async () => {
     setup("COORDINATOR");
     const { user, dialog } = await open();
-    await ready(dialog);
+    await ready(user, dialog);
     await user.click(rowButton(dialog, "Branca"));
     const grau = within(dialog).getByLabelText("Grau máximo do nível 1");
     await user.clear(grau);
@@ -332,6 +346,90 @@ describe("GraduationDialog", () => {
     await user.clear(idade);
     await user.type(idade, "121");
     expect(idade).toHaveValue("12");
+  });
+
+  it("issue 1318: com níveis, mostra as cores, o aviso e o comprovante; 'Personalizar Níveis' abre e fecha a edição", async () => {
+    setup("COORDINATOR");
+    const { user, dialog } = await open();
+    const customize = await within(dialog).findByRole("button", { name: /^Personalizar Níveis$/i });
+    expect(customize).toHaveAttribute("aria-expanded", "false");
+    expect(within(dialog).getByRole("list", { name: /^Sequência das cores dos níveis$/i })).toBeInTheDocument();
+    expect(within(dialog).getByText("Confira os níveis e ajuste ao padrão da sua academia.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("switch", { name: /^Exigir Comprovante da Graduação de Origem$/i })).toBeInTheDocument();
+    expect(rowsOf(dialog)).toHaveLength(0);
+    expect(within(dialog).queryByRole("button", { name: /Voltar ao padrão|Adicionar Nível/i })).toBeNull();
+    expect(await axeViolations(document.body)).toEqual([]);
+    await user.click(customize);
+    expect(customize).toHaveAttribute("aria-expanded", "true");
+    expect(rowsOf(dialog)).toHaveLength(3);
+    await user.click(customize);
+    expect(rowsOf(dialog)).toHaveLength(0);
+  });
+
+  it("issue 1318: erro geral dos níveis aparece com a edição fechada", async () => {
+    setup("COORDINATOR", {
+      put: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "levels", message: "o nível Azul tem 2 alunos" }] }, { status: 400 }),
+    });
+    const { user, dialog } = await open();
+    await within(dialog).findByRole("button", { name: /^Personalizar Níveis$/i });
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/Azul tem 2 alunos/i);
+    expect(rowsOf(dialog)).toHaveLength(0);
+  });
+
+  it("issue 1318: erro num grupo recolhido abre o grupo, que continua aberto ao corrigir", async () => {
+    setup("COORDINATOR", {
+      put: () => HttpResponse.json({ code: "VALIDATION_ERROR", fields: [{ field: "levels[2].name", message: "nome repetido" }] }, { status: 400 }),
+    });
+    const { user, dialog } = await open();
+    await ready(user, dialog);
+    await user.click(within(dialog).getByRole("button", { name: /^Adulto · / }));
+    expect(rowsOf(dialog)).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    await user.type(await within(dialog).findByLabelText("Nome do nível 3"), "x");
+    expect(within(dialog).getByLabelText("Nome do nível 3")).toBeInTheDocument();
+  });
+
+  it("issue 1318 D6: sem níveis, abre ligada e já na edição, sem aviso nem 'Personalizar Níveis'", async () => {
+    setup("COORDINATOR", { name: "Boxe", graduation: { enabled: false, levels: [], catalogLevels: [] } });
+    const { user, dialog } = await create("Boxe");
+    expect(await within(dialog).findByRole("switch", { name: /^Graduação Ligada$/i })).toBeChecked();
+    expect(within(dialog).queryByRole("button", { name: /Personalizar/i })).toBeNull();
+    expect(within(dialog).queryByText(/Confira os níveis/)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: /^Adicionar Nível$/i }));
+    await user.type(within(dialog).getByLabelText("Nome do nível 1"), "Branca");
+    expect(within(dialog).queryByRole("button", { name: /Personalizar/i })).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].enabled).toBe(true);
+  });
+
+  it.each(["Judô", "Karatê"])("issue 1318 D2: ligar e salvar o padrão do %s não muda a ordem, e a edição é uma lista só", async (name) => {
+    const names = defaultLevels(name).map((l) => l.name);
+    setup("COORDINATOR", { name, graduation: { enabled: false, levels: withIds(name), catalogLevels: defaultLevels(name) } });
+    const { user, dialog } = await open(name);
+    await user.click(await within(dialog).findByRole("switch", { name: /^Graduação Ligada$/i }));
+    await user.click(within(dialog).getByRole("button", { name: /^Salvar$/i }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0].levels.map((l) => l.name)).toEqual(names);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("issue 1318 D2: quando o agrupamento mudaria a ordem, não há faixas etárias na edição", async () => {
+    setup("COORDINATOR", { name: "Judô", graduation: { levels: withIds("Judô") } });
+    const { user, dialog } = await open("Judô");
+    await ready(user, dialog);
+    expect(levelNames(dialog)).toEqual(defaultLevels("Judô").map((l) => l.name));
+    expect(within(dialog).queryByRole("button", { name: /Sem Faixa Etária|18 anos/i })).toBeNull();
+  });
+
+  it("issue 1318: nível de duas cores mostra a segunda como ponta na sequência e na linha", async () => {
+    setup("COORDINATOR", { graduation: { levels: [{ ...level("n1", "Branca e cinza", "#ffffff"), secondaryColor: "#808080" }, level("n2", "Azul")] } });
+    const { user, dialog } = await open();
+    await within(dialog).findByRole("button", { name: /^Personalizar Níveis$/i });
+    expect(within(dialog).getAllByTestId("level-tip")).toHaveLength(1);
+    await ready(user, dialog);
+    expect(within(dialog).getAllByTestId("level-tip")).toHaveLength(2);
   });
 
   it.each([
@@ -344,7 +442,7 @@ describe("GraduationDialog", () => {
       window.innerWidth = 360;
       setup("COORDINATOR");
       const { user, dialog } = await open();
-      await ready(dialog);
+      await ready(user, dialog);
       await user.click(rowButton(dialog, "Azul"));
       expect(document.body.textContent).not.toMatch(/Em breve|Disponível em uma próxima versão/);
       expect(await axeViolations(document.body)).toEqual([]);

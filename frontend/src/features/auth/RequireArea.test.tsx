@@ -20,7 +20,7 @@ const route: AppRoute = { id: "x", path: "/financeiro", area: "management", role
 function Path() {
   return <span data-testid="path">{useLocation().pathname}</span>;
 }
-function setup(view: SessionView | Response, r: AppRoute = route, permissions?: Record<string, string>) {
+function setup(view: SessionView | Response, r: AppRoute = route, permissions?: Record<string, string>, functions?: { payables: boolean }) {
   server.use(
     http.get("/api/v1/auth/session", () => (view instanceof Response ? view : HttpResponse.json(view))),
     http.get("/api/v1/permissions", () => HttpResponse.json({ permissions: { ...mockPermissions(view instanceof Response ? undefined : view.links.find((l) => l.id === view.activeLinkId)?.role), ...permissions } })),
@@ -32,7 +32,7 @@ function setup(view: SessionView | Response, r: AppRoute = route, permissions?: 
         <Path />
         <Routes>
           <Route element={<RequireSession />}>
-            <Route path={r.path} element={<PermissionsContext.Provider value={{ status: "ready", permissions: { ...mockPermissions("TEACHER"), ...permissions } as never, retry: () => {} }}><RequireArea route={r}><p>conteudo protegido</p></RequireArea></PermissionsContext.Provider>} />
+            <Route path={r.path} element={<PermissionsContext.Provider value={{ status: "ready", permissions: { ...mockPermissions("TEACHER"), ...permissions } as never, functions, retry: () => {} }}><RequireArea route={r}><p>conteudo protegido</p></RequireArea></PermissionsContext.Provider>} />
             <Route path="/" element={<p>inicio</p>} />
           </Route>
         </Routes>
@@ -59,6 +59,24 @@ describe("RequireArea", () => {
     setup(teacher, own, { STUDENT_RECORD: "NONE" });
     expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
     expect(screen.getByTestId("path")).toHaveTextContent("/agenda/aulas/1/alunos/2");
+  });
+
+  it("RN-ORG-18 (#1274): função desligada mostra o aviso; só o Dono ganha o caminho para ligar, e sem permissão vale a área negada", async () => {
+    const own: AppRoute = { id: "z", path: "/contas-a-pagar", area: "management", permission: "COLLECTIONS", fn: "payables" };
+    const view = (role: string) => ({ account, links: [L("l1", role)], activeLinkId: "l1", twoFactor: off });
+    const full = mockPermissions("COORDINATOR");
+    const owner = setup(view("COORDINATOR"), own, full, { payables: false });
+    expect(await screen.findByRole("heading", { name: "Função Desligada" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir Funções" })).toHaveAttribute("href", "/configuracoes/academia?aba=funcoes");
+    expect(screen.queryByText("conteudo protegido")).not.toBeInTheDocument();
+    owner.unmount();
+    const assistant = setup(view("ADMINISTRATOR"), own, full, { payables: false });
+    expect(await screen.findByRole("heading", { name: "Função Desligada" })).toBeInTheDocument();
+    expect(screen.getByText(/Só o Dono liga de novo/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Abrir Funções" })).not.toBeInTheDocument();
+    assistant.unmount();
+    setup(view("ADMINISTRATOR"), own, { ...full, COLLECTIONS: "NONE" }, { payables: false });
+    expect(await screen.findByRole("heading", { name: TITLE })).toBeInTheDocument();
   });
 
   it("CA3: administrador vê o conteúdo", async () => {

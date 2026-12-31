@@ -669,7 +669,7 @@ paths:
         as cobranças com vencimento no mês, fora canceladas, renegociadas e estornadas; `overdueCents` e `overdueCount` as em atraso, de
         qualquer mês. Valores em centavos. `studentsIn` e `studentsOut` comparam, por aluno distinto, quem estava ativo no início do mês com
         quem está ativo agora (modalidade bloqueada hoje fica fora dos dois lados). Por unidade: `pendingProofs` conta os comprovantes
-        pendentes por aluno e envio; `dueTodayCount`, `blockingSoonCount` (ver `faixa=BLOCKING_SOON` em `/charges/overdue`) e
+        pendentes por aluno e envio; `dueTodayCount`, `blockingSoonCount` (ver `faixa=BLOCKING_SOON` em `/charges/overdue`), `unpaidStudentsCount` e
         `openRequests`; `termPendingCount`, `incompleteCount` e `emailProblemCount` são o `total` de `GET /students` ativos com o selo. `deletionRequests` traz os pedidos de exclusão de dados abertos da organização (RF-LGP-03), sem filtro de unidade. Administrador, Professor e portal
         recebem 403.
       security: [{ sessionCookie: [] }]
@@ -1520,6 +1520,103 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions:
+    get:
+      summary: As funções que a academia liga e desliga (RF-ORG-11, RN-ORG-18). Dono e Auxiliar.
+      description: |
+        Da organização do vínculo ativo, na ordem da tela. Só entram as funções que existem no sistema; a que a plataforma não liberou à academia (RN-PNL-07) fica
+        de fora. O Auxiliar só consulta; Professor e portal recebem 403. Só lê.
+      security: [{ sessionCookie: [] }]
+      responses:
+        '200':
+          description: Funções e última alteração.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions/{key}/pending:
+    get:
+      summary: O que fica pendente se a função for desligada (RN-ORG-18). Só o Dono.
+      description: Lido antes de confirmar. Grupo sem nada não vem. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/AcademyFunctionKey' } }
+      responses:
+        '200':
+          description: Pendências da função.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionPending' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /organization/functions/{key}:
+    put:
+      summary: Liga ou desliga uma função (RN-ORG-18). Só o Dono.
+      description: |
+        Idempotente, sem `If-Match`. Desligar nunca apaga o que foi registrado: as rotas da função passam a responder 403 `FUNCTION_DISABLED`, as tarefas pulam a
+        academia e a tela esconde; ligar de novo mostra tudo como estava. Ao ligar Contas a pagar, a conta fixa e a variável do mês corrente nascem na hora; os meses
+        desligados não são criados. Mudança de valor grava `organization.function.update` na auditoria; gravar o valor atual não grava nada. Sem `enabled` booleano
+        responde 400 VALIDATION_ERROR no campo `enabled`. No modo suporte valem a liberação do Dono e o motivo (RN-PNL-03).
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: key, in: path, required: true, schema: { $ref: '#/components/schemas/AcademyFunctionKey' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Funções depois da mudança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /organization/functions/overdue-block/preview:
+    get:
+      summary: Quem o bloqueio por atraso alcança ao ligar ou ao mudar o prazo (RN-INA-01, #1275). Só o Dono.
+      description: |
+        Lido antes de confirmar. `warnOn` é o dia em que o aviso sai (amanhã, na hora dos lembretes) e `blockOn`, o primeiro dia em que alguém pode ser bloqueado
+        (hoje mais 6). Entram os alunos com cobrança em atraso que conta para o bloqueio (mensalidade ou parcela, de modalidade ativa) cujo vencimento mais
+        `days` não passa de `blockOn`: todos recebem o aviso antes. `count` é o total, `withoutContact` os que não têm e-mail nem acesso ao portal e `items`, até
+        5, os de atraso mais antigo (`date` é o vencimento mais antigo; `amountCents`, a soma). Não depende da conta de recebimento. Só lê.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: days, in: query, required: true, description: "Prazo escolhido, em dias.", schema: { type: integer, minimum: 15, maximum: 90 } }
+      responses:
+        '200':
+          description: A prévia.
+          content: { application/json: { schema: { $ref: '#/components/schemas/OverdueBlockPreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /organization/functions/overdue-block/days:
+    put:
+      summary: Grava o prazo do bloqueio por atraso (RF-ORG-01, RN-INA-01, #1275). Só o Dono.
+      description: |
+        Idempotente, sem `If-Match`; vale com a função ligada ou desligada. Com ela ligada, um prazo novo dá a mesma proteção de ligar: ninguém é bloqueado sem
+        aviso, nem antes de 6 dias. Mudança de valor grava `organization.overdue_block_days.update` na auditoria; gravar o valor atual não grava nada. Fora de 15 a
+        90, ou sem um inteiro em `days`: 400 no campo `days`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                days: { type: integer, minimum: 15, maximum: 90 }
+      responses:
+        '200':
+          description: Funções depois da mudança.
+          content: { application/json: { schema: { $ref: '#/components/schemas/AcademyFunctionList' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /organization/coordination-transfer:
     post:
       summary: Transfere a coordenação a um Administrador ativo (RF-ORG-06). Só o Coordenador.
@@ -2288,7 +2385,7 @@ paths:
         As cobranças em atraso (mesma regra de "Em atraso" de `GET /charges`, RN-COB-07: abertas e passadas do vencimento mais a tolerância), do alcance de quem chama
         (o Coordenador vê todas; o Administrador só as das unidades dele). Cada linha traz aluno, unidade, tipo,
         referência, vencimento, valor gravado em centavos (sem juros), `daysLate` (hoje na unidade menos o vencimento), `lastReminder` (data e canal do último lembrete
-        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula, parcela de uma delas e unidade sem conta conectada) e o pagador
+        enviado, ou nulo), `daysToBlock` (dias até o bloqueio, nunca negativo, ou nulo para avulsa, taxa de matrícula, parcela de uma delas, modalidade que não está ativa, unidade sem conta conectada e academia com o bloqueio por atraso desligado), `blocked` e `modalityRowId` (a modalidade da matrícula, para as ações da linha) e o pagador
         (responsável financeiro do menor; nome e telefone). `sort` fora de `daysLate`, `amount`, `student`: 400. Padrão
         `sort=daysLate,desc`. Professor, Aluno e Responsável: 403. Só lê; não audita.
       security: [{ sessionCookie: [] }]
@@ -2297,7 +2394,7 @@ paths:
         - { $ref: '#/components/parameters/Page' }
         - { $ref: '#/components/parameters/Size' }
         - { name: sort, in: query, required: false, description: "`campo,asc|desc` com campo `daysLate`, `amount` ou `student`; desempate por id.", schema: { type: string, pattern: '^(daysLate|amount|student),(asc|desc)$' } }
-        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade ou parcela de mensalidade, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON] } }
+        - { name: faixa, in: query, required: false, description: "`UP_TO_30` (até 30 dias de atraso), `OVER_30` (mais de 30) ou `BLOCKING_SOON` (mensalidade ou parcela de mensalidade, de modalidade ativa e de unidade com conta de recebimento, com data de bloqueio entre hoje e hoje + 5) ou `TWO_UNPAID` (cobranças em atraso das modalidades ativas com 2 mensalidades sem pagar, ou uma de plano de vários meses vencida há mais de 30 dias, em academia sem bloqueio por atraso; RN-INA-12); outro valor: 400. Filtra a lista e `totals`.", schema: { type: string, enum: [UP_TO_30, OVER_30, BLOCKING_SOON, TWO_UNPAID] } }
       responses:
         '200':
           description: Página de cobranças em atraso.
@@ -3446,9 +3543,9 @@ paths:
     post:
       summary: Cria uma turma (RF-TUR-03). Coordenador e Administrador.
       description: |
-        Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Variação · dias e hora de início"
-        (ex.: "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h"), sem a faixa e a variação quando não houver; `name` enviado é ignorado. O nome gerado é único
-        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `variation` opcional, da lista fixa (outro valor: 400 em `variation`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
+        Nasce `ACTIVE` na `unitId` informada. O `name` é gerado pelo servidor (RN-TUR-01), "Modalidade · Faixa etária · Estilo · Nível ou público · dias e hora de início"
+        (ex.: "Karatê · Adulto · Shotokan · Iniciante · Seg e Qua 19h"), cada parte só quando houver; `name` enviado é ignorado. O nome gerado é único
+        entre turmas ativas da unidade, sem caixa nem acento (repetido dá 409 sem campo). `style` opcional, um dos `styles` da modalidade em `GET /classes/options` (de outra modalidade: 400 em `style`); `level` opcional, da lista fixa de `levels` (outro valor: 400 em `level`); `modalityId` ativa e oferecida pela unidade; `schedule` com ao menos um dia (um item por dia de 1 a 7, `HH:mm`,
         término depois do início; cada dia pode ter o próprio horário); sem limite de alunos; `headTeacherId` obrigatório; titular e auxiliares são
         professores ativos da unidade que ensinam a modalidade da turma (RN-TUR-05; outro: 400 em `headTeacherId` ou `assistantIds`). O Administrador só cria em unidade dele (outra: 403).
         Grava `class.created`. Sem presença nem frequência (RN-TUR-06).
@@ -6566,6 +6663,7 @@ paths:
         Das mais recentes (cadastro) para as mais antigas. O Coordenador vê todas as unidades (com `unitName`); o Administrador só as do seu alcance. Exige cobranças completo na unidade (permissão `COLLECTIONS`): Professor, Aluno e Responsável: 403. A situação `OVERDUE` (vencida) é derivada na
         leitura: conta a pagar com vencimento anterior à data da unidade; nunca é gravada. `counts` traz as quatro abas (a pagar, vencidas, pagas no mês da unidade, todas)
         com os demais filtros e sem o de `status`; `totalCents` soma o valor do filtro completo (conta variável sem valor não entra). Só lê; não audita.
+        Com a função Contas a pagar desligada na academia (RN-ORG-18), esta e todas as outras rotas de `/payables` respondem 403 `FUNCTION_DISABLED`.
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: category, in: query, required: false, style: form, explode: false, description: "Vários valores separados por vírgula (OU entre eles; no máximo 50).", schema: { type: array, maxItems: 50, items: { $ref: '#/components/schemas/PayableCategory' } } }
@@ -7361,15 +7459,87 @@ components:
     Permission:
       type: string
       description: Linha "Área / ação" da tabela de permissões, na ordem da especificação.
-      enum: [HOME, STUDENT_VIEW, STUDENT_RECORD, STUDENT_CONTACTS, STUDENT_MANAGE, BENEFITS, PLANS, COLLECTIONS, REFUND, CHARGE_CANCEL, RENEGOTIATION, REVENUE, CLASSES_MANAGE, AGENDA_VIEW, AGENDA_EDIT, NO_CLASS_DAYS, GRADUATION, ANNOUNCEMENTS, TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, SUBSCRIPTION, AUDIT, REPORTS, EXPORT_LISTS, EXPORT_FULL, IMPORT, SUPPORT_ACCESS, REQUIRE_ADMIN_TWO_FACTOR]
+      enum: [HOME, STUDENT_VIEW, STUDENT_RECORD, STUDENT_CONTACTS, STUDENT_MANAGE, BENEFITS, PLANS, COLLECTIONS, REFUND, CHARGE_CANCEL, RENEGOTIATION, REVENUE, CLASSES_MANAGE, AGENDA_VIEW, AGENDA_EDIT, NO_CLASS_DAYS, GRADUATION, ANNOUNCEMENTS, TRIAL_CLASSES, TEACHERS, STAFF_USERS, UNIT_SETTINGS, ORGANIZATION_SETTINGS, FUNCTIONS, SUBSCRIPTION, AUDIT, REPORTS, EXPORT_LISTS, EXPORT_FULL, IMPORT, SUPPORT_ACCESS, REQUIRE_ADMIN_TWO_FACTOR]
     PermissionsView:
       type: object
-      required: [permissions]
+      required: [permissions, functions]
       properties:
         permissions:
           type: object
           description: Uma chave `Permission` por linha da tabela, com o nível `Access` do vínculo ativo.
           additionalProperties: { $ref: '#/components/schemas/Access' }
+        functions:
+          type: object
+          description: "Uma chave `AcademyFunctionKey` por função, ligada ou não (RN-ORG-18). Para Dono, Auxiliar e Professor; vazio no portal e sem vínculo ativo."
+          additionalProperties: { type: boolean }
+    AcademyFunctionKey:
+      type: string
+      description: Função que a academia liga e desliga (RN-ORG-18). Cada função nova acrescenta a sua.
+      enum: [overdue-block, payables]
+    AcademyFunctionList:
+      type: object
+      required: [functions, lastChange]
+      properties:
+        functions:
+          type: array
+          items:
+            type: object
+            required: [key, enabled]
+            properties:
+              key: { $ref: '#/components/schemas/AcademyFunctionKey' }
+              enabled: { type: boolean }
+              days: { type: integer, minimum: 15, maximum: 90, description: "Só em `overdue-block`: o prazo do bloqueio, em dias." }
+              stopped:
+                type: string
+                enum: [ACCOUNT_DISCONNECTED]
+                description: "Só em `overdue-block`, e ausente quando nada o para: a conta de recebimento está sem conexão (ou nunca foi conectada), então ninguém é bloqueado (RN-INA-02)."
+        lastChange: { $ref: '#/components/schemas/LastChange' }
+    OverdueBlockPreview:
+      type: object
+      required: [warnOn, blockOn, count, withoutContact, items]
+      properties:
+        warnOn: { type: string, format: date }
+        blockOn: { type: string, format: date }
+        count: { type: integer, minimum: 0 }
+        withoutContact: { type: integer, minimum: 0 }
+        items:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [id, label, date, amountCents]
+            properties:
+              id: { type: string, format: uuid, description: Aluno. }
+              label: { type: string, description: Nome do aluno. }
+              date: { type: string, format: date }
+              amountCents: { type: integer, format: int64 }
+    AcademyFunctionPending:
+      type: object
+      required: [groups]
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [kind, count, items]
+            properties:
+              kind:
+                type: string
+                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração. Do bloqueio por atraso (só alunos, sem itens): BLOCKED_STUDENTS, bloqueados por atraso, que continuam assim; WARNED_STUDENTS, avisados que não serão mais bloqueados; UNPAID_STUDENTS, com 2 mensalidades sem pagar, que passam para o Precisa de atenção."
+                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY, BLOCKED_STUDENTS, WARNED_STUDENTS, UNPAID_STUDENTS]
+              count: { type: integer }
+              amountCents: { type: integer, format: int64, nullable: true }
+              items:
+                type: array
+                description: Até 5, os de data mais antiga; vazio quando só a quantidade importa.
+                items:
+                  type: object
+                  required: [id, label]
+                  properties:
+                    id: { type: string, format: uuid }
+                    label: { type: string }
+                    date: { type: string, format: date, nullable: true }
+                    amountCents: { type: integer, format: int64, nullable: true }
     SelectLinkRequest:
       type: object
       required: [linkId]
@@ -7899,6 +8069,7 @@ components:
             - PAYMENT_UNAVAILABLE
             - PAYMENT_METHOD_DISABLED
             - PIX_KEY_UNAVAILABLE
+            - FUNCTION_DISABLED
             - SUBSCRIPTION_READ_ONLY
             - SUBSCRIPTION_SUSPENDED
             - SUPPORT_ACCESS_REQUIRED
@@ -7935,10 +8106,9 @@ components:
         coordinator: { $ref: '#/components/schemas/Coordinator' }
     OrganizationRules:
       type: object
-      description: 'Regras da organização (RF-ORG-01).'
-      required: [deactivationDays, formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
+      description: 'Regras da organização (RF-ORG-01). O prazo do bloqueio por atraso fica em Funções (`PUT /organization/functions/overdue-block/days`).'
+      required: [formerStudentRetentionMonths, trialRetentionMonths, notifyGraduation]
       properties:
-        deactivationDays: { type: integer, minimum: 15, maximum: 90 }
         formerStudentRetentionMonths: { type: integer, minimum: 1, maximum: 60, description: 'Meses. O PATCH aceita 3, 6, 12 ou o valor já salvo (RN-ORG-16).' }
         trialRetentionMonths: { type: integer, minimum: 1, maximum: 60 }
         notifyGraduation: { type: boolean, description: 'Padrão da marcação "Avisar o aluno" ao registrar graduação (RN-GRA-10).' }
@@ -7998,7 +8168,7 @@ components:
               name: { type: string }
     CoordinatorHomeUnit:
       type: object
-      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
+      required: [id, name, activeStudents, receivedCents, receivedPreviousCents, overdueCents, overdueCount, dueTodayCount, pendingProofs, blockingSoonCount, unpaidStudentsCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -8010,6 +8180,7 @@ components:
         dueTodayCount: { type: integer, minimum: 0 }
         pendingProofs: { type: integer, minimum: 0 }
         blockingSoonCount: { type: integer, minimum: 0 }
+        unpaidStudentsCount: { type: integer, minimum: 0, description: 'Alunos com modalidade no alerta de 2 mensalidades sem pagar (`faixa=TWO_UNPAID`, RN-INA-12); zero com o bloqueio por atraso ligado.' }
         openRequests: { type: integer, minimum: 0 }
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
@@ -8047,13 +8218,14 @@ components:
         lessonsToday: { type: array, items: { $ref: '#/components/schemas/AdministratorHomeLesson' } }
     AdministratorHomeUnit:
       type: object
-      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
+      required: [id, name, overdueCount, pendingProofs, blockingSoonCount, unpaidStudentsCount, openRequests, termPendingCount, incompleteCount, emailProblemCount, classesWithoutHeadCount]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         overdueCount: { type: integer, minimum: 0 }
         pendingProofs: { type: integer, minimum: 0 }
         blockingSoonCount: { type: integer, minimum: 0 }
+        unpaidStudentsCount: { type: integer, minimum: 0, description: 'Alunos com modalidade no alerta de 2 mensalidades sem pagar (`faixa=TWO_UNPAID`, RN-INA-12); zero com o bloqueio por atraso ligado.' }
         openRequests: { type: integer, minimum: 0 }
         termPendingCount: { type: integer, minimum: 0 }
         incompleteCount: { type: integer, minimum: 0 }
@@ -8600,7 +8772,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER, TWO_UNPAID_MONTHS]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -9084,7 +9256,7 @@ components:
         access: { type: string, enum: [NONE, PENDING, ACTIVE, ENDED], description: Estado do vínculo TEACHER da conta; NONE sem conta ou sem vínculo. }
     ClassRow:
       type: object
-      required: [id, name, unit, modality, ageRange, variation, schedule, head, assistants, activeStudents, status, withoutActiveHead]
+      required: [id, name, unit, modality, ageRange, style, level, schedule, head, assistants, activeStudents, status, withoutActiveHead]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -9099,7 +9271,14 @@ components:
             name: { type: string }
             minAge: { type: integer }
             maxAge: { type: integer, nullable: true }
-        variation: { $ref: '#/components/schemas/ClassVariation' }
+        style:
+          allOf: [{ $ref: '#/components/schemas/ClassChoice' }]
+          nullable: true
+          description: Estilo da modalidade (RN-MOD-05); nulo quando não há.
+        level:
+          allOf: [{ $ref: '#/components/schemas/ClassChoice' }]
+          nullable: true
+          description: Nível ou público (RN-MOD-05); nulo quando não há.
         schedule:
           type: array
           description: Um horário por dia da semana, ordenado por dia (1 segunda a 7 domingo); horas de parede da unidade (`HH:mm`).
@@ -9337,18 +9516,21 @@ components:
                       name: { type: string }
                       modality: { type: string }
             scheduleChanged: { type: boolean, description: 'Só nas respostas de PUT /classes/{id}; verdadeiro quando o conjunto de horários mudou.' }
-    ClassVariation:
-      type: string
-      nullable: true
-      description: Variação da turma (RN-MOD-05), lista fixa; nulo quando não há.
-      enum: [GI, NO_GI, BEGINNER, INTERMEDIATE, ADVANCED, COMPETITION, WOMEN]
+    ClassChoice:
+      type: object
+      required: [code, name]
+      description: Estilo ou nível ou público da turma (RN-MOD-05), código e rótulo.
+      properties:
+        code: { type: string, example: SHOTOKAN }
+        name: { type: string, example: Shotokan }
     ClassInput:
       type: object
       required: [modalityId, schedule, headTeacherId]
       description: Sem `name`, gerado pelo servidor (RN-TUR-01); se vier, é ignorado.
       properties:
         unitId: { type: string, format: uuid, description: Obrigatório na criação; ignorado na edição. }
-        variation: { $ref: '#/components/schemas/ClassVariation' }
+        style: { type: string, nullable: true, description: Código de um dos `styles` da modalidade (RN-MOD-05); ausente ou nulo = sem estilo. }
+        level: { type: string, nullable: true, enum: [BEGINNER, INTERMEDIATE, ADVANCED, COMPETITION, WOMEN], description: Nível ou público (RN-MOD-05). }
         modalityId: { type: string, format: uuid }
         ageRangeId: { type: string, format: uuid, nullable: true }
         schedule:
@@ -9384,8 +9566,12 @@ components:
             active: { type: integer, minimum: 0 }
     ClassOptions:
       type: object
-      required: [units, ageRanges]
+      required: [units, ageRanges, levels]
       properties:
+        levels:
+          type: array
+          description: Nível ou público, os mesmos para toda modalidade, na ordem da tela (RN-MOD-05).
+          items: { $ref: '#/components/schemas/ClassChoice' }
         units:
           type: array
           items:
@@ -9394,7 +9580,18 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
-              modalities: { type: array, items: { $ref: '#/components/schemas/ClassRef' } }
+              modalities:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, styles]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    styles:
+                      type: array
+                      description: Estilos da modalidade, na ordem da tela (RN-MOD-05); vazia na modalidade sem estilo.
+                      items: { $ref: '#/components/schemas/ClassChoice' }
               teachers:
                 type: array
                 description: Professores ativos da unidade, cada um com as modalidades que ensina (RN-TUR-05); a janela só oferece quem ensina a da turma.
@@ -9960,7 +10157,7 @@ components:
         remuneration:
           allOf: [{ $ref: '#/components/schemas/TeacherRemuneration' }]
           nullable: true
-          description: RN-PRO-10. Nulo para quem não é Coordenador.
+          description: RN-PRO-10. Nulo para quem não é Coordenador ou com a função Contas a pagar desligada (RN-ORG-18).
         lastChange: { $ref: '#/components/schemas/LastChange' }
     TeacherRemuneration:
       type: object
@@ -9970,6 +10167,7 @@ components:
         amountCents: { type: integer, format: int64, nullable: true, minimum: 1, maximum: 100000000, description: Só no valor fixo. }
         dueDay: { type: integer, nullable: true, minimum: 1, maximum: 31, description: "Dia do vencimento; em mês curto, o último dia." }
         unitId: { type: string, format: uuid, nullable: true, description: Unidade do professor que paga. }
+      description: "Com a função Contas a pagar desligada (RN-ORG-18) o detalhe devolve `remuneration` nula, enviá-la responde 403 `FUNCTION_DISABLED` e, sem ela, o que está gravado fica."
     TeacherDeactivationPreview:
       type: object
       required: [headClasses, assistantClasses, canDeactivate, blockedBy, endsManagement, managementName, coordinator]
@@ -10599,7 +10797,7 @@ components:
         sentBy: { type: object, nullable: true, required: [id, name], description: "Quem enviou, só no manual.", properties: { id: { type: string, format: uuid }, name: { type: string, nullable: true } } }
     OverdueCharge:
       type: object
-      required: [id, student, unit, modality, type, referenceMonth, description, amountCents, dueOn, daysLate, daysToBlock, lastReminder, payer]
+      required: [id, student, unit, modality, type, referenceMonth, description, amountCents, dueOn, daysLate, daysToBlock, lastReminder, payer, blocked, modalityRowId]
       properties:
         id: { type: string, format: uuid }
         student:
@@ -10635,6 +10833,8 @@ components:
           required: [name, phone]
           description: Responsável financeiro do menor, ou o próprio aluno.
           properties: { name: { type: string }, phone: { type: string, nullable: true } }
+        blocked: { type: boolean, description: "A modalidade da cobrança está bloqueada, por atraso ou pela gestão." }
+        modalityRowId: { type: string, format: uuid, nullable: true, description: "Modalidade da matrícula do aluno (a de `modalities[].id` na ficha); nula nas cobranças avulsas." }
     OverdueList:
       allOf:
         - $ref: '#/components/schemas/Page'
@@ -11689,7 +11889,7 @@ components:
         date: { type: string, format: date }
         startsAt: { type: string, example: '19:00' }
         endsAt: { type: string, example: '20:00' }
-        title: { type: string, description: 'Na aula de turma, modalidade, faixa e variação, sem dias nem hora; na avulsa, o título dela.' }
+        title: { type: string, description: 'Na aula de turma, modalidade, faixa, estilo e nível ou público, sem dias nem hora; na avulsa, o título dela.' }
         teacherName: { type: string, nullable: true, description: 'Só o nome (RN-POR-06a); nulo enquanto ninguém foi escolhido (RN-PRO-05).' }
         status: { type: string, enum: [SCHEDULED, CANCELLED] }
         cancelReason: { type: string, nullable: true }

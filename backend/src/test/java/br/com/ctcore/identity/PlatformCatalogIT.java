@@ -24,11 +24,11 @@ class PlatformCatalogIT extends PlatformNoticesBase {
     private static final String CATALOG = "/api/v1/platform/modalities";
     private static final String REQUESTS = "/api/v1/platform/modality-requests";
 
-    /** O catálogo é global e vem das migrações: sai só o que o teste criou ou mudou (o Judô nasce sem padrão). */
+    /** O catálogo é global e vem das migrações: sai só o que o teste criou ou mudou (o Wrestling nasce sem padrão e é o único que os testes gravam). */
     @AfterEach
     void restoreCatalog() {
         truncateAll();
-        admin.update("delete from modality_default_level where modality_id <> (select id from modality where name = 'Jiu-Jitsu')");
+        admin.update("delete from modality_default_level where modality_id = (select id from modality where name = 'Wrestling')");
         admin.update("delete from modality where name in ('Sambo', 'Sambo Combate', 'Aikido', 'Corrida')");
     }
 
@@ -103,17 +103,17 @@ class PlatformCatalogIT extends PlatformNoticesBase {
         admin.update("insert into platform_staff (account_id, role) values (?, 'OWNER')", plain);
         denied.add(sessionOf("dono-sem-2fa@x.test"));
         denied.add(null);
-        UUID judo = modality("Judô");
+        UUID wrestling = modality("Wrestling");
         for (Cookie session : denied) {
             int expected = session == null ? 401 : 403;
             assertThat(status(HttpMethod.GET, CATALOG, null, session)).isEqualTo(expected);
             assertThat(status(HttpMethod.POST, CATALOG, Map.of("name", "Aikido"), session)).isEqualTo(expected);
-            assertThat(status(HttpMethod.PUT, CATALOG + "/" + judo + "/default-levels", Map.of("levels", List.of(level("Branca"))), session)).isEqualTo(expected);
+            assertThat(status(HttpMethod.PUT, CATALOG + "/" + wrestling + "/default-levels", Map.of("levels", List.of(level("Branca"))), session)).isEqualTo(expected);
             assertThat(status(HttpMethod.POST, REQUESTS + "/" + request + "/dismissal", null, session)).isEqualTo(expected);
         }
         assertThat(requestStatus(request)).isEqualTo("OPEN");
         assertThat(admin.queryForObject("select count(*) from modality", Integer.class)).isEqualTo(14);
-        assertThat(admin.queryForObject("select count(*) from modality_default_level where modality_id = ?", Integer.class, judo)).isZero();
+        assertThat(admin.queryForObject("select count(*) from modality_default_level where modality_id = ?", Integer.class, wrestling)).isZero();
         assertThat(auditRows()).isZero();
     }
 
@@ -132,8 +132,9 @@ class PlatformCatalogIT extends PlatformNoticesBase {
         JsonNode list = read(CATALOG, owner).path("modalities");
         assertThat(list).hasSize(14);
         assertThat(list.get(0).path("name").asText()).isEqualTo("Boxe");
-        assertThat(entry(owner, "Jiu-Jitsu").path("levels")).hasSize(19);
-        assertThat(entry(owner, "Judô").path("levels")).isEmpty();
+        assertThat(entry(owner, "Jiu-Jitsu").path("levels")).hasSize(20);
+        assertThat(entry(owner, "Judô").path("levels")).hasSize(15);
+        assertThat(entry(owner, "Wrestling").path("levels")).isEmpty();
         assertThat(entry(owner, "Judô").path("organizations").asInt()).isEqualTo(2);
         assertThat(entry(owner, "Boxe").path("organizations").asInt()).isZero();
 
@@ -174,10 +175,10 @@ class PlatformCatalogIT extends PlatformNoticesBase {
     @DisplayName("CA5: grava na ordem, lista vazia zera; campo inválido é 400 sem gravar; id inexistente 404")
     void levelsValidation() throws Exception {
         Cookie owner = staff("OWNER");
-        UUID judo = modality("Judô");
-        String url = CATALOG + "/" + judo + "/default-levels";
-        assertThat(save(owner, judo, List.of(level("Azul"), level("Branca")))).isEqualTo(204);
-        assertThat(entry(owner, "Judô").path("levels").findValuesAsText("name")).containsExactly("Azul", "Branca");
+        UUID wrestling = modality("Wrestling");
+        String url = CATALOG + "/" + wrestling + "/default-levels";
+        assertThat(save(owner, wrestling, List.of(level("Azul"), level("Branca")))).isEqualTo(204);
+        assertThat(entry(owner, "Wrestling").path("levels").findValuesAsText("name")).containsExactly("Azul", "Branca");
 
         Map<String, Object> ages = with("minAge", 20);
         ages.put("maxAge", 10);
@@ -194,25 +195,25 @@ class PlatformCatalogIT extends PlatformNoticesBase {
         for (var e : bad.entrySet()) {
             assertThat(refused(HttpMethod.PUT, url, Map.of("levels", e.getKey()), owner)).isEqualTo(e.getValue());
         }
-        assertThat(entry(owner, "Judô").path("levels")).hasSize(2);
+        assertThat(entry(owner, "Wrestling").path("levels")).hasSize(2);
         assertThat(save(owner, UUID.randomUUID(), List.of())).isEqualTo(404);
 
-        assertThat(save(owner, judo, List.of())).isEqualTo(204);
-        assertThat(entry(owner, "Judô").path("levels")).isEmpty();
+        assertThat(save(owner, wrestling, List.of())).isEqualTo(204);
+        assertThat(entry(owner, "Wrestling").path("levels")).isEmpty();
     }
 
     @Test
     @DisplayName("CA6, CA10: a cópia da organização não muda, quem ativa depois recebe o novo; salvar o mesmo não audita")
     void copies() throws Exception {
         Cookie owner = staff("OWNER");
-        UUID judo = modality("Judô");
-        String graduation = "/api/v1/modalities/" + judo + "/graduation";
-        assertThat(save(owner, judo, List.of(level("Branca")))).isEqualTo(204);
+        UUID wrestling = modality("Wrestling");
+        String graduation = "/api/v1/modalities/" + wrestling + "/graduation";
+        assertThat(save(owner, wrestling, List.of(level("Branca")))).isEqualTo(204);
         Cookie a = member(subscribed("Alfa"), "COORDINATOR", "a@x.test");
-        activate(a, judo);
-        assertThat(save(owner, judo, List.of(level("Branca"), level("Azul")))).isEqualTo(204);
-        assertThat(save(owner, judo, List.of(level("Branca"), level("Azul")))).isEqualTo(204);
-        assertThat(audits("modality.default_graduation_updated", judo.toString())).isEqualTo(2);
+        activate(a, wrestling);
+        assertThat(save(owner, wrestling, List.of(level("Branca"), level("Azul")))).isEqualTo(204);
+        assertThat(save(owner, wrestling, List.of(level("Branca"), level("Azul")))).isEqualTo(204);
+        assertThat(audits("modality.default_graduation_updated", wrestling.toString())).isEqualTo(2);
         var row = admin.queryForMap("select before_data::text b, after_data::text a from audit_log where action = 'modality.default_graduation_updated' "
                 + "and jsonb_array_length(before_data -> 'levels') = 1");
         assertThat((String) row.get("a")).contains("Azul");
@@ -220,7 +221,7 @@ class PlatformCatalogIT extends PlatformNoticesBase {
         assertThat(read(graduation, a).path("levels")).hasSize(1);
         assertThat(read(graduation, a).path("catalogLevels")).hasSize(2);
         Cookie b = member(subscribed("Beta"), "COORDINATOR", "b@x.test");
-        activate(b, judo);
+        activate(b, wrestling);
         assertThat(read(graduation, b).path("levels")).hasSize(2);
     }
 

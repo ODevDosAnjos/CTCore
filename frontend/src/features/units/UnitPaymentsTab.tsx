@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { LIMITS } from "@/lib/limits";
 import { Card } from "@/components/Card";
 import { MoneyField } from "@/components/fields/fields";
@@ -28,6 +29,7 @@ function pixTypeOf(key: string): PixType {
 // dia de vencimento da unidade (RN-COB-01) e taxa de matrícula.
 export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator }: TabProps & { account: UnitAccount; coordinator: boolean }) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const [type, setType] = useState<PixType>(() => pixTypeOf(d.pixKey));
   const setOnline = (k: OnlineKey) => (on: boolean) => set("onlineMethods")({ ...d.onlineMethods, [k]: on });
   // RN-PAG-01a: sem pagamento online não há meios nem chave 17a para ligar (RNF-57).
@@ -41,7 +43,7 @@ export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator
 
       {online && account.status !== "CONNECTED" && (
         <Card heading="h2" title={t("unitSettings.whileDisconnected")}>
-          <SummaryBox items={[1, 2, 3, 4].map((n) => t(`unitSettings.disconnectedEffects.${n}`))} />
+          <SummaryBox items={(blockOn ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => t(`unitSettings.disconnectedEffects.${n}`))} />
         </Card>
       )}
 

@@ -31,13 +31,15 @@ class ManualReactivationIT extends BlockBase {
         UUID account = PortalNoticeFixtures.studentAccount(adminJdbc(), s);
         UUID row = setup(t, s, 0).row();
         UUID charge = charge(t, s, row, DUE_TO_BLOCK);
-        adminJdbc().update("update charge set block_pause_days = 3 where id = ?", charge);
+        adminJdbc().update("update charge set block_pause_days = 3, block_not_before = date '2027-03-01' where id = ?", charge);
         status(row, "BLOCKED_OVERDUE");
         AccountPrincipal coordinator = coordinator(t);
 
         assertThat(reactivate(coordinator, s, row)).isEqualTo(200);
 
         assertThat(situation(row)).isEqualTo("ACTIVE");
+        // #1275: the date a late warning had pushed does not survive the reactivation.
+        assertThat(adminJdbc().queryForObject("select block_not_before::text from charge where id = ?", String.class, charge)).isNull();
         assertThat(auditsOf("student.modality_reactivated", s.toString())).isEqualTo(1);
         assertThat(mails("MODALITY_REACTIVATED", "debito@aluno.example")).isEqualTo(1);
         assertThat(PortalNoticeFixtures.rows(adminJdbc(), "MODALITY_REACTIVATED")).singleElement()
