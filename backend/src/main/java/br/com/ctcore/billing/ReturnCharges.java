@@ -61,13 +61,16 @@ public class ReturnCharges {
     private final MonthlyCharges charges;
     private final OrganizationsInService organizations;
     private final AuditService audit;
+    private final PauseCharges pauses;
     private final Clock clock;
 
-    public ReturnCharges(@Lazy JdbcClient jdbc, MonthlyCharges charges, OrganizationsInService organizations, AuditService audit, Clock clock) {
+    public ReturnCharges(@Lazy JdbcClient jdbc, MonthlyCharges charges, OrganizationsInService organizations, AuditService audit, PauseCharges pauses,
+            Clock clock) {
         this.jdbc = jdbc;
         this.charges = charges;
         this.organizations = organizations;
         this.audit = audit;
+        this.pauses = pauses;
         this.clock = clock;
     }
 
@@ -117,6 +120,8 @@ public class ReturnCharges {
                 .list();
         List<EnrollmentSchedule.Period> live = new ArrayList<>(adjust.extra()), voided = new ArrayList<>();
         for (Charged c : periods) (c.voided() || adjust.voiding().contains(c.id()) ? voided : live).add(c.period());
+        // RN-INA-13: os dias que uma pausa sem cobrança empurrou no período pago continuam cobertos.
+        live.addAll(pauses.paidCoverage(org, row.id(), null));
         var schedule = EnrollmentSchedule.onReturn(row.today(), row.dueDay(), adjust.nextPeriodStart() == null ? row.nextPeriodStart() : adjust.nextPeriodStart(),
                 live, voided);
         var slice = schedule.first();

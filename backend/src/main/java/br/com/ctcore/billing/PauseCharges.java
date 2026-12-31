@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
@@ -76,14 +77,36 @@ public class PauseCharges {
     }
 
     /**
-     * No plano de vários meses já pago, a pausa sem cobrança empurra o fim do período pelos dias parados. Devolve o primeiro dia que volta a ser cobrado
-     * se o aluno voltar em {@code returnDay}, ou nulo quando não há período assim.
+     * Os períodos pagos de vários meses da modalidade, já empurrados pelas pausas sem cobrança encerradas e pela {@code current} (nula: nenhuma em curso).
+     * Vazio quando não há pausa sem cobrança.
+     */
+    public List<EnrollmentSchedule.Period> paidCoverage(UUID org, UUID row, EnrollmentSchedule.Period current) {
+        List<EnrollmentSchedule.Period> pauses = endedWithoutCharge(org, row);
+        if (current != null) pauses.add(current);
+        return pauses.isEmpty() ? List.of() : EnrollmentSchedule.pushedByPauses(paid(org, row), pauses);
+    }
+
+    /**
+     * No plano de vários meses já pago, a pausa sem cobrança empurra o fim do período pelos dias parados, somados aos das pausas anteriores. Devolve o
+     * primeiro dia que volta a ser cobrado se o aluno voltar em {@code returnDay}, ou nulo quando esta pausa não toca período pago.
      */
     public LocalDate extendedEnd(UUID org, UUID row, LocalDate pausedOn, LocalDate returnDay) {
-        return jdbc.sql("select c.period_end + (least(cast(:back as date), c.period_end) - greatest(cast(:from as date), c.period_start)) from charge c "
-                + "where c.organization_id = :org and c.enrollment_modality_id = :row and c.type = 'MONTHLY' and c.status = 'PAID' and c.full_months > 1 "
-                + "and c.period_end > cast(:from as date) and c.period_start < cast(:back as date) order by c.period_end desc limit 1")
-                .param("org", org).param("row", row).param("from", pausedOn).param("back", returnDay)
-                .query((rs, n) -> rs.getObject(1, LocalDate.class)).optional().orElse(null);
+        List<EnrollmentSchedule.Period> paid = paid(org, row), pauses = endedWithoutCharge(org, row);
+        List<EnrollmentSchedule.Period> before = EnrollmentSchedule.pushedByPauses(paid, pauses);
+        pauses.add(new EnrollmentSchedule.Period(pausedOn, returnDay));
+        List<EnrollmentSchedule.Period> after = EnrollmentSchedule.pushedByPauses(paid, pauses);
+        return after.equals(before) ? null : after.get(after.size() - 1).end();
+    }
+
+    private List<EnrollmentSchedule.Period> paid(UUID org, UUID row) {
+        return jdbc.sql("select c.period_start, c.period_end from charge c where c.organization_id = :org and c.enrollment_modality_id = :row "
+                + "and c.type = 'MONTHLY' and c.status = 'PAID' and c.full_months > 1 order by c.period_start, c.id").param("org", org).param("row", row)
+                .query((rs, n) -> new EnrollmentSchedule.Period(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class))).list();
+    }
+
+    private List<EnrollmentSchedule.Period> endedWithoutCharge(UUID org, UUID row) {
+        return new ArrayList<>(jdbc.sql("select starts_on, ended_on from enrollment_pause where organization_id = :org and enrollment_modality_id = :row "
+                + "and mode = 'NO_CHARGE' and ended_on is not null order by starts_on, created_at").param("org", org).param("row", row)
+                .query((rs, n) -> new EnrollmentSchedule.Period(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class))).list());
     }
 }

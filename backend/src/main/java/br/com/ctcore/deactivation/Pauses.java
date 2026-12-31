@@ -267,7 +267,9 @@ public class Pauses {
                     due = end;
                 }
             } else {
-                LocalDate extended = charges.extendedEnd(org, r.id(), pausedOn == null ? today(r) : pausedOn, terms.returnsOn());
+                LocalDate since = pausedOn == null ? today(r) : pausedOn;
+                generated.addAll(charges.paidCoverage(org, r.id(), new EnrollmentSchedule.Period(since, terms.returnsOn())));
+                LocalDate extended = charges.extendedEnd(org, r.id(), since, terms.returnsOn());
                 if (extended != null && extended.isAfter(start)) start = extended;
             }
             adjust.put(r.id(), new ReturnCharges.Adjust(mine.stream().map(PauseCharges.Due::chargeId).collect(Collectors.toSet()), generated, start));

@@ -2,6 +2,7 @@ package br.com.ctcore.billing;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
@@ -81,6 +82,29 @@ public final class EnrollmentSchedule {
         if (currentDay == null && !pushed) return new Result(null, informed, informed);
         int day = currentDay == null ? DueDates.dayOf(informed) : currentDay;
         return new Result(null, start, DueDates.firstOnOrAfter(start, day));
+    }
+
+    /**
+     * RN-INA-13: os períodos pagos de vários meses depois das pausas sem cobrança. A partir do primeiro dia parado dentro do pago, o fim anda os dias até a
+     * volta (cada dia parado empurra um dia, inclusive os que caem no que já foi empurrado), e o período pago adiantado que começaria antes desse fim anda junto.
+     *
+     * @param paid períodos pagos, na ordem do início
+     * @param pauses cada pausa do primeiro dia parado ({@code start}) ao dia da volta ({@code end}), na ordem do início
+     */
+    public static List<Period> pushedByPauses(List<Period> paid, List<Period> pauses) {
+        List<Period> pushed = new ArrayList<>();
+        LocalDate previous = null;
+        for (Period period : paid) {
+            LocalDate start = covers(previous, period.start()) ? previous : period.start();
+            LocalDate end = start.plusDays(ChronoUnit.DAYS.between(period.start(), period.end()));
+            for (Period pause : pauses) {
+                LocalDate from = pause.start().isAfter(start) ? pause.start() : start;
+                if (from.isBefore(pause.end()) && from.isBefore(end)) end = end.plusDays(ChronoUnit.DAYS.between(from, pause.end()));
+            }
+            pushed.add(new Period(start, end));
+            previous = end;
+        }
+        return pushed;
     }
 
     /** A mensalidade comum que vence em {@code dueOn}: um mês a partir do vencimento, mais os dias desde o fim do período anterior. */

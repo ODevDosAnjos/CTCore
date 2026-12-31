@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.ctcore.billing.EnrollmentSchedule.Result;
 import br.com.ctcore.billing.EnrollmentSchedule.Slice;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -82,5 +83,42 @@ class EnrollmentScheduleTest {
                 .isEqualTo(new Slice(date("2027-04-12"), date("2027-05-12"), date("2027-04-12"), 1, 0));
         assertThat(EnrollmentSchedule.regular(date("2027-05-20"), date("2027-06-03"), 3))
                 .isEqualTo(new Slice(date("2027-05-20"), date("2027-07-03"), date("2027-06-03"), 1, 14));
+    }
+
+    private static EnrollmentSchedule.Period period(String start, String end) {
+        return new EnrollmentSchedule.Period(date(start), date(end));
+    }
+
+    @ParameterizedTest(name = "parado de {0} a {1}: o pago acaba em {2}")
+    @CsvSource({
+        "2027-01-10, 2027-01-30, 2027-04-21", // dentro do período
+        "2026-12-20, 2027-01-16, 2027-04-16", // começou antes do período: conta só de 01/01 em diante
+        "2027-03-22, 2027-05-31, 2027-06-10", // passa do fim: os dias parados depois dele também empurram
+        "2027-04-01, 2027-04-20, 2027-04-01", // começa no primeiro dia que já não é pago
+        "2026-12-01, 2027-01-01, 2027-04-01" // acaba antes do período
+    })
+    @DisplayName("RN-INA-13: a pausa sem cobrança empurra o fim do período pago pelos dias parados dentro dele")
+    void pausePushesPaidPeriod(String from, String back, String end) {
+        assertThat(EnrollmentSchedule.pushedByPauses(List.of(period("2027-01-01", "2027-04-01")), List.of(period(from, back))))
+                .containsExactly(period("2027-01-01", end));
+    }
+
+    @Test
+    @DisplayName("RN-INA-13: pausas se somam, a que começa nos dias empurrados conta, e o período pago adiantado anda junto")
+    void pausesAddUp() {
+        var paid = List.of(period("2027-01-01", "2027-04-01"), period("2027-04-01", "2027-07-01"));
+        // 10 dias, depois 5 dias que começam depois de 01/04, já no que a primeira empurrou.
+        var pushed = EnrollmentSchedule.pushedByPauses(paid, List.of(period("2027-02-01", "2027-02-11"), period("2027-04-05", "2027-04-10")));
+
+        assertThat(pushed).containsExactly(period("2027-01-01", "2027-04-16"), period("2027-04-16", "2027-07-16"));
+    }
+
+    @Test
+    @DisplayName("RN-INA-13: o período gerado depois da pausa já começa no fim empurrado e não anda de novo")
+    void periodBornAfterThePauseStays() {
+        var paid = List.of(period("2027-01-01", "2027-04-01"), period("2027-04-11", "2027-07-11"));
+
+        assertThat(EnrollmentSchedule.pushedByPauses(paid, List.of(period("2027-02-01", "2027-02-11"))))
+                .containsExactly(period("2027-01-01", "2027-04-11"), period("2027-04-11", "2027-07-11"));
     }
 }

@@ -555,4 +555,96 @@ class PauseIT extends ReturnBase {
         assertThat(adminJdbc().queryForObject("select next_period_start::text from enrollment_modality where id = ?", String.class, row)).isEqualTo("2027-03-16");
         assertThat(nextDue(row)).isEqualTo("2027-04-12");
     }
+
+    /** Trimestre pago de {@code start} a {@code end}, com a modalidade já cobrada até {@code next} (o fim empurrado pelas pausas anteriores). */
+    private Member paidQuarter(Tenant t, String email, String start, String end, String next) {
+        UUID s = adult(t, email);
+        UUID row = enrolled(t, s, 0, "ACTIVE");
+        UUID quarter = monthly(new Debtor(t, s, row), row, start, end);
+        adminJdbc().update("update charge set full_months = 3, status = 'PAID' where id = ?", quarter);
+        adminJdbc().update("update enrollment_modality set next_period_start = ?::date, next_due_on = ?::date where id = ?", next, next, row);
+        return new Member(s, row, quarter);
+    }
+
+    private void endedPause(Tenant t, Member m, String from, String to, String mode) {
+        adminJdbc().update("insert into enrollment_pause (id, organization_id, enrollment_modality_id, student_id, starts_on, returns_on, mode, amount_cents, "
+                + "created_at, ended_on, ended_how) values (?, ?, ?, ?, ?::date, ?::date, ?, ?, ?::date, ?::date, 'DATE')", UUID.randomUUID(), t.orgId(), m.row(),
+                m.student(), from, to, mode, mode.equals("REDUCED") ? 1000 : null, from, to);
+    }
+
+    /** O trimestre seguinte, que a pausa ou o bloqueio cancelou: começa no fim do pago, sem contar os dias que ele andou. */
+    private void canceledNext(Tenant t, Member m, String start, String end) {
+        UUID next = monthly(new Debtor(t, m.student(), m.row()), m.row(), start, end);
+        adminJdbc().update("update charge set full_months = 3, status = 'CANCELED' where id = ?", next);
+    }
+
+    private String nextStart(UUID row) {
+        return adminJdbc().queryForObject("select next_period_start::text from enrollment_modality where id = ?", String.class, row);
+    }
+
+    private static void covered(JsonNode line, String until, String nextDue) {
+        assertThat(line.get("until").asText()).as(line.toString()).isEqualTo(until);
+        assertThat(line.get("nextDueOn").asText()).as(line.toString()).isEqualTo(nextDue);
+        assertThat(line.get("amountCents").asLong()).isZero();
+    }
+
+    private String reactivate(Member m, AccountPrincipal who, String until, String due) throws Exception {
+        JsonNode seen = call(who, 200, "GET", "/students/" + m.student() + "/reactivation", null);
+        covered(seen.get("lines").get(0), until, due);
+        call(who, 200, "POST", "/students/" + m.student() + "/reactivation",
+                "{\"modalityRowIds\":" + ids(m.row()) + ",\"reason\":\"AGREEMENT\",\"totalCents\":0}");
+        return nextStart(m.row());
+    }
+
+    @Test
+    @DisplayName("duas pausas sem cobrança no mesmo período pago somam os dias; a de valor menor no meio não; a prévia é o que se grava")
+    void addsEveryPauseWithoutCharge() throws Exception {
+        Tenant t = withPause();
+        Member m = paidQuarter(t, "duas@aluno.example", "2026-12-01", "2027-03-01", "2027-03-06");
+        endedPause(t, m, "2026-12-01", "2026-12-06", "NO_CHARGE");
+        endedPause(t, m, "2026-12-06", "2026-12-11", "REDUCED");
+        AccountPrincipal coordinator = coordinator(t);
+
+        covered(preview(coordinator, 200, LocalDate.of(2027, 1, 15), m.student()).get("students").get(0).get("returns").get(0), "2027-04-05", "2027-04-12");
+        pause(coordinator, 200, input(LocalDate.of(2027, 1, 15), "", m.student()));
+        covered(call(coordinator, 200, "GET", "/students/" + m.student() + "/modalities/" + m.row() + "/pause/preview?returnsOn=2027-01-25", null).get("back"),
+                "2027-04-15", "2027-05-12");
+        adminJdbc().update("update enrollment_pause set starts_on = date '2026-12-11' where ended_on is null");
+
+        assertThat(reactivate(m, coordinator, "2027-03-11", "2027-03-12")).isEqualTo("2027-03-11");
+        assertThat(nextDue(m.row())).isEqualTo("2027-03-12");
+        assertThat(born(m.student())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a segunda pausa que começa nos dias já empurrados empurra de novo, e a volta não os cobra")
+    void addsPauseInsideExtension() throws Exception {
+        Tenant t = withPause();
+        Member m = paidQuarter(t, "extensao@aluno.example", "2026-09-01", "2026-12-01", "2026-12-21");
+        endedPause(t, m, "2026-11-01", "2026-11-21", "NO_CHARGE");
+        canceledNext(t, m, "2026-12-01", "2027-03-01");
+        AccountPrincipal coordinator = coordinator(t);
+
+        covered(preview(coordinator, 200, LocalDate.of(2027, 1, 15), m.student()).get("students").get(0).get("returns").get(0), "2027-01-20", "2027-02-12");
+        pause(coordinator, 200, input(RETURNS, "", m.student()));
+        adminJdbc().update("update enrollment_pause set starts_on = date '2026-12-11', returns_on = ? where ended_on is null", TODAY);
+        assertThat(job.runOnce()).isEqualTo(1);
+
+        assertThat(nextStart(m.row())).isEqualTo("2026-12-26");
+        assertThat(nextDue(m.row())).isEqualTo("2027-01-12");
+        assertThat(born(m.student())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("bloqueado depois de uma pausa: a volta não cobra os dias que a pausa empurrou")
+    void returnFromBlockKeepsPushedDays() throws Exception {
+        Tenant t = withPause();
+        Member m = paidQuarter(t, "bloqueado@aluno.example", "2026-09-01", "2026-12-01", "2026-12-21");
+        endedPause(t, m, "2026-11-01", "2026-11-21", "NO_CHARGE");
+        canceledNext(t, m, "2026-12-01", "2027-03-01");
+        status(m.row(), "BLOCKED_MANAGEMENT");
+
+        assertThat(reactivate(m, coordinator(t), "2026-12-21", "2027-01-12")).isEqualTo("2026-12-21");
+        assertThat(born(m.student())).isEmpty();
+    }
 }

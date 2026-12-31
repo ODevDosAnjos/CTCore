@@ -3,6 +3,7 @@ package br.com.ctcore.deactivation;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.billing.Charges;
 import br.com.ctcore.billing.DueDates;
+import br.com.ctcore.billing.EnrollmentSchedule;
 import br.com.ctcore.billing.PauseCharges;
 import br.com.ctcore.billing.ReturnCharges;
 import java.time.Clock;
@@ -57,7 +58,9 @@ public class PauseEnding {
             LocalDate start = ahead.isEmpty() || !ahead.get(0).periodStart().isBefore(p.nextPeriodStart()) ? p.nextPeriodStart() : ahead.get(0).periodStart();
             LocalDate extended = p.reduced() ? null : charges.extendedEnd(org, p.row(), p.startsOn(), p.today());
             if (extended != null && extended.isAfter(start)) start = extended;
-            adjust.put(p.row(), new ReturnCharges.Adjust(ahead.stream().map(PauseCharges.Due::chargeId).collect(Collectors.toSet()), List.of(), start));
+            List<EnrollmentSchedule.Period> paid = p.reduced() ? List.of()
+                    : charges.paidCoverage(org, p.row(), new EnrollmentSchedule.Period(p.startsOn(), p.today()));
+            adjust.put(p.row(), new ReturnCharges.Adjust(ahead.stream().map(PauseCharges.Due::chargeId).collect(Collectors.toSet()), paid, start));
         }
         return adjust;
     }
