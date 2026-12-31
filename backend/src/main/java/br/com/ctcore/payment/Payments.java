@@ -248,9 +248,9 @@ public class Payments {
         }
     }
 
-    /** Depois do commit: avisos da reativação (RN-INA-05, 10). */
-    void notifyReactivated(UUID org, Done done) {
-        reactivation.notify(org, done.reactivated());
+    /** Depois do commit: avisos da reativação (RN-INA-05, 10), um só no sino por aluno mesmo com várias cobranças. */
+    void notifyReactivated(UUID org, List<Done> done) {
+        reactivation.notify(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
     }
 
     private void publish(AccountPrincipal who, Done done) {
@@ -263,7 +263,7 @@ public class Payments {
     Registered finish(AccountPrincipal who, Done done, boolean send) {
         Registered r = done.registered();
         publish(who, done);
-        notifyReactivated(who.organizationId(), done);
+        notifyReactivated(who.organizationId(), List.of(done));
         if (!send) return r;
         String status = mailer.send(who.organizationId(), done.email(), r.receipt().code());
         return new Registered(r.id(), r.chargeId(), r.amountCents(), r.method(), r.paidAt(), r.registeredBy(), r.observation(), r.receipt(), status);

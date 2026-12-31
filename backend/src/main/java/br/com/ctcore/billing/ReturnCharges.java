@@ -35,7 +35,12 @@ public class ReturnCharges {
 
     /** O que a tela mostra antes de confirmar. {@code until}: o primeiro dia que a conta já não cobre; {@code dueOn} e {@code amountCents} só em CHARGED. */
     public record ReturnLine(UUID modalityRowId, String studentName, String modality, Outcome outcome, boolean fullMonth, int days, LocalDate until,
-            long amountCents, LocalDate dueOn, LocalDate nextDueOn) {}
+            long amountCents, LocalDate dueOn, LocalDate nextDueOn) {
+        /** A mesma volta sem cobrança. */
+        public ReturnLine notCharged() {
+            return new ReturnLine(modalityRowId, studentName, modality, Outcome.NOT_CHARGED, false, 0, until, 0, null, nextDueOn);
+        }
+    }
 
     public record Quote(UUID unit, UUID student, ReturnLine line, EnrollmentSchedule.Result schedule, ChargePricing.Composition value, UUID payer) {}
 
