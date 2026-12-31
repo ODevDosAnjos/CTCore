@@ -230,6 +230,15 @@ class OverdueBlockSwitchIT extends ReminderBase {
 
         assertThat(pending(t)).containsExactly("BLOCKED_STUDENTS=1", "WARNED_STUDENTS=1", "UNPAID_STUDENTS=1");
         assertThat(pending(other)).isEmpty();
+
+        OverdueBlockFixtures.off(t.orgId());
+        transactions.provision(t.orgId(), () -> {
+            function().switchedOff(t.orgId());
+            return null;
+        });
+        block("2026-10-06");
+        assertThat(inAlert(unpaid)).isEqualTo(1);
+        assertThat(alertsOf(t)).isZero(); // the window already told: no bell notification
     }
 
     private List<String> pending(Tenant t) {
