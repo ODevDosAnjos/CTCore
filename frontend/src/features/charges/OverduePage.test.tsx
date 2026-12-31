@@ -760,7 +760,7 @@ describe("OverduePage sem bloqueio por atraso (RN-INA-12, #1275)", () => {
   it("a modalidade que outra pessoa já inativou não abre a janela de inativar", async () => {
     const user = await openAction("Inativar", () =>
       HttpResponse.json(
-        enrollmentOf([modalityRow({ id: "r1", status: "INACTIVE" })]),
+        enrollmentOf([modalityRow({ id: "r1", status: "BLOCKED_MANAGEMENT" })]),
       ),
     );
     expect(
