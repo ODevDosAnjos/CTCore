@@ -65,6 +65,7 @@ public final class Reasons {
             Map.entry("AGREEMENT", "Acordo com o aluno"), Map.entry("DUPLICATE", "Duplicada"),
             Map.entry("FINANCIAL_DIFFICULTY", "Dificuldade financeira"), Map.entry("INSTALLMENT_AGREEMENT", "Acordo de parcelamento"),
             Map.entry("VALUE_CORRECTION", "Correção de valor"), Map.entry("DUE_DATE_CHANGE", "Mudança de vencimento"),
+            Map.entry("STUDENT_BLOCKED", "Modalidade bloqueada"),
             Map.entry("PROMOTION", "Promoção"), Map.entry("RETURNING_STUDENT", "Aluno que voltou"), Map.entry("PARTNERSHIP", "Parceria ou convênio"),
             Map.entry("COURTESY", "Cortesia"), Map.entry("ATHLETE_SCHOLARSHIP", "Bolsa atleta"), Map.entry("ACADEMY_TEACHER", "Professor da academia"),
             Map.entry("FAMILY", "Desconto Familiar"), Map.entry("FINANCIAL_SITUATION", "Situação financeira"),

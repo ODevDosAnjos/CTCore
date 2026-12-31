@@ -196,6 +196,12 @@ class StudentController {
         return enrollments.get(who, id);
     }
 
+    /** RN-PLA-10: o que a volta de cada modalidade bloqueada vai cobrar. */
+    @GetMapping("/{id}/reactivation")
+    ManualDeactivation.ReactivationPreview reactivationPreview(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return deactivation.preview(who, id);
+    }
+
     @PostMapping("/{id}/reactivation")
     Enrollments.Enrollment reactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
             HttpServletRequest request) {
@@ -209,8 +215,13 @@ class StudentController {
         return deactivation.blockAll(who, body, request.getRemoteAddr());
     }
 
+    @PostMapping("/reactivation/preview")
+    ManualDeactivation.ReactivationPreview reactivationPreviewAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchPreviewInput body) {
+        return deactivation.previewAll(who, body);
+    }
+
     @PostMapping("/reactivation")
-    ManualDeactivation.BatchResult reactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
+    ManualDeactivation.BatchResult reactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.ReactivationBatchInput body,
             HttpServletRequest request) {
         return deactivation.reactivateAll(who, body, request.getRemoteAddr());
     }

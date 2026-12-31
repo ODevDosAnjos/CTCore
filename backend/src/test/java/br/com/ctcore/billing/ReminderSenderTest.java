@@ -21,8 +21,12 @@ class ReminderSenderTest {
     @Test
     @DisplayName("A descrição vem do texto, do mês de referência ou do padrão")
     void describe() {
-        assertThat(ReminderSender.describe("Kimono", java.sql.Date.valueOf("2026-10-01"))).isEqualTo("Kimono");
-        assertThat(ReminderSender.describe(null, java.sql.Date.valueOf("2026-10-01"))).isEqualTo("Mensalidade 10/2026");
-        assertThat(ReminderSender.describe(null, null)).isEqualTo("Cobrança");
+        var october = java.sql.Date.valueOf("2026-10-01");
+        assertThat(ReminderSender.describe("Kimono", october, null)).isEqualTo("Kimono");
+        assertThat(ReminderSender.describe(null, october, null)).isEqualTo("Mensalidade 10/2026");
+        // #1276: a cobrança só dos dias diz quantos são.
+        assertThat(ReminderSender.describe(null, october, 22)).isEqualTo("Mensalidade 10/2026 · 22 dias");
+        assertThat(ReminderSender.describe(null, october, 1)).isEqualTo("Mensalidade 10/2026 · 1 dia");
+        assertThat(ReminderSender.describe(null, null, null)).isEqualTo("Cobrança");
     }
 }

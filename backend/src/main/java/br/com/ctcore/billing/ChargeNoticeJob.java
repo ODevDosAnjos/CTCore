@@ -85,21 +85,19 @@ public class ChargeNoticeJob {
         int claimed = jdbc.sql("update charge set notified_at = :now where id = :id and organization_id = :org and notified_at is null and status = 'OPEN'")
                 .param("now", now).param("id", id).param("org", org).update();
         if (claimed == 0) return 0;
-        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description "
-                + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
+        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description, "
+                + ReminderSender.ONLY_DAYS + " from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
                 + "where c.id = :id and c.organization_id = :org").param("now", now).param("id", id).param("org", org).query().singleRow();
         // RF-POR-06 (#1288): o aviso do portal sai também para quem não tem e-mail.
-        notices.toPayer(org, PortalNoticeType.CHARGE_CREATED, notices.text(PortalNoticeType.CHARGE_CREATED, ReminderSender.describe(row.get("description"), row.get("reference_month")),
+        notices.toPayer(org, PortalNoticeType.CHARGE_CREATED, notices.text(PortalNoticeType.CHARGE_CREATED, ReminderSender.describe(row.get("description"), row.get("reference_month"), row.get("only_days")),
                 ReminderSender.money(row.get("amount_cents")), ReminderSender.date(row.get("due_on"))), id);
         String to = (String) row.get("email");
         if (to == null || !to.contains("@")) {
             record(org, id, "NO_ADDRESS", null, now);
             return 1;
         }
-        String description = row.get("description") != null ? (String) row.get("description")
-                : row.get("reference_month") != null ? "Mensalidade " + ((java.sql.Date) row.get("reference_month")).toLocalDate().format(DateTimeFormatter.ofPattern("MM/yyyy"))
-                : "Cobrança";
+        String description = ReminderSender.describe(row.get("description"), row.get("reference_month"), row.get("only_days"));
         UUID message = email.send(org, to.strip(), EmailTemplate.CHARGE_CREATED, payLinks.issue(org, id, now), description,
                 NumberFormat.getCurrencyInstance(PT_BR).format(((Number) row.get("amount_cents")).longValue() / 100.0),
                 ((java.sql.Date) row.get("due_on")).toLocalDate().format(DATE));

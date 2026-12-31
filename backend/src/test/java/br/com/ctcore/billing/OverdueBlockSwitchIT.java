@@ -40,6 +40,7 @@ class OverdueBlockSwitchIT extends ReminderBase {
     @Autowired Permissions permissions;
     @Autowired SituationNotice notice;
     @Autowired UnpaidAlerts alerts;
+    @Autowired BlockedCharges blockedCharges;
 
     private OverdueBlockFunction function() {
         return new OverdueBlockFunction(jdbc, transactions, permissions, audit, Clock.fixed(Instant.parse(NOON), ZoneOffset.UTC));
@@ -50,7 +51,7 @@ class OverdueBlockSwitchIT extends ReminderBase {
     }
 
     private int block(String day) {
-        return new OverdueBlockJob(transactions, jdbc, organizations, audit, notice, alerts, Clock.fixed(Instant.parse(at(day)), ZoneOffset.UTC)).runOnce();
+        return new OverdueBlockJob(transactions, jdbc, organizations, audit, notice, alerts, blockedCharges, Clock.fixed(Instant.parse(at(day)), ZoneOffset.UTC)).runOnce();
     }
 
     private void switchOn(Tenant t) {

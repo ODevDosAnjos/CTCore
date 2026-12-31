@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Import;
 @Import(PortalClock.class)
 class ManualReactivationIT extends BlockBase {
     private int reactivate(AccountPrincipal who, UUID student, UUID row) throws Exception {
-        return send(who, "POST", "/students/" + student + "/reactivation", "{\"modalityRowIds\":[\"" + row + "\"],\"reason\":\"AGREEMENT\"}");
+        return send(who, "POST", "/students/" + student + "/reactivation", "{\"modalityRowIds\":[\"" + row + "\"],\"reason\":\"AGREEMENT\",\"totalCents\":0}");
     }
 
     private void blockedAt(UUID row, String instant) {
@@ -68,9 +68,21 @@ class ManualReactivationIT extends BlockBase {
     }
 
     private JsonNode batch(AccountPrincipal who, int status, UUID... students) throws Exception {
+        return batch(who, status, 0, students);
+    }
+
+    private JsonNode batch(AccountPrincipal who, int status, long total, UUID... students) throws Exception {
         String ids = Stream.of(students).map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
         var response = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/students/reactivation")
-                .contentType("application/json").content("{\"studentIds\":[" + ids + "],\"reason\":\"AGREEMENT\"}"), who).getResponse();
+                .contentType("application/json").content("{\"studentIds\":[" + ids + "],\"reason\":\"AGREEMENT\",\"totalCents\":" + total + "}"), who).getResponse();
+        assertThat(response.getStatus()).isEqualTo(status);
+        return status == 200 ? body(response) : null;
+    }
+
+    private JsonNode preview(AccountPrincipal who, int status, UUID... students) throws Exception {
+        String ids = Stream.of(students).map(id -> "\"" + id + "\"").collect(Collectors.joining(","));
+        var response = call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/students/reactivation/preview")
+                .contentType("application/json").content("{\"studentIds\":[" + ids + "]}"), who).getResponse();
         assertThat(response.getStatus()).isEqualTo(status);
         return status == 200 ? body(response) : null;
     }
@@ -86,7 +98,13 @@ class ManualReactivationIT extends BlockBase {
         status(rowB, "BLOCKED_MANAGEMENT");
         UUID charge = charge(t, a, rowA, DUE_TO_BLOCK);
 
-        JsonNode done = batch(coordinator(t), 200, a, b, c);
+        JsonNode seen = preview(coordinator(t), 200, a, b, c);
+        assertThat(seen.get("lines")).hasSize(2);
+        // A conta que a tela mostrou já não é a de agora: nada muda.
+        batch(coordinator(t), 409, seen.get("totalCents").asLong() + 1, a, b, c);
+        assertThat(situation(rowA)).isEqualTo("BLOCKED_OVERDUE");
+
+        JsonNode done = batch(coordinator(t), 200, seen.get("totalCents").asLong(), a, b, c);
 
         assertThat(done.get("changed").asInt()).isEqualTo(2);
         assertThat(done.get("unchanged").asInt()).isEqualTo(1);
@@ -118,7 +136,12 @@ class ManualReactivationIT extends BlockBase {
         batch(who(t, Role.TEACHER), 403, a);
         batch(manager(t, Role.ADMINISTRATOR), 404, a);
         batch(coordinator(other), 404, a);
+        preview(coordinator, 404, a, foreign);
+        preview(coordinator, 400, a, anonymized);
+        preview(who(t, Role.TEACHER), 403, a);
+        preview(coordinator(other), 404, a);
         assertThat(send(coordinator, "POST", "/students/reactivation", "{\"studentIds\":[\"" + a + "\"]}")).isEqualTo(400);
+        assertThat(send(coordinator, "POST", "/students/reactivation", "{\"studentIds\":[\"" + a + "\"],\"reason\":\"AGREEMENT\"}")).isEqualTo(400);
 
         assertThat(situation(row)).isEqualTo("BLOCKED_OVERDUE");
         assertThat(auditsOf("student.modality_reactivated", a.toString())).isZero();
