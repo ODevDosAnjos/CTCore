@@ -384,7 +384,8 @@ export function QuickGrid({ unitId }: { unitId: string }) {
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" onClick={addRow}>
+        {/* Sem tirar o foco da célula ao apertar: o erro que surge ao sair dela desceria o botão no meio do clique, e o clique se perderia. */}
+        <Button type="button" variant="secondary" onMouseDown={(e) => e.preventDefault()} onClick={addRow}>
           {t(`${k}add`)}
         </Button>
         <Button type="button" disabled={!canSave} onClick={() => void save()}>

@@ -8430,6 +8430,8 @@
       "method": "Forma de Pagamento",
       "dueOn": "Vencimento",
       "dueDay": "Dia de Vencimento",
+      "alreadyTraining": "Já Treina Aqui",
+      "nextDueOn": "Próximo Vencimento",
       "dueAt": "Prazo",
       "paidOn": "Pago em",
       "referenceMonth": "Mês de Referência",
