@@ -108,7 +108,7 @@ public class SeedDataIT extends PostgresIT {
     @DisplayName("#701 CA4: a limpeza total mantém o catálogo gravado pelas migrações")
     void truncateAllKeepsCatalog() {
         truncateAll();
-        for (String table : new String[]{"modality", "modality_default_level", "subscription_price"}) {
+        for (String table : new String[]{"modality", "modality_default_level", "modality_style", "subscription_price"}) {
             assertThat(count("select count(*) from " + table)).as(table).isPositive();
         }
     }
@@ -265,12 +265,14 @@ public class SeedDataIT extends PostgresIT {
     }
 
     @Test
-    @DisplayName("RF-MOD-01, RF-MOD-02: seed ativa 3 modalidades nas 2 organizações e copia o padrão do Jiu-Jitsu, sem duplicar")
+    @DisplayName("RF-MOD-01, RF-MOD-02: seed ativa 3 modalidades nas 2 organizações e copia o padrão de cada uma, sem duplicar")
     void modalitiesSeed() throws IOException {
         apply(jdbc, SEED_DIR);
         apply(jdbc, SEED_DIR);
         assertThat(count("select count(*) from organization_modality where active")).isEqualTo(6);
-        assertThat(count("select count(*) from graduation_level")).isEqualTo(38);
+        assertThat(count("select count(*) from graduation_level")).isEqualTo(92);
+        assertThat(jdbc.queryForList("select m.name || ' ' || count(*) from graduation_level g join modality m on m.id = g.modality_id group by m.name order by m.name",
+                String.class)).containsExactly("Jiu-Jitsu 40", "Judô 30", "Muay Thai 22");
         assertThat(count("select count(*) from organization_modality where graduation_enabled")).isEqualTo(1);
         assertThat(count("select count(*) from unit_modality where offered")).isEqualTo(3 * count("select count(*) from unit"));
     }
@@ -310,13 +312,17 @@ public class SeedDataIT extends PostgresIT {
         // RN-TUR-05, RN-PRO-09: titular e auxiliares do seed ensinam a modalidade da turma.
         assertThat(count("select count(*) from training_class c where not exists (select 1 from teacher_modality tm where tm.teacher_id = c.head_teacher_id and tm.modality_id = c.modality_id) "
                 + "or exists (select 1 from training_class_assistant a where a.class_id = c.id and not exists (select 1 from teacher_modality tm where tm.teacher_id = a.teacher_id and tm.modality_id = c.modality_id))")).isZero();
+        // RN-MOD-05: duas turmas com estilo (Gi e No-Gi) e duas com nível.
+        assertThat(count("select count(*) from training_class where style is not null")).isEqualTo(2);
+        assertThat(count("select count(*) from training_class where level is not null")).isEqualTo(2);
         // RN-TUR-01 (#656): o nome de cada turma do seed é o gerado, e a chave é a dele.
-        jdbc.query("select c.id, c.name, c.name_key, m.name, a.name, c.variation from training_class c join modality m on m.id = c.modality_id "
-                + "left join age_range a on a.id = c.age_range_id", rs -> {
+        jdbc.query("select c.id, c.name, c.name_key, m.name, a.name, s.name, c.level from training_class c join modality m on m.id = c.modality_id "
+                + "left join age_range a on a.id = c.age_range_id left join modality_style s on s.modality_id = c.modality_id and s.code = c.style", rs -> {
             var slots = jdbc.query("select weekday, starts_at::text, ends_at::text from training_class_schedule where class_id = ?",
                     (s, n) -> new br.com.ctcore.trainingclass.TrainingClasses.Slot(s.getInt(1), s.getString(2).substring(0, 5), s.getString(3).substring(0, 5)),
                     rs.getObject(1, UUID.class));
-            String expected = br.com.ctcore.trainingclass.TrainingClasses.className(rs.getString(4), rs.getString(5), rs.getString(6), slots);
+            String expected = br.com.ctcore.trainingclass.TrainingClasses.className(rs.getString(4), rs.getString(5), rs.getString(6),
+                    br.com.ctcore.trainingclass.TrainingClasses.levelName(rs.getString(7)), slots);
             assertThat(rs.getString(2)).isEqualTo(expected);
             assertThat(rs.getString(3)).isEqualTo(br.com.ctcore.modality.Modalities.normalize(expected));
         });

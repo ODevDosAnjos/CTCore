@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, RotateCcw } from "lucide-react";
+import { ChevronDown, Plus, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Modal } from "@/components/Modal";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
@@ -14,7 +14,7 @@ import {
 import { Banner } from "@/components/ui/banner";
 import { SwitchRow } from "@/features/units/SwitchRow";
 import type { AgeRange } from "@/features/age-ranges/useAgeRanges";
-import { ColorSequence, groupLevels, LevelGroups, num, type Group, type Row } from "./LevelGroups";
+import { ColorSequence, groupLevels, LevelGroups, num, Tip, type Group, type Row } from "./LevelGroups";
 import { ActionError } from "@/components/errors/ActionError";
 
 // Cor inicial de um nível novo: o token neutro do tema; o valor final é a cor que a pessoa escolhe.
@@ -25,6 +25,8 @@ export const MIN_NAME = 2;
 export const MAX_NAME = 40;
 const LEVELS_ERROR = "graduation-levels-error";
 const LEVELS = "levels";
+const EDITOR = "graduation-levels-editor";
+const NO_AGE = { minAge: null, maxAge: null };
 
 export const toRow = (l: Omit<GraduationLevel, "id"> & { id?: string }): Row => ({
   key: l.id ?? crypto.randomUUID(),
@@ -61,9 +63,11 @@ function ReadOnly({ data }: { data: Graduation }) {
           <li key={l.id} className="flex flex-wrap items-center gap-2 py-2">
             <span
               aria-hidden="true"
-              className="inline-block size-5 rounded border"
+              className="relative inline-block size-5 overflow-hidden rounded border"
               style={{ backgroundColor: l.color }}
-            />
+            >
+              <Tip color={l.secondaryColor} />
+            </span>
             <span className="min-w-0 break-words font-medium">{l.name}</span>
             <span className="text-sm text-muted-foreground">
               {t("modalities.graduation.summary", {
@@ -94,7 +98,10 @@ function Editor({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [enabled, setEnabled] = useState(data.enabled);
+  // D6 (issue 1318): sem nenhum nível, "Criar graduação" já abre ligada e na edição; nada é gravado até salvar.
+  const bare = data.levels.length === 0;
+  const [enabled, setEnabled] = useState(data.enabled || bare);
+  const [custom, setCustom] = useState(false);
   const [proof, setProof] = useState(data.requireOriginProof);
   const [rows, setRows] = useState<Row[]>(() => data.levels.map(toRow));
   const [failure, setFailure] = useState<unknown>(null);
@@ -108,10 +115,19 @@ function Editor({
     setOpened(r ? { key: r.key, minAge: num(r.minAge), maxAge: num(r.maxAge) } : null);
   };
 
+  // D2 (issue 1318): se o agrupamento por idade mudaria a ordem salva (ou a do padrão), a lista fica única; abrir e salvar não muda a ordem.
+  // Decide ao abrir e em "Voltar ao padrão", não no meio da edição.
+  const reorders = (levels: { minAge: number | null; maxAge: number | null }[]) =>
+    groupLevels(levels, ageRanges).flatMap((g) => g.indices).some((i, k) => i !== k);
+  const [flat, setFlat] = useState(() => reorders(data.levels));
+
   // D4 e D5: grupos pelas faixas etárias; a ordem gravada é a mostrada (grupos e, dentro de cada um, a ordem da pessoa).
   const groups = useMemo(
-    () => groupLevels(rows.map((r) => (r.key === opened?.key ? opened : { minAge: num(r.minAge), maxAge: num(r.maxAge) })), ageRanges),
-    [rows, ageRanges, opened],
+    () =>
+      flat
+        ? groupLevels(rows.map(() => NO_AGE), [])
+        : groupLevels(rows.map((r) => (r.key === opened?.key ? opened : { minAge: num(r.minAge), maxAge: num(r.maxAge) })), ageRanges),
+    [rows, ageRanges, opened, flat],
   );
   const ordered = groups.flatMap((g) => g.indices.map((i) => rows[i]));
 
@@ -184,9 +200,16 @@ function Editor({
     const at = Object.keys(found)
       .map((f) => /^levels\[(\d+)\]/.exec(f)?.[1])
       .find((i) => i !== undefined);
-    if (at !== undefined && ordered[Number(at)]) setOpen(ordered[Number(at)].key);
+    if (at !== undefined && ordered[Number(at)]) {
+      setCustom(true);
+      setOpen(ordered[Number(at)].key);
+    }
     return Object.keys(found).length > 0;
   }
+
+  // Com o padrão pronto, a janela mostra só as cores e o aviso; a edição fica atrás de "Personalizar níveis".
+  const summarized = !bare && rows.length > 0;
+  const editing = !summarized || custom;
 
   return (
     <form
@@ -216,51 +239,75 @@ function Editor({
       ) : (
         <>
           {ordered.length > 0 && <ColorSequence rows={ordered} />}
-          {data.catalogLevels.length > 0 && (
-            <div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setOpen(null);
-                  change(() => data.catalogLevels.map(toRow));
-                }}
-              >
-                <RotateCcw aria-hidden />
-                {t("modalities.graduation.backToDefault")}
-              </Button>
+          {summarized && (
+            <>
+              <Banner tone="info">{t("modalities.graduation.check")}</Banner>
+              <div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  aria-expanded={custom}
+                  aria-controls={custom ? EDITOR : undefined}
+                  onClick={() => setCustom(!custom)}
+                >
+                  <ChevronDown aria-hidden className={custom ? "size-4" : "size-4 -rotate-90"} />
+                  {t("modalities.graduation.customize")}
+                </Button>
+              </div>
+            </>
+          )}
+          {editing && (
+            <div id={EDITOR} className="flex flex-col gap-4">
+              {data.catalogLevels.length > 0 && (
+                <div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setOpen(null);
+                      setFlat(reorders(data.catalogLevels));
+                      change(() => data.catalogLevels.map(toRow));
+                    }}
+                  >
+                    <RotateCcw aria-hidden />
+                    {t("modalities.graduation.backToDefault")}
+                  </Button>
+                </div>
+              )}
+              {rows.length === 0 ? (
+                <p className="text-muted-foreground">{t("modalities.graduation.empty")}</p>
+              ) : (
+                <LevelGroups
+                  flat={flat}
+                  rows={rows}
+                  groups={groups}
+                  errors={errors}
+                  open={open}
+                  onOpen={setOpen}
+                  onPatch={patch}
+                  onMove={move}
+                  onRemove={(key) => change((all) => all.filter((r) => r.key !== key))}
+                />
+              )}
+              <div className="self-center">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={rows.length >= MAX_LEVELS}
+                  onClick={() => {
+                    const row = toRow({ name: "", color: neutralColor(), secondaryColor: null, maxDegree: 4, minAge: null, maxAge: null, kids: false });
+                    change((all) => [...all, row]);
+                    setOpen(row.key, [row]);
+                  }}
+                >
+                  <Plus aria-hidden />
+                  {t("modalities.graduation.add")}
+                </Button>
+              </div>
             </div>
           )}
-          {rows.length === 0 ? (
-            <p className="text-muted-foreground">{t("modalities.graduation.empty")}</p>
-          ) : (
-            <LevelGroups
-              rows={rows}
-              groups={groups}
-              errors={errors}
-              open={open}
-              onOpen={setOpen}
-              onPatch={patch}
-              onMove={move}
-              onRemove={(key) => change((all) => all.filter((r) => r.key !== key))}
-            />
-          )}
-          <div className="self-center">
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={rows.length >= MAX_LEVELS}
-              onClick={() => {
-                const row = toRow({ name: "", color: neutralColor(), secondaryColor: null, maxDegree: 4, minAge: null, maxAge: null, kids: false });
-                change((all) => [...all, row]);
-                setOpen(row.key, [row]);
-              }}
-            >
-              <Plus aria-hidden />
-              {t("modalities.graduation.add")}
-            </Button>
-          </div>
           <SwitchRow
             label={t("modalities.graduation.requireProof")}
             description={t("modalities.graduation.requireProofHelp")}

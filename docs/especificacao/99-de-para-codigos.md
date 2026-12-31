@@ -648,7 +648,7 @@ Liga cada código dos documentos antigos aos códigos desta especificação, com
 | `S:RN-EXS-03` | Confirmação pela academia no WhatsApp | `RN-AEX-03` | Mantido |  |
 | `S:RN-EXS-04` | Quem pede não vira aluno | `RN-AEX-05`, `RN-AEX-06` | Alterado | "Registrar como aluno" e autocadastro passam a existir. |
 | `S:RN-EXS-05` | Nome e WhatsApp obrigatórios | `RN-AEX-04` | Mantido |  |
-| `S:RN-EXS-06` | Modalidades dependem de Kids e No-Gi | `RN-MOD-03`, `RN-MOD-05` | Alterado | Modalidades ativas do catálogo; variações no nome da turma. |
+| `S:RN-EXS-06` | Modalidades dependem de Kids e No-Gi | `RN-MOD-03`, `RN-MOD-05` | Alterado | Modalidades ativas do catálogo; estilo e nível ou público no nome da turma. |
 | `S:RN-EXS-07` | Pedido de criança feito por adulto | `RN-AEX-04` | Mantido |  |
 | `S:RN-EXS-08` | Formulário pede só o necessário | `RN-AEX-04` | Mantido |  |
 | `S:RN-EXS-09` | Guarda de pedidos não convertidos (a definir) | `RN-AEX-09`, `RN-LGP-07` | Alterado | Decidido: anonimização em 6 meses (padrão). |

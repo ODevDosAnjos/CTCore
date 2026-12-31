@@ -17,7 +17,7 @@ export const HIDDEN_FIELDS = [
 /** Só nestes campos o texto é um código: nome ou título nunca é confundido com um. */
 const CODE_FIELDS = new Set([
   "status", "chargeStatus", "type", "kind", "method", "channel", "channels", "role", "origin", "source", "gender", "referral", "category", "trialDecision",
-  "scope", "result", "action", "paymentAccount", "choice", "variation", "audience", "noticeMode", "target", "area", "step", "cycles", "unpaidCharges", "crossUnitTraining",
+  "scope", "result", "action", "paymentAccount", "choice", "audience", "noticeMode", "target", "area", "step", "cycles", "unpaidCharges", "crossUnitTraining",
   "report", "documentKind",
 ]);
 const REASON_FIELDS = new Set(["reason", "reasonCode", "endReason", "cancelReason"]);

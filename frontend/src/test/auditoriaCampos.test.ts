@@ -61,7 +61,7 @@ const migrations = join(java, "..", "resources", "db", "migration");
 const sql = readdirSync(migrations).map((n) => readFileSync(join(migrations, n), "utf8").replace(/--.*$/gm, "")).join("\n");
 const code = files(java).map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).join("\n");
 const quoted = (lists: Iterable<RegExpMatchArray>, q: RegExp) => [...lists].flatMap((m) => [...m[1].matchAll(q)].map((x) => x[1]));
-const COLUMNS = "status|type|kind|method|role|origin|source|gender|referral|category|variation|target_kind|notice_mode|lost_reason|payment_lost_reason|result|state|cross_unit_training";
+const COLUMNS = "status|type|kind|method|role|origin|source|gender|referral|category|target_kind|notice_mode|lost_reason|payment_lost_reason|result|state|cross_unit_training";
 const ENUMS = "NotificationType|SubscriptionSituation|PaymentMethod|PaymentStatus|PaymentAccount|PaymentChoice|Kind|Result|Status|Role";
 const codes = [
   ...new Set([

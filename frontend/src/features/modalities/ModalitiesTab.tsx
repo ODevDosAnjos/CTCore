@@ -68,18 +68,24 @@ function Own({
               <RowMenu
                 always
                 label={t("modalities.menuLabel", { name: m.name })}
-                actions={[{ key: "deactivate", label: t("modalities.deactivate"), danger: true, onSelect: () => onDeactivate(m) }]}
+                actions={[
+                  // RF-MOD-01 (issue 1318): sem níveis não há o que abrir pelo botão; a criação fica no menu.
+                  ...(m.levelCount === 0 ? [{ key: "graduation", label: t("modalities.graduation.create"), onSelect: () => onGraduation(m) }] : []),
+                  { key: "deactivate", label: t("modalities.deactivate"), danger: true, onSelect: () => onDeactivate(m) },
+                ]}
               />
             </div>
             <div className="mt-auto flex flex-wrap items-center gap-2">
               {m.graduationEnabled && <Badge tone="info">{t("modalities.graduationBadge", { count: m.levelCount })}</Badge>}
               {m.activeClasses === 0 && <Badge tone="neutral">{t("modalities.noClasses")}</Badge>}
-              <div className="ml-auto">
-                <Button writes variant="secondary" size="sm" onClick={() => onGraduation(m)}>
-                  {t("modalities.graduation.button")}
-                  <span className="sr-only"> {m.name}</span>
-                </Button>
-              </div>
+              {m.levelCount > 0 && (
+                <div className="ml-auto">
+                  <Button writes variant="secondary" size="sm" onClick={() => onGraduation(m)}>
+                    {t("modalities.graduation.button")}
+                    <span className="sr-only"> {m.name}</span>
+                  </Button>
+                </div>
+              )}
             </div>
           </Card>
         </li>

@@ -86,6 +86,7 @@ class TrainingClassIT extends OrganizationBase {
         slot(t, alfa, 3, "19:00", "20:00");
         slot(t, alfa, 1, "18:00", "19:30");
         assistant(t, alfa, beto);
+        adminJdbc().update("update training_class set style = 'NO_GI', level = 'BEGINNER' where id = ?", alfa);
         var c = who(t, Role.COORDINATOR);
         var r = get("", c);
         assertThat(r.getStatus()).isEqualTo(200);
@@ -110,7 +111,10 @@ class TrainingClassIT extends OrganizationBase {
         assertThat(first.get("status").asText()).isEqualTo("ACTIVE");
         var last = data.get("items").get(1);
         assertThat(last.get("ageRange").isNull()).isTrue();
-        assertThat(last.get("variation").isNull()).isTrue();
+        assertThat(first.get("style").get("name").asText()).isEqualTo("No-Gi");
+        assertThat(first.get("level").get("name").asText()).isEqualTo("Iniciante");
+        assertThat(last.get("style").isNull()).isTrue();
+        assertThat(last.get("level").isNull()).isTrue();
         assertThat(last.get("schedule")).isEmpty();
         assertThat(body(get("?sort=name,desc", c)).get("items").get(0).get("id").asText()).isEqualTo(zulu.toString());
         assertThat(body(get("?sort=name", c)).get("items").get(0).get("id").asText()).isEqualTo(alfa.toString());

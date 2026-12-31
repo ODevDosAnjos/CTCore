@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import i18n from "@/i18n";
 import { classNameText, holidaysOn, hourText, scheduleText } from "./classText";
 
@@ -23,7 +25,7 @@ describe("classText (RF-TUR-01, CA4)", () => {
   it("mesmo início com término diferente: um trecho por horário, um grupo só no nome", () => {
     const schedule = [slot(1, "19:00", "20:00"), slot(5, "19:00", "20:30")];
     expect(scheduleText(t, schedule)).toBe("Seg · 19h–20h · Sex · 19h–20h30");
-    expect(classNameText(t, { modality: "Judô", ageRange: null, variation: null, schedule })).toBe("Judô · Seg e Sex 19h");
+    expect(classNameText(t, { modality: "Judô", ageRange: null, style: null, level: null, schedule })).toBe("Judô · Seg e Sex 19h");
   });
 
   it("sem horário mostra o traço", () => {
@@ -32,14 +34,23 @@ describe("classText (RF-TUR-01, CA4)", () => {
 });
 
 describe("nome gerado da turma (RN-TUR-01, issue 656)", () => {
-  it("mesmo texto do servidor: faixa e variação opcionais, dias agrupados pela hora de início", () => {
-    expect(classNameText(t, { modality: "Jiu-Jitsu", ageRange: "Adulto", variation: "NO_GI", schedule: [slot(3, "19:00", "20:30"), slot(1, "19:00", "20:30")] })).toBe(
+  it("faixa, estilo e nível opcionais, dias agrupados pela hora de início", () => {
+    expect(classNameText(t, { modality: "Jiu-Jitsu", ageRange: "Adulto", style: "No-Gi", level: null, schedule: [slot(3, "19:00", "20:30"), slot(1, "19:00", "20:30")] })).toBe(
       "Jiu-Jitsu · Adulto · No-Gi · Seg e Qua 19h",
     );
-    expect(classNameText(t, { modality: "Judô", ageRange: null, variation: null, schedule: [slot(6, "09:30", "10:30"), slot(3, "17:00", "18:00")] })).toBe("Judô · Qua 17h, Sáb 9h30");
-    expect(classNameText(t, { modality: "Judô", ageRange: null, variation: null, schedule: [slot(1, "19:00", "20:00"), slot(3, "19:00", "20:00"), slot(5, "19:00", "20:00")] })).toBe(
+    expect(classNameText(t, { modality: "Judô", ageRange: null, style: null, level: null, schedule: [slot(6, "09:30", "10:30"), slot(3, "17:00", "18:00")] })).toBe("Judô · Qua 17h, Sáb 9h30");
+    expect(classNameText(t, { modality: "Judô", ageRange: null, style: null, level: null, schedule: [slot(1, "19:00", "20:00"), slot(3, "19:00", "20:00"), slot(5, "19:00", "20:00")] })).toBe(
       "Judô · Seg, Qua e Sex 19h",
     );
+  });
+
+  // Os mesmos casos de ClassNameTest, no servidor.
+  const shared = JSON.parse(readFileSync(join(process.cwd(), "../backend/src/test/resources/class-names.json"), "utf8")) as (Parameters<typeof classNameText>[1] & {
+    about: string;
+    name: string;
+  })[];
+  it.each(shared)("mesmo texto do servidor: $about", (c) => {
+    expect(classNameText(t, c)).toBe(c.name);
   });
 
   it("feriados só nos dias da turma", () => {

@@ -60,8 +60,8 @@ class TrainingClassDetailIT extends OrganizationBase {
     private UUID klass(Tenant t, UUID unit, String name, UUID head) {
         UUID id = UUID.randomUUID();
         UUID adult = adminJdbc().queryForObject("select id from age_range where organization_id = ? and name = 'Adulto'", UUID.class, t.orgId());
-        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, variation, head_teacher_id) "
-                + "values (?, ?, ?, ?, ?, ?, ?, 'GI', ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality("Judô"), adult, head);
+        adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, age_range_id, level, head_teacher_id) "
+                + "values (?, ?, ?, ?, ?, ?, ?, 'ADVANCED', ?)", id, t.orgId(), unit, name, Modalities.normalize(name), modality("Judô"), adult, head);
         return id;
     }
 
@@ -126,7 +126,9 @@ class TrainingClassDetailIT extends OrganizationBase {
         assertThat(d.get("head").get("name").asText()).isEqualTo("Ana");
         assertThat(d.get("assistants").findValuesAsText("name")).containsExactly("Beto", "Caio");
         assertThat(d.has("capacity")).isFalse();
-        assertThat(d.get("variation").asText()).as("#656").isEqualTo("GI");
+        assertThat(d.get("style").isNull()).as("Judô não tem estilo").isTrue();
+        assertThat(d.get("level").get("code").asText()).isEqualTo("ADVANCED");
+        assertThat(d.get("level").get("name").asText()).isEqualTo("Avançado");
         assertThat(d.get("activeStudents").asInt()).isZero();
         assertThat(d.has("overCapacity")).isFalse();
         assertThat(d.has("groupLink")).isFalse();
