@@ -76,6 +76,10 @@ describe("site: regras (RNF-03, RN-SIT)", () => {
     for (const s of slugs.filter((x) => x !== "termos")) expect(texto(ler(caminho(s))), s).not.toMatch(/reembols|7 dias/i);
   });
 
+  it("RN-MOD-08: nenhuma página nem descrição destaca uma modalidade", () => {
+    for (const s of [...slugs.map(caminho), "404.html"]) expect(ler(s), s).not.toMatch(/Jiu-?Jitsu|Muay Thai/i);
+  });
+
   it("CA8: os Termos trazem o reembolso de 7 dias (RN-ASS-11)", () => {
     const termos = texto(ler("termos", "index.html"));
     expect(termos).toContain("Reembolso integral se pedido em até 7 dias do primeiro pagamento, uma vez por CNPJ ou CPF");

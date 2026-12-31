@@ -3,7 +3,9 @@ package br.com.ctcore.signup;
 import br.com.ctcore.api.error.ApiError;
 import br.com.ctcore.api.error.ApiStatusException;
 import br.com.ctcore.api.error.ErrorCode;
+import br.com.ctcore.modality.Modalities;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,8 +48,8 @@ class SignupController {
 
     @GetMapping("/options")
     Options options() {
-        return new Options(jdbc.sql("select id, name from modality order by name").query((rs, n) -> new Modality(rs.getObject(1, UUID.class), rs.getString(2))).list(),
-                Signup.SOURCES);
+        return new Options(jdbc.sql("select id, name from modality").query((rs, n) -> new Modality(rs.getObject(1, UUID.class), rs.getString(2))).list().stream()
+                .sorted(Comparator.comparing(Modality::name, Modalities.ALPHABETICAL)).toList(), Signup.SOURCES);
     }
 
     @PostMapping("/coupon-check")

@@ -90,6 +90,20 @@ class ModalityIT extends OrganizationBase {
         assertThat(send(activate(id("Judô"), "{}"), coordinator).getStatus()).isEqualTo(400);
     }
 
+    @Test
+    @DisplayName("RN-MOD-08: o catálogo sai em ordem alfabética, com nome acentuado ou em minúsculas no lugar certo")
+    void alphabeticalCatalog() throws Exception {
+        var t = tenant();
+        var db = adminJdbc();
+        db.update("insert into modality (name) values ('Ângulo'), ('sambo')"); // o catálogo é global: sai no fim
+        try {
+            List<String> names = body(send(list(), member(t, Role.COORDINATOR))).findValuesAsText("name");
+            assertThat(names).startsWith("Ângulo").containsSubsequence("Muay Thai", "sambo", "Taekwondo");
+        } finally {
+            db.update("delete from modality where name in ('Ângulo', 'sambo')");
+        }
+    }
+
     private JsonNode itemOf(JsonNode list, UUID id) {
         for (JsonNode n : list) if (n.get("id").asText().equals(id.toString())) return n;
         throw new AssertionError("modalidade fora da lista: " + id);

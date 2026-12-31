@@ -17,10 +17,12 @@ import br.com.ctcore.permission.Permissions;
 import java.text.Normalizer;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
@@ -34,6 +36,8 @@ public class Modalities {
     public static final int MIN_NAME = 2;
     public static final int MAX_NAME = 60;
     static final int MAX_NOTE = 300;
+    /** RN-MOD-08: o catálogo em ordem alfabética, sem depender da ordenação do banco. */
+    public static final Comparator<String> ALPHABETICAL = Comparator.comparing(Modalities::normalize);
 
     /** {@code active}: ativada na academia e oferecida na unidade dela (issue 1268): uma lista só. */
     public record Item(UUID id, String name, boolean active, boolean canManage, boolean graduationEnabled, int levelCount,
@@ -75,7 +79,7 @@ public class Modalities {
                         UUID id = rs.getObject(1, UUID.class);
                         int[] c = rs.getBoolean(3) ? counts.getOrDefault(id, new int[2]) : new int[2];
                         return new Item(id, rs.getString(2), rs.getBoolean(3), manage, rs.getBoolean(4), rs.getInt(5), c[0], c[1]);
-                    }).list();
+                    }).list().stream().sorted(Comparator.comparing(Item::name, ALPHABETICAL)).toList();
         });
     }
 
@@ -83,20 +87,8 @@ public class Modalities {
         requireFull(who);
         if (active == null) throw new ApiValidationException("active", "obrigatório");
         return transactions.execute(() -> {
-            String name = jdbc.sql("select name from modality where id = :id").param("id", id).query(String.class).optional()
-                    .orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
-            boolean current = jdbc.sql("select active from organization_modality where organization_id = :org and modality_id = :id")
-                    .param("org", who.organizationId()).param("id", id).query(Boolean.class).optional().orElse(false);
-            if (current != active) {
-                if (!active) refuseIfInUse(id);
-                jdbc.sql("insert into organization_modality (organization_id, modality_id, active) values (:org, :id, :active) "
-                        + "on conflict (organization_id, modality_id) do update set active = :active, updated_at = now()")
-                        .param("org", who.organizationId()).param("id", id).param("active", active).update();
-                if (active) copyDefaultLevels(who.organizationId(), id);
-                audit.record(new AuditEntry(actor(who), active ? "modality.activated" : "modality.deactivated", "modality", id.toString(), null,
-                        Map.of("active", current), Map.of("active", active), null, ip));
-            }
-            offerInAcademyUnit(who, id, active, ip);
+            String name = catalogName(id).orElseThrow(() -> new ApiStatusException(ErrorCode.NOT_FOUND));
+            apply(who.organizationId(), id, active, actor(who), ip);
             boolean graduation = jdbc.sql("select graduation_enabled from organization_modality where organization_id = :org and modality_id = :id")
                     .param("org", who.organizationId()).param("id", id).query(Boolean.class).optional().orElse(false);
             int levels = jdbc.sql("select count(*) from graduation_level where organization_id = :org and modality_id = :id")
@@ -106,17 +98,47 @@ public class Modalities {
         });
     }
 
+    /**
+     * RN-CAD-10 (issue 1316): ativa para a academia que nasce, do mesmo jeito que a tela (RN-MOD-02). Falso se a modalidade saiu do catálogo; repetir não
+     * faz nada. Não confere permissão: quem chama responde por ela e já está numa transação no escopo da organização.
+     */
+    public boolean activate(UUID organizationId, UUID id, AuditActor actor, String ip) {
+        if (catalogName(id).isEmpty()) return false;
+        apply(organizationId, id, true, actor, ip);
+        return true;
+    }
+
+    private Optional<String> catalogName(UUID id) {
+        return jdbc.sql("select name from modality where id = :id").param("id", id).query(String.class).optional();
+    }
+
+    /** Grava o estado na academia e na unidade dela, com a auditoria; o que já está assim não é gravado de novo. */
+    private void apply(UUID organizationId, UUID id, boolean active, AuditActor actor, String ip) {
+        boolean current = jdbc.sql("select active from organization_modality where organization_id = :org and modality_id = :id")
+                .param("org", organizationId).param("id", id).query(Boolean.class).optional().orElse(false);
+        if (current != active) {
+            if (!active) refuseIfInUse(id);
+            jdbc.sql("insert into organization_modality (organization_id, modality_id, active) values (:org, :id, :active) "
+                    + "on conflict (organization_id, modality_id) do update set active = :active, updated_at = now()")
+                    .param("org", organizationId).param("id", id).param("active", active).update();
+            if (active) copyDefaultLevels(organizationId, id);
+            audit.record(new AuditEntry(actor, active ? "modality.activated" : "modality.deactivated", "modality", id.toString(), null,
+                    Map.of("active", current), Map.of("active", active), null, ip));
+        }
+        offerInAcademyUnit(organizationId, id, active, actor, ip);
+    }
+
     /** Issue 1268: a unidade da academia oferece o que a academia ativa; desativar retira. Sem mudança, nada é gravado. */
-    private void offerInAcademyUnit(AccountPrincipal who, UUID modalityId, boolean offered, String ip) {
-        UUID unit = Organizations.academyUnit(jdbc, who.organizationId()).orElse(null);
+    private void offerInAcademyUnit(UUID organizationId, UUID modalityId, boolean offered, AuditActor actor, String ip) {
+        UUID unit = Organizations.academyUnit(jdbc, organizationId).orElse(null);
         if (unit == null) return;
         boolean current = jdbc.sql("select offered from unit_modality where unit_id = :unit and modality_id = :id")
                 .param("unit", unit).param("id", modalityId).query(Boolean.class).optional().orElse(false);
         if (current == offered) return;
         jdbc.sql("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (:org, :unit, :id, :offered) "
                 + "on conflict (unit_id, modality_id) do update set offered = :offered, updated_at = now()")
-                .param("org", who.organizationId()).param("unit", unit).param("id", modalityId).param("offered", offered).update();
-        audit.record(new AuditEntry(actor(who), offered ? "unit.modality.offered" : "unit.modality.withdrawn", "unit_modality",
+                .param("org", organizationId).param("unit", unit).param("id", modalityId).param("offered", offered).update();
+        audit.record(new AuditEntry(actor, offered ? "unit.modality.offered" : "unit.modality.withdrawn", "unit_modality",
                 modalityId.toString(), unit, Map.of("offered", current), Map.of("offered", offered), null, ip));
     }
 
