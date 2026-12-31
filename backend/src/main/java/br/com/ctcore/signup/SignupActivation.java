@@ -7,9 +7,12 @@ import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.identity.AccountService;
 import br.com.ctcore.identity.ScopedAudit;
+import br.com.ctcore.isolation.OrganizationTransactions;
+import br.com.ctcore.modality.Modalities;
 import br.com.ctcore.organization.Organizations;
 import br.com.ctcore.organization.ShortName;
 import br.com.ctcore.subscription.Discounts;
+import br.com.ctcore.subscription.Scope;
 import br.com.ctcore.subscription.Subscriptions;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -21,10 +24,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -48,25 +54,36 @@ class SignupActivation {
             + "when s.activated_at is null and not s.duplicate_confirmed and (select l.organization_exists from signup_lookup(s.holder_document) l) then 'SIGNUP_DOCUMENT_EXISTS' end";
 
     private record Row(String name, String document, String responsible, String email, String phone, String hash, UUID accountId, String city, UUID couponId,
-            boolean activated, UUID organizationId, boolean emailConfirmed) {}
+            boolean activated, UUID organizationId, boolean emailConfirmed, List<UUID> modalityIds) {}
+
+    private static final Logger LOG = LoggerFactory.getLogger(SignupActivation.class);
 
     private final JdbcClient jdbc;
     private final TransactionTemplate tx;
+    /** Ponto de retorno dentro da transação da ativação, para uma modalidade sair sem levar o resto. */
+    private final TransactionTemplate nested;
     private final Clock clock;
     private final Organizations organizations;
     private final AccountService accounts;
     private final Subscriptions subscriptions;
     private final ScopedAudit audit;
+    private final Modalities modalities;
+    private final OrganizationTransactions transactions;
 
     SignupActivation(@org.springframework.context.annotation.Lazy JdbcClient jdbc, @org.springframework.context.annotation.Lazy PlatformTransactionManager manager, Clock clock, Organizations organizations,
-            AccountService accounts, Subscriptions subscriptions, ScopedAudit audit) {
+            AccountService accounts, Subscriptions subscriptions, ScopedAudit audit, Modalities modalities,
+            @org.springframework.context.annotation.Lazy OrganizationTransactions transactions) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(manager);
+        this.nested = new TransactionTemplate(manager);
+        this.nested.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
         this.clock = clock;
         this.organizations = organizations;
         this.accounts = accounts;
         this.subscriptions = subscriptions;
         this.audit = audit;
+        this.modalities = modalities;
+        this.transactions = transactions;
     }
 
     /** O motivo de {@link #REFUSAL} agora; vazio quando o cadastro pode virar organização. */
@@ -97,9 +114,10 @@ class SignupActivation {
 
     private UUID run(UUID signupId, Paid paid, String ip, Set<String> rejected, String[] candidate) {
         Row r = jdbc.sql("select academy_name, holder_document, responsible_name, email, phone, password_hash, account_id, city, coupon_id, activated_at is not null, "
-                + "organization_id, email_confirmed_at is not null from signup where id = :id for update").param("id", signupId)
+                + "organization_id, email_confirmed_at is not null, modality_ids from signup where id = :id for update").param("id", signupId)
                 .query((rs, n) -> new Row(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getObject(7, UUID.class),
-                        rs.getString(8), rs.getObject(9, UUID.class), rs.getBoolean(10), rs.getObject(11, UUID.class), rs.getBoolean(12))).single();
+                        rs.getString(8), rs.getObject(9, UUID.class), rs.getBoolean(10), rs.getObject(11, UUID.class), rs.getBoolean(12),
+                        List.of((UUID[]) rs.getArray(13).getArray()))).single();
         if (r.activated()) return r.organizationId();
         // RN-CAD-02: uma ativação por documento de cada vez. A conferência é outro comando, depois da trava, para enxergar a organização que acabou de nascer.
         jdbc.sql("select pg_advisory_xact_lock(hashtext('signup.document:' || :d))").param("d", r.document()).query().singleRow();
@@ -131,8 +149,10 @@ class SignupActivation {
         UUID link = jdbc.sql("insert into account_link (account_id, organization_id, role, status, starts_on) values (:a, :o, 'COORDINATOR', 'ACTIVE', current_date) returning id")
                 .param("a", accountId).param("o", org).query(UUID.class).single();
         jdbc.sql("insert into account_link_unit (link_id, organization_id, unit_id) values (:l, :o, :u)").param("l", link).param("o", org).param("u", unit).update();
-        audit.record(org, new AuditEntry(new AuditActor(AuditActor.Type.ACCOUNT, accountId, "COORDINATOR"), "organization.created", "organization", org.toString(), null, null,
+        AuditActor actor = new AuditActor(AuditActor.Type.ACCOUNT, accountId, "COORDINATOR");
+        audit.record(org, new AuditEntry(actor, "organization.created", "organization", org.toString(), null, null,
                 Map.of("name", r.name(), "unitId", unit.toString(), "newAccount", newAccount, "accountActivated", accountActivated), null, ip));
+        activateModalities(org, r.modalityIds(), actor, ip);
 
         // RN-CAD-08: a assinatura nasce como a fatura foi paga. O cupom fica travado até o fim, para duas ativações não contarem o mesmo uso.
         Discounts.Spec coupon = r.couponId() == null || paid != null && !paid.discounted() ? null
@@ -152,5 +172,24 @@ class SignupActivation {
         jdbc.sql("update signup set activated_at = :now, organization_id = :o, account_id = :a, password_hash = null where id = :id")
                 .param("now", OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)).param("o", org).param("a", accountId).param("id", signupId).update();
         return org;
+    }
+
+    /**
+     * RN-CAD-10 (issue 1316): a academia nasce com as modalidades escolhidas no cadastro. Cada uma num ponto de retorno: a que falhar sai inteira, com a
+     * auditoria dela, e a academia nasce assim mesmo, porque quem já pagou não pode ficar sem ela.
+     */
+    private void activateModalities(UUID org, List<UUID> chosen, AuditActor actor, String ip) {
+        Scope.run(transactions, org, () -> {
+            for (UUID modality : chosen) {
+                try {
+                    if (Boolean.FALSE.equals(nested.execute(s -> modalities.activate(org, modality, actor, ip)))) {
+                        LOG.warn("sign-up modality no longer in the catalog organization={} modality={}", org, modality);
+                    }
+                } catch (RuntimeException e) {
+                    LOG.error("sign-up modality not activated organization={} modality={}", org, modality, e);
+                }
+            }
+            return null;
+        });
     }
 }

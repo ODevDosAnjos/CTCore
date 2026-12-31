@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import br.com.ctcore.billing.DueDates;
 import br.com.ctcore.identity.AccountMailer;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -56,12 +57,11 @@ class EnrollmentConclusionIT extends OrganizationBase {
         return id;
     }
 
-    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos; unidade com vencimento no dia 5. */
+    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos. */
     private Offer offer(Tenant t, UUID unit, int index) {
         UUID m = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(index);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), m);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), unit, m);
-        adminJdbc().update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         UUID klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "T" + klass, "t" + klass, m, teacher(t));
@@ -204,22 +204,25 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#651 CA12 (RN-MAT-22): o dia e a segunda cobrança vêm da unidade; dueDay e secondDueOn enviados não mudam o resultado")
+    @DisplayName("RN-COB-01, RN-MAT-05 (#1269): o dia é o da matrícula e a segunda cobrança vence um mês depois; dueDay e secondDueOn enviados não mudam o resultado")
     void secondDue() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         var c = coordinator(t);
         var s = adult(t);
         var r = ok(post(s, "preview", body(modality(o, null)), c), 200);
-        assertThat(r.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        LocalDate first = LocalDate.parse(r.at("/units/0/firstDueOn").asText());
+        int day = DueDates.dayOf(first);
+        assertThat(r.at("/units/0/dueDay").asInt()).isEqualTo(day);
         assertThat(r.at("/units/0").has("suggestedSecondDueOn")).isFalse();
         LocalDate second = LocalDate.parse(r.at("/units/0/secondDueOn").asText());
-        assertThat(second.getDayOfMonth()).isEqualTo(5);
-        assertThat(second).isEqualTo(EnrollmentConclusion.suggestSecond(LocalDate.parse(r.at("/units/0/firstDueOn").asText()), 5));
+        assertThat(second).isEqualTo(first.plusMonths(1).withDayOfMonth(day));
+        assertThat(r.at("/modalities/0/nextDueOn").asText()).isEqualTo(second.toString());
+        assertThat(r.at("/modalities/0/proratedDays").asInt()).isZero();
         var b = body(modality(o, 12));
         unitAsk(b, t.unitId()).put("secondDueOn", second.plusDays(9).toString());
         var asked = ok(post(s, "preview", b, c), 200);
-        assertThat(asked.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        assertThat(asked.at("/units/0/dueDay").asInt()).isEqualTo(day);
         assertThat(asked.at("/units/0/secondDueOn").asText()).isEqualTo(second.toString());
     }
 

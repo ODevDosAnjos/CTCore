@@ -77,8 +77,9 @@ class PortalFinanceIT extends PortalTermBase {
         UUID paid = charge(t, s, -2, 9000, "OPEN");
         paid(t, paid, "CASH", "2026-01-05T10:00:00Z");
         UUID monthly = UUID.randomUUID();
-        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status) "
-                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2026-11-01', ?, 8000, 8000, 'OPEN')", monthly, t.orgId(), t.unitId(), s, e.row(), today().plusDays(30));
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status, period_start, period_end, full_months) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2026-11-01', ?, 8000, 8000, 'OPEN', ?, ?, 1)", monthly, t.orgId(), t.unitId(), s, e.row(), today().plusDays(30),
+                today().plusDays(30), today().plusDays(60));
         String modality = adminJdbc().queryForObject("select m.name from enrollment_modality em join modality m on m.id = em.modality_id where em.id = ?", String.class, e.row());
 
         var response = get(portal(t, acc, Role.STUDENT), "/finance");

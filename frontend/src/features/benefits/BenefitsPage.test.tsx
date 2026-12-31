@@ -39,7 +39,7 @@ const benefit = (over: Partial<BenefitRow>): BenefitRow => ({
   modalityRowId: "r1",
   monthlyValueCents: 7500,
   planValueCents: 15000,
-  nextChargeMonth: "2026-11",
+  nextDueOn: "2026-11-10",
   ...over,
 });
 const all = [
@@ -188,7 +188,7 @@ describe("BenefitsPage (RF-BEN-01)", () => {
     const user = userEvent.setup();
     const posted: unknown[] = [];
     server.use(
-      http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: all[0], newMonthlyValueCents: 7500, effectiveFrom: "2026-11" })),
+      http.post("/api/v1/benefits/preview", () => HttpResponse.json({ plan: { id: "p1", name: "Kids 2x", valueCents: 15000 }, current: all[0], newMonthlyValueCents: 7500, nextDueOn: "2026-11-10" })),
       http.post("/api/v1/benefits/b1/end", async ({ request }) => {
         posted.push(await request.json());
         return HttpResponse.json({ ...all[0], status: "ENDED" });

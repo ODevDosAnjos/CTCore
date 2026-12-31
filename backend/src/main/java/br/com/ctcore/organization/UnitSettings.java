@@ -53,7 +53,7 @@ public class UnitSettings {
     /** RN-PAG-04a: meios online ligados na unidade. */
     public record OnlineMethods(boolean pix, boolean creditCard, boolean debitCard, boolean bankSlip) {}
 
-    public record Settings(int dueDay, boolean enrollmentFeeEnabled, long enrollmentFeeCents,
+    public record Settings(boolean enrollmentFeeEnabled, long enrollmentFeeCents,
             String pixKey, PaymentAccount paymentAccount, OffsetDateTime paymentAccountAt, String paymentAccountBy,
             PaymentChoice paymentChoice, UUID paymentAccountId, String paymentAccountName, Reminders reminders, TeacherPermissions teacherPermissions,
             boolean directoryEnabled, boolean trialLinkEnabled, boolean selfRegistrationLinkEnabled, boolean remindersEnabled,
@@ -92,7 +92,7 @@ public class UnitSettings {
     private static final Set<String> HIDDEN = Set.of("pixKey", "cnpj");
     private static final String SELECT = """
             select u.id, u.name, u.postal_code, u.address, u.city, u.latitude, u.longitude, u.phone, u.email,
-                   u.cnpj, u.active, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents, s.pix_key,
+                   u.cnpj, u.active, s.enrollment_fee_enabled, s.enrollment_fee_cents, s.pix_key,
                    p.state as payment_state, s.reminder_before_enabled, s.teacher_permissions, s.directory_enabled,
                    s.trial_link_enabled, s.self_registration_link_enabled, u.version, s.reminders_enabled, s.reminders_hour, u.timezone, s.trial_limit, u.legal_name,
                    s.reminder_before_days, s.reminder_due_enabled, s.reminder_after_first_enabled, s.reminder_after_first_days,
@@ -162,7 +162,7 @@ public class UnitSettings {
                     .param("about", next.about()).param("hours", OpeningHours.json(next.openingHours()))
                     .param("id", unitId).update();
             jdbc.sql("""
-                    update unit_settings set due_day = :due, enrollment_fee_enabled = :feeOn, enrollment_fee_cents = :fee,
+                    update unit_settings set enrollment_fee_enabled = :feeOn, enrollment_fee_cents = :fee,
                         pix_key = :pixKey, teacher_permissions = cast(:teacher as boolean[]),
                         reminder_before_enabled = :beforeOn, reminder_before_days = :beforeDays, reminder_due_enabled = :dueOn,
                         reminder_after_first_enabled = :firstOn, reminder_after_first_days = :firstDays,
@@ -174,7 +174,7 @@ public class UnitSettings {
                         online_debit_card_enabled = :onDebit, online_bank_slip_enabled = :onSlip,
                         pix_key_fallback_enabled = :pixFallback
                     where unit_id = :id""")
-                    .param("due", s.dueDay()).param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
+                    .param("feeOn", s.enrollmentFeeEnabled()).param("fee", s.enrollmentFeeCents())
                     .param("pixKey", s.pixKey()).param("beforeOn", s.reminders().before().enabled()).param("beforeDays", s.reminders().before().days())
                     .param("dueOn", s.reminders().due().enabled())
                     .param("firstOn", s.reminders().afterFirst().enabled()).param("firstDays", s.reminders().afterFirst().days())
@@ -251,9 +251,9 @@ public class UnitSettings {
     }
 
     private static UnitDetail detail(ResultSet rs, int i) throws SQLException {
-        Boolean[] teacher = (Boolean[]) rs.getArray(18).getArray();
+        Boolean[] teacher = (Boolean[]) rs.getArray(17).getArray();
         PaymentAccount account = PaymentAccount.valueOf(rs.getString("payment_state"));
-        Settings settings = new Settings(rs.getInt(12), rs.getBoolean(13), rs.getLong(14), rs.getString(15),
+        Settings settings = new Settings(rs.getBoolean(12), rs.getLong(13), rs.getString(14),
                 account, rs.getObject("payment_status_at", OffsetDateTime.class), account == PaymentAccount.CONNECTED ? rs.getString("payment_connected_by") : null,
                 PaymentChoice.valueOf(rs.getString("payment_choice")), rs.getObject("payment_account_id", UUID.class), rs.getString("payment_account_name"),
                 reminders(rs),
@@ -262,7 +262,7 @@ public class UnitSettings {
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_CONTACTS)],
                         teacher[PermissionTable.teacherFlag(Permission.TRIAL_CLASSES)],
                         teacher[PermissionTable.teacherFlag(Permission.STUDENT_RECORD)]),
-                rs.getBoolean(19), rs.getBoolean(20), rs.getBoolean(21), rs.getBoolean(23), rs.getInt(24), rs.getInt(26),
+                rs.getBoolean(18), rs.getBoolean(19), rs.getBoolean(20), rs.getBoolean(22), rs.getInt(23), rs.getInt(25),
                 new PortalRequests(rs.getBoolean("portal_class_change_enabled"), rs.getBoolean("portal_new_modality_enabled"),
                         rs.getBoolean("portal_plan_change_enabled")),
                 new OnlineMethods(rs.getBoolean("online_pix_enabled"), rs.getBoolean("online_credit_card_enabled"), rs.getBoolean("online_debit_card_enabled"),
@@ -270,7 +270,7 @@ public class UnitSettings {
                 rs.getBoolean("pix_key_fallback_enabled"));
         return new UnitDetail(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                 number(rs.getBigDecimal(6)), number(rs.getBigDecimal(7)), rs.getString(8), rs.getString(9),
-                rs.getString(10), rs.getString(27), rs.getBoolean(11), rs.getString(25), settings, rs.getInt(22), null,
+                rs.getString(10), rs.getString(26), rs.getBoolean(11), rs.getString(24), settings, rs.getInt(21), null,
                 rs.getString("unit_about"), OpeningHours.parse(rs.getString("unit_hours")),
                 rs.getString("unit_cover") == null ? null : Photo.of(rs.getString("unit_cover")),
                 Arrays.stream((String[]) rs.getArray("unit_photos").getArray()).map(Photo::of).toList());
@@ -318,7 +318,6 @@ public class UnitSettings {
         m.put("about", d.about());
         m.put("openingHours", OpeningHours.text(d.openingHours()));
         Settings s = d.settings();
-        m.put("dueDay", s.dueDay());
         m.put("enrollmentFeeEnabled", s.enrollmentFeeEnabled());
         m.put("enrollmentFeeCents", s.enrollmentFeeCents());
         m.put("pixKey", s.pixKey());

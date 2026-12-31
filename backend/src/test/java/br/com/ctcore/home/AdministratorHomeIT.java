@@ -132,8 +132,10 @@ class AdministratorHomeIT extends OrganizationBase {
     /** Cobrança com tipo, vencimento e situação; devolve o id. */
     private UUID chargeOfType(Tenant t, UUID unit, UUID student, String type, String due, long amount, String status) {
         UUID id = UUID.randomUUID();
-        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, description, due_on, amount_cents, plan_cents, status) "
-                + "values (?, ?, ?, ?, ?, 'Item', ?::date, ?, ?, ?)", id, t.orgId(), unit, student, type, due, amount, amount, status);
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, description, due_on, amount_cents, plan_cents, status, period_start, period_end, "
+                + "full_months) select v.*, case when v.type = 'MONTHLY' then v.due_on end, case when v.type = 'MONTHLY' then v.due_on + 1 end, "
+                + "case when v.type = 'MONTHLY' then 1 end from (values (?, ?, ?, ?, ?, 'Item', ?::date, ?, ?, ?)) "
+                + "as v(id, org, unit, student, type, description, due_on, amount, plan, status)", id, t.orgId(), unit, student, type, due, amount, amount, status);
         return id;
     }
 

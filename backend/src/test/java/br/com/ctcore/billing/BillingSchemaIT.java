@@ -43,13 +43,16 @@ class BillingSchemaIT extends OrganizationBase {
     void checks() {
         var t = tenant();
         UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
-        String insert = "insert into charge (id, organization_id, unit_id, student_id, type, due_on, amount_cents, status) values (?, ?, ?, ?, ?, date '" + BillingFixtures.FAR_DUE + "', ?, ?)";
-        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, "OTHER", 1, "OPEN")).hasMessageContaining("charge_type_check");
-        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, "ONE_OFF", 1, "OVERDUE")).hasMessageContaining("charge_status_check");
-        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, "ONE_OFF", -1, "OPEN")).hasMessageContaining("charge_amount_cents_check");
+        // A mensalidade exige o período que cobre (#1269); os outros tipos não o têm.
+        String insert = "insert into charge (id, organization_id, unit_id, student_id, type, due_on, amount_cents, status, period_start, period_end, full_months) "
+                + "select ?, ?, ?, ?, v.type, v.due, ?, ?, case when v.type = 'MONTHLY' then v.due end, case when v.type = 'MONTHLY' then v.due + 1 end, "
+                + "case when v.type = 'MONTHLY' then 1 end from (values (cast(? as text), date '" + BillingFixtures.FAR_DUE + "')) v(type, due)";
+        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, 1, "OPEN", "OTHER")).hasMessageContaining("charge_type_check");
+        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, 1, "OVERDUE", "ONE_OFF")).hasMessageContaining("charge_status_check");
+        assertThatThrownBy(() -> adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, -1, "OPEN", "ONE_OFF")).hasMessageContaining("charge_amount_cents_check");
         for (String type : new String[] {"MONTHLY", "ENROLLMENT_FEE", "ONE_OFF", "INSTALLMENT", "READJUSTMENT_DIFF"}) {
             for (String status : new String[] {"OPEN", "IN_REVIEW", "PAID", "CANCELED", "RENEGOTIATED", "REFUNDED"}) {
-                assertThat(adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, type, 1, status)).isEqualTo(1);
+                assertThat(adminJdbc().update(insert, UUID.randomUUID(), t.orgId(), t.unitId(), student, 1, status, type)).isEqualTo(1);
             }
         }
         UUID charge = BillingFixtures.oneOff(adminJdbc(), t.orgId(), t.unitId(), student, 100, "OPEN");
@@ -66,8 +69,9 @@ class BillingSchemaIT extends OrganizationBase {
         UUID student = BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Maria Souza");
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), student, 10, 20000);
         UUID benefit = BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student, row, "PERCENT", 10, null, "ACTIVE");
-        String insert = "insert into charge (id, organization_id, unit_id, student_id, type, due_on, amount_cents, benefit_id, benefit_type, benefit_value) "
-                + "values (?, ?, ?, ?, 'MONTHLY', date '" + BillingFixtures.FAR_DUE + "', 1, ?, ?, ?)";
+        String insert = "insert into charge (id, organization_id, unit_id, student_id, type, due_on, amount_cents, benefit_id, benefit_type, benefit_value, "
+                + "period_start, period_end, full_months) values (?, ?, ?, ?, 'MONTHLY', date '" + BillingFixtures.FAR_DUE + "', 1, ?, ?, ?, "
+                + "date '" + BillingFixtures.FAR_DUE + "', date '" + BillingFixtures.FAR_DUE + "' + 1, 1)";
         Object[][] refused = {{benefit, null, null}, {benefit, "PERCENT", null}, {benefit, null, 10}, {null, "PERCENT", 10}, {null, "PERCENT", null}, {null, null, 10},
                 {benefit, "PERCENT", 0}, {benefit, "PERCENT", 101}, {benefit, "AMOUNT", -1}, {benefit, "OTHER", 10}};
         for (Object[] r : refused) {

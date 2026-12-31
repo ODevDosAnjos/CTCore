@@ -385,7 +385,7 @@ describe("ficha do aluno (RF-ALU-03)", () => {
     await within(dialog).findByText("Marta Souza");
     await user.click(within(dialog).getByRole("tab", { name: /^Matrícula$/i }));
     expect(await within(dialog).findByText("Plano Mensal")).toBeInTheDocument();
-    expect(within(dialog).getByText("Dia 5")).toBeInTheDocument();
+    expect(within(dialog).getByText("Vence todo dia 5")).toBeInTheDocument();
     expect(within(dialog).getByText(/Turma Noite/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Ações de Jiu-Jitsu$/ }));
     for (const name of ["Trocar Turma", "Trocar Plano", "Encerrar"]) expect(screen.getByRole("menuitem", { name })).toBeEnabled();

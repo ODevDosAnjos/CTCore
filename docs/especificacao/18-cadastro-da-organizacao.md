@@ -12,7 +12,7 @@ A organização se cadastra, paga, configura e começa a usar sem ajuda da equip
 2. Confirmação do e-mail por link. O telefone vale como foi digitado, sem confirmação: não há SMS (Decisão do dono de 29/12/2026).
 3. Aceite dos Termos de uso, do contrato de tratamento de dados e da política de privacidade.
 4. Primeira fatura: a base, com o desconto do cupom, se houver (RN-ASS-25), e pagamento na página do Mercado Pago (RN-ASS-06). Cadastro com boleto pendente não é apagado antes de o boleto vencer. Até o pagamento, o que existe é só o cadastro pendente (estado "aguardando pagamento"); nenhuma organização nem assinatura é criada (RN-CAD-04). Fatura zerada: RN-CAD-09.
-5. Com o pagamento confirmado: a organização nasce com uma unidade e as configurações padrão, a conta vira Coordenador e a assinatura fica Ativa com a primeira fatura quitada; o Coordenador entra e configura as duas etapas no primeiro acesso.
+5. Com o pagamento confirmado: a organização nasce com uma unidade e as configurações padrão e com as modalidades escolhidas no cadastro ativas, a conta vira Coordenador e a assinatura fica Ativa com a primeira fatura quitada; o Coordenador entra e configura as duas etapas no primeiro acesso.
 6. Assistente de configuração.
 7. Lista "Primeiros passos" no Início, até tudo estar feito.
 
@@ -27,6 +27,7 @@ A organização se cadastra, paga, configura e começa a usar sem ajuda da equip
 - **RN-CAD-07.** E-mails de boas-vindas ao Coordenador: dia 0 (boas-vindas e primeiros passos), dia 2 (cadastrar turmas e planos) e dia 5 (conectar o Mercado Pago). Cada um só sai se o passo ainda não foi feito.
 - **RN-CAD-08.** O cupom é conferido ao ser digitado (existe, ativo, dentro da validade e do limite de usos, ainda não usado pela organização). Cupom inválido mostra o motivo e não impede o cadastro sem cupom. O uso só conta depois do primeiro pagamento. O limite de usos e o uso anterior pelo mesmo documento são conferidos de novo antes de pagar: se o cupom não vale mais, nada é cobrado até a tela mostrar o valor sem o desconto. Link de pagamento ou boleto já aberto mantém o valor com desconto, então o limite pode ser passado por quem já estava pagando. Desativar o cupom ou vencer a validade não tira o desconto de quem já o informou (RF-PNL-12). (Issue 1175.)
 - **RN-CAD-09.** Fatura de R$ 0 (cupom de 100%, ou cupom fixo de valor igual ou maior que a base): não gera cobrança nem pede meio de pagamento; ao aceitar os documentos a organização é criada, a primeira fatura nasce quitada e o uso do cupom passa a contar (pendência P7, opção recomendada). O valor cobrado é o da tabela de preços do dia da cobrança e fica gravado com ela: se o pagamento só for confirmado depois (como no boleto), a fatura nasce com esse mesmo valor.
+- **RN-CAD-10.** A organização nasce com as modalidades escolhidas no cadastro, e só elas, ativas na organização e oferecidas na unidade, com a graduação desligada. Modalidade que saiu do catálogo entre o cadastro e a ativação é ignorada, e a ativação segue. Modalidade que der erro ao ser ativada também fica de fora, com o erro no log, e a organização nasce assim mesmo: o Coordenador a ativa depois. (Issue 1316.)
 
 ## Requisitos
 
