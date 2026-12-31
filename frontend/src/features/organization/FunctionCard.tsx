@@ -19,7 +19,7 @@ import { hrefOf } from "@/routes";
 export interface FunctionView {
   key: FunctionKey;
   enabled: boolean;
-  /** Só no bloqueio por atraso (#1275). */
+  /** Só no bloqueio por atraso. */
   days?: number;
   stopped?: "ACCOUNT_DISCONNECTED";
 }

@@ -8,7 +8,7 @@ import type { OverdueCharge } from "./types";
 
 export type AlertAction = "inactivate" | "end";
 
-// RN-INA-12 (#1275): inativar ou encerrar direto da linha em atraso, com as mesmas janelas da ficha; a matrícula é lida só ao abrir.
+// RN-INA-12: inativar ou encerrar direto da linha em atraso, com as mesmas janelas da ficha; a matrícula é lida só ao abrir.
 export function AlertModalityDialog({ row, action, onClose, onDone }: { row: OverdueCharge; action: AlertAction; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const q = useEnrollment(row.student.id, true);

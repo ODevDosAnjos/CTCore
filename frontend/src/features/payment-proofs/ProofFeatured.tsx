@@ -17,7 +17,7 @@ export function ProofFeatured({ group, onDecide, onReview }: { group: ProofGroup
     [t("paymentProofs.featured.amount"), formatCurrency(group.totalCents)],
     [t("paymentProofs.featured.sentAt"), t("paymentProofs.featured.sentValue", { date: formatDate(group.sentAt), time: formatTime(group.sentAt) })],
     [t("paymentProofs.featured.key"), first.unitPixKey ?? t("format.empty")],
-    // RN-INA-02: o prazo pausado só se diz em academia que bloqueia por atraso (#1275).
+    // RN-INA-02: o prazo pausado só se diz em academia que bloqueia por atraso.
     ...(blockOn ? [[t("paymentProofs.featured.block"), t("paymentProofs.featured.blockPaused")] as [string, string]] : []),
   ];
   return (

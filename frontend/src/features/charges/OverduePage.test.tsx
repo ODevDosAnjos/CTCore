@@ -348,4 +348,11 @@ describe("OverduePage sem bloqueio por atraso (RN-INA-12, #1275)", () => {
     await user.click(within(tableRow("Ana Souza")).getByRole("button", { name: "Ações de Ana Souza" }));
     for (const name of ["Registrar", "Enviar Lembrete", "Inativar", "Encerrar Modalidade"]) expect(screen.getByRole("menuitem", { name })).toBeInTheDocument();
   });
+
+  it("a faixa de próximos bloqueios, guardada de quando a academia bloqueava, sai do endereço", async () => {
+    setup(() => HttpResponse.json({ items: [line({ daysToBlock: null })], page: 1, size: 25, total: 1, totalCents: 12000, totals: TOTALS }), "/cobrancas/atrasados?faixa=BLOCKING_SOON");
+    await ready();
+    await waitFor(() => expect(calls.at(-1)!.get("faixa")).toBeNull());
+    expect(screen.queryByRole("button", { name: /Remover filtro/ })).not.toBeInTheDocument();
+  });
 });

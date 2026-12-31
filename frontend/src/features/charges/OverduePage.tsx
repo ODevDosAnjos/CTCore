@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Banner } from "@/components/ui/banner";
@@ -13,7 +13,7 @@ import { TotalsCards } from "@/components/query/TotalsCards";
 import { type Page } from "@/components/query/QueryPage";
 import type { Column } from "@/components/query/DataTable";
 import { SupportLink } from "@/features/auth/SupportContact";
-import { useBlockOn } from "@/features/permissions/usePermissions";
+import { useBlockOn, useOptionalPermissions } from "@/features/permissions/usePermissions";
 import { formatCurrency } from "@/lib/format";
 import { hrefOf } from "@/routes";
 import { BlockCell, LastReminder, LateCell, OverdueCard, RowActions, Student, useOverdueReference } from "./OverdueRows";
@@ -26,9 +26,15 @@ function Content() {
   const reference = useOverdueReference();
   const { get, set } = useQueryParams();
   const blockOn = useBlockOn();
-  // RN-INA-12 (#1275): o recorte que vem do alerta, com as ações de quem decide o que fazer com o aluno.
+  // RN-INA-12: o recorte que vem do alerta, com as ações de quem decide o que fazer com o aluno.
   const faixa = get("faixa");
   const alert = faixa === "TWO_UNPAID";
+  // A etiqueta que não vale no modo da academia (endereço guardado de antes de ligar ou desligar) sai do endereço.
+  const known = useOptionalPermissions()?.functions !== undefined;
+  const stale = known && faixa === (blockOn ? "TWO_UNPAID" : "BLOCKING_SOON");
+  useEffect(() => {
+    if (stale) set({ faixa: "" }, true);
+  }, [stale, set]);
   const chips: Record<string, string> = { BLOCKING_SOON: t("charges.overdue.blockingSoon"), TWO_UNPAID: t("charges.overdue.twoUnpaid") };
   // "Configurar" abre a aba Regras da academia, onde ficam os lembretes.
   const configHref = `${hrefOf("academySettings")}?aba=regras`;

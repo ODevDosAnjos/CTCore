@@ -22,7 +22,7 @@ const initials = (name: string) =>
 export type SimpleStudent = Pick<StudentSimple, "id" | "name" | "photoUrl" | "belt" | "beltColor" | "beltSecondaryColor" | "degree"> & { blocked?: boolean };
 
 // Linha do aluno (foto ou iniciais, nome, faixa); a mesma no painel da aula e no Início do Professor. Sem `blocked`, o selo de situação não aparece.
-// RN-INA-04 (#1275): com `neutral` (Professor), o bloqueado é só "Peça para falar com a recepção", sem dizer o motivo, e a ficha dele não abre.
+// RN-INA-04: com `neutral` (Professor), o bloqueado é só "Peça para falar com a recepção", sem dizer o motivo, e a ficha dele não abre.
 export function StudentSimpleRow({ s, recordHref, showNoBelt, neutral }: { s: SimpleStudent; recordHref?: (id: string) => To; showNoBelt?: boolean; neutral?: boolean }) {
   const { t } = useTranslation();
   const reception = neutral && s.blocked;

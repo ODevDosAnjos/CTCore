@@ -16,7 +16,7 @@ const sources = files(java)
 
 // Chaves de parâmetros de consulta, de e-mail e de mapas internos desses mesmos arquivos: não são campos gravados.
 const NOT_FIELDS = [
-  "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "UP_TO_30",
+  "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "TWO_UNPAID", "UP_TO_30",
   "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "sid", "since", "unit",
   // Dados da notificação de turma sem professor (TeacherDeactivation).
   "classId", "className", "teacherName",

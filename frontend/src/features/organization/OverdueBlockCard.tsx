@@ -30,7 +30,7 @@ const MIN = 15;
 const MAX = 90;
 const KEY = "academyFunctions.overdue-block";
 
-// RN-INA-01 (#1275): o cartão do bloqueio por atraso. Ligar e mudar o prazo abrem a janela com quem é alcançado; ligado, mostra o prazo e, sem conta, que está parado.
+// RN-INA-01: o cartão do bloqueio por atraso. Ligar e mudar o prazo abrem a janela com quem é alcançado; ligado, mostra o prazo e, sem conta, que está parado.
 export function OverdueBlockCard({ fn, canEdit }: { fn: FunctionView; canEdit: boolean }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<"on" | "days" | null>(null);
