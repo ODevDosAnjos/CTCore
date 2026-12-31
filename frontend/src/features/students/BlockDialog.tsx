@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BatchErrors } from "@/components/query/BatchErrors";
 import { Banner } from "@/components/ui/banner";
@@ -13,19 +13,30 @@ import { blockModalities, blockStudents } from "./useStudentRecord";
 const k = "students.situation.";
 
 /** As modalidades marcadas num grupo de caixas; o erro do servidor aparece embaixo. */
-export function ModalityChecks({ rows, value, onChange, error }: { rows: EnrollmentModality[]; value: string[]; onChange: (v: string[]) => void; error?: string }) {
+export function ModalityChecks({ rows, value, onChange, error, detail }: { rows: EnrollmentModality[]; value: string[]; onChange: (v: string[]) => void; error?: string; detail?: (row: EnrollmentModality) => string | undefined }) {
   const { t } = useTranslation();
+  const id = useId();
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="text-sm font-medium">{t(`${k}modalities`)}</legend>
-      {rows.map((row) => (
-        <Checkbox
-          key={row.id}
-          label={row.modality.name}
-          checked={value.includes(row.id)}
-          onChange={(e) => onChange(e.target.checked ? [...value, row.id] : value.filter((x) => x !== row.id))}
-        />
-      ))}
+      {rows.map((row) => {
+        const more = detail?.(row);
+        return (
+          <div key={row.id}>
+            <Checkbox
+              label={row.modality.name}
+              aria-describedby={more ? `${id}-${row.id}` : undefined}
+              checked={value.includes(row.id)}
+              onChange={(e) => onChange(e.target.checked ? [...value, row.id] : value.filter((x) => x !== row.id))}
+            />
+            {more && (
+              <p id={`${id}-${row.id}`} className="pl-6 text-xs text-muted-foreground">
+                {more}
+              </p>
+            )}
+          </div>
+        );
+      })}
       {error && <p className="text-sm text-danger-foreground">{error}</p>}
     </fieldset>
   );
@@ -46,8 +57,8 @@ export function BlockDialog({ student, students, onClose, onDone }: Props) {
   const [reason, setReason] = useState(EMPTY_REASON);
   const staysActive = student && (student.keepsActive || picked.length < student.rows.length);
   const summary = student
-    ? [t(`${k}block.blocked`), t(`${k}block.${staysActive ? "staysActive" : "becomesInactive"}`, { student: student.name.split(" ")[0] }), t(`${k}block.email`)]
-    : [t(`${k}block.batch`, { count: students.length }), t(`${k}block.blocked`), t(`${k}block.email`)];
+    ? [t(`${k}block.blocked`), t(`${k}block.replaced`), t(`${k}block.${staysActive ? "staysActive" : "becomesInactive"}`, { student: student.name.split(" ")[0] }), t(`${k}block.email`)]
+    : [t(`${k}block.batch`, { count: students.length }), t(`${k}block.blocked`), t(`${k}block.replaced`), t(`${k}block.email`)];
   return (
     <ModalityDialog
       size="sm"

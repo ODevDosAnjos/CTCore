@@ -65,8 +65,6 @@ public class MonthlyGeneration {
         }
     }
 
-    public record Created(UUID id, UUID modalityRowId, String type, UUID unitId, LocalDate referenceMonth, LocalDate dueOn, int toleranceDays, long amountCents) {}
-
     public record Line(UUID studentId, String student, UUID modalityRowId, String modality, String unit, String plan, long discountCents, long amountCents,
             LocalDate dueOn, boolean adjustable) {}
 

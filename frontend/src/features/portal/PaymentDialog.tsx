@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { goToCheckout } from "@/lib/checkout";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { ReturnNotice } from "@/features/payments/ReturnNotice";
 import { BoletoNotice } from "./BoletoNotice";
 import { PaymentReviewNotice } from "./PaymentReviewNotice";
 import { PixProofDialog } from "./PixProofDialog";
@@ -28,7 +29,7 @@ type Props = {
 // na página do provedor (RN-PAG-04). Com o pagamento online fora, é a janela do Pix na chave (RN-PAG-17, D5). Abaixo de 640 px é página cheia.
 export function PaymentDialog(props: Props) {
   const { state, reload } = usePaymentOptions(props.chargeIds);
-  if (state.status === "ready" && !state.data.online) return <PixProofDialog chargeIds={props.chargeIds} onClose={props.onClose} onSent={props.onChanged} description={props.description} />;
+  if (state.status === "ready" && !state.data.online) return <PixProofDialog chargeIds={props.chargeIds} onClose={props.onClose} onSent={props.onChanged} description={props.description} returns={state.data.returns} showStudent={props.showStudent} />;
   return <OnlineDialog {...props} state={state} reload={reload} />;
 }
 
@@ -102,6 +103,7 @@ function OnlineDialog({ chargeIds, onClose, onChanged, showStudent, state, reloa
             <span className="text-sm text-muted-foreground">{t("portalPayment.total")}</span>
             <span className="font-heading text-4xl font-semibold">{value}</span>
           </div>
+          <ReturnNotice returns={data.returns} moment="onPayment" showStudent={showStudent} />
           {held.length > 0 && <PaymentReviewNotice of={data.charges.length > 1 ? held.map((c) => c.referenceLabel).join(", ") : undefined} />}
           {data.pendingBoleto && <BoletoNotice boleto={data.pendingBoleto} text="boleto.payAgain" />}
           {failure && (

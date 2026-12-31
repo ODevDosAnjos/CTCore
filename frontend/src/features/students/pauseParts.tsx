@@ -1,7 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Checkbox } from "@/components/ui/checkbox";
 import { formatCurrency, formatDate, todayIso } from "@/lib/format";
-import type { PauseCharge, PauseDecision, PauseReturnLine } from "./types";
+import type { ReturnLine } from "@/features/payments/ReturnNotice";
+import type { PauseCharge, PauseDecision } from "./types";
 
 const k = "students.pause.";
 
@@ -47,7 +48,7 @@ export function PauseChargeChoices({ charges, kept, onChange, canCancel, names }
 }
 
 /** O que a volta deve cobrar. Vale com todas as listadas canceladas, que é a conta do servidor. */
-export function ReturnForecast({ lines, date }: { lines: PauseReturnLine[]; date: string }) {
+export function ReturnForecast({ lines, date }: { lines: ReturnLine[]; date: string }) {
   const { t } = useTranslation();
   const charged = lines.filter((l) => l.outcome === "CHARGED");
   const total = charged.reduce((sum, l) => sum + l.amountCents, 0);

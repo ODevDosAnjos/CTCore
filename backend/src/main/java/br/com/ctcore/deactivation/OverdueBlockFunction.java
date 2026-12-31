@@ -179,9 +179,10 @@ public class OverdueBlockFunction implements FunctionHooks {
                 .query(Integer.class).single();
     }
 
-    /** Today in the time zone of the academy. */
+    /** Today in the time zone of the academy; in São Paulo while it has no unit yet. */
     private LocalDate today(UUID organizationId) {
-        return jdbc.sql("select " + Charges.today("u") + " from unit u where u.organization_id = :org order by u.active desc, u.name, u.id limit 1")
+        return jdbc.sql("select coalesce((select " + Charges.today("u") + " from unit u where u.organization_id = :org order by u.active desc, u.name, u.id limit 1), "
+                + "cast(cast(:now as timestamptz) at time zone 'America/Sao_Paulo' as date))")
                 .param("org", organizationId).param("now", OffsetDateTime.now(clock)).query(LocalDate.class).single();
     }
 }

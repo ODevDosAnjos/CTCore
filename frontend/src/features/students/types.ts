@@ -1,5 +1,6 @@
 import type { ChargeSituation } from "@/features/charges/types";
 import type { AgeConfirmation } from "./ageRange";
+import type { ReturnLine } from "@/features/payments/ReturnNotice";
 // Formato do servidor (docs/openapi.yaml: StudentDetail, StudentGuardianRow, StudentRef, PortalStudentCard). As telas vêm na ficha (#60), na matrícula (#67) e no portal (#89).
 // ENDED: sem acesso (tirado pela gestão); EXPIRED: encerrado pelo prazo do ex-aluno (RN-INA-09), sem convite.
 export type StudentGuardianAccess = "PENDING" | "ACTIVE" | "ENDED" | "EXPIRED";
@@ -320,26 +321,13 @@ export interface PauseCharge {
 }
 export type PauseDecision = { chargeId: string; action: "KEEP" | "CANCEL" };
 export type PauseMode = "NO_CHARGE" | "REDUCED";
-/** A conta da volta de uma modalidade: o que será cobrado no dia {@code dueOn} pelos dias até {@code until}. */
-export interface PauseReturnLine {
-  modalityRowId: string;
-  studentName: string;
-  modality: string;
-  outcome: "CHARGED" | "COVERED" | "FREE" | "NOT_CHARGED";
-  fullMonth: boolean;
-  days: number;
-  until: string;
-  amountCents: number;
-  dueOn: string | null;
-  nextDueOn: string;
-}
 export interface PauseStudentPreview {
   studentId: string;
   name: string;
   blocker: "NOT_ACTIVE" | "CLOSURE_REQUEST" | "AMOUNT_NOT_LOWER" | null;
   modalities: { modalityRowId: string; modality: string; monthlyCents: number }[];
   charges: PauseCharge[];
-  returns: PauseReturnLine[];
+  returns: ReturnLine[];
 }
 export interface PausePreview {
   students: PauseStudentPreview[];
@@ -348,7 +336,7 @@ export interface PausePreview {
 export interface PauseChangePreview {
   charges: PauseCharge[];
   canCancel: boolean;
-  back: PauseReturnLine;
+  back: ReturnLine;
 }
 export interface PausePreviewInput {
   studentIds: string[];

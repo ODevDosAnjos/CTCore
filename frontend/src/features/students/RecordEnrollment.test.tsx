@@ -114,6 +114,10 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     server.use(
       http.post("/api/v1/students/s1/block", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
       http.post("/api/v1/students/s1/reactivation", async ({ request }) => (sent.push(await request.json()), HttpResponse.json(done))),
+      http.get("/api/v1/students/s1/reactivation", () => {
+        const line = { modalityRowId: "m3", studentName: "Aluno Teste", modality: "Jiu-Jitsu", outcome: "CHARGED", fullMonth: false, days: 22, until: "2027-05-12", amountCents: 11733, dueOn: "2027-04-20", nextDueOn: "2027-05-12" };
+        return HttpResponse.json({ lines: [line, { ...line, modalityRowId: "m2", modality: "Judô", amountCents: 5000 }], totalCents: 16733 });
+      }),
       http.post("/api/v1/charges/cancel", async ({ request }) => (sent.push(await request.json()), HttpResponse.json({ canceled: 1, alreadyCanceled: 0 }))),
     );
     const overdue = [{ id: "c1", amountCents: 15000, status: "OVERDUE" }] as ChargeRow[];
@@ -146,6 +150,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     dialog = await screen.findByRole("dialog", { name: "Reativar Aluno" });
     // #1277: a bloqueada agora há pouco pela gestão já pode voltar.
     await user.click(within(dialog).getByRole("checkbox", { name: "Judô" }));
+    await user.click(within(dialog).getByRole("checkbox", { name: "Jiu-Jitsu" }));
     expect(within(dialog).getByText(/Há 1 cobrança vencida/)).toBeInTheDocument();
     await pickReason(user, within(dialog), "AGREEMENT", undefined, /^Motivo/);
     expect(await axeViolations(dialog)).toEqual([]);
@@ -159,7 +164,7 @@ describe("aba Matrícula e modalidades (R23, R27, CA33)", () => {
     await vi.waitFor(() => expect(sent).toHaveLength(3));
     expect(sent).toEqual([
       { modalityRowIds: ["m1"], reason: "FINANCIAL" },
-      { modalityRowIds: ["m2"], reason: "AGREEMENT" },
+      { modalityRowIds: ["m2", "m3"], totalCents: 16733, reason: "AGREEMENT" },
       { chargeIds: ["c1"], reason: "AGREEMENT" },
     ]);
     view.unmount();

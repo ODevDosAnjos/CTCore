@@ -5,10 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.ctcore.audit.AuditActor;
 import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.billing.ReturnCharges;
+import br.com.ctcore.deactivation.Reactivation;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.isolation.OrganizationContext;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +25,7 @@ class ReturnChargesIT extends ReturnBase {
     private static final AuditActor SYSTEM = new AuditActor(AuditActor.Type.SYSTEM, null, null);
 
     @Autowired ReturnCharges returns;
+    @Autowired Reactivation reactivation;
 
     private <T> T as(Tenant t, Supplier<T> work) {
         try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
@@ -106,6 +111,39 @@ class ReturnChargesIT extends ReturnBase {
 
         assertThat(born(d.student())).isEmpty();
         assertThat(adminJdbc().queryForObject("select next_period_start::text from enrollment_modality where id = ?", String.class, d.row())).isEqualTo(TODAY.toString());
+    }
+
+    @Test
+    @DisplayName("Pagamento e reativação manual ao mesmo tempo: a modalidade volta uma vez, com uma cobrança só")
+    void concurrentReturns() throws Exception {
+        Debtor d = debtor(connected(), "junto@conta.example");
+        var go = new CountDownLatch(1);
+        Callable<Integer> back = () -> {
+            go.await();
+            return as(d.t(), () -> reactivation.bringBack(d.t().orgId(), List.of(d.row()), null, SYSTEM, null, null)).size();
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(back);
+            var second = pool.submit(back);
+            go.countDown();
+            assertThat(first.get() + second.get()).isEqualTo(1);
+        }
+        assertThat(born(d.student())).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("RN-ASS-27: academia sem acesso pela assinatura volta o aluno sem cobrar os dias")
+    void academyOutOfService() {
+        Debtor d = debtor(connected(), "suspensa@conta.example");
+        adminJdbc().update("insert into subscription (organization_id, status, cycle_start, cycle_end, cycle_anchor_day, status_changed_at, activated_at, suspended_at) "
+                + "values (?, 'SUSPENDED', date '2026-12-01', date '2027-01-01', 1, now(), '2026-10-01T12:00:00Z', '2026-12-01T12:00:00Z')", d.t().orgId());
+
+        ReturnCharges.Quote quote = quote(d);
+        assertThat(quote.line().outcome()).isEqualTo(ReturnCharges.Outcome.NOT_CHARGED);
+        create(d, quote);
+
+        assertThat(born(d.student())).isEmpty();
+        assertThat(nextDue(d.row())).isEqualTo(NEXT.toString());
     }
 
     @Test

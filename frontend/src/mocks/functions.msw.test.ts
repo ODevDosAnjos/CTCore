@@ -28,7 +28,7 @@ describe("funções x OpenAPI", () => {
     await login("ana@exemplo.com");
     const list = await (await send("GET", "/organization/functions")).json();
     expect(Object.keys(list).sort()).toEqual(required("AcademyFunctionList"));
-    expect(list.functions).toEqual([{ key: "overdue-block", enabled: true, days: 30 }, { key: "payables", enabled: true }]);
+    expect(list.functions).toEqual([{ key: "pause", enabled: true }, { key: "overdue-block", enabled: true, days: 30 }, { key: "payables", enabled: true }]);
     expect(openapi.components.schemas.AcademyFunctionKey.enum).toEqual(list.functions.map((f: { key: string }) => f.key));
     expect((await send("GET", "/payables")).status).toBe(200);
     const pending = await (await send("GET", "/organization/functions/payables/pending")).json();
@@ -38,7 +38,7 @@ describe("funções x OpenAPI", () => {
     const refused = await send("GET", "/payables");
     expect(refused.status).toBe(403);
     expect((await refused.json()).code).toBe("FUNCTION_DISABLED");
-    expect((await (await send("GET", "/permissions")).json()).functions).toEqual({ "overdue-block": true, payables: false });
+    expect((await (await send("GET", "/permissions")).json()).functions).toEqual({ pause: true, "overdue-block": true, payables: false });
 
     expect((await send("PUT", "/organization/functions/payables", { enabled: true })).status).toBe(200);
     expect((await send("GET", "/payables")).status).toBe(200);
@@ -52,7 +52,7 @@ describe("funções x OpenAPI", () => {
     expect(Object.keys(preview).sort()).toEqual(required("OverdueBlockPreview"));
     expect((await send("GET", "/organization/functions/overdue-block/preview?days=14")).status).toBe(400);
     const saved = await (await send("PUT", "/organization/functions/overdue-block/days", { days: 45 })).json();
-    expect(saved.functions[0]).toEqual({ key: "overdue-block", enabled: true, days: 45 });
+    expect(saved.functions[1]).toEqual({ key: "overdue-block", enabled: true, days: 45 });
     expect((await send("PUT", "/organization/functions/overdue-block/days", { days: 91 })).status).toBe(400);
 
     await login("varios@exemplo.com", ADMIN_LINK);

@@ -12,6 +12,7 @@ import { ReadOnlyFree } from "@/features/subscription/ReadOnlyContext";
 import { ApiError } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { PaymentFields } from "./PaymentFields";
+import { PaymentReturnNotice } from "./ReturnNotice";
 import { localDay, paidAtFor, registerPayment, useReceiptDownload, type PaymentMethod, type PaymentReceipt } from "./usePayment";
 import { ActionError } from "@/components/errors/ActionError";
 
@@ -135,6 +136,7 @@ export function RegisterPaymentDialog({
               label={t(`${k}block`)}
               items={[t(`${k}chargeLine`, { student: charge.student, label: charge.label, due: formatDate(charge.dueOn) }), t(`${k}valueLine`, { value: formatMoney(amountCents) })]}
             />
+            <PaymentReturnNotice chargeIds={[chargeId]} />
             <PaymentFields
               method={method}
               onMethod={setMethod}
