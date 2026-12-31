@@ -25,18 +25,19 @@ async function login(page: Page, email: string) {
 const enroll = (page: Page, ids: string[]) =>
   page.evaluate(async (students) => {
     for (const id of students) {
-      const r = await fetch(`/api/v1/students/${id}/enrollment/conclude`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          modalities: [{
-            unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602",
-            // O menor está fora da faixa da turma adulta: a gestão confirma, como na tela.
-            ageConfirmations: id.endsWith("702") ? [{ classId: "00000000-0000-0000-0000-000000000601", studentAge: 12, minAge: 18, maxAge: null }] : [],
-          }],
-          units: [],
-        }),
-      });
+      const send = (step: string, body: unknown) =>
+        fetch(`/api/v1/students/${id}/enrollment/${step}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const sent = {
+        modalities: [{
+          unitId: "00000000-0000-0000-0000-000000000021", modalityId: "00000000-0000-0000-0000-000000000103", primaryClassId: "00000000-0000-0000-0000-000000000601", planId: "00000000-0000-0000-0000-000000000602",
+          // O menor está fora da faixa da turma adulta: a gestão confirma, como na tela.
+          ageConfirmations: id.endsWith("702") ? [{ classId: "00000000-0000-0000-0000-000000000601", studentAge: 12, minAge: 18, maxAge: null }] : [],
+        }],
+        units: [],
+      };
+      // RN-MAT-26: a conclusão leva o total que a prévia mostrou
+      const { forecast } = (await (await send("preview", sent)).json()) as { forecast: { count: number; totalCents: number } };
+      const r = await send("conclude", { ...sent, confirmedCharges: { count: forecast.count, totalCents: forecast.totalCents } });
       if (!r.ok) throw new Error(`matrícula de ${id}: ${r.status} ${await r.text()}`);
     }
   }, ids);
