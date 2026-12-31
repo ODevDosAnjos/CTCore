@@ -21,14 +21,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * RN-INA-05 (#1276): a volta da modalidade bloqueada, por um caminho só ({@link #bringBack}). Pelo pagamento, volta a modalidade da cobrança paga quando ela
+ * RN-INA-05 (#1276): a volta da modalidade bloqueada ou pausada (#1277), por um caminho só ({@link #bringBack}). Pelo pagamento, volta a modalidade da cobrança paga quando ela
  * não tem mais mensalidade nem parcela vencida; a bloqueada pela gestão, só quando o que se pagou estava vencido ou é uma parcela. A volta cobra os dias até o
  * próximo vencimento ({@link ReturnCharges}).
  */
 @Component
 public class Reactivation {
-    /** Uma modalidade que voltou. {@code chargeId}: a cobrança dos dias, nula quando nada nasceu. */
-    public record Line(UUID unit, UUID student, UUID chargeId, ReturnCharges.ReturnLine back) {}
+    /** Uma modalidade que voltou. {@code chargeId}: a cobrança dos dias, nula quando nada nasceu. {@code paused}: estava pausada, e a volta não manda e-mail. */
+    public record Line(UUID unit, UUID student, UUID chargeId, ReturnCharges.ReturnLine back, boolean paused) {}
 
     /** A cobrança de alias {@code c} segura a volta da modalidade dela: mensalidade ou parcela vencida, inclusive a que está em conferência. */
     private static final String HOLDS = "(" + Charges.BLOCKING_TYPE + " and (" + Charges.overdue("c", "u")
@@ -41,9 +41,12 @@ public class Reactivation {
     private final SituationNotice notice;
     private final Notifications notifications;
     private final ReturnCharges returns;
+    private final PauseEnding pauses;
     private final Clock clock;
 
-    public Reactivation(@Lazy JdbcClient jdbc, AuditService audit, SituationNotice notice, Notifications notifications, ReturnCharges returns, Clock clock) {
+    public Reactivation(@Lazy JdbcClient jdbc, AuditService audit, SituationNotice notice, Notifications notifications, ReturnCharges returns, PauseEnding pauses,
+            Clock clock) {
+        this.pauses = pauses;
         this.jdbc = jdbc;
         this.audit = audit;
         this.notice = notice;
@@ -75,16 +78,18 @@ public class Reactivation {
     }
 
     /**
-     * O núcleo único da volta (pagamento, reativação manual e, na #1277, a pausa), com o aluno já travado: as linhas bloqueadas voltam a Ativa, nasce a
+     * O núcleo único da volta (pagamento, reativação manual e a pausa), com o aluno já travado: as linhas bloqueadas ou pausadas voltam a Ativa, nasce a
      * cobrança dos dias, e cada uma é auditada e avisada no portal. Linha que já voltou fica de fora, então chamar de novo não repete nada.
      */
     public List<Line> bringBack(UUID org, List<UUID> rows, UUID by, AuditActor actor, Clean reason, String ip) {
         record Held(UUID row, UUID unit, UUID student, String status) {}
         List<Held> held = jdbc.sql("select id, unit_id, student_id, status from enrollment_modality where organization_id = :org and id in (:rows) "
-                + "and status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT') order by id for update").param("org", org).param("rows", rows)
+                + "and status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT', 'PAUSED') order by id for update").param("org", org).param("rows", rows)
                 .query((rs, n) -> new Held(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class), rs.getString(4))).list();
         if (held.isEmpty()) return List.of();
         List<UUID> ids = held.stream().map(Held::row).toList();
+        // RN-INA-13: antes da conta, que já vê as cobranças e as datas acertadas.
+        pauses.settle(org, held.stream().filter(h -> h.status().equals("PAUSED")).map(Held::row).toList(), by, actor, ip);
         Map<UUID, ReturnCharges.Quote> quotes = returns.quote(org, ids, null).stream()
                 .collect(Collectors.toMap(q -> q.line().modalityRowId(), q -> q));
         jdbc.sql("update enrollment_modality set status = 'ACTIVE', blocked_at = null where organization_id = :org and id in (:rows)")
@@ -99,16 +104,17 @@ public class Reactivation {
             after.put("status", "ACTIVE");
             after.put("modalityRowId", h.row().toString());
             if (charge != null) after.put("chargeId", charge.toString());
-            audit.record(AuditEntry.coded(actor, "student.modality_reactivated", "student", h.student().toString(), h.unit(), Map.of("status", h.status()), after,
-                    reason, ip));
-            notice.record(org, h.student(), h.row(), SituationNotice.Change.REACTIVATED, back);
-            return new Line(h.unit(), h.student(), charge, back);
+            boolean paused = h.status().equals("PAUSED");
+            audit.record(AuditEntry.coded(actor, paused ? "student.modality_pause_ended" : "student.modality_reactivated", "student", h.student().toString(),
+                    h.unit(), Map.of("status", h.status()), after, reason, ip));
+            notice.record(org, h.student(), h.row(), paused ? SituationNotice.Change.PAUSE_ENDED : SituationNotice.Change.REACTIVATED, back);
+            return new Line(h.unit(), h.student(), charge, back, paused);
         }).toList();
     }
 
     /** O que a volta destas linhas faria hoje, sem gravar. */
     public List<ReturnCharges.ReturnLine> quote(UUID org, List<UUID> rows) {
-        return returns.quote(org, rows, null).stream().map(ReturnCharges.Quote::line).toList();
+        return returns.quote(org, rows, null, pauses.forecast(org, rows)).stream().map(ReturnCharges.Quote::line).toList();
     }
 
     /** O que volta, e quanto nasce, se as cobranças {@code chargeIds} forem pagas agora. Só lê; dentro da transação da organização. */
@@ -132,20 +138,25 @@ public class Reactivation {
     /** Depois do commit: e-mail ao pagador por modalidade e uma notificação no sino por aluno e unidade (D7). */
     public void notify(UUID org, List<Line> lines) {
         lines.forEach(l -> notice.send(org, l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
-        ring(org, lines);
+        ring(org, lines, NotificationType.MODALITY_REACTIVATED);
+    }
+
+    /** RN-NOT-04 (#1277): a volta sozinha da pausa avisa a gestão no sino; ao aluno fica o Aviso do portal. */
+    public void notifyPauseEnded(UUID org, List<Line> lines) {
+        ring(org, lines, NotificationType.PAUSE_ENDED);
     }
 
     /** Issue 1279: o mesmo depois de um lote de pagamentos, com os e-mails na fila. */
     public void notifyQueued(UUID org, List<Line> lines) {
         lines.forEach(l -> notice.queue(org, l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
-        ring(org, lines);
+        ring(org, lines, NotificationType.MODALITY_REACTIVATED);
     }
 
-    private void ring(UUID org, List<Line> lines) {
+    private void ring(UUID org, List<Line> lines, NotificationType type) {
         record Who(UUID unit, UUID student, String name) {}
         lines.stream().collect(Collectors.groupingBy(l -> new Who(l.unit(), l.student(), l.back().studentName()), LinkedHashMap::new,
                 Collectors.mapping(l -> l.back().modality(), Collectors.joining(", "))))
-                .forEach((who, modalities) -> notifications.publish(org, who.unit(), NotificationType.MODALITY_REACTIVATED, "student", who.student(),
+                .forEach((who, modalities) -> notifications.publish(org, who.unit(), type, "student", who.student(),
                         Map.of("studentName", who.name(), "modalities", modalities)));
     }
 }

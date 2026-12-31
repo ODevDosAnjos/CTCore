@@ -60,10 +60,10 @@ class AcademyFunctionSettingsIT extends OrganizationBase {
         var t = tenant();
         for (Role role : new Role[] {Role.COORDINATOR, Role.ADMINISTRATOR}) {
             var view = ok(list(staff(t, role)));
-            assertThat(view.at("/functions/0/key").asText()).isEqualTo("overdue-block");
+            assertThat(view.get("functions").findValuesAsText("key")).containsExactly("pause", "overdue-block", "payables");
             assertThat(view.at("/functions/0/enabled").asBoolean()).isFalse();
-            assertThat(view.at("/functions/1/key").asText()).isEqualTo("payables");
-            assertThat(view.at("/functions/1/enabled").asBoolean()).isTrue();
+            assertThat(view.at("/functions/1/enabled").asBoolean()).isFalse();
+            assertThat(view.at("/functions/2/enabled").asBoolean()).isTrue();
             assertThat(view.get("lastChange").isNull()).isTrue();
         }
         assertThat(list(who(t, Role.TEACHER)).getStatus()).isEqualTo(403);
@@ -83,7 +83,7 @@ class AcademyFunctionSettingsIT extends OrganizationBase {
         assertThat(audits(t)).isZero();
 
         var off = ok(put("payables", "{\"enabled\":false}", owner));
-        assertThat(off.at("/functions/1/enabled").asBoolean()).isFalse();
+        assertThat(off.at("/functions/2/enabled").asBoolean()).isFalse();
         assertThat(off.at("/lastChange/by").asText()).isEqualTo("Dona Sintética");
         assertThat(audits(t)).isEqualTo(1);
         ok(put("payables", "{\"enabled\":false}", owner));
@@ -107,7 +107,7 @@ class AcademyFunctionSettingsIT extends OrganizationBase {
         var b = tenant();
         ok(put("payables", "{\"enabled\":false}", staff(a, Role.COORDINATOR)));
         var other = ok(list(staff(b, Role.COORDINATOR)));
-        assertThat(other.at("/functions/1/enabled").asBoolean()).isTrue();
+        assertThat(other.at("/functions/2/enabled").asBoolean()).isTrue();
         assertThat(other.get("lastChange").isNull()).isTrue();
         assertThat(audits(b)).isZero();
     }
@@ -118,7 +118,7 @@ class AcademyFunctionSettingsIT extends OrganizationBase {
         var t = tenant();
         var owner = staff(t, Role.COORDINATOR);
         adminJdbc().update("insert into platform_feature (feature_key) values ('payables')");
-        assertThat(ok(list(owner)).get("functions").findValuesAsText("key")).containsExactly("overdue-block");
+        assertThat(ok(list(owner)).get("functions").findValuesAsText("key")).containsExactly("pause", "overdue-block");
         assertThat(put("payables", "{\"enabled\":true}", owner).getStatus()).isEqualTo(404);
         assertThat(pending("payables", owner).getStatus()).isEqualTo(404);
     }

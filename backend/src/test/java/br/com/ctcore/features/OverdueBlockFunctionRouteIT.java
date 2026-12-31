@@ -63,7 +63,7 @@ class OverdueBlockFunctionRouteIT extends OrganizationBase {
         MockHttpServletResponse changed = change("{\"days\":45}", owner);
         assertThat(changed.getStatus()).as(changed.getContentAsString()).isEqualTo(200);
         JsonNode view = json.readTree(changed.getContentAsString());
-        assertThat(view.at("/functions/0/days").asInt()).isEqualTo(45);
+        assertThat(view.at("/functions/1/days").asInt()).isEqualTo(45);
         assertThat(days(t)).isEqualTo(45);
         assertThat(days(other)).isEqualTo(30);
     }

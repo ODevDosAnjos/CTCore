@@ -8,7 +8,9 @@ import java.util.Optional;
  * academy has no row in {@code organization_function}; the key goes to the database, to the API and to the audit.
  */
 public enum AcademyFunction {
-    /** RN-INA-01 (#1275): the order here is the order of the cards, the one of the table of RN-ORG-18. */
+    /** RN-INA-13 (#1277): the order here is the order of the cards, the one of the table of RN-ORG-18. */
+    PAUSE("pause", false),
+    /** RN-INA-01 (#1275). */
     OVERDUE_BLOCK("overdue-block", false),
     PAYABLES("payables", true);
 

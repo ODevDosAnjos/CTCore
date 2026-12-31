@@ -24,7 +24,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * RN-COB-01 (#1269): a gestão muda o dia de vencimento do aluno. Nada é cobrado na hora: a próxima mensalidade de cada modalidade ativa passa a vencer no
- * primeiro dia novo depois do que já está cobrado (nunca hoje nem antes) e leva os dias da diferença. O que já nasceu não muda.
+ * primeiro dia novo depois do que já está cobrado (nunca hoje nem antes) e leva os dias da diferença. O que já nasceu não muda. A pausada com valor menor
+ * (RN-INA-13) muda junto, com o valor menor até a volta; a pausada sem cobrança usa o dia novo quando voltar.
  */
 @Service
 public class DueDayChange {
@@ -37,7 +38,7 @@ public class DueDayChange {
     public record Input(Integer dueDay, Long totalCents) {}
 
     private record Row(UUID id, UUID unit, String modality, UUID planId, String planName, long planCents, UUID benefitId, String benefitType, long benefitValue,
-            LocalDate benefitUntil, LocalDate periodStart, LocalDate dueOn, ZoneId zone) {}
+            LocalDate benefitUntil, LocalDate periodStart, LocalDate dueOn, ZoneId zone, Long pauseCents, LocalDate returnsOn) {}
 
     private record Enrollment(UUID id, int dueDay, int open) {}
 
@@ -106,15 +107,20 @@ public class DueDayChange {
         if (day < 1 || day > DueDates.MAX_DAY) throw rule("use um dia de 1 a " + DueDates.MAX_DAY);
         if (day == enrollment.dueDay()) throw rule("o aluno já vence neste dia");
         List<Row> rows = jdbc.sql("select em.id, em.unit_id, m.name, coalesce(np.id, p.id), coalesce(np.name, p.name), coalesce(np.value_cents, p.value_cents), "
-                + "b.id, b.type, coalesce(b.value, 0), b.valid_until, em.next_period_start, em.next_due_on, u.timezone from enrollment_modality em "
+                + "b.id, b.type, coalesce(b.value, 0), b.valid_until, em.next_period_start, em.next_due_on, u.timezone, ep.amount_cents, ep.returns_on "
+                + "from enrollment_modality em "
                 + "join unit u on u.organization_id = em.organization_id and u.id = em.unit_id join modality m on m.id = em.modality_id "
                 + "join plan p on p.id = em.plan_id left join plan np on np.id = em.next_plan_id "
                 + "left join benefit b on b.enrollment_modality_id = em.id and b.status = 'ACTIVE' "
-                + "where em.organization_id = :org and em.student_id = :s and em.status = 'ACTIVE' order by m.name, em.id" + (lock ? " for update of em" : ""))
+                + "left join enrollment_pause ep on ep.organization_id = em.organization_id and ep.enrollment_modality_id = em.id and ep.ended_on is null "
+                + "and ep.mode = 'REDUCED' "
+                + "where em.organization_id = :org and em.student_id = :s and (em.status = 'ACTIVE' or (em.status = 'PAUSED' and ep.id is not null)) "
+                + "order by m.name, em.id" + (lock ? " for update of em" : ""))
                 .param("org", org).param("s", studentId)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, UUID.class), rs.getString(5),
                         rs.getLong(6), rs.getObject(7, UUID.class), rs.getString(8), rs.getLong(9), rs.getObject(10, LocalDate.class),
-                        rs.getObject(11, LocalDate.class), rs.getObject(12, LocalDate.class), ZoneId.of(rs.getString(13)))).list();
+                        rs.getObject(11, LocalDate.class), rs.getObject(12, LocalDate.class), ZoneId.of(rs.getString(13)), rs.getObject(14, Long.class),
+                        rs.getObject(15, LocalDate.class))).list();
         List<Line> lines = new ArrayList<>();
         long total = 0;
         for (Row row : rows) {
@@ -123,7 +129,9 @@ public class DueDayChange {
             int days = (int) ChronoUnit.DAYS.between(row.periodStart(), due);
             var benefit = row.benefitId() == null ? null
                     : new ChargePricing.BenefitTerms(row.benefitId(), row.benefitType(), row.benefitValue(), row.benefitUntil(), false);
-            var month = ChargePricing.compose(row.planId(), row.planCents(), benefit, MonthlyGeneration.bornOn(today, due));
+            var month = row.pauseCents() != null && due.isBefore(row.returnsOn())
+                    ? new ChargePricing.Composition(row.planId(), row.pauseCents(), null, null, null, 0, row.pauseCents())
+                    : ChargePricing.compose(row.planId(), row.planCents(), benefit, MonthlyGeneration.bornOn(today, due));
             long amount = ChargePricing.charge(month, 1, days).amountCents();
             lines.add(new Line(row.id(), row.modality(), row.planName(), row.dueOn(), due, days, amount - month.amountCents(), amount));
             total += amount;

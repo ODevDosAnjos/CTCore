@@ -2580,6 +2580,118 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /students/pause/preview:
+    post:
+      summary: O que a pausa faria, sem gravar (RN-INA-13). Coordenador e Administrador, com a função Pausa de aluno ligada.
+      description: |
+        De 1 a 100 alunos sem repetir; `modalityRowIds` só com um aluno, sem ele valem todas as ativas nas unidades de quem chama. Por aluno: `blocker`
+        (NOT_ACTIVE: nada a pausar, fica sem mudança no grupo; CLOSURE_REQUEST: há pedido de encerramento aberto; AMOUNT_NOT_LOWER: o valor menor não é menor que a
+        mensalidade), as modalidades com a mensalidade de hoje, as mensalidades em aberto que vencem de hoje até a véspera da volta e a conta prevista da volta,
+        supondo todas canceladas. `canCancel`: quem chama pode cancelá-las (RN-ACE-32). Função desligada: 403 `FUNCTION_DISABLED`.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentIds, returnsOn, mode]
+              properties:
+                studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+                modalityRowIds: { type: array, nullable: true, items: { type: string, format: uuid } }
+                returnsOn: { type: string, format: date, description: De amanhã até 6 meses. }
+                mode: { type: string, enum: [NO_CHARGE, REDUCED] }
+                amountCents: { type: integer, format: int64, nullable: true }
+      responses:
+        '200':
+          description: A prévia.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PausePreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /students/pause:
+    post:
+      summary: Pausa as modalidades ativas de um ou vários alunos (RN-INA-13, RNF-63). Coordenador e Administrador, com a função ligada.
+      description: |
+        Tudo ou nada. `reason`: INJURY, TRAVEL, PREGNANCY, WORK_STUDY ou OTHER (com `reasonText`). `charges` traz uma decisão para cada mensalidade da prévia; lista
+        diferente é 409 e nada muda. CANCEL pede a chave de cancelar cobrança (403). Pedido de encerramento aberto ou valor menor que não é menor: 422 em
+        `studentIds[n]`. Quem não tem modalidade ativa entra em `unchanged`. Grava `student.modality_paused`, sem o motivo.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [studentIds, reason, returnsOn, mode]
+              properties:
+                studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
+                modalityRowIds: { type: array, nullable: true, items: { type: string, format: uuid } }
+                reason: { type: string }
+                reasonText: { type: string, nullable: true }
+                returnsOn: { type: string, format: date }
+                mode: { type: string, enum: [NO_CHARGE, REDUCED] }
+                amountCents: { type: integer, format: int64, nullable: true, description: 'Só em REDUCED: a mensalidade durante a pausa.' }
+                charges: { type: array, items: { $ref: '#/components/schemas/PauseChargeDecision' } }
+      responses:
+        '200':
+          description: O resultado.
+          content: { application/json: { schema: { type: object, required: [changed, unchanged], properties: { changed: { type: integer }, unchanged: { type: integer } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Pausa recusada (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /students/{id}/modalities/{modalityRowId}/pause/preview:
+    get:
+      summary: O que mudar a data de volta faria (RN-INA-13). Coordenador e Administrador, com a função ligada.
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: modalityRowId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: returnsOn, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: As mensalidades que passam a vencer na pausa e a conta prevista da volta.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PauseChangePreview' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /students/{id}/modalities/{modalityRowId}/pause:
+    put:
+      summary: Antecipa ou adia a volta (RN-INA-13). Coordenador e Administrador, com a função ligada.
+      description: |
+        De amanhã até 6 meses a partir de hoje; voltar hoje é reativar. `charges` traz uma decisão para cada mensalidade que passa a vencer na pausa (409 se a lista
+        mudou). A mesma data: 422. Grava `student.modality_pause_changed` e avisa no portal.
+      security: [{ sessionCookie: [], csrfHeader: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: modalityRowId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [returnsOn]
+              properties:
+                returnsOn: { type: string, format: date }
+                charges: { type: array, items: { $ref: '#/components/schemas/PauseChargeDecision' } }
+      responses:
+        '200':
+          description: A matrícula atualizada.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Enrollment' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'Pausa recusada (UNPROCESSABLE, com `fields`).', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /students/accumulated-charges/preview:
     post:
       summary: As cobranças acumuladas de vários alunos, antes de cancelar (RF-INA-02, RN-INA-06). `COLLECTIONS` completo e a chave de cancelar.
@@ -7580,7 +7692,7 @@ components:
     AcademyFunctionKey:
       type: string
       description: Função que a academia liga e desliga (RN-ORG-18). Cada função nova acrescenta a sua.
-      enum: [overdue-block, payables]
+      enum: [pause, overdue-block, payables]
     AcademyFunctionList:
       type: object
       required: [functions, lastChange]
@@ -7630,8 +7742,8 @@ components:
             properties:
               kind:
                 type: string
-                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração. Do bloqueio por atraso (só alunos, sem itens): BLOCKED_STUDENTS, bloqueados por atraso, que continuam assim; WARNED_STUDENTS, avisados que não serão mais bloqueados; UNPAID_STUDENTS, com 2 mensalidades sem pagar, que passam para o Precisa de atenção."
-                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY, BLOCKED_STUDENTS, WARNED_STUDENTS, UNPAID_STUDENTS]
+                description: "OPEN_PAYABLES: contas a pagar em aberto; RECURRING_PAYABLES: contas mensais que param de ser criadas; TEACHER_PAY: professores com remuneração. Do bloqueio por atraso (só alunos, sem itens): BLOCKED_STUDENTS, bloqueados por atraso, que continuam assim; WARNED_STUDENTS, avisados que não serão mais bloqueados; UNPAID_STUDENTS, com 2 mensalidades sem pagar, que passam para o Precisa de atenção. Da pausa: PAUSED_STUDENTS, os pausados, que voltam na data."
+                enum: [OPEN_PAYABLES, RECURRING_PAYABLES, TEACHER_PAY, BLOCKED_STUDENTS, WARNED_STUDENTS, UNPAID_STUDENTS, PAUSED_STUDENTS]
               count: { type: integer }
               amountCents: { type: integer, format: int64, nullable: true }
               items:
@@ -8889,7 +9001,7 @@ components:
         canResolve: { type: boolean }
     NotificationType:
       type: string
-      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER, TWO_UNPAID_MONTHS]
+      enum: [PAYMENT_RECEIVED, STUDENT_MAJORITY, EMAIL_PROBLEM, INVITE_PENDING, CLOSURE_REQUEST, MP_DISCONNECTED, SUBSCRIPTION_OVERDUE, PORTAL_REQUEST, PAYMENT_PROOF, PAYMENT_REFUSED, PAYMENT_DISPUTED, PAYMENT_DUPLICATE, PAYMENT_UNMATCHED, PLATFORM_NOTICE, DATA_DELETION_REQUEST, SUBSCRIPTION_INVOICE_DUE, SUBSCRIPTION_STATUS_CHANGE, SUBSCRIPTION_COURTESY_ENDING, SUBSCRIPTION_PRICE_CHANGE, SUBSCRIPTION_PRICE_CANCELED, MODALITY_REACTIVATED, PAUSE_ENDED, TRIAL_REQUEST, CLASS_WITHOUT_TEACHER, TWO_UNPAID_MONTHS]
     Notification:
       type: object
       required: [id, type, group, createdAt, readAt, refType, refId, params, unitId, unitName]
@@ -9291,7 +9403,7 @@ components:
               modality: { type: string }
               unit: { type: string }
               dueOn: { type: string, format: date }
-              reason: { type: string, description: "Motivo de não ser cobrado. Conhecidos: FULL_BENEFIT, END_REQUESTED, MODALITY_ENDED. Valor novo deve ser tratado como \"Não será cobrado\"." }
+              reason: { type: string, description: "Motivo de não ser cobrado. Conhecidos: FULL_BENEFIT, END_REQUESTED, MODALITY_ENDED, PAUSED. Valor novo deve ser tratado como \"Não será cobrado\"." }
     DailyReceiptsPerson:
       type: object
       required: [id, name]
@@ -11503,6 +11615,54 @@ components:
         studentIds: { type: array, minItems: 1, maxItems: 100, items: { type: string, format: uuid } }
         reason: { type: string }
         reasonText: { type: string, nullable: true }
+    PauseChargeDecision:
+      type: object
+      required: [chargeId, action]
+      properties:
+        chargeId: { type: string, format: uuid }
+        action: { type: string, enum: [KEEP, CANCEL] }
+    PauseCharge:
+      type: object
+      required: [chargeId, modalityRowId, modality, periodStart, dueOn, amountCents]
+      properties:
+        chargeId: { type: string, format: uuid }
+        modalityRowId: { type: string, format: uuid }
+        modality: { type: string }
+        periodStart: { type: string, format: date }
+        dueOn: { type: string, format: date }
+        amountCents: { type: integer, format: int64 }
+    PausePreview:
+      type: object
+      required: [students, canCancel]
+      properties:
+        canCancel: { type: boolean }
+        students:
+          type: array
+          items:
+            type: object
+            required: [studentId, name, blocker, modalities, charges, returns]
+            properties:
+              studentId: { type: string, format: uuid }
+              name: { type: string }
+              blocker: { type: string, nullable: true, enum: [NOT_ACTIVE, CLOSURE_REQUEST, AMOUNT_NOT_LOWER] }
+              modalities:
+                type: array
+                items:
+                  type: object
+                  required: [modalityRowId, modality, monthlyCents]
+                  properties:
+                    modalityRowId: { type: string, format: uuid }
+                    modality: { type: string }
+                    monthlyCents: { type: integer, format: int64 }
+              charges: { type: array, items: { $ref: '#/components/schemas/PauseCharge' } }
+              returns: { type: array, items: { $ref: '#/components/schemas/ReturnLine' } }
+    PauseChangePreview:
+      type: object
+      required: [charges, canCancel, back]
+      properties:
+        charges: { type: array, items: { $ref: '#/components/schemas/PauseCharge' } }
+        canCancel: { type: boolean }
+        back: { $ref: '#/components/schemas/ReturnLine' }
     AccumulatedChargesPreview:
       type: object
       required: [students, count, totalCents]
@@ -12505,7 +12665,7 @@ components:
           description: Os cinco primeiros são de comunicado; os demais, de aviso automático.
           enum: [CANCELED_CLASS, TEACHER_CHANGE, SCHEDULE_CHANGE, NO_CLASS_DAY, GENERAL, CHARGE_CREATED, REMINDER_BEFORE, REMINDER_DUE, REMINDER_OVERDUE, BLOCK_WARNING,
             PAYMENT_CONFIRMED, PAYMENT_REFUSED, PROOF_REFUSED, PLAN_PRICE_CHANGED, LESSON_CANCELED, CLASS_CHANGED, CLASS_CLOSED, REQUEST_APPROVED, REQUEST_REFUSED,
-            REQUEST_EXPIRED, REQUEST_CLOSED, GRADUATION, MODALITY_BLOCKED, MODALITY_REACTIVATED, MODALITY_ENDED, STUDENT_MAJORITY]
+            REQUEST_EXPIRED, REQUEST_CLOSED, GRADUATION, MODALITY_BLOCKED, MODALITY_REACTIVATED, MODALITY_ENDED, MODALITY_PAUSED, PAUSE_CHANGED, PAUSE_ENDED, STUDENT_MAJORITY]
         origin: { type: string, enum: [ANNOUNCEMENT, AUTOMATIC] }
         category: { type: string, enum: [FINANCIAL, CLASS, REQUEST, GRADUATION, SITUATION], nullable: true, description: 'Assunto do aviso automático; nulo no comunicado.' }
         sentAt: { type: string, format: date-time }
@@ -13084,7 +13244,7 @@ components:
         unavailableReason: { type: string, nullable: true, enum: [AGE], description: "AGE: fora da faixa etária do plano." }
     PortalRequestModality:
       type: object
-      required: [modalityRowId, modalityId, modality, unitId, unit, currentClass, currentPlan, classes, plans]
+      required: [modalityRowId, modalityId, modality, unitId, unit, currentClass, currentPlan, classes, plans, paused]
       properties:
         modalityRowId: { type: string, format: uuid }
         modalityId: { type: string, format: uuid }
@@ -13096,6 +13256,7 @@ components:
         closureRequestedAt: { type: string, nullable: true, format: date-time, description: 'Preenchido enquanto há pedido de encerramento aberto ("Encerramento solicitado").' }
         classes: { type: array, items: { $ref: '#/components/schemas/PortalRequestClassChoice' }, description: "Turmas ativas da mesma unidade e modalidade, menos a atual." }
         plans: { type: array, items: { $ref: '#/components/schemas/PortalRequestPlanChoice' }, description: "Planos ativos da mesma unidade e modalidade, menos o atual." }
+        paused: { type: boolean, description: "Pausada (RN-INA-13): vem sem turmas e planos, e só aceita o pedido de encerramento." }
     PortalRequestOffer:
       type: object
       required: [unitId, unit, modalityId, modality]

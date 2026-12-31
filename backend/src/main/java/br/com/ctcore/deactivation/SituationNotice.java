@@ -8,6 +8,7 @@ import br.com.ctcore.notification.PortalNoticeType;
 import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.student.PayerEmail;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -30,7 +31,11 @@ public class SituationNotice {
     public enum Change {
         BLOCKED(EmailTemplate.MODALITY_BLOCKED, PortalNoticeType.MODALITY_BLOCKED),
         REACTIVATED(EmailTemplate.MODALITY_REACTIVATED, PortalNoticeType.MODALITY_REACTIVATED),
-        ENDED(EmailTemplate.MODALITY_ENDED, PortalNoticeType.MODALITY_ENDED);
+        ENDED(EmailTemplate.MODALITY_ENDED, PortalNoticeType.MODALITY_ENDED),
+        /** RN-INA-13 (#1277): mudar a data e voltar ficam só no portal. */
+        PAUSED(null, PortalNoticeType.MODALITY_PAUSED),
+        PAUSE_CHANGED(null, PortalNoticeType.PAUSE_CHANGED),
+        PAUSE_ENDED(null, PortalNoticeType.PAUSE_ENDED);
 
         private final EmailTemplate template;
         private final PortalNoticeType notice;
@@ -63,13 +68,22 @@ public class SituationNotice {
         record(org, studentId, modalityRowId, change, null);
     }
 
-    /** {@code back}: só na reativação, para o texto levar os dias cobrados. */
+    /** {@code back}: só na volta, para o texto levar os dias cobrados. */
     void record(UUID org, UUID studentId, UUID modalityRowId, Change change, ReturnCharges.ReturnLine back) {
+        notify(org, studentId, modalityRowId, change, charged(back));
+    }
+
+    /** RN-INA-13: o aviso com a data da volta. */
+    void recordPause(UUID org, UUID studentId, UUID modalityRowId, Change change, LocalDate returnsOn) {
+        notify(org, studentId, modalityRowId, change, returnsOn.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+    }
+
+    private void notify(UUID org, UUID studentId, UUID modalityRowId, Change change, String detail) {
         record Row(UUID unit, UUID modality, String name) {}
         Row row = jdbc.sql("select m.unit_id, m.modality_id, md.name from enrollment_modality m join modality md on md.id = m.modality_id "
                 + "where m.organization_id = :org and m.id = :row and m.student_id = :student").param("org", org).param("row", modalityRowId).param("student", studentId)
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3))).single();
-        notices.toFollowers(org, List.of(studentId), change.notice, notices.text(change.notice, row.name(), charged(back)),
+        notices.toFollowers(org, List.of(studentId), change.notice, notices.text(change.notice, row.name(), detail),
                 PortalNotices.About.at(row.unit(), row.modality()));
     }
 
@@ -98,6 +112,7 @@ public class SituationNotice {
     }
 
     private void deliver(UUID org, UUID studentId, UUID modalityRowId, Change change, ReturnCharges.ReturnLine back, boolean queued) {
+        if (change.template == null) return;
         try {
             payers.forStudent(org, studentId).ifPresent(to -> {
                 String[] names = transactions.provision(org, () -> jdbc.sql("select s.name, md.name from enrollment_modality m "

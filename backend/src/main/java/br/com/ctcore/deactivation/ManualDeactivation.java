@@ -57,6 +57,8 @@ public class ManualDeactivation {
 
     private static final List<String> ACTIVE = List.of("ACTIVE");
     private static final List<String> BLOCKED = List.of("BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT");
+    /** O que "Reativar" traz de volta: a bloqueada e a pausada (RN-INA-13), mesmo com a função Pausa desligada. */
+    private static final List<String> STOPPED = List.of("BLOCKED_OVERDUE", "BLOCKED_MANAGEMENT", "PAUSED");
     private static final String ROWS = "select m.id, m.student_id, m.unit_id, m.status, u.timezone from enrollment_modality m "
             + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id where m.organization_id = :org and m.student_id = :s";
 
@@ -113,22 +115,22 @@ public class ManualDeactivation {
         return new BatchResult(done.size(), ids.size() - done.size());
     }
 
-    /** RN-PLA-10: a conta à vista antes de confirmar, por modalidade bloqueada nas unidades que o chamador gerencia. Só lê. */
+    /** RN-PLA-10: a conta à vista antes de confirmar, por modalidade bloqueada ou pausada nas unidades que o chamador gerencia. Só lê. */
     public ReactivationPreview preview(AccountPrincipal who, UUID studentId) {
         students.requireAccess(who);
         return transactions.execute(() -> {
             UUID org = who.organizationId();
             students.detail(who, studentId);
             students.requireNotAnonymized(org, studentId);
-            return preview(org, stopped(who, studentId, BLOCKED));
+            return preview(org, stopped(who, studentId, STOPPED));
         });
     }
 
-    /** RNF-63: a mesma conta para as bloqueadas dos marcados. */
+    /** RNF-63: a mesma conta para as bloqueadas e pausadas dos marcados. */
     public ReactivationPreview previewAll(AccountPrincipal who, BatchPreviewInput in) {
         students.requireAccess(who);
         List<UUID> ids = BatchIds.require("studentIds", in == null ? null : in.studentIds());
-        return transactions.execute(() -> preview(who.organizationId(), marked(who, ids, BLOCKED).stream().flatMap(List::stream).toList()));
+        return transactions.execute(() -> preview(who.organizationId(), marked(who, ids, STOPPED).stream().flatMap(List::stream).toList()));
     }
 
     private ReactivationPreview preview(UUID org, List<Row> rows) {
@@ -147,14 +149,14 @@ public class ManualDeactivation {
             lock(org, List.of(studentId));
             students.detail(who, studentId);
             students.requireNotAnonymized(org, studentId);
-            List<Row> rows = requested(who, studentId, rowIds, BLOCKED);
+            List<Row> rows = requested(who, studentId, rowIds, STOPPED);
             requireSameTotal(org, rows, in.totalCents());
             return bringBack(who, rows, reason, ip);
         });
-        back.forEach(l -> notice.send(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
+        back.stream().filter(l -> !l.paused()).forEach(l -> notice.send(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
     }
 
-    /** RN-INA-06, RNF-63: o mesmo para as bloqueadas de cada marcado, tudo ou nada, com o total da conta conferido. */
+    /** RN-INA-06, RNF-63: o mesmo para as bloqueadas e pausadas de cada marcado, tudo ou nada, com o total da conta conferido. */
     public BatchResult reactivateAll(AccountPrincipal who, ReactivationBatchInput in, String ip) {
         students.requireAccess(who);
         List<UUID> ids = BatchIds.require("studentIds", in == null ? null : in.studentIds());
@@ -163,11 +165,12 @@ public class ManualDeactivation {
         List<List<Reactivation.Line>> back = transactions.execute(() -> {
             UUID org = who.organizationId();
             lock(org, ids);
-            List<List<Row>> marked = marked(who, ids, BLOCKED);
+            List<List<Row>> marked = marked(who, ids, STOPPED);
             requireSameTotal(org, marked.stream().flatMap(List::stream).toList(), in.totalCents());
             return marked.stream().map(rows -> bringBack(who, rows, reason, ip)).toList();
         });
-        back.forEach(lines -> lines.forEach(l -> notice.queue(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back())));
+        back.stream().flatMap(List::stream).filter(l -> !l.paused())
+                .forEach(l -> notice.queue(who.organizationId(), l.student(), l.back().modalityRowId(), SituationNotice.Change.REACTIVATED, l.back()));
         return new BatchResult(back.size(), ids.size() - back.size());
     }
 
@@ -178,10 +181,13 @@ public class ManualDeactivation {
         }
     }
 
-    /** A volta à mão de um aluno: o prazo das cobranças que já existiam recomeça hoje (D2) e a dos dias nasce com o próprio. */
+    /**
+     * A volta à mão de um aluno: o prazo das cobranças que já existiam recomeça hoje (D2) e a dos dias nasce com o próprio. Na pausada vale a data mínima de
+     * bloqueio da pausa ({@link PauseEnding}), não o prazo inteiro.
+     */
     private List<Reactivation.Line> bringBack(AccountPrincipal who, List<Row> rows, Clean reason, String ip) {
         UUID org = who.organizationId();
-        for (Row r : rows) {
+        for (Row r : rows.stream().filter(r -> !r.status().equals("PAUSED")).toList()) {
             jdbc.sql("update charge set block_from = :today, block_pause_days = 0, block_not_before = null where organization_id = :org and enrollment_modality_id = :row")
                     .param("today", LocalDate.ofInstant(clock.instant(), ZoneId.of(r.timezone()))).param("org", org).param("row", r.id()).update();
         }

@@ -37,6 +37,7 @@ import org.springframework.stereotype.Service;
  * RN-COB-01 e 02: o vencimento é do aluno. A mensalidade de cada modalidade ativa nasce 10 dias antes do vencimento e guarda o período que cobre;
  * {@code next_due_on} é o vencimento da próxima e {@code next_period_start} é até onde já foi cobrado. A mesma conta serve à tarefa, à prévia dos próximos 30
  * dias (sem gravar) e ao cancelamento pela prévia; o "hoje" é o do fuso da unidade. A tarefa que ficou parada cria o que faltou, com o vencimento certo.
+ * RN-INA-13: a pausada com valor menor também gera, com esse valor até a data de volta; a pausada sem cobrança não gera.
  */
 @Service
 public class MonthlyGeneration {
@@ -52,7 +53,10 @@ public class MonthlyGeneration {
             + "join modality m on m.id = em.modality_id join plan p on p.id = em.plan_id left join plan np on np.id = em.next_plan_id "
             + "left join benefit b on b.enrollment_modality_id = em.id and b.status = 'ACTIVE' "
             + "left join student_guardian sg on sg.student_id = em.student_id and sg.financial "
-            + "where em.organization_id = :org and em.unit_id = :unit and em.status = 'ACTIVE' and not " + Charges.closing("em");
+            + "left join enrollment_pause ep on ep.organization_id = em.organization_id and ep.enrollment_modality_id = em.id and ep.ended_on is null "
+            + "and ep.mode = 'REDUCED' "
+            + "where em.organization_id = :org and em.unit_id = :unit and (em.status = 'ACTIVE' or (em.status = 'PAUSED' and ep.id is not null)) and not "
+            + Charges.closing("em");
 
     /** Resultado de uma execução; {@code failures} só a tarefa preenche (aluno ou unidade que falhou). */
     public record Run(int created, int skippedZero, int skippedExisting, int failures) {
@@ -82,9 +86,13 @@ public class MonthlyGeneration {
 
     private record Row(UUID id, UUID studentId, String student, String modality, UUID planId, String planName, long planCents, UUID nextPlanId, String nextPlanName,
             long nextPlanCents, LocalDate periodStart, LocalDate dueOn, int dueDay, UUID benefitId, String benefitType, long benefitValue, LocalDate benefitUntil,
-            UUID guardianId, boolean minor) {}
+            UUID guardianId, boolean minor, Pause pause) {}
 
-    private record Planned(Row row, ChargePricing.Composition value, String planName, UUID payer, EnrollmentSchedule.Slice slice) {}
+    /** A pausa em andamento com valor menor (RN-INA-13). */
+    private record Pause(UUID id, LocalDate returnsOn, long amountCents) {}
+
+    /** {@code pauseId}: a mensalidade menor da pausa, que o reajuste não toca. */
+    private record Planned(Row row, ChargePricing.Composition value, String planName, UUID payer, EnrollmentSchedule.Slice slice, UUID pauseId) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -123,7 +131,7 @@ public class MonthlyGeneration {
     private List<Row> rows(UUID org, UUID unit, LocalDate today, LocalDate limit, UUID student, UUID row, boolean lock) {
         String sql = "select em.id, em.student_id, s.name, m.name, em.plan_id, p.name, p.value_cents, em.next_plan_id, np.name, coalesce(np.value_cents, 0), "
                 + "em.next_period_start, em.next_due_on, e.due_day, b.id, b.type, coalesce(b.value, 0), b.valid_until, sg.guardian_id, "
-                + "(s.birth_date + interval '18 years')::date > cast(:today as date) " + FROM
+                + "(s.birth_date + interval '18 years')::date > cast(:today as date), ep.id, ep.returns_on, ep.amount_cents " + FROM
                 + (limit == null ? "" : " and em.next_due_on <= cast(:limit as date)") + (student == null ? "" : " and em.student_id = :student")
                 + (row == null ? "" : " and em.id = :row") + " order by em.id" + (lock ? " for update of em" : "");
         var query = jdbc.sql(sql).param("org", org).param("unit", unit).param("today", today);
@@ -133,7 +141,8 @@ public class MonthlyGeneration {
         return query.query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class),
                 rs.getString(6), rs.getLong(7), rs.getObject(8, UUID.class), rs.getString(9), rs.getLong(10), rs.getObject(11, LocalDate.class),
                 rs.getObject(12, LocalDate.class), rs.getInt(13), rs.getObject(14, UUID.class), rs.getString(15), rs.getLong(16), rs.getObject(17, LocalDate.class),
-                rs.getObject(18, UUID.class), rs.getBoolean(19))).list();
+                rs.getObject(18, UUID.class), rs.getBoolean(19),
+                rs.getObject(20, UUID.class) == null ? null : new Pause(rs.getObject(20, UUID.class), rs.getObject(21, LocalDate.class), rs.getLong(22)))).list();
     }
 
     /** A próxima mensalidade de uma modalidade, a que vence em {@code dueOn} e cobre desde {@code periodStart}. */
@@ -146,8 +155,12 @@ public class MonthlyGeneration {
         long planCents = promote ? r.nextPlanCents() : r.planCents();
         var benefit = r.benefitId() == null ? null : new ChargePricing.BenefitTerms(r.benefitId(), r.benefitType(), r.benefitValue(), r.benefitUntil(), false);
         var slice = EnrollmentSchedule.regular(periodStart, dueOn, r.dueDay());
-        var month = ChargePricing.compose(planId, planCents, benefit, bornOn(today, dueOn));
-        return new Planned(r, ChargePricing.charge(month, slice.fullMonths(), slice.days()), planName, r.minor() ? r.guardianId() : null, slice);
+        // RN-INA-13: vence antes da volta, o valor menor que a gestão informou (sem descontar o benefício de novo); na volta ou depois, o cheio.
+        boolean reduced = r.pause() != null && dueOn.isBefore(r.pause().returnsOn());
+        var month = reduced ? new ChargePricing.Composition(planId, r.pause().amountCents(), null, null, null, 0, r.pause().amountCents())
+                : ChargePricing.compose(planId, planCents, benefit, bornOn(today, dueOn));
+        return new Planned(r, ChargePricing.charge(month, slice.fullMonths(), slice.days()), planName, r.minor() ? r.guardianId() : null, slice,
+                reduced ? r.pause().id() : null);
     }
 
     /** As mensalidades de uma modalidade que vencem até {@code limit}, na ordem. */
@@ -173,14 +186,20 @@ public class MonthlyGeneration {
     private Optional<UUID> insert(UUID org, UUID unit, Planned p, LocalDate today, UUID by) {
         // A cobrança que nasce depois do vencimento (tarefa parada) conta o bloqueio de quando nasceu.
         LocalDate blockFrom = today.isAfter(p.slice().dueOn()) ? today : null;
-        return charges.insert(org, new MonthlyCharges.NewCharge(unit, p.row().studentId(), p.payer(), p.row().id(), null, p.value(), p.slice(), 0, blockFrom,
-                "GENERATION", by));
+        Optional<UUID> id = charges.insert(org, new MonthlyCharges.NewCharge(unit, p.row().studentId(), p.payer(), p.row().id(), null, p.value(), p.slice(), 0,
+                blockFrom, "GENERATION", by));
+        if (p.pauseId() != null) {
+            id.ifPresent(charge -> jdbc.sql("update charge set pause_id = :pause where organization_id = :org and id = :id").param("pause", p.pauseId())
+                    .param("org", org).param("id", charge).update());
+        }
+        return id;
     }
 
     /** Os alunos da unidade com mensalidade para nascer. Dentro da transação da organização. */
     public List<UUID> pendingStudents(UUID org, UUID unit) {
-        return jdbc.sql("select distinct em.student_id from enrollment_modality em where em.organization_id = :org and em.unit_id = :unit and em.status = 'ACTIVE' "
-                + "and not " + Charges.closing("em") + " and em.next_due_on <= cast(:limit as date) order by em.student_id")
+        return jdbc.sql("select distinct em.student_id from enrollment_modality em where em.organization_id = :org and em.unit_id = :unit and (em.status = 'ACTIVE' "
+                + "or (em.status = 'PAUSED' and exists (select 1 from enrollment_pause ep where ep.organization_id = em.organization_id "
+                + "and ep.enrollment_modality_id = em.id and ep.ended_on is null and ep.mode = 'REDUCED'))) and not " + Charges.closing("em") + " and em.next_due_on <= cast(:limit as date) order by em.student_id")
                 .param("org", org).param("unit", unit).param("limit", today(unit).plusDays(LEAD_DAYS)).query(UUID.class).list();
     }
 
@@ -280,8 +299,9 @@ public class MonthlyGeneration {
                             continue;
                         }
                         // D5: só se cancela pela prévia a próxima mensalidade da modalidade.
+                        // A da pausada não se cancela pela prévia: a mensalidade menor é o que a gestão escolheu cobrar.
                         lines.computeIfAbsent(dueOn, d -> new ArrayList<>()).add(new Line(row.studentId(), row.student(), row.id(), row.modality(), unit.name(),
-                                p.planName(), v.benefitCents(), v.amountCents(), dueOn, dueOn.equals(row.dueOn())));
+                                p.planName(), v.benefitCents(), v.amountCents(), dueOn, row.pause() == null && dueOn.equals(row.dueOn())));
                         generatesOn.put(dueOn, bornOn(today, dueOn));
                         total += v.amountCents();
                         count++;
@@ -301,13 +321,19 @@ public class MonthlyGeneration {
         });
     }
 
-    /** RN-COB-04: quem não entra por encerramento, pedido (aberto) ou feito no mês corrente sem nova matrícula ativa na mesma modalidade. */
+    /**
+     * RN-COB-04: quem não entra por encerramento, pedido (aberto) ou feito no mês corrente sem nova matrícula ativa na mesma modalidade, e quem está
+     * pausado sem cobrança (RN-INA-13) com vencimento antes da volta.
+     */
     private List<Skipped> closed(UUID org, Unit unit, LocalDate today, LocalDate to) {
-        return jdbc.sql("select em.student_id, s.name, m.name, em.next_due_on, case when em.status = 'ACTIVE' then 'END_REQUESTED' else 'MODALITY_ENDED' end "
+        return jdbc.sql("select em.student_id, s.name, m.name, em.next_due_on, case when " + Charges.closing("em") + " and em.status <> 'ENDED' then 'END_REQUESTED' "
+                + "when em.status = 'PAUSED' then 'PAUSED' else 'MODALITY_ENDED' end "
                 + "from enrollment_modality em join student s on s.id = em.student_id and s.organization_id = em.organization_id "
                 + "join modality m on m.id = em.modality_id join unit u on u.id = em.unit_id "
                 + "where em.organization_id = :org and em.unit_id = :unit and em.next_due_on <= cast(:to as date) and ("
-                + "(em.status = 'ACTIVE' and " + Charges.closing("em") + ") "
+                + "(em.status in ('ACTIVE', 'PAUSED') and " + Charges.closing("em") + ") "
+                + "or (em.status = 'PAUSED' and exists (select 1 from enrollment_pause ep where ep.organization_id = em.organization_id "
+                + "and ep.enrollment_modality_id = em.id and ep.ended_on is null and ep.mode = 'NO_CHARGE' and em.next_due_on < ep.returns_on)) "
                 + "or (em.status = 'ENDED' and date_trunc('month', em.ended_at at time zone u.timezone) = cast(:current as date) "
                 + "and not exists (select 1 from enrollment_modality a where a.organization_id = em.organization_id and a.student_id = em.student_id "
                 + "and a.modality_id = em.modality_id and a.status = 'ACTIVE'))) order by s.name, em.id")

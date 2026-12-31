@@ -76,7 +76,7 @@ class BlockedChargesIT extends ReturnBase {
         adminJdbc().update("update enrollment_modality set next_period_start = date '2027-01-20', next_due_on = date '2027-01-20' where id = ?", d.row());
         AccountPrincipal coordinator = coordinator(t);
 
-        assertThat(send(coordinator, "POST", "/students/" + s + "/inactivation", "{\"modalityRowIds\":[\"" + d.row() + "\"],\"reason\":\"TRAVEL\"}")).isEqualTo(200);
+        assertThat(send(coordinator, "POST", "/students/" + s + "/block", "{\"modalityRowIds\":[\"" + d.row() + "\"],\"reason\":\"STUDENT_REQUEST\"}")).isEqualTo(200);
 
         assertThat(state(ahead)).isEqualTo("CANCELED REPLACED");
         assertThat(next(d.row())).isEqualTo("2026-12-20 2026-12-20");

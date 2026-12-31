@@ -16,6 +16,7 @@ import br.com.ctcore.billing.DueDates;
 import br.com.ctcore.billing.EnrollmentSchedule;
 import br.com.ctcore.billing.MonthlyCharges;
 import br.com.ctcore.deactivation.RetentionAccessJob;
+import br.com.ctcore.deactivation.PauseEnding;
 import br.com.ctcore.deactivation.SituationNotice;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -84,11 +85,13 @@ public class Enrollments {
     private final SituationNotice notice;
     private final RetentionAccessJob retention;
     private final MonthlyCharges monthlyCharges;
+    private final PauseEnding pauses;
     private final Clock clock;
 
     public Enrollments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Permissions permissions, AuditService audit,
             BenefitWrite benefitWrite, ChargeActions chargeActions, Charges charges, PortalRequests requests, SituationNotice notice,
-            RetentionAccessJob retention, MonthlyCharges monthlyCharges, Clock clock) {
+            RetentionAccessJob retention, MonthlyCharges monthlyCharges, PauseEnding pauses, Clock clock) {
+        this.pauses = pauses;
         this.monthlyCharges = monthlyCharges;
         this.notice = notice;
         this.retention = retention;
@@ -627,6 +630,8 @@ public class Enrollments {
         // RN-INA-10, RF-POR-06 (#1288): com pedido do portal o desfecho dele é o aviso; sem ele, o da situação.
         if (closed != null) requests.noticeOf(org, closed);
         else notice.record(org, studentId, rowId, SituationNotice.Change.ENDED);
+        // RN-INA-13: a pausa acaba com a modalidade.
+        if (previous.equals("PAUSED")) pauses.close(org, rowId, actor.accountId());
         return closed;
     }
 

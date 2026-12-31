@@ -9,9 +9,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +46,14 @@ public class ReturnCharges {
 
     public record Quote(UUID unit, UUID student, ReturnLine line, EnrollmentSchedule.Result schedule, ChargePricing.Composition value, UUID payer) {}
 
+    /**
+     * O que a prévia faz de conta que já aconteceu com uma linha (RN-INA-13): as cobranças que a pausa cancela ({@code voiding}), os períodos que ela gera
+     * a mais ({@code extra}) e até onde a modalidade fica cobrada ({@code nextPeriodStart}, nulo: o de hoje).
+     */
+    public record Adjust(Set<UUID> voiding, List<EnrollmentSchedule.Period> extra, LocalDate nextPeriodStart) {
+        static final Adjust NONE = new Adjust(Set.of(), List.of(), null);
+    }
+
     private record Row(UUID id, UUID unit, UUID student, String studentName, UUID modality, String modalityName, LocalDate nextPeriodStart, int dueDay, UUID planId,
             long planCents, ChargePricing.BenefitTerms benefit, UUID guardian, boolean minor, boolean closing, LocalDate today) {}
 
@@ -66,6 +76,11 @@ public class ReturnCharges {
      * organização. O plano é o da troca agendada, quando há; o benefício é o válido no dia.
      */
     public List<Quote> quote(UUID org, List<UUID> rows, LocalDate day) {
+        return quote(org, rows, day, Map.of());
+    }
+
+    /** A mesma conta com o que ainda não foi gravado, por linha. */
+    public List<Quote> quote(UUID org, List<UUID> rows, LocalDate day, Map<UUID, Adjust> adjust) {
         if (rows.isEmpty()) return List.of();
         String today = "coalesce(cast(:day as date), " + Charges.today("u") + ")";
         List<Row> found = jdbc.sql("select em.id, em.unit_id, em.student_id, s.name, em.modality_id, m.name, em.next_period_start, e.due_day, p.id, p.value_cents, "
@@ -87,20 +102,23 @@ public class ReturnCharges {
                             rs.getObject(15, UUID.class), rs.getBoolean(16), rs.getBoolean(17), rs.getObject(18, LocalDate.class));
                 }).list();
         boolean inService = organizations.inService(org);
-        return found.stream().map(row -> quote(org, row, inService)).toList();
+        return found.stream().map(row -> quote(org, row, inService, adjust.getOrDefault(row.id(), Adjust.NONE))).toList();
     }
 
-    private Quote quote(UUID org, Row row, boolean inService) {
-        record Charged(EnrollmentSchedule.Period period, boolean voided) {}
+    private Quote quote(UUID org, Row row, boolean inService, Adjust adjust) {
+        record Charged(UUID id, EnrollmentSchedule.Period period, boolean voided) {}
         // Só o período que ainda não acabou decide: o passado não cobre hoje nem adiante. Vale qualquer matrícula do aluno na modalidade.
-        List<Charged> periods = jdbc.sql("select c.period_start, c.period_end, c.status in ('CANCELED', 'REFUNDED') from charge c join enrollment_modality em "
+        List<Charged> periods = jdbc.sql("select c.id, c.period_start, c.period_end, c.status in ('CANCELED', 'REFUNDED') from charge c join enrollment_modality em "
                 + "on em.organization_id = c.organization_id and em.id = c.enrollment_modality_id where c.organization_id = :org and c.student_id = :student "
                 + "and em.modality_id = :modality and c.type = 'MONTHLY' and c.period_end > :today")
                 .param("org", org).param("student", row.student()).param("modality", row.modality()).param("today", row.today())
-                .query((rs, n) -> new Charged(new EnrollmentSchedule.Period(rs.getObject(1, LocalDate.class), rs.getObject(2, LocalDate.class)), rs.getBoolean(3)))
+                .query((rs, n) -> new Charged(rs.getObject(1, UUID.class),
+                        new EnrollmentSchedule.Period(rs.getObject(2, LocalDate.class), rs.getObject(3, LocalDate.class)), rs.getBoolean(4)))
                 .list();
-        var schedule = EnrollmentSchedule.onReturn(row.today(), row.dueDay(), row.nextPeriodStart(),
-                periods.stream().filter(c -> !c.voided()).map(Charged::period).toList(), periods.stream().filter(Charged::voided).map(Charged::period).toList());
+        List<EnrollmentSchedule.Period> live = new ArrayList<>(adjust.extra()), voided = new ArrayList<>();
+        for (Charged c : periods) (c.voided() || adjust.voiding().contains(c.id()) ? voided : live).add(c.period());
+        var schedule = EnrollmentSchedule.onReturn(row.today(), row.dueDay(), adjust.nextPeriodStart() == null ? row.nextPeriodStart() : adjust.nextPeriodStart(),
+                live, voided);
         var slice = schedule.first();
         ChargePricing.Composition value = slice == null ? null
                 : ChargePricing.charge(ChargePricing.compose(row.planId(), row.planCents(), row.benefit(), row.today()), slice.fullMonths(), slice.days());
