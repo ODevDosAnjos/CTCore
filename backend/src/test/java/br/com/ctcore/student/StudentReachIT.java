@@ -46,11 +46,12 @@ class StudentReachIT extends OrganizationBase {
         UUID enrollment = adminJdbc().queryForList("select id from enrollment where student_id = ?", UUID.class, student).stream().findFirst().orElse(null);
         if (enrollment == null) {
             enrollment = UUID.randomUUID();
-            adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
+            adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day) values (?, ?, ?, now(), 10)", enrollment, t.orgId(), student);
         }
         // Uma modalidade ativa por tipo e aluno (D3): a segunda linha do mesmo aluno é encerrada.
         adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
-                + "status, started_at, ended_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ? = 'ENDED' then now() end)",
+                + "status, started_at, ended_at, next_period_start, next_due_on) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, now(), case when ? = 'ENDED' then now() end, date '2100-01-10', date '2100-01-10')",
                 row, t.orgId(), enrollment, student, unit, modality, klass, plan, status, status);
         return row;
     }

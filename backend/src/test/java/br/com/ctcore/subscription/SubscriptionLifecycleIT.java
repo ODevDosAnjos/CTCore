@@ -395,7 +395,8 @@ class SubscriptionLifecycleIT extends SubscriptionBase {
         assertThat(cycle(t)).isEqualTo("2026-10-10 2026-11-10 10");
         assertThat(adminJdbc().queryForObject("select cycles_used from subscription_discount where id = ?", Integer.class, discount)).isEqualTo(1);
         assertThat(count("select count(*) from audit_log where organization_id = ? and action = 'subscription.status_changed' and after_data ->> 'status' = 'ACTIVE'", t.orgId())).isEqualTo(2); // a primeira ativação e a volta
-        assertThat(events).hasSize(1);
+        assertThat(events).filteredOn(e -> e instanceof FirstInvoicePaid).hasSize(1);
+        assertThat(events).containsOnlyOnce(new AccessRestored(t.orgId())).hasSize(2); // a volta do acesso (#1269) avisa uma vez só
     }
 
     @Test

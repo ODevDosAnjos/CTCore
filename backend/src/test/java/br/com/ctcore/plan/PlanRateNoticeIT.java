@@ -83,8 +83,9 @@ class PlanRateNoticeIT extends OrganizationBase {
         var b = adminJdbc().queryForList("select id, type, value from benefit where enrollment_modality_id = ?", row).stream().findFirst().orElse(Map.of());
         long amount = b.isEmpty() ? 15000 : Benefits.monthlyValueCents((String) b.get("type"), (Long) b.get("value"), 15000);
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, plan_cents, benefit_id, "
-                + "benefit_type, benefit_value, benefit_cents, amount_cents) values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2100-01-01', date '" + BillingFixtures.FAR_DUE
-                + "', 15000, ?, ?, ?, ?, ?)", s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), b.get("id"), b.get("type"), b.get("value"), 15000 - amount, amount);
+                + "benefit_type, benefit_value, benefit_cents, amount_cents, period_start, period_end, full_months) "
+                + "values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2100-01-01', date '" + BillingFixtures.FAR_DUE
+                + "', 15000, ?, ?, ?, ?, ?, date '" + BillingFixtures.FAR_DUE + "', date '" + BillingFixtures.FAR_DUE + "' + 1, 1)", s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), b.get("id"), b.get("type"), b.get("value"), 15000 - amount, amount);
     }
 
     /** Boleto a vencer da mensalidade, com o valor de hoje dela (o vencimento fica longe, porque a aplicação usa o relógio de verdade). */

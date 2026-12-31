@@ -147,16 +147,18 @@ class EnrollmentIT extends OrganizationBase {
         assertThat(created.get("status").asText()).isEqualTo("ACTIVE");
         assertThat(created.get("enrolledAt").isNull()).isFalse();
         JsonNode m = created.get("modalities").get(0);
-        assertThat(m.get("dueDay").asInt()).isEqualTo(10); // #651: o dia da unidade; o dueDay enviado é ignorado
+        // RN-COB-01 (#1269): o dia do aluno é o da matrícula, até 28; o dueDay enviado é ignorado.
+        int day = count("select least(28, extract(day from e.enrolled_at at time zone u.timezone))::int from enrollment e, unit u where e.student_id = ? and u.id = ?", s, t.unitId());
+        assertThat(m.get("dueDay").asInt()).isEqualTo(day);
         assertThat(m.get("primaryClass").get("id").asText()).isEqualTo(bjj.klass().toString());
         assertThat(m.get("plan").get("id").asText()).isEqualTo(bjj.plan().toString());
         assertThat(m.get("canEdit").asBoolean()).isTrue();
 
-        // RN-COB-01 (#651): a segunda modalidade também vence no dia da unidade, qualquer que seja o dia enviado.
+        // RN-COB-01: a segunda modalidade vence no dia que o aluno já tem, qualquer que seja o dia enviado.
         JsonNode added = ok(enroll(s, body(input(judo, 7)), coordinator(t)), 201);
         assertThat(added.get("id").asText()).isEqualTo(created.get("id").asText());
         assertThat(added.get("modalities")).hasSize(2);
-        assertThat(added.get("modalities").get(1).get("dueDay").asInt()).isEqualTo(10);
+        assertThat(added.get("modalities").get(1).get("dueDay").asInt()).isEqualTo(day);
         assertThat(count("select count(*) from enrollment where student_id = ?", s)).isEqualTo(1);
         assertThat(ok(send(HttpMethod.GET, "/" + s + "/enrollment", null, coordinator(t)), 200)).isEqualTo(added);
 

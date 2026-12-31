@@ -5,22 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.ctcore.api.error.ApiValidationException;
 import java.math.BigDecimal;
-import java.time.LocalDate;
-import java.time.YearMonth;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** RF-BEN-02: data efetiva (RN-BEN-04), "alto" (RN-BEN-06) e validação (RN-BEN-02/03), sem banco. */
+/** RF-BEN-02: valor mensal, "alto" (RN-BEN-06) e validação (RN-BEN-02/03), sem banco. */
 class BenefitWriteTest {
-    @Test
-    @DisplayName("#651 CA15: vale a partir do mês seguinte ao corrente, sem depender do dia de vencimento; virada de ano")
-    void effectiveFrom() {
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2027, 3, 2))).isEqualTo(YearMonth.of(2027, 4));
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2027, 3, 1))).isEqualTo(YearMonth.of(2027, 4));
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2027, 3, 31))).isEqualTo(YearMonth.of(2027, 4));
-        assertThat(BenefitWrite.effectiveFrom(LocalDate.of(2026, 12, 25))).isEqualTo(YearMonth.of(2027, 1));
-    }
-
     @Test
     @DisplayName("CA6: plano de R$ 150 com bolsa 30%, desconto R$ 50, R$ 200 e bolsa 100%")
     void monthly() {

@@ -39,7 +39,7 @@ public class ReminderJob {
             + "and extract(hour from cast(:now as timestamptz) at time zone u.timezone) >= us.reminders_hour ";
 
     /** Deslocamentos dos lembretes ligados; o desligado vira nulo e não casa com dia nenhum. */
-    private static final String ENABLED_OFFSETS = "array[case when us.reminder_before_enabled then -us.reminder_before_days end, "
+    private static final String ENABLED_OFFSETS = "array[case when us.reminder_before_enabled then -least(us.reminder_before_days, " + MonthlyGeneration.LEAD_DAYS + ") end, "
             + "case when us.reminder_due_enabled then 0 end, case when us.reminder_after_first_enabled then us.reminder_after_first_days end, "
             + "case when us.reminder_after_second_enabled then us.reminder_after_second_days end]";
 

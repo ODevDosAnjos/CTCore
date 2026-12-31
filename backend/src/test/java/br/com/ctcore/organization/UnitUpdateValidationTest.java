@@ -27,7 +27,7 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings settings() {
-        return new Settings(10, false, 0L, null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, false),
+        return new Settings(false, 0L, null, four(true, 3, 3, 10), new TeacherPermissions(true, true, true, false),
                 false, true, true, true, 9, 2, ON, new OnlineMethodSwitches(true, true, true, true), true);
     }
 
@@ -80,9 +80,9 @@ class UnitUpdateValidationTest {
                 e -> assertThat(e.fields.get(0).field()).isEqualTo(field));
     }
 
-    private static Settings with(Settings s, Object due, boolean feeOn, Long fee, String pix, Reminders reminders,
+    private static Settings with(Settings s, boolean feeOn, Long fee, String pix, Reminders reminders,
             TeacherPermissions teacher, Boolean directory) {
-        return new Settings(due, feeOn, fee, pix, reminders, teacher, directory, true, true, true, 9, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled());
+        return new Settings(feeOn, fee, pix, reminders, teacher, directory, true, true, true, 9, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled());
     }
 
     @Test
@@ -100,35 +100,23 @@ class UnitUpdateValidationTest {
     }
 
     @Test
-    @DisplayName("CA2 (#651): dia de vencimento 4, 29, ausente, com fração ou texto aponta settings.dueDay; 5, 12 e 28 passam")
-    void dueDay() {
-        for (Object bad : new Object[] {4, 29, null, 12.5, "12"}) {
-            refuses(valid(s -> with(s, bad, false, 0L, null, s.reminders(), s.teacherPermissions(), false)), "settings.dueDay");
-        }
-        for (int day : new int[] {5, 12, 28}) {
-            var ok = valid(s -> with(s, day, false, 0L, null, s.reminders(), s.teacherPermissions(), false));
-            assertThat(ok.validated().settings().dueDay()).isEqualTo(day);
-        }
-    }
-
-    @Test
     @DisplayName("CA9: taxa de matrícula desligada salva 0; ligada com -1 é recusada; ligada com 15000 salva")
     void enrollmentFee() {
-        var off = valid(s -> with(s, s.dueDay(), false, 500L, null, s.reminders(), s.teacherPermissions(), false));
+        var off = valid(s -> with(s, false, 500L, null, s.reminders(), s.teacherPermissions(), false));
         assertThat(off.validated().settings().enrollmentFeeCents()).isZero();
-        refuses(valid(s -> with(s, s.dueDay(), true, -1L, null, s.reminders(), s.teacherPermissions(), false)),
+        refuses(valid(s -> with(s, true, -1L, null, s.reminders(), s.teacherPermissions(), false)),
                 "settings.enrollmentFeeCents");
-        refuses(valid(s -> with(s, s.dueDay(), true, null, null, s.reminders(), s.teacherPermissions(), false)),
+        refuses(valid(s -> with(s, true, null, null, s.reminders(), s.teacherPermissions(), false)),
                 "settings.enrollmentFeeCents");
-        var on = valid(s -> with(s, s.dueDay(), true, 15000L, null, s.reminders(), s.teacherPermissions(), false));
+        var on = valid(s -> with(s, true, 15000L, null, s.reminders(), s.teacherPermissions(), false));
         assertThat(on.validated().settings().enrollmentFeeCents()).isEqualTo(15000);
     }
 
     @Test
     @DisplayName("CA11: chave Pix inválida é recusada com o campo; em branco apaga")
     void pixKey() {
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, "abc", s.reminders(), s.teacherPermissions(), false)), "settings.pixKey");
-        var blank = valid(s -> with(s, s.dueDay(), false, 0L, "  ", s.reminders(), s.teacherPermissions(), false));
+        refuses(valid(s -> with(s, false, 0L, "abc", s.reminders(), s.teacherPermissions(), false)), "settings.pixKey");
+        var blank = valid(s -> with(s, false, 0L, "  ", s.reminders(), s.teacherPermissions(), false));
         assertThat(blank.validated().settings().pixKey()).isNull();
     }
 
@@ -160,18 +148,18 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings reminding(Settings s, Reminders reminders) {
-        return with(s, s.dueDay(), false, 0L, null, reminders, s.teacherPermissions(), false);
+        return with(s, false, 0L, null, reminders, s.teacherPermissions(), false);
     }
 
     @Test
     @DisplayName("CA14: permissões do Professor nulas ou incompletas e liga/desliga ausentes são recusados")
     void flags() {
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, null, s.reminders(), null, false)), "settings.teacherPermissions");
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, null, s.reminders(), new TeacherPermissions(null, true, true, false), false)),
+        refuses(valid(s -> with(s, false, 0L, null, s.reminders(), null, false)), "settings.teacherPermissions");
+        refuses(valid(s -> with(s, false, 0L, null, s.reminders(), new TeacherPermissions(null, true, true, false), false)),
                 "settings.teacherPermissions.agendaEdit");
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, null, s.reminders(), new TeacherPermissions(true, true, true, null), false)),
+        refuses(valid(s -> with(s, false, 0L, null, s.reminders(), new TeacherPermissions(true, true, true, null), false)),
                 "settings.teacherPermissions.studentRecord");
-        refuses(valid(s -> with(s, s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), null)),
+        refuses(valid(s -> with(s, false, 0L, null, s.reminders(), s.teacherPermissions(), null)),
                 "settings.directoryEnabled");
     }
 
@@ -179,14 +167,14 @@ class UnitUpdateValidationTest {
     @DisplayName("RF-COB-09: hora de lembrete 0 e 23 passam; 24, -1 e ausente, ou interruptor ausente, apontam o campo")
     void reminderSwitch() {
         for (int ok : new int[] {0, 23}) {
-            assertThat(valid(s -> new Settings(s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true,
+            assertThat(valid(s -> new Settings(false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true,
                     false, ok, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled())).validated().settings().remindersHour()).isEqualTo(ok);
         }
         for (Integer bad : new Integer[] {24, -1, null}) {
-            refuses(valid(s -> new Settings(s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true,
+            refuses(valid(s -> new Settings(false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true,
                     true, bad, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled())), "settings.remindersHour");
         }
-        refuses(valid(s -> new Settings(s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true,
+        refuses(valid(s -> new Settings(false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true,
                 null, 9, 2, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled())), "settings.remindersEnabled");
     }
 
@@ -202,7 +190,7 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings switches(Settings s, PortalRequestSwitches p) {
-        return new Settings(s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, p, s.onlineMethods(), s.pixKeyFallbackEnabled());
+        return new Settings(false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, p, s.onlineMethods(), s.pixKeyFallbackEnabled());
     }
 
     @Test
@@ -217,11 +205,11 @@ class UnitUpdateValidationTest {
     }
 
     private static Settings limited(Settings s, Integer limit) {
-        return new Settings(s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled());
+        return new Settings(false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, limit, s.portalRequests(), s.onlineMethods(), s.pixKeyFallbackEnabled());
     }
 
     private static Settings online(Settings s, OnlineMethodSwitches o, Object fallback) {
-        return new Settings(s.dueDay(), false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, s.portalRequests(), o, fallback);
+        return new Settings(false, 0L, null, s.reminders(), s.teacherPermissions(), false, true, true, true, 9, 2, s.portalRequests(), o, fallback);
     }
 
     @Test

@@ -2,6 +2,8 @@ package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.ctcore.billing.BillingFixtures;
+import br.com.ctcore.billing.MonthlyCharges;
 import br.com.ctcore.billing.MonthlyGeneration;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -167,7 +169,8 @@ class ReactivationIT extends BlockBase {
     void nextCycle() throws Exception {
         for (int dueDay : new int[] {10, 20}) {
             Blocked b = blocked("dia" + dueDay + "@aluno.example");
-            adminJdbc().update("update unit_settings set due_day = ? where unit_id = ?", dueDay, b.t().unitId());
+            adminJdbc().update("update enrollment set due_day = ? where student_id = ?", dueDay, b.student());
+            BillingFixtures.nextDue(adminJdbc(), b.row(), "2026-11-" + dueDay); // a data que passou enquanto a modalidade estava bloqueada
             pay(coordinator(b.t()), b.charge());
             boolean passed = dueDay == 10;
             assertThat(generate(b.t(), NOW)).as("dezembro, dia %d", dueDay).isEqualTo(passed ? 0 : 1);
@@ -204,7 +207,7 @@ class ReactivationIT extends BlockBase {
     }
 
     private int generate(Tenant t, String instant) {
-        var at = new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
+        var at = new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
         try (var ignored = OrganizationContext.open(ScopedAudit.system(t.orgId()))) {
             return transactions.execute(() -> at.runUnit(t.orgId(), t.unitId())).created();
         }

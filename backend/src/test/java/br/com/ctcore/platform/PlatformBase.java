@@ -148,8 +148,8 @@ abstract class PlatformBase extends PostgresIT {
         UUID id = UUID.randomUUID();
         raw("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
                 + "values (?, ?, ?, 'Aluno Ficticio', 'aluno ficticio', date '2000-01-01', '00000000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", id, org, unit);
-        raw("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at) "
-                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz)", UUID.randomUUID(), org, UUID.randomUUID(), id, unit, UUID.randomUUID(), UUID.randomUUID(),
+        raw("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, ended_at, next_period_start, next_due_on) "
+                + "values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::timestamptz, ?::timestamptz, date '2100-01-10', date '2100-01-10')", UUID.randomUUID(), org, UUID.randomUUID(), id, unit, UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), to == null ? "ACTIVE" : "ENDED", from, to);
     }
 

@@ -26,7 +26,7 @@ const benefit: BenefitRow = {
   modalityRowId: "r1",
   monthlyValueCents: 15000,
   planValueCents: 18000,
-  nextChargeMonth: "2026-11",
+  nextDueOn: "2026-11-10",
 };
 const onDone = vi.fn();
 const onClose = vi.fn();
@@ -54,7 +54,7 @@ describe("janela Encerrar benefício (RF-BEN-03, CA10, CA11)", () => {
     setup(() => HttpResponse.json({ ...benefit, status: "ENDED" }));
     expect(screen.getByRole("dialog", { name: "Encerrar Benefício" })).toBeInTheDocument();
     expect(screen.getByText("Marina Teixeira · Jiu-Jitsu · desconto de R$ 30,00 · até 11/2026")).toBeInTheDocument();
-    expect(screen.getByText("A próxima cobrança gerada (nov/2026) volta a R$ 180,00. A de out/2026 não muda.")).toBeInTheDocument();
+    expect(screen.getByText("A próxima cobrança gerada, a de 10/11, volta a R$ 180,00. As já geradas não mudam.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Voltar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Encerrar benefício" })).toBeDisabled();
     await send(user);

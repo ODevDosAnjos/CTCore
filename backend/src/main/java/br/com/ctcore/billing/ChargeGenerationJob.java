@@ -13,9 +13,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * RN-COB-02: tarefa diária (02:00 de Brasília) que cria a mensalidade do mês corrente (fuso da unidade) de cada modalidade ativa que ainda não a tem. No dia 1º
- * cria o mês; nos demais dias recupera o que faltou do mês corrente (D2); nunca cria mês posterior. Uma transação por unidade (tudo ou nada, RNF-13);
- * a unidade com falha vai para o log e não impede as demais.
+ * RN-COB-02: tarefa diária (02:00 de Brasília) que cria a mensalidade que vence nos próximos 10 dias de cada modalidade ativa, inclusive a que faltou quando a
+ * tarefa ficou parada. Uma transação por aluno (tudo ou nada, RNF-13); o aluno ou a unidade com falha vai para o log e não impede os demais.
  */
 @Component
 public class ChargeGenerationJob {
@@ -45,14 +44,32 @@ public class ChargeGenerationJob {
             List<UUID> units = transactions.provision(org, () -> jdbc.sql("select id from unit where organization_id = :org and active order by id")
                     .param("org", org).query(UUID.class).list());
             for (UUID unit : units) {
-                try {
-                    total = total.plus(transactions.provision(org, () -> generation.runUnit(org, unit)));
-                } catch (RuntimeException e) {
-                    LOG.error("charge generation failed org={} unit={}", org, unit, e);
-                    total = total.plus(new MonthlyGeneration.Run(0, 0, 0, 1));
-                }
+                total = total.plus(runUnit(org, unit));
             }
         }
         return total;
+    }
+
+    private MonthlyGeneration.Run runUnit(UUID org, UUID unit) {
+        MonthlyGeneration.Run done = new MonthlyGeneration.Run(0, 0, 0, 0);
+        try {
+            for (UUID student : transactions.provision(org, () -> generation.pendingStudents(org, unit))) {
+                try {
+                    done = done.plus(transactions.provision(org, () -> generation.runStudent(org, unit, student)));
+                } catch (RuntimeException e) {
+                    LOG.error("charge generation failed org={} unit={} student={}", org, unit, student, e);
+                    done = done.plus(new MonthlyGeneration.Run(0, 0, 0, 1));
+                }
+            }
+            MonthlyGeneration.Run run = done;
+            transactions.provision(org, () -> {
+                generation.record(org, unit, run);
+                return null;
+            });
+        } catch (RuntimeException e) {
+            LOG.error("charge generation failed org={} unit={}", org, unit, e);
+            done = done.plus(new MonthlyGeneration.Run(0, 0, 0, 1));
+        }
+        return done;
     }
 }

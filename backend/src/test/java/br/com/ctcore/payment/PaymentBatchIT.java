@@ -218,7 +218,8 @@ class PaymentBatchIT extends PaymentBatchBase {
         for (String month : new String[] {"1999-11-01", "1999-12-01"}) {
             overdue.add(new Item(BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.parse(month), null, 20000, "OPEN"), 20000));
         }
-        adminJdbc().update("update charge set due_on = date '2000-01-10' where student_id = ?", student);
+        BillingFixtures.due(adminJdbc(), overdue.get(0).charge(), "2000-01-10");
+        BillingFixtures.due(adminJdbc(), overdue.get(1).charge(), "2000-02-10");
         adminJdbc().update("update enrollment_modality set status = 'BLOCKED_OVERDUE', blocked_at = now() where id = ?", row);
 
         ok(post(body(UUID.randomUUID(), "", overdue.get(0), overdue.get(1)), admin), 201);

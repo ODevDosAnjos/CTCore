@@ -26,8 +26,8 @@ export interface BenefitRow {
   status: "ACTIVE" | "EXPIRED" | "ENDED";
   monthlyValueCents: number;
   planValueCents: number;
-  /** Mês (AAAA-MM) da primeira cobrança ainda não gerada: a partir dele o encerramento vale. */
-  nextChargeMonth: string;
+  /** Vencimento da próxima mensalidade ainda não gerada: a partir dela o encerramento vale. */
+  nextDueOn: string;
 }
 
 /** Abas da tela: ativos e encerrados (encerrado ou vencido). */

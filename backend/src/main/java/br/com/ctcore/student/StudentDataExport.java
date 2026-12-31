@@ -146,11 +146,11 @@ public class StudentDataExport {
     }
 
     private List<Modality> modalities(UUID org, UUID enrollment) {
-        return jdbc.sql("select u.name, md.name, c.name, p.name, us.due_day, em.status, em.started_at, em.ended_at from enrollment_modality em "
+        return jdbc.sql("select u.name, md.name, c.name, p.name, e.due_day, em.status, em.started_at, em.ended_at from enrollment_modality em "
                 + "join unit u on u.organization_id = em.organization_id and u.id = em.unit_id join modality md on md.id = em.modality_id "
                 + "join training_class c on c.organization_id = em.organization_id and c.id = em.primary_class_id "
                 + "join plan p on p.organization_id = em.organization_id and p.id = em.plan_id "
-                + "join unit_settings us on us.organization_id = em.organization_id and us.unit_id = em.unit_id "
+                + "join enrollment e on e.organization_id = em.organization_id and e.id = em.enrollment_id "
                 + "where em.organization_id = :org and em.enrollment_id = :e order by em.started_at, em.id").param("org", org).param("e", enrollment)
                 .query((rs, n) -> new Modality(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5), rs.getString(6), time(rs, 7), time(rs, 8))).list();
     }

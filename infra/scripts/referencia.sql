@@ -114,8 +114,8 @@ select md5('ctcore-perf-student-' || n)::uuid, perf.org, md5('ctcore-perf-unit-1
        case when n = 1 then md5('ctcore-perf-account-4')::uuid end
 from perf, generate_series(1, perf.students) n on conflict do nothing;
 
-insert into enrollment (id, organization_id, student_id, enrolled_at)
-select md5('ctcore-perf-enrollment-' || n)::uuid, perf.org, md5('ctcore-perf-student-' || n)::uuid, now() - interval '5 years'
+insert into enrollment (id, organization_id, student_id, enrolled_at, due_day)
+select md5('ctcore-perf-enrollment-' || n)::uuid, perf.org, md5('ctcore-perf-student-' || n)::uuid, now() - interval '5 years', 5
 from perf, generate_series(1, perf.students) n on conflict do nothing;
 
 insert into term_acceptance (id, organization_id, student_id, kind, event, version, account_id, accepted_at, ip)
@@ -131,17 +131,18 @@ join (values (1), (2)) e(e) on e.e = 1 or s.n % 4 = 1
 cross join perf
 join perf_offer o on o.m = 1 + (s.n + e.e) % 3;
 
-insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at)
-select id, org, md5('ctcore-perf-enrollment-' || n)::uuid, md5('ctcore-perf-student-' || n)::uuid, unit_id, modality_id, class_id, plan_id, 'ACTIVE', now() - interval '5 years'
+insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, status, started_at, next_period_start, next_due_on)
+select id, org, md5('ctcore-perf-enrollment-' || n)::uuid, md5('ctcore-perf-student-' || n)::uuid, unit_id, modality_id, class_id, plan_id, 'ACTIVE', now() - interval '5 years',
+       (date_trunc('month', current_date) + interval '1 month')::date + 4, (date_trunc('month', current_date) + interval '1 month')::date + 4
 from perf_em on conflict do nothing;
 
 -- ---- cobranças: uma por mês e matrícula. Em aberto: a mais antiga do aluno 1, os 3 últimos meses de um a cada 20 e o mês corrente de um a cada 3. ----
 insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, tolerance_days, plan_cents, benefit_cents,
-                    amount_cents, status, origin, created_at, notified_at)
+                    amount_cents, status, origin, created_at, notified_at, period_start, period_end, full_months)
 select md5('ctcore-perf-charge-' || e.id || '-' || i)::uuid, e.org, e.unit_id, md5('ctcore-perf-student-' || e.n)::uuid, 'MONTHLY', e.id, e.plan_id, r.month, r.month + 4, 5,
        e.cents, 0, e.cents,
        case when (e.n = 1 and i = perf.months - 1) or (e.n % 20 = 0 and i < 3) or (i = 0 and e.n % 3 = 0) then 'OPEN' else 'PAID' end,
-       'GENERATION', r.month, now()
+       'GENERATION', r.month, now(), r.month + 4, (r.month + interval '1 month')::date + 4, 1
 from perf, perf_em e, generate_series(0, perf.months - 1) i,
      lateral (select (date_trunc('month', current_date) - make_interval(months => i))::date as month) r
 on conflict do nothing;

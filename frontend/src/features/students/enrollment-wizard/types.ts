@@ -45,6 +45,11 @@ export interface PreviewModality {
   planCents: number;
   discountCents: number;
   monthlyCents: number;
+  /** O que se cobra agora por esta modalidade; 0 quando nada é cobrado na hora. */
+  firstCents: number;
+  /** Dias até o vencimento cobrados à parte (RN-PLA-10). */
+  proratedDays: number;
+  nextDueOn: string;
 }
 export interface PreviewUnit {
   unitId: string;

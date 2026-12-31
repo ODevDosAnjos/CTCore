@@ -75,7 +75,7 @@ public record UnitUpdate(String postalCode, String address, String city, Double 
         }
     }
 
-    public record Settings(Object dueDay, Boolean enrollmentFeeEnabled, Long enrollmentFeeCents,
+    public record Settings(Boolean enrollmentFeeEnabled, Long enrollmentFeeCents,
             String pixKey, Reminders reminders, TeacherPermissions teacherPermissions, Boolean directoryEnabled,
             Boolean trialLinkEnabled, Boolean selfRegistrationLinkEnabled, Boolean remindersEnabled, Integer remindersHour, Integer trialLimit,
             PortalRequestSwitches portalRequests, OnlineMethodSwitches onlineMethods, Object pixKeyFallbackEnabled) {
@@ -84,7 +84,6 @@ public record UnitUpdate(String postalCode, String address, String city, Double 
             boolean remindersOn = required("settings.remindersEnabled", remindersEnabled);
             int hour = required("settings.remindersHour", remindersHour);
             if (hour < 0 || hour > 23) throw new ApiValidationException("settings.remindersHour", "valor entre 0 e 23");
-            int due = UnitUpdate.dueDay(dueDay);
             boolean feeOn = required("settings.enrollmentFeeEnabled", enrollmentFeeEnabled);
             long enrollment = 0;
             if (feeOn) {
@@ -101,7 +100,7 @@ public record UnitUpdate(String postalCode, String address, String city, Double 
                     required("settings.teacherPermissions.studentRecord", t.studentRecord()));
             int limit = required("settings.trialLimit", trialLimit);
             if (limit < 1 || limit > 3) throw new ApiValidationException("settings.trialLimit", "use um valor de 1 a 3");
-            return new Settings(due, feeOn, enrollment, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
+            return new Settings(feeOn, enrollment, pix, checked, teacher, required("settings.directoryEnabled", directoryEnabled),
                     required("settings.trialLinkEnabled", trialLinkEnabled),
                     required("settings.selfRegistrationLinkEnabled", selfRegistrationLinkEnabled), remindersOn, hour, limit,
                     PortalRequestSwitches.validated(portalRequests), OnlineMethodSwitches.validated(onlineMethods),
@@ -133,13 +132,5 @@ public record UnitUpdate(String postalCode, String address, String city, Double 
     private static <T> T required(String field, T value) {
         if (value == null) throw new ApiValidationException(field, "obrigatório");
         return value;
-    }
-
-    /** RN-COB-01: um dia de vencimento por unidade, de 5 a 28; número com fração ou texto é recusado no campo. */
-    private static int dueDay(Object raw) {
-        String field = "settings.dueDay";
-        if (raw == null) throw new ApiValidationException(field, "obrigatório");
-        if (!(raw instanceof Integer day) || day < 5 || day > 28) throw new ApiValidationException(field, "use um dia de 5 a 28");
-        return day;
     }
 }
