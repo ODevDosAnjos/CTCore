@@ -205,7 +205,7 @@ test("@critical configurações da academia: seis abas, modalidades sem rodapé 
   await expect(page.getByRole("switch", { name: /Débito Automático/ })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Regras" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Cobrança", "Alunos", "Aulas Experimentais", "Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Alunos", "Aulas Experimentais", "Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
 
