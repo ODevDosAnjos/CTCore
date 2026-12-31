@@ -69,7 +69,7 @@ public class Students {
     public record Belt(UUID id, String name, String color, String secondaryColor, int degree) {}
 
     /** R18: modalidade ativa na linha da lista; {@code level} é a faixa atual, nula sem graduação ou com a graduação desligada na modalidade (#899). */
-    public record RowModality(UUID id, UnitRef unit, Enrollments.Named modality, Enrollments.Named primaryClass, Belt level, boolean blocked) {}
+    public record RowModality(UUID id, UnitRef unit, Enrollments.Named modality, Enrollments.Named primaryClass, Belt level, boolean blocked, boolean paused) {}
 
     /** R20: contagens dos filtros rápidos, sobre o alcance e a unidade, sem o filtro rápido. */
     public record Counts(long active, long former, long overdue, long blocked) {}
@@ -277,11 +277,15 @@ public class Students {
     private static final String BLOCKED = "exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
             + "and m.status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT'))";
 
-    /** RN-MAT-04, RF-INA-01: a situação do aluno é calculada das modalidades (NONE, ACTIVE, INACTIVE, FORMER). Alias {@code s}. */
+    /**
+     * RN-MAT-04, RF-INA-01, RN-INA-13: a situação do aluno é calculada das modalidades (NONE; ACTIVE com alguma ativa; senão INACTIVE com alguma bloqueada;
+     * senão PAUSED com alguma pausada; senão FORMER). Alias {@code s}.
+     */
     static final String STATUS = "(case when not exists (select 1 from enrollment e where e.organization_id = s.organization_id and e.student_id = s.id) "
             + "then 'NONE' when exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id and m.student_id = s.id "
             + "and m.status = 'ACTIVE') then 'ACTIVE' when exists (select 1 from enrollment_modality m where m.organization_id = s.organization_id "
-            + "and m.student_id = s.id and m.status <> 'ENDED') then 'INACTIVE' else 'FORMER' end)";
+            + "and m.student_id = s.id and m.status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT')) then 'INACTIVE' when exists (select 1 from enrollment_modality m "
+            + "where m.organization_id = s.organization_id and m.student_id = s.id and m.status = 'PAUSED') then 'PAUSED' else 'FORMER' end)";
 
     /** R10, D5: cobrança aberta em atraso de qualquer tipo, na data do fuso da unidade dela. Alias {@code s}. */
     private static final String OVERDUE = "exists (select 1 from charge c join unit cu on cu.organization_id = c.organization_id and cu.id = c.unit_id "
@@ -332,7 +336,7 @@ public class Students {
                 }).list();
         if (found.isEmpty()) return found;
         Map<UUID, List<RowModality>> byStudent = new HashMap<>();
-        jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name, g.level_id, g.name, g.color, g.secondary_color, g.degree, m.status <> 'ACTIVE' from enrollment_modality m "
+        jdbc.sql("select m.student_id, m.id, u.id, u.name, md.id, md.name, c.id, c.name, g.level_id, g.name, g.color, g.secondary_color, g.degree, m.status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT'), m.status = 'PAUSED' from enrollment_modality m "
                 + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
                 + "left join lateral (select sg.level_id, gl.name, gl.color, gl.secondary_color, sg.degree" + CURRENT_GRADUATION + ") g on true "
@@ -342,7 +346,7 @@ public class Students {
                     byStudent.computeIfAbsent(rs.getObject(1, UUID.class), k -> new java.util.ArrayList<>()).add(new RowModality(rs.getObject(2, UUID.class),
                             new UnitRef(rs.getObject(3, UUID.class), rs.getString(4)), new Enrollments.Named(rs.getObject(5, UUID.class), rs.getString(6)),
                             new Enrollments.Named(rs.getObject(7, UUID.class), rs.getString(8)),
-                            rs.getObject(9, UUID.class) == null ? null : new Belt(rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getString(12), rs.getInt(13)), rs.getBoolean(14)));
+                            rs.getObject(9, UUID.class) == null ? null : new Belt(rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getString(12), rs.getInt(13)), rs.getBoolean(14), rs.getBoolean(15)));
                     return 0;
                 }).list();
         return found.stream().map(r -> r.withModalities(byStudent.getOrDefault(r.id(), List.of()))).toList();
@@ -399,7 +403,7 @@ public class Students {
                     + "and to_char(s.birth_date, 'MMDD') = '0229' and extract(day from (date_trunc('year', " + TODAY + ") + interval '2 months' - interval '1 day')) = 28))";
             // RF-ALU-02, D8: até 30 dias (dia 30 incluso) da matrícula mais recente, contados no fuso da unidade de cadastro.
             case NEW -> "exists (select 1 from enrollment e where e.organization_id = s.organization_id and e.student_id = s.id "
-                    + "and (greatest(e.enrolled_at, coalesce(e.reopened_at, e.enrolled_at)) at time zone u.timezone)::date >= " + TODAY + " - 30)";
+                    + "and not e.already_training and (greatest(e.enrolled_at, coalesce(e.reopened_at, e.enrolled_at)) at time zone u.timezone)::date >= " + TODAY + " - 30)";
             // RF-BEN-02, D10: bolsa (percentual) ativa e dentro da validade, numa modalidade ativa; desconto em reais não conta.
             case SCHOLARSHIP -> "exists (select 1 from benefit b join enrollment_modality em on em.organization_id = b.organization_id and em.id = b.enrollment_modality_id "
                     + "where b.organization_id = s.organization_id and b.student_id = s.id and b.type = 'PERCENT' and b.status = 'ACTIVE' and em.status = 'ACTIVE' "

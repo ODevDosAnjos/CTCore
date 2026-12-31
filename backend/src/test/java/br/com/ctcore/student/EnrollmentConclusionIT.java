@@ -2,8 +2,10 @@ package br.com.ctcore.student;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 
+import br.com.ctcore.billing.DueDates;
 import br.com.ctcore.identity.AccountMailer;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
@@ -56,12 +58,11 @@ class EnrollmentConclusionIT extends OrganizationBase {
         return id;
     }
 
-    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos; unidade com vencimento no dia 5. */
+    /** Modalidade `index` oferecida na unidade, com turma e plano (R$ 200,00) ativos. */
     private Offer offer(Tenant t, UUID unit, int index) {
         UUID m = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(index);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), m);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), unit, m);
-        adminJdbc().update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         UUID klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
                 klass, t.orgId(), unit, "T" + klass, "t" + klass, m, teacher(t));
@@ -111,7 +112,8 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(UUID student, String path, JsonNode body, AccountPrincipal who) throws Exception {
-        var request = MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(body.toString());
+        String content = "conclude".equals(path) ? Confirmations.body(body.toString(), post(student, "preview", body, who)) : body.toString();
+        var request = MockMvcRequestBuilders.post("/api/v1/students/" + student + "/enrollment/" + path).contentType("application/json").content(content);
         return call(request, who).getResponse();
     }
 
@@ -204,22 +206,25 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#651 CA12 (RN-MAT-22): o dia e a segunda cobrança vêm da unidade; dueDay e secondDueOn enviados não mudam o resultado")
+    @DisplayName("RN-COB-01, RN-MAT-05 (#1269): o dia é o da matrícula e a segunda cobrança vence um mês depois; dueDay e secondDueOn enviados não mudam o resultado")
     void secondDue() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
         var c = coordinator(t);
         var s = adult(t);
         var r = ok(post(s, "preview", body(modality(o, null)), c), 200);
-        assertThat(r.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        LocalDate first = LocalDate.parse(r.at("/units/0/firstDueOn").asText());
+        int day = DueDates.dayOf(first);
+        assertThat(r.at("/units/0/dueDay").asInt()).isEqualTo(day);
         assertThat(r.at("/units/0").has("suggestedSecondDueOn")).isFalse();
         LocalDate second = LocalDate.parse(r.at("/units/0/secondDueOn").asText());
-        assertThat(second.getDayOfMonth()).isEqualTo(5);
-        assertThat(second).isEqualTo(EnrollmentConclusion.suggestSecond(LocalDate.parse(r.at("/units/0/firstDueOn").asText()), 5));
+        assertThat(second).isEqualTo(first.plusMonths(1).withDayOfMonth(day));
+        assertThat(r.at("/modalities/0/nextDueOn").asText()).isEqualTo(second.toString());
+        assertThat(r.at("/modalities/0/proratedDays").asInt()).isZero();
         var b = body(modality(o, 12));
         unitAsk(b, t.unitId()).put("secondDueOn", second.plusDays(9).toString());
         var asked = ok(post(s, "preview", b, c), 200);
-        assertThat(asked.at("/units/0/dueDay").asInt()).isEqualTo(5);
+        assertThat(asked.at("/units/0/dueDay").asInt()).isEqualTo(day);
         assertThat(asked.at("/units/0/secondDueOn").asText()).isEqualTo(second.toString());
     }
 
@@ -394,7 +399,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
         assertThat(count("select count(*) from email_message where template = 'INVITE' and to_email = ?", email)).isEqualTo(1);
 
         // falha no envio
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any(), anyBoolean());
         var failing = adult(t);
         var f = ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
         assertThat(f.get("inviteStatus").asText()).isEqualTo("FAILED");
@@ -411,7 +416,7 @@ class EnrollmentConclusionIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#85 CA23: boas-vindas ao adulto convidado e a cada responsável do menor; texto próprio; falha não desfaz")
+    @DisplayName("#85 CA23, issue 1289: o primeiro convite do adulto é também as boas-vindas, sem e-mail à parte; o menor não recebe nada na conclusão; falha não desfaz")
     void welcome() throws Exception {
         var t = tenant();
         var o = offer(t, t.unitId(), 0);
@@ -420,25 +425,21 @@ class EnrollmentConclusionIT extends OrganizationBase {
         var adult = adult(t);
         String email = adminJdbc().queryForObject("select email from student where id = ?", String.class, adult);
         ok(post(adult, "conclude", body(modality(o, 10)), c), 201);
-        var mails = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email = ?", email);
-        assertThat(mails).hasSize(1);
-        assertThat(mails.get(0).get("subject")).isEqualTo("Boas-vindas à " + unit);
+        var mails = adminJdbc().queryForList("select template, subject from email_message where to_email = ? and template in ('INVITE', 'WELCOME')", email);
+        assertThat(mails).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "INVITE").containsEntry("subject", "Boas-vindas à " + unit));
 
-        // texto próprio salvo antes não vale mais (issue 920, D1)
-        adminJdbc().update("insert into text_model (id, organization_id, key, subject, body, updated_by_account_id) values (?, ?, 'WELCOME', 'Oi {nome}', 'Corpo {unidade}', ?)",
-                UUID.randomUUID(), t.orgId(), c.accountId());
+        // menor: o convite dos responsáveis saiu no cadastro, com as boas-vindas
         var minor = student(t, null, LocalDate.now().minusYears(10));
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, true);
         br.com.ctcore.billing.BillingFixtures.guardian(adminJdbc(), t.orgId(), minor, false);
         ok(post(minor, "conclude", body(modality(o, 10)), c), 201);
-        var guardians = adminJdbc().queryForList("select subject from email_message where template = 'WELCOME' and to_email like 'gen-%'");
-        assertThat(guardians).hasSize(2).allSatisfy(m -> assertThat(m.get("subject")).isEqualTo("Boas-vindas à " + unit));
+        assertThat(count("select count(*) from email_message where template in ('INVITE', 'WELCOME') and to_email like 'gen-%'")).isZero();
 
-        // falha no envio do convite: nenhuma boas-vindas e a matrícula fica
-        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any());
+        // falha no envio do convite: nada sai e a matrícula fica
+        doThrow(new IllegalStateException("smtp fora")).when(mailer).invite(any(), any(), any(), anyBoolean());
         var failing = adult(t);
         ok(post(failing, "conclude", body(modality(o, 10)), c), 201);
-        assertThat(count("select count(*) from email_message where template = 'WELCOME'")).isEqualTo(3);
+        assertThat(count("select count(*) from email_message where template = 'INVITE'")).isEqualTo(1);
     }
 
     @Test

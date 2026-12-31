@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FocusEvent, type
 import { useQueries } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { formatMoney } from "@/components/fields/masks";
 import { ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -9,11 +11,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input, Select } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { api, ApiError, sentence } from "@/lib/api";
+import { formatDate } from "@/lib/format";
 import { queryClient } from "@/lib/queryClient";
 import { useQueryScope } from "@/lib/useApiQuery";
 import { ageText, ageWarnings, isConfirmed, type AgeConfirmation } from "../ageRange";
+import type { ChargeForecast, ConfirmedCharges } from "../enrollment-wizard/types";
 import { classLabel, type ClassChoice, type PlanChoice } from "../modalityDialogSummary";
-import type { QuickRowCheck } from "../types";
+import type { QuickRegistrationRow, QuickRowCheck } from "../types";
 import { useResource } from "../useStudentRecord";
 import {
   ageOn, COLUMNS, duplicateOfRow, emptyRow, isFilled, isMinorRow, matchOption, MAX_ROWS, parseBirth, pasteCells, rowErrors, toPayload, withValue,
@@ -24,6 +28,15 @@ import { ActionError } from "@/components/errors/ActionError";
 
 const k = "students.quickRegistration.";
 type ServerRow = { errors: Partial<Record<Column, string>>; duplicate?: QuickRowCheck["duplicate"]; ageWarning?: AgeConfirmation };
+/** RN-MAT-26: o que a janela mostra antes de salvar, e o que vai na gravação. */
+type Review = {
+  sent: QuickRow[];
+  payload: QuickRegistrationRow[];
+  students: { row: number; name: string; charges: ChargeForecast["charges"] }[];
+  confirmed: ConfirmedCharges;
+  /** A gravação recusou: os números mudaram desde a janela anterior. */
+  changed?: boolean;
+};
 const isList = (c: Column): c is ListColumn => c === "modalityId" || c === "classId" || c === "planId";
 
 // RF-MAT-06: grade de cadastro na unidade escolhida. A lista de turmas e planos é pedida uma vez por modalidade, para todas as linhas.
@@ -42,6 +55,7 @@ export function QuickGrid({ unitId }: { unitId: string }) {
   const checking = useRef<Promise<unknown>>(Promise.resolve());
   const [failed, setFailed] = useState<"saveError" | "checkError">();
   const [failure, setFailure] = useState<unknown>(null);
+  const [review, setReview] = useState<Review>();
   const latest = useRef(rows);
   const focusKey = useRef<number>(undefined);
   const table = useRef<HTMLTableElement>(null);
@@ -96,19 +110,24 @@ export function QuickGrid({ unitId }: { unitId: string }) {
     if (!ready.length) return;
     try {
       const { rows: checks } = await quick.check(ready.map((r) => toPayload(r, resolve(r), today)));
-      setFailed((f) => (f === "checkError" ? undefined : f));
-      setServer((s) => {
-        const next = { ...s };
-        for (const c of checks) {
-          const sent = ready[c.index];
-          if (latest.current.find((r) => r.key === sent.key) !== sent) continue;
-          next[sent.key] = { errors: Object.fromEntries(c.errors.map((e) => [e.field, sentence(e)])), duplicate: c.duplicate, ageWarning: c.ageWarning };
-        }
-        return next;
-      });
+      keep(ready, checks);
     } catch {
       setFailed("checkError");
     }
+  }
+
+  /** Guarda a resposta da conferência; a de linha que mudou no meio do caminho é ignorada. */
+  function keep(sent: QuickRow[], checks: QuickRowCheck[]) {
+    setFailed((f) => (f === "checkError" ? undefined : f));
+    setServer((s) => {
+      const next = { ...s };
+      for (const c of checks) {
+        const row = sent[c.index];
+        if (latest.current.find((r) => r.key === row.key) !== row) continue;
+        next[row.key] = { errors: Object.fromEntries(c.errors.map((e) => [e.field, sentence(e)])), duplicate: c.duplicate, ageWarning: c.ageWarning };
+      }
+      return next;
+    });
   }
 
   const drop = (keys: number[]) => setServer((s) => Object.fromEntries(Object.entries(s).filter(([key]) => !keys.includes(Number(key)))));
@@ -145,8 +164,8 @@ export function QuickGrid({ unitId }: { unitId: string }) {
   }
 
   function keyDown(e: KeyboardEvent, index: number, column: Column) {
-    // Última célula habilitada da última linha (o plano; a modalidade enquanto turma e plano estão desabilitados): o Enter cria a próxima.
-    const last = modalityOf(rows[index]) ? "planId" : "modalityId";
+    // Última célula habilitada da última linha (o vencimento; a marca quando é "Não"; a modalidade enquanto o resto está desabilitado): o Enter cria a próxima.
+    const last = !modalityOf(rows[index]) ? "modalityId" : rows[index].alreadyTraining === "no" ? "alreadyTraining" : "nextDueOn";
     if (e.key !== "Enter" || index !== rows.length - 1 || column !== last) return;
     e.preventDefault();
     addRow();
@@ -172,14 +191,57 @@ export function QuickGrid({ unitId }: { unitId: string }) {
 
   async function save() {
     const sent = filled.map((v) => v.row);
+    const payload = filled.map((v) => toPayload(v.row, v.resolved, today));
     setSaving(true);
     await checking.current;
     setFailed(undefined);
+    // Sem matrícula no lote não nasce cobrança: grava direto. Com ela, a janela mostra o que vai nascer antes (RN-MAT-26).
+    if (!payload.some((p) => p.modalityId)) return submit(sent, payload, { count: 0, totalCents: 0 });
+    setReview(await summarize(sent, payload));
+    setSaving(false);
+  }
+
+  /** Conferência do lote inteiro na hora de salvar; sem janela quando alguma linha mudou, tem erro ou falta uma confirmação (a grade mostra). */
+  async function summarize(sent: QuickRow[], payload: QuickRegistrationRow[]): Promise<Review | undefined> {
+    let checks: QuickRowCheck[];
     try {
-      const done = await quick.save(filled.map((v) => toPayload(v.row, v.resolved, today)));
+      checks = (await quick.check(payload)).rows;
+    } catch {
+      setFailed("checkError");
+      return;
+    }
+    if (sent.some((r) => latest.current.find((x) => x.key === r.key) !== r)) return;
+    keep(sent, checks);
+    touch(sent.map((r) => r.key));
+    const blocked = checks.some((c) => {
+      const row = sent[c.index];
+      const age = c.ageWarning && !isConfirmed(c.ageWarning, row.ageConfirmation ? [row.ageConfirmation] : []);
+      return c.errors.length > 0 || (c.duplicate && !row.confirmDuplicate) || age;
+    });
+    if (blocked) return;
+    const students = payload.flatMap((p, i) =>
+      p.modalityId ? [{ row: rows.indexOf(sent[i]) + 1, name: sent[i].name.trim(), charges: checks.find((c) => c.index === i)?.forecast?.charges ?? [] }] : [],
+    );
+    const charges = students.flatMap((x) => x.charges);
+    return { sent, payload, students, confirmed: { count: charges.length, totalCents: charges.reduce((sum, c) => sum + c.amountCents, 0) } };
+  }
+
+  async function submit(sent: QuickRow[], payload: QuickRegistrationRow[], confirmed: ConfirmedCharges) {
+    try {
+      const done = await quick.save(payload, confirmed);
       toast.success(t(`${k}saved`, { count: done.created }));
       navigate("/alunos?seal=INCOMPLETE_REGISTRATION");
     } catch (e) {
+      // RN-MAT-26: os números mudaram; a janela segue aberta com os de agora (lançar mantém a janela).
+      if (e instanceof ApiError && e.code === "CHARGES_NOT_CONFIRMED") {
+        const next = await summarize(sent, payload);
+        if (next) {
+          setReview({ ...next, changed: true });
+          throw e;
+        }
+        setSaving(false);
+        return;
+      }
       const marked: Record<number, ServerRow> = {};
       // RN-MAT-23: faltar a confirmação da faixa etária não é erro da célula; a conferência abaixo traz o aviso.
       const age = e instanceof ApiError && e.code === "AGE_RANGE_NOT_CONFIRMED";
@@ -196,6 +258,17 @@ export function QuickGrid({ unitId }: { unitId: string }) {
       setSaving(false);
     }
   }
+
+  /** "R$ 240,00 agora; R$ 160,00 com vencimento em 12/11/2026". */
+  const chargesText = (charges: ChargeForecast["charges"]) =>
+    charges.length === 0
+      ? t(`${k}confirm.none`)
+      : charges.map((c) => t(`${k}confirm.${c.bornOn ? "chargeLater" : "chargeNow"}`, { value: formatMoney(c.amountCents), date: formatDate(c.dueOn) })).join("; ");
+  const charged = review?.students.flatMap((x) => x.charges) ?? [];
+  const when = [
+    { key: "now", items: charged.filter((c) => !c.bornOn) },
+    { key: "later", items: charged.filter((c) => c.bornOn) },
+  ].filter((x) => x.items.length > 0);
 
   if (offered.status === "forbidden" || results.some((r) => r.error instanceof ApiError && r.error.status === 403)) return <ForbiddenState />;
   if (offered.status === "error" || offered.status === "notFound") return <ErrorState onRetry={offered.reload} />;
@@ -246,7 +319,18 @@ export function QuickGrid({ unitId }: { unitId: string }) {
                     };
                     return (
                       <td key={c} className={i === 0 ? "sticky left-0 z-10 min-w-44 bg-card p-1 align-top" : "min-w-40 p-1 align-top"}>
-                        {isList(c) ? (
+                        {c === "alreadyTraining" ? (
+                          <Select {...control} value={resolved.modalityId ? row[c] : "-"} disabled={!resolved.modalityId} onChange={(e) => change(row, c, e.target.value)}>
+                            {!resolved.modalityId && <option value="-">{t(`${k}choose`)}</option>}
+                            {resolved.modalityId && row[c] !== "" && row[c] !== "no" && (
+                              <option value={row[c]} disabled>
+                                {row[c]}
+                              </option>
+                            )}
+                            <option value="">{t(`${k}yes`)}</option>
+                            <option value="no">{t(`${k}no`)}</option>
+                          </Select>
+                        ) : isList(c) ? (
                           <Select {...control} value={resolved[c] ?? ""} disabled={c !== "modalityId" && !resolved.modalityId} onChange={(e) => change(row, c, e.target.value)}>
                             <option value="">{t(`${k}choose`)}</option>
                             {optionsOf(c, resolved.modalityId).map((o) => (
@@ -259,8 +343,8 @@ export function QuickGrid({ unitId }: { unitId: string }) {
                           <Input
                             {...control}
                             value={row[c]}
-                            disabled={(c === "guardianName" || c === "guardianPhone") && !minor}
-                            inputMode={c === "birthDate" || c === "phone" || c === "guardianPhone" ? "numeric" : c === "email" ? "email" : undefined}
+                            disabled={((c === "guardianName" || c === "guardianPhone") && !minor) || (c === "nextDueOn" && (!resolved.modalityId || row.alreadyTraining === "no"))}
+                            inputMode={c === "birthDate" || c === "phone" || c === "guardianPhone" || c === "nextDueOn" ? "numeric" : c === "email" ? "email" : undefined}
                             autoComplete="off"
                             onChange={(e) => change(row, c, e.target.value)}
                           />
@@ -300,13 +384,33 @@ export function QuickGrid({ unitId }: { unitId: string }) {
         </table>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="secondary" onClick={addRow}>
+        {/* Sem tirar o foco da célula ao apertar: o erro que surge ao sair dela desceria o botão no meio do clique, e o clique se perderia. */}
+        <Button type="button" variant="secondary" onMouseDown={(e) => e.preventDefault()} onClick={addRow}>
           {t(`${k}add`)}
         </Button>
         <Button type="button" disabled={!canSave} onClick={() => void save()}>
           {t(`${k}save`, { count: filled.length })}
         </Button>
       </div>
+      {review && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setReview(undefined);
+          }}
+          title={t(`${k}confirm.title`)}
+          summary={t(`${k}confirm.total`, { count: review.confirmed.count, value: formatMoney(review.confirmed.totalCents) })}
+          summaryLabel={t(`${k}confirm.list`)}
+          summaryItems={review.students.map((x) => t(`${k}confirm.item`, { row: x.row, name: x.name, charges: chargesText(x.charges) }))}
+          confirmLabel={t(`${k}confirm.button`, { count: review.sent.length })}
+          onConfirm={() => submit(review.sent, review.payload, review.confirmed)}
+        >
+          {when.map((x) => (
+            <p key={x.key}>{t(`${k}confirm.${x.key}`, { count: x.items.length, value: formatMoney(x.items.reduce((sum, c) => sum + c.amountCents, 0)) })}</p>
+          ))}
+          {review.changed && <Banner tone="warn">{t(`${k}confirm.changed`)}</Banner>}
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ const row = (blocked: boolean) =>
   }) as unknown as StudentRow;
 
 describe("studentBatch", () => {
-  it("há o que inativar quando algum marcado tem modalidade não bloqueada (issue 110)", () => {
+  it("há o que bloquear quando algum marcado tem modalidade não bloqueada (issue 110)", () => {
     expect(hasActive([row(true), row(false)])).toBe(true);
     expect(hasActive([row(true)])).toBe(false);
   });
@@ -18,6 +18,13 @@ describe("studentBatch", () => {
       expect(common([row(false), row(false)])).toHaveLength(1);
       expect(common([row(false), row(true)])).toEqual([]);
     }
+  });
+
+  it("a pausada não conta para bloquear nem para turma comum, mas conta para cobrar (RN-INA-13)", () => {
+    const paused = { modalities: [{ ...row(false).modalities[0], paused: true }] } as unknown as StudentRow;
+    expect(hasActive([paused])).toBe(false);
+    expect(commonClasses([row(false), paused])).toEqual([]);
+    expect(chargeUnits([row(false), paused])).toEqual([{ id: "u1", name: "Centro" }]);
   });
 
   it("para cobrar, a unidade comum conta também a modalidade bloqueada (issue 1279)", () => {

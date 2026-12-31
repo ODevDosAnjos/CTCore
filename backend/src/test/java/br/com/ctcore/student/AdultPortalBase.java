@@ -124,11 +124,15 @@ abstract class AdultPortalBase extends OrganizationBase {
     JsonNode enroll(AccountPrincipal who, Offer o, ObjectNode student) throws Exception {
         ObjectNode b = enrollment(o);
         b.set("student", student);
-        return api(who, "POST", "/enrollments/conclude", b, 201);
+        String body = b.toString();
+        var preview = call(at("POST", "/enrollments/preview", json.readTree(Confirmations.newPreview(body))), who).getResponse();
+        return api(who, "POST", "/enrollments/conclude", json.readTree(Confirmations.body(body, preview)), 201);
     }
 
     JsonNode enrollAgain(AccountPrincipal who, Offer o, UUID student) throws Exception {
-        return api(who, "POST", "/students/" + student + "/enrollment/conclude", enrollment(o), 201);
+        String path = "/students/" + student + "/enrollment/";
+        var preview = call(at("POST", path + "preview", enrollment(o)), who).getResponse();
+        return api(who, "POST", path + "conclude", json.readTree(Confirmations.body(enrollment(o).toString(), preview)), 201);
     }
 
     JsonNode enrollAdult(AccountPrincipal who, Offer o, String name, String email) throws Exception {
@@ -151,8 +155,10 @@ abstract class AdultPortalBase extends OrganizationBase {
         ObjectNode b = json.createObjectNode().put("unitId", unit.toString());
         var array = b.putArray("rows");
         for (ObjectNode r : rows) array.add(r);
+        var check = call(at("POST", "/students/quick-registration", json.readTree(Confirmations.dryRun(b.toString()))), who).getResponse();
         List<UUID> ids = new ArrayList<>();
-        for (JsonNode s : api(who, "POST", "/students/quick-registration", b, 201).get("students")) ids.add(id(s, "id"));
+        var batch = json.readTree(Confirmations.batch(b.toString(), check)); // RN-MAT-26: confirma o que a conferência anunciou
+        for (JsonNode s : api(who, "POST", "/students/quick-registration", batch, 201).get("students")) ids.add(id(s, "id"));
         return ids;
     }
 

@@ -15,6 +15,7 @@ const SEM_200: Record<string, string> = {
   "/simulator/checkouts/{id}": "precisa de um pagamento em andamento",
   "/portal/charges/pix-instructions": "precisa de chave Pix na unidade, guardada no armazenamento de arquivos",
   "/portal/charges/{id}/pix-instructions": "precisa de chave Pix na unidade, guardada no armazenamento de arquivos",
+  "/students/{id}/modalities/{modalityRowId}/pause/preview": "precisa de uma modalidade pausada e da função Pausa ligada, que o seed não tem",
 };
 const INEXISTENTE = "00000000-0000-0000-0000-000000000000";
 
@@ -45,6 +46,8 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
   const u = unidades[0];
   const tabela: Record<string, string[]> = {
     "/agenda": [`/agenda?from=${dia(0)}&to=${dia(6)}`],
+    "/organization/functions/{key}/pending": ["/organization/functions/payables/pending"],
+    "/organization/functions/overdue-block/preview": ["/organization/functions/overdue-block/preview?days=30"],
     "/no-class-days/preview": [`/no-class-days/preview?unitIds=${u}&startsOn=${dia(20)}&endsOn=${dia(22)}`],
     "/billing/daily-receipts": [`/billing/daily-receipts?unitId=${u}`, `/billing/daily-receipts?unitId=${u}&from=${dia(-60)}&to=${dia(0)}`],
     "/graduations/context": alunos.map((a) => `/graduations/context?studentId=${a}`),
@@ -56,11 +59,16 @@ async function enderecos(paginas: Record<Perfil, Page>): Promise<Record<string, 
     "/search": ["/search?q=ma", "/search?q=silva"],
     "/portal/charges/pix-instructions": cobrancasPortal.map((c) => `/portal/charges/pix-instructions?ids=${c}`),
     "/portal/payments/options": cobrancasPortal.map((c) => `/portal/payments/options?ids=${c}`),
+    "/charges/return-preview": cobrancas.map((c) => `/charges/return-preview?ids=${c}`),
     "/imports/batches": [`/imports/batches?unitId=${u}`],
     "/imports/templates/{type}": [`/imports/templates/STUDENTS?format=csv&unitId=${u}`],
     "/plans/{id}/value-impact": planos.map((p) => `/plans/${p}/value-impact?valueCents=20000`),
     "/students/{id}/enrollment/class-warnings": alunos.map((a) => `/students/${a}/enrollment/class-warnings?classId=${turmas[0]}`),
+    // Dois dias: o que o aluno já usa responde 422.
+    "/students/{id}/enrollment/due-day": alunos.flatMap((a) => [3, 4].map((d) => `/students/${a}/enrollment/due-day?day=${d}`)),
     "/students/{id}/modalities/{modalityRowId}/end-preview": modalidadesDoAluno.map(([a, m]) => `/students/${a}/modalities/${m}/end-preview`),
+    // Sem aluno pausado no seed, aqui se confere a recusa do contrato.
+    "/students/{id}/modalities/{modalityRowId}/pause/preview": modalidadesDoAluno.map(([a, m]) => `/students/${a}/modalities/${m}/pause/preview?returnsOn=${dia(20)}`),
     "/students/{id}/guardians/{guardianId}/data": fichas.flatMap((a) => a.guardians.map((g: any) => `/students/${a.id}/guardians/${g.guardianId}/data`)),
     "/postal-codes/{cep}": ["/postal-codes/01001000", "/postal-codes/20511000", "/postal-codes/123"],
     "/public/trial/{shortName}": ["/public/trial/mare-alta-tijuca"],

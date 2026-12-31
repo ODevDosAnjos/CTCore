@@ -1,5 +1,5 @@
 import { canAccess, hrefOf, routeById, routes } from "@/routes";
-import type { PermissionMap } from "@/features/permissions/types";
+import type { FunctionMap, PermissionMap } from "@/features/permissions/types";
 
 // RF-BUS-01 (D6): telas e ações achadas no cliente, por nome e sinônimos. O catálogo sai do mapa de rotas (itens do menu que já têm tela);
 // as ações de criar são fixas. Nomes em pt-BR.json: menu.items.<id> e search.screens.<id> (telas); search.actions.<id>.label e .words (ações).
@@ -15,7 +15,7 @@ export interface ScreenHit {
 /** Sem acento nem maiúscula, como o servidor compara. */
 export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-export function searchScreens(term: string, role: string | undefined, permissions: PermissionMap | undefined, t: (key: string) => string): ScreenHit[] {
+export function searchScreens(term: string, role: string | undefined, permissions: PermissionMap | undefined, t: (key: string) => string, functions?: FunctionMap): ScreenHit[] {
   const words = fold(term).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const entries = [
@@ -23,7 +23,7 @@ export function searchScreens(term: string, role: string | undefined, permission
     ...ACTIONS.map((id) => ({ id, kind: "action" as const, label: t(`search.actions.${id}.label`), extra: t(`search.actions.${id}.words`) })),
   ];
   return entries
-    .filter((e) => canAccess(routeById(e.id), role, permissions))
+    .filter((e) => canAccess(routeById(e.id), role, permissions, functions))
     .filter((e) => {
       const hay = fold(`${e.label} ${e.extra}`);
       return words.every((w) => hay.includes(w));

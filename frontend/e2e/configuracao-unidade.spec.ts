@@ -42,7 +42,7 @@ test("@critical configurações da unidade: Coordenador edita e Professor vê a 
 
   // A 360 px nenhuma aba faz a página rolar na horizontal.
   await page.setViewportSize({ width: 360, height: 740 });
-  for (const name of ["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]) {
+  for (const name of ["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos", "Funções"]) {
     await page.getByRole("tab", { name }).click();
     await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     expect(await page.evaluate("document.documentElement.scrollWidth"), name).toBeLessThanOrEqual(360);
@@ -85,7 +85,8 @@ test("@critical lembretes da unidade: desligar, ajustar o dia, religar, salvar e
 
   await page.setViewportSize({ width: 390, height: 844 });
   const rows = page.getByRole("listitem").filter({ has: page.getByRole("switch") });
-  await expect(rows).toHaveCount(5);
+  // Antes, no dia, depois e o aviso de bloqueio: com o bloqueio ligado não há segundo lembrete depois (RN-COB-17, issue 1289).
+  await expect(rows).toHaveCount(4);
   for (const row of await rows.all()) {
     const text = row.locator(":scope > div").first();
     const box = (await text.boundingBox())!;
@@ -192,7 +193,7 @@ test("@critical configurações da academia: seis abas, modalidades sem rodapé 
   await loginAs(page, "ana@exemplo.com");
   await expect(page.getByRole("heading", { name: "Olá, Ana" })).toBeVisible();
   await open(page, `${UNIT}?aba=links`);
-  await expect(page.getByRole("tab")).toHaveText(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos"]);
+  await expect(page.getByRole("tab")).toHaveText(["Dados", "Modalidades", "Faixas Etárias", "Recebimento", "Regras", "Termos", "Funções"]);
   await expect(page.getByRole("tab", { name: "Dados" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Fuso Horário")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Vale para todas as unidades" })).toHaveCount(0);
@@ -205,7 +206,7 @@ test("@critical configurações da academia: seis abas, modalidades sem rodapé 
   await expect(page.getByRole("switch", { name: /Débito Automático/ })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Regras" }).click();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Cobrança", "Alunos", "Aulas Experimentais", "Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Alunos", "Aulas Experimentais", "Lembretes", "Pedidos pelo Portal", "Permissões do Professor"]);
   expect(await page.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);
 });
 

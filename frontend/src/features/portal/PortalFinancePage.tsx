@@ -114,7 +114,13 @@ export function PortalFinancePage() {
           {!family && <PortalChargeHistory reduced={reduced} items={data.history} year={data.year} years={data.years} onYear={(y) => change({ aba: String(y) })} />}
           {reduced && (
             <div className="flex flex-col items-start gap-1">
-              <p className="text-sm text-muted-foreground">{t(narrow ? "portalFinance.reduced.noteShort" : "portalFinance.reduced.note")}</p>
+              <p className="text-sm text-muted-foreground">{t(`portalFinance.reduced.${shell.data?.pausedUntil ? "notePaused" : "note"}${narrow ? "Short" : ""}`)}</p>
+              {/* RN-INA-13: na pausa o portal é reduzido, mas encerrar continua à mão. */}
+              {shell.data?.pausedUntil && (
+                <Link to="/portal/pedidos" className="inline-flex min-h-11 items-center text-sm underline">
+                  {t("portalFinance.reduced.close")}
+                </Link>
+              )}
               <Link to={`/portal/carteirinha${data.selectedStudentId ? `?aluno=${data.selectedStudentId}` : ""}`} className="inline-flex min-h-11 items-center text-sm underline">
                 {t("portalCard.link")}
               </Link>

@@ -39,8 +39,8 @@ public class AdministratorHome {
     public record Lesson(UUID id, String date, String startsAt, String endsAt, boolean cancelled, Agenda.Status status,
             @JsonProperty("class") Ref trainingClass, String title, Ref unit, Ref modality, Ref teacher, int activeStudents) {}
 
-    public record UnitPendings(UUID id, String name, long overdueCount, long pendingProofs, long blockingSoonCount, long openRequests,
-            long termPendingCount, long incompleteCount, long emailProblemCount, long classesWithoutHeadCount) {}
+    public record UnitPendings(UUID id, String name, long overdueCount, long pendingProofs, long blockingSoonCount, long unpaidStudentsCount,
+            long openRequests, long termPendingCount, long incompleteCount, long emailProblemCount, long classesWithoutHeadCount) {}
 
     /** {@code receivedTodayCents} já desconta {@code refundedTodayCents}, o devolvido hoje (issue 1265). */
     public record View(long receivedTodayCents, long refundedTodayCents, long receivedTodayCount, long dueTodayCents, long dueTodayCount, long termPendingCount,
@@ -72,7 +72,7 @@ public class AdministratorHome {
         if (units.isEmpty()) return new View(0, 0, 0, 0, 0, 0, 0, 0, List.of(), List.of());
         CoordinatorHome.PerUnit per = aggregates.perUnit(who, units);
         List<UnitPendings> pendings = per.units().stream().map(u -> new UnitPendings(u.id(), u.name(), u.overdueCount(),
-                u.pendingProofs(), u.blockingSoonCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount(),
+                u.pendingProofs(), u.blockingSoonCount(), u.unpaidStudentsCount(), u.openRequests(), u.termPendingCount(), u.incompleteCount(), u.emailProblemCount(),
                 u.classesWithoutHeadCount())).toList();
         // O aluno de duas unidades conta uma vez no total, como na lista.
         long[] seals = per.seals();

@@ -6,9 +6,12 @@ import { RowMenu } from "@/components/query/RowMenu";
 import { useBelowSm } from "@/components/query/useBelowSm";
 import { EmptyState, ErrorState, ForbiddenState, LoadingState } from "@/components/states";
 import { StatusBadge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { GrantBenefitDialog } from "@/features/benefits/GrantBenefitDialog";
+import { formatCurrency } from "@/lib/format";
 import { ChangeClassDialog } from "./ChangeClassDialog";
+import { ChangeDueDayDialog } from "./ChangeDueDayDialog";
 import { ChangePlanDialog } from "./ChangePlanDialog";
 import { EndModalityDialog } from "./EndModalityDialog";
 import { isOpen, ModalitySituation } from "./modalitySituation";
@@ -53,6 +56,9 @@ function Situation({ row }: { row: EnrollmentModality }) {
   return (
     <span className="flex flex-col items-start gap-1">
       <ModalitySituation row={row} />
+      {row.status === "PAUSED" && row.pause && (
+        <span className="text-sm text-muted-foreground">{row.pause.mode === "REDUCED" ? t(`${k}pauseReduced`, { value: formatCurrency(row.pause.amountCents ?? 0) }) : t(`${k}pauseNoCharge`)}</span>
+      )}
       {open && row.closureRequestedAt && <StatusBadge status="PENDING" label={t(`${k}closureRequested`)} />}
       {open && !row.canEdit && <span className="text-sm text-muted-foreground">{t(`${k}readOnly`)}</span>}
     </span>
@@ -80,6 +86,7 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   const toast = useToast();
   const narrow = useBelowSm();
   const [action, setAction] = useState<Action>();
+  const [changingDay, setChangingDay] = useState(false);
   const { status, data, reload } = enrollment;
   if (status === "loading" || status === "idle") return <LoadingState />;
   if (status === "forbidden") return <ForbiddenState />;
@@ -100,21 +107,32 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
   };
   const k = "students.record.";
   const actions = (row: EnrollmentModality) => <Actions row={row} onAction={setAction} canGrant={canGrant} />;
-  const dueDay = (row: EnrollmentModality) => t(`${k}enrollment.dueDayValue`, { day: row.dueDay });
+  // RN-MAT-03: um dia só por aluno; o mesmo em todas as modalidades, por isso fica no alto, uma vez.
+  const open = data.modalities.find(isOpen);
+  const canChangeDay = data.modalities.some((m) => isOpen(m) && m.canEdit);
   const columns: Column<EnrollmentModality>[] = [
     { key: "modality", label: t(`${k}summary.modalityCol`), render: (m) => <span className="font-medium">{m.modality.name}</span> },
     { key: "class", label: t(`${k}summary.classCol`), render: (m) => <Classes row={m} /> },
     { key: "plan", label: t(`${k}enrollment.planLabel`), render: (m) => <Plan row={m} /> },
-    { key: "due", label: t(`${k}enrollment.dueDay`), render: dueDay },
     { key: "status", label: t(`${k}summary.statusCol`), render: (m) => <Situation row={m} /> },
     { key: "actions", label: t("query.rowActions"), hideLabel: true, align: "end", render: actions },
   ];
   return (
     <>
       <div className="flex flex-col gap-4">
-        {canAdd && (
-          <div className="flex justify-end">
-            <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={openCount >= MAX_ACTIVE} />
+        {(open || canAdd) && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {open && (
+              <div className="mr-auto flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium">{t(`${k}enrollment.dueEveryDay`, { day: open.dueDay })}</span>
+                {canChangeDay && (
+                  <Button type="button" variant="outline" className="min-h-11" aria-label={t(`${k}enrollment.changeDay.openLabel`)} onClick={() => setChangingDay(true)}>
+                    {t(`${k}enrollment.changeDay.open`)}
+                  </Button>
+                )}
+              </div>
+            )}
+            {canAdd && <NewEnrollmentLink studentId={studentId} label={t("students.record.enrollment.add")} disabled={openCount >= MAX_ACTIVE} />}
           </div>
         )}
         {narrow ? (
@@ -131,9 +149,6 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
                       <span>
                         <Plan row={m} />
                       </span>
-                      <span>
-                        {t(`${k}enrollment.dueDay`)}: {dueDay(m)}
-                      </span>
                     </>
                   }
                   badge={<Situation row={m} />}
@@ -147,6 +162,18 @@ export function RecordEnrollment({ studentId, studentName, enrollment, canGrant 
         )}
         <SituationCard studentId={studentId} studentName={studentName} data={data} overdue={overdue} canCancel={canCancel} onDone={() => { reload(); onChanged(); }} />
       </div>
+      {changingDay && open && (
+        <ChangeDueDayDialog
+          studentId={studentId}
+          current={open.dueDay}
+          onClose={() => setChangingDay(false)}
+          onDone={() => {
+            toast.success(t(`${k}enrollment.toast.dueDay`));
+            reload();
+            onChanged();
+          }}
+        />
+      )}
       {action?.kind === "class" && <ChangeClassDialog {...props} row={action.row} />}
       {action?.kind === "plan" && <ChangePlanDialog {...props} row={action.row} />}
       {action?.kind === "benefit" && (

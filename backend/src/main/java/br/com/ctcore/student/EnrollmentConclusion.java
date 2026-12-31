@@ -9,7 +9,14 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.benefit.Benefits;
+import br.com.ctcore.billing.ChargeForecast;
+import br.com.ctcore.billing.ChargePricing;
+import br.com.ctcore.billing.DueDates;
+import br.com.ctcore.billing.EnrollmentSchedule;
 import br.com.ctcore.billing.FirstCharges;
+import br.com.ctcore.billing.MonthlyCharges;
+import br.com.ctcore.billing.MonthlyGeneration;
+import br.com.ctcore.billing.NextDueRule;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -34,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
@@ -52,8 +60,6 @@ public class EnrollmentConclusion {
     private static final Logger LOG = LoggerFactory.getLogger(EnrollmentConclusion.class);
     /** RN-MAT-05: a primeira cobrança vence na data da matrícula, com 5 dias de tolerância. */
     static final int TOLERANCE_DAYS = 5;
-    /** RN-MAT-22: a segunda cobrança é a do primeiro mês, depois do da matrícula, cujo vencimento fica a pelo menos 15 dias dela. */
-    static final int MIN_SECOND_DAYS = 15;
 
     public record BenefitInput(String type, BigDecimal value, String reason, String reasonText, LocalDate validUntil) {}
 
@@ -64,40 +70,71 @@ public class EnrollmentConclusion {
 
     public record UnitRequest(UUID unitId, Boolean feeExempt, String feeExemptReason, String feeExemptReasonText) {}
 
-    public record Request(List<ModalityRequest> modalities, List<UnitRequest> units, UUID portalRequestId) {
+    /**
+     * {@code alreadyTraining} e {@code nextDueOn}: a marca "Já treina aqui" e o próximo vencimento (RN-MAT-26); {@code confirmedCharges}: a quantidade e o total
+     * que a tela mostrou, sem os quais a conclusão não grava.
+     */
+    public record Request(List<ModalityRequest> modalities, List<UnitRequest> units, UUID portalRequestId, Boolean alreadyTraining, LocalDate nextDueOn,
+            ChargeForecast.Confirmation confirmedCharges) {
         public Request(List<ModalityRequest> modalities, List<UnitRequest> units) {
-            this(modalities, units, null);
+            this(modalities, units, null, null, null, null);
+        }
+
+        boolean marked() {
+            return Boolean.TRUE.equals(alreadyTraining);
+        }
+
+        /** O vencimento informado de quem já treina; nulo sem a marca. */
+        LocalDate paidUntil() {
+            return marked() ? nextDueOn : null;
         }
     }
 
-    public record ModalitySummary(UUID unitId, UUID modalityId, UUID planId, String planName, long planCents, long discountCents, long monthlyCents) {}
+    /**
+     * {@code firstCents}: o que se cobra agora por esta modalidade (0 quando o período já está pago ou o benefício zera o valor); {@code proratedDays}: os dias
+     * avulsos dessa cobrança, até o vencimento do aluno (RN-MAT-22), 0 no mês inteiro; {@code nextDueOn}: o vencimento da mensalidade seguinte.
+     */
+    public record ModalitySummary(UUID unitId, UUID modalityId, UUID planId, String planName, long planCents, long discountCents, long monthlyCents, long firstCents,
+            int proratedDays, LocalDate nextDueOn) {}
 
-    /** {@code secondChargeCents}: a mensalidade no mês de {@code secondDueOn}; 0 quando esse mês não gera cobrança (RN-COB-04). */
+    /**
+     * {@code dueDay}: o dia de vencimento do aluno (RN-COB-01); {@code firstDueOn}: hoje; {@code secondDueOn}: o próximo vencimento depois da matrícula e
+     * {@code secondChargeCents}: o que vence nele, 0 quando não há o que cobrar (RN-COB-04).
+     */
     public record UnitSummary(UUID unitId, String unitName, int dueDay, LocalDate firstDueOn, int toleranceDays, long feeCents, boolean feeExempt,
             String feeExemptReason, String feeExemptReasonText, long firstChargeCents, LocalDate secondDueOn, long secondChargeCents) {}
 
     /** RN-MAT-19: cobranças em aberto do aluno nas unidades do pedido, para o Administrador decidir (a decisão por cobrança é da #73). */
     public record OpenDebt(int count, long totalCents) {}
 
-    /** {@code ageWarnings}: RN-MAT-23, as turmas do pedido fora da faixa etária, confirmadas ou não. */
-    public record Preview(List<ModalitySummary> modalities, List<UnitSummary> units, OpenDebt openDebt, List<AgeConfirmation> ageWarnings) {}
+    /**
+     * {@code ageWarnings}: RN-MAT-23, as turmas do pedido fora da faixa etária, confirmadas ou não; {@code forecast}: RN-MAT-26, as cobranças que vão nascer,
+     * agora e, para quem já treina, na data da primeira mensalidade.
+     */
+    public record Preview(List<ModalitySummary> modalities, List<UnitSummary> units, OpenDebt openDebt, List<AgeConfirmation> ageWarnings,
+            ChargeForecast forecast) {}
 
     /** {@code inviteStatus}: SENT, FAILED, MINOR (sem convite próprio), EXISTING_ACCOUNT (conta ativa), NO_EMAIL ou EMAIL_IN_USE (de outra pessoa da academia, RN-ACE-28). */
     public record Concluded(UUID studentId, Enrollments.Enrollment enrollment, Preview summary, boolean termPending, String inviteStatus,
             List<FirstCharges.Charge> charges) {}
 
     /** #900: prévia e conclusão de quem ainda não é aluno (nada existe antes de concluir, RN-MAT-24). */
-    public record NewPreview(LocalDate birthDate, List<ModalityRequest> modalities, List<UnitRequest> units) {}
+    public record NewPreview(LocalDate birthDate, List<ModalityRequest> modalities, List<UnitRequest> units, Boolean alreadyTraining, LocalDate nextDueOn) {}
 
-    public record NewRequest(StudentRegistration.Input student, List<ModalityRequest> modalities, List<UnitRequest> units) {}
+    public record NewRequest(StudentRegistration.Input student, List<ModalityRequest> modalities, List<UnitRequest> units, Boolean alreadyTraining,
+            LocalDate nextDueOn, ChargeForecast.Confirmation confirmedCharges) {}
 
-    private record Facts(UUID studentId, boolean exists, int activeCount, Set<UUID> feeHandled) {
+    /** {@code dueDay}: o dia de vencimento gravado na matrícula; nulo quando ela não existe. */
+    private record Facts(UUID studentId, Integer dueDay, int activeCount, Set<UUID> feeHandled) {
         boolean returning() {
-            return exists && activeCount == 0;
+            return dueDay != null && activeCount == 0;
         }
     }
 
-    private record UnitRow(UUID id, String name, boolean active, ZoneId zone, int dueDay, boolean feeEnabled, long feeCents) {}
+    private record UnitRow(UUID id, String name, boolean active, ZoneId zone, boolean feeEnabled, long feeCents) {}
+
+    /** O resumo e, na ordem das modalidades pedidas, o que cada uma cobra agora e quando vence a próxima. */
+    private record Computed(Preview preview, List<EnrollmentSchedule.Result> schedules) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -111,7 +148,7 @@ public class EnrollmentConclusion {
     private final Clock clock;
     private final TrainingClasses classes;
     private final FirstCharges firstCharges;
-    private final WelcomeEmail welcome;
+    private final MonthlyCharges monthlyCharges;
     private final EnrollmentDrafts drafts;
     private final PortalRequests requests;
     private final StudentRegistration registration;
@@ -120,8 +157,9 @@ public class EnrollmentConclusion {
 
     public EnrollmentConclusion(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Enrollments enrollments,
             BenefitWrite benefits, Permissions permissions, AuditService audit, InviteService invites, OriginProof proofs, Clock clock,
-            TrainingClasses classes, FirstCharges firstCharges, WelcomeEmail welcome, EnrollmentDrafts drafts, PortalRequests requests,
+            TrainingClasses classes, FirstCharges firstCharges, MonthlyCharges monthlyCharges, EnrollmentDrafts drafts, PortalRequests requests,
             StudentRegistration registration, StudentGuardians guardians, StudentAccess access) {
+        this.monthlyCharges = monthlyCharges;
         this.access = access;
         this.registration = registration;
         this.guardians = guardians;
@@ -139,7 +177,6 @@ public class EnrollmentConclusion {
         this.clock = clock;
         this.classes = classes;
         this.firstCharges = firstCharges;
-        this.welcome = welcome;
     }
 
     private static ApiStatusException rule(String field, String message) {
@@ -157,15 +194,6 @@ public class EnrollmentConclusion {
 
     private static ApiStatusException missing() {
         return new ApiStatusException(ErrorCode.NOT_FOUND);
-    }
-
-    /**
-     * RN-MAT-22: o primeiro vencimento da unidade (dia 5 a 28, existe em todo mês) depois do mês da matrícula, que já é o da primeira cobrança, e a pelo
-     * menos 15 dias dela.
-     */
-    static LocalDate suggestSecond(LocalDate enrolledOn, int dueDay) {
-        LocalDate next = enrolledOn.withDayOfMonth(1).plusMonths(1).withDayOfMonth(dueDay);
-        return next.isBefore(enrolledOn.plusDays(MIN_SECOND_DAYS)) ? next.plusMonths(1) : next;
     }
 
     /** RN-MAT-05: a taxa vale se a unidade a ligou e o aluno ainda não tem taxa cobrada nem isenção nela, ou se é retorno de ex-aluno (RN-MAT-19, R21). */
@@ -195,7 +223,7 @@ public class EnrollmentConclusion {
         return transactions.execute(() -> {
             enrollments.requireUnits(who, inputs);
             LocalDate birth = students.inOrganization(who.organizationId(), studentId).birthDate();
-            return compute(who, req, facts(who.organizationId(), studentId), birth);
+            return compute(who, req, facts(who.organizationId(), studentId), birth).preview();
         });
     }
 
@@ -203,10 +231,10 @@ public class EnrollmentConclusion {
     public Preview previewNew(AccountPrincipal who, NewPreview in) {
         students.requireAccess(who);
         if (in == null || in.birthDate() == null) throw new ApiValidationException("birthDate", "obrigatório");
-        Request req = new Request(in.modalities(), in.units());
+        Request req = new Request(in.modalities(), in.units(), null, in.alreadyTraining(), in.nextDueOn(), null);
         List<Enrollments.ModalityInput> inputs = inputs(req);
         Enrollments.checkInputs(inputs);
-        return transactions.execute(() -> compute(who, req, new Facts(null, false, 0, Set.of()), in.birthDate()));
+        return transactions.execute(() -> compute(who, req, new Facts(null, null, 0, Set.of()), in.birthDate()).preview());
     }
 
     /** RF-MAT-02, R1 e R2: faixa etária da turma, sem gravar nada. Fora da faixa, a gravação pede a confirmação da gestão (RN-MAT-23). */
@@ -237,7 +265,7 @@ public class EnrollmentConclusion {
     public Concluded concludeNew(AccountPrincipal who, NewRequest in, String ip) {
         students.requireAccess(who);
         if (in == null || in.student() == null) throw new ApiValidationException("name", "obrigatório");
-        Request req = new Request(in.modalities(), in.units());
+        Request req = new Request(in.modalities(), in.units(), null, in.alreadyTraining(), in.nextDueOn(), in.confirmedCharges());
         List<Enrollments.ModalityInput> inputs = inputs(req);
         Enrollments.checkInputs(inputs);
         StudentRegistration.Input s = in.student();
@@ -245,22 +273,21 @@ public class EnrollmentConclusion {
                 s.postalCode(), s.street(), s.number(), s.complement(), s.district(), s.city(), s.state(), s.cpf(), s.email(), s.phone(), s.gender(), null,
                 s.emergencyName(), s.emergencyRelationship(), s.emergencyPhone(), s.confirmDuplicate(), s.guardians()));
         String[] mail = new String[2];
-        Students.Detail[] seen = new Students.Detail[1];
         List<StudentGuardians.Mail> guardianMails = new ArrayList<>();
         Concluded done;
         try {
             done = transactions.execute(() -> {
                 for (Enrollments.ModalityInput m : inputs) requireUnit(who.organizationId(), m.unitId()); // antes de gravar o aluno: 404, não 400
                 Students.Detail student = registration.insert(who, clean, ip, guardianMails);
-                return concludeInside(who, student.id(), req, inputs, ip, mail, seen, true);
+                return concludeInside(who, student.id(), req, inputs, ip, mail, true, f -> f.requireConfirmed(req.confirmedCharges()));
             });
         } catch (DuplicateKeyException e) { // dois pedidos com o mesmo CPF passaram pela conferência: o índice único decidiu (RN-ALU-04)
             if (clean.cpf() == null) throw e;
             throw StudentRegistration.exists(ErrorCode.STUDENT_CPF_EXISTS,
                     transactions.execute(() -> students.byCpf(who.organizationId(), clean.cpf())).orElseThrow(() -> e));
         }
-        guardians.send(who.organizationId(), guardianMails);
-        return afterCommit(who, done.studentId(), done, mail, seen[0]);
+        guardians.send(who.organizationId(), guardianMails, !req.marked());
+        return afterCommit(who, done.studentId(), done, mail, !req.marked());
     }
 
     /** R4: grava tudo ou nada; a segunda chamada com a mesma modalidade é 409 e não muda nada. */
@@ -269,10 +296,9 @@ public class EnrollmentConclusion {
         List<Enrollments.ModalityInput> inputs = inputs(req);
         Enrollments.checkInputs(inputs);
         String[] mail = new String[2]; // e-mail e código do convite, para enviar depois do commit
-        Students.Detail[] seen = new Students.Detail[1];
         PortalRequests.Saved[] approved = new PortalRequests.Saved[1];
         Concluded done = transactions.execute(() -> {
-            Concluded concluded = concludeInside(who, studentId, req, inputs, ip, mail, seen, false);
+            Concluded concluded = concludeInside(who, studentId, req, inputs, ip, mail, false, f -> f.requireConfirmed(req.confirmedCharges()));
             if (req.portalRequestId() != null) { // RN-MAT-16: o pedido de nova modalidade só fica Aprovado com a matrícula gravada
                 approved[0] = requests.approveApplied(who, req.portalRequestId(), studentId, "NEW_MODALITY", null,
                         inputs.stream().map(m -> new UUID[] {m.unitId(), m.modalityId()}).toList(), ip);
@@ -280,19 +306,17 @@ public class EnrollmentConclusion {
             return concluded;
         });
         if (approved[0] != null) requests.mail(who.organizationId(), approved[0]);
-        return afterCommit(who, studentId, done, mail, seen[0]);
+        return afterCommit(who, studentId, done, mail, !req.marked());
     }
 
-    /** Os e-mails saem depois do commit: boas-vindas e, para o adulto, o convite. */
-    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail, Students.Detail student) {
-        String unitName = done.summary().units().get(0).unitName(); // D6: a primeira unidade da matrícula
-        if (mail[1] == null) {
-            if (student.minor()) welcome.send(who.organizationId(), studentId, student.name(), unitName, true, null); // o convite dos responsáveis saiu no cadastro
-            return done;
-        }
+    /**
+     * O convite do adulto sai depois do commit; o dos responsáveis saiu no cadastro. As boas-vindas vão dentro do primeiro convite (issue 1289):
+     * {@code welcome} é falso para quem já treina, que recebe só o convite (RN-MAT-26).
+     */
+    private Concluded afterCommit(AccountPrincipal who, UUID studentId, Concluded done, String[] mail, boolean welcome) {
+        if (mail[1] == null) return done;
         try {
-            invites.sendInvite(who.organizationId(), mail[0], mail[1]);
-            welcome.send(who.organizationId(), studentId, student.name(), unitName, false, mail[0]);
+            invites.sendInvite(who.organizationId(), mail[0], mail[1], welcome);
             return new Concluded(studentId, done.enrollment(), done.summary(), done.termPending(), "SENT", done.charges());
         } catch (RuntimeException e) { // R8: a matrícula já está gravada; a falha fica no log (sem e-mail nem código)
             LOG.warn("Student invite e-mail was not sent after enrollment: {}", e.getClass().getSimpleName());
@@ -300,9 +324,12 @@ public class EnrollmentConclusion {
         }
     }
 
-    /** O corpo da conclusão, dentro de uma transação da organização aberta por quem chama (a matrícula e o cadastro rápido usam o mesmo caminho). */
-    Concluded concludeInside(AccountPrincipal who, UUID studentId, Request req, List<Enrollments.ModalityInput> inputs, String ip, String[] mail, Students.Detail[] seen,
-            boolean newStudent) {
+    /**
+     * O corpo da conclusão, dentro de uma transação da organização aberta por quem chama (a matrícula e o cadastro rápido usam o mesmo caminho). {@code confirm}
+     * recebe o que vai nascer antes de qualquer cobrança: a matrícula confere ali o número confirmado, e a grade soma o lote para conferir no fim.
+     */
+    Concluded concludeInside(AccountPrincipal who, UUID studentId, Request req, List<Enrollments.ModalityInput> inputs, String ip, String[] mail,
+            boolean newStudent, Consumer<ChargeForecast> confirm) {
         UUID org = who.organizationId();
         enrollments.requireUnits(who, inputs);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", org).param("id", studentId)
@@ -310,8 +337,10 @@ public class EnrollmentConclusion {
         Students.Detail student = students.inOrganization(org, studentId);
         students.requireNotAnonymized(org, studentId);
         Facts facts = facts(org, studentId);
-        Enrollments.Added added = enrollments.addLocked(who, studentId, inputs, ip);
-        Preview summary = compute(who, req, facts, student.birthDate());
+        Enrollments.Added added = enrollments.addLocked(who, studentId, inputs, req.paidUntil(), ip);
+        Computed computed = compute(who, req, facts, student.birthDate());
+        Preview summary = computed.preview();
+        confirm.accept(summary.forecast()); // RN-MAT-26: a recusa desfaz a transação inteira
         Map<UUID, UnitRow> unitRows = new HashMap<>();
         for (int i = 0; i < req.modalities().size(); i++) {
             ModalityRequest m = req.modalities().get(i);
@@ -326,16 +355,15 @@ public class EnrollmentConclusion {
         Map<UUID, FirstCharges.UnitTerms> terms = new LinkedHashMap<>();
         for (UnitSummary u : summary.units()) {
             UUID startId = startUnit(who, studentId, added.enrollmentId(), u, now, ip);
-            terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents(), u.secondDueOn()));
+            terms.put(u.unitId(), new FirstCharges.UnitTerms(u.unitId(), startId, u.firstDueOn(), u.toleranceDays(), u.feeCents()));
         }
-        List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), terms, ip);
+        List<FirstCharges.Charge> charges = firstCharges.create(who, studentId, added.rowIds(), computed.schedules(), terms, ip);
         drafts.deleteFor(org, student.cpf()); // RN-MAT-24: a matrícula concluída não tem mais rascunho
         StudentAccess.Invite invite = access.invite(who, student, ip); // RN-MAT-08, RN-ACE-28
         if (invite.code() != null) {
             mail[0] = student.email();
             mail[1] = invite.code();
         }
-        seen[0] = student;
         boolean termPending = students.row(org, studentId).map(r -> r.seals().contains(StudentSeal.TERM_PENDING)).orElse(true); // mesmo cálculo do selo (RN-MAT-11)
         return new Concluded(studentId, enrollments.get(who, studentId), summary, termPending, invite.status(), charges);
     }
@@ -346,28 +374,31 @@ public class EnrollmentConclusion {
     }
 
     private Facts facts(UUID org, UUID studentId) {
-        boolean exists = jdbc.sql("select count(*) from enrollment where organization_id = :org and student_id = :s").param("org", org).param("s", studentId)
-                .query(Integer.class).single() > 0;
+        Integer dueDay = jdbc.sql("select due_day from enrollment where organization_id = :org and student_id = :s").param("org", org).param("s", studentId)
+                .query(Integer.class).optional().orElse(null);
         int active = jdbc.sql("select count(*) from enrollment_modality where organization_id = :org and student_id = :s and status <> 'ENDED'").param("org", org)
                 .param("s", studentId).query(Integer.class).single();
-        // R21: taxa já tratada = cobrança de taxa do aluno na unidade (qualquer situação) ou isenção registrada no início da matrícula dela.
+        // R21: taxa já tratada = cobrança de taxa do aluno na unidade (qualquer situação), isenção registrada no início da matrícula dela ou a marca "Já treina
+        // aqui" na matrícula (RN-MAT-26: quem já era aluno não paga taxa depois).
         Set<UUID> handled = new HashSet<>(jdbc.sql("select unit_id from charge where organization_id = :org and student_id = :s and type = 'ENROLLMENT_FEE' "
                 + "union select es.unit_id from enrollment_start es join enrollment e on e.organization_id = es.organization_id and e.id = es.enrollment_id "
-                + "where es.organization_id = :org and e.student_id = :s and es.fee_exempt_reason is not null").param("org", org).param("s", studentId)
+                + "where es.organization_id = :org and e.student_id = :s and es.fee_exempt_reason is not null "
+                + "union select u.id from unit u join enrollment e on e.organization_id = u.organization_id "
+                + "where u.organization_id = :org and e.student_id = :s and e.already_training").param("org", org).param("s", studentId)
                 .query(UUID.class).list());
-        return new Facts(studentId, exists, active, handled);
+        return new Facts(studentId, dueDay, active, handled);
     }
 
     private UnitRow unit(UUID org, UUID id) {
-        return jdbc.sql("select u.name, u.active, u.timezone, s.due_day, s.enrollment_fee_enabled, s.enrollment_fee_cents from unit u "
+        return jdbc.sql("select u.name, u.active, u.timezone, s.enrollment_fee_enabled, s.enrollment_fee_cents from unit u "
                 + "join unit_settings s on s.unit_id = u.id where u.organization_id = :org and u.id = :id").param("org", org).param("id", id)
                 .query((rs, n) -> new UnitRow(id, rs.getString(1), rs.getBoolean(2), ZoneId.of(rs.getString(3)),
-                        rs.getInt(4), rs.getBoolean(5), rs.getLong(6)))
+                        rs.getBoolean(4), rs.getLong(5)))
                 .optional().orElseThrow(EnrollmentConclusion::missing);
     }
 
-    /** R1, R2, R3: valores por modalidade e, por unidade, vencimento, taxa e segunda cobrança. Só lê. */
-    private Preview compute(AccountPrincipal who, Request req, Facts facts, LocalDate birth) {
+    /** R1, R2, R3: valores e datas por modalidade e, por unidade, vencimento, taxa e próxima cobrança. Só lê. */
+    private Computed compute(AccountPrincipal who, Request req, Facts facts, LocalDate birth) {
         UUID org = who.organizationId();
         Map<UUID, UnitRow> units = new LinkedHashMap<>();
         for (ModalityRequest m : req.modalities()) {
@@ -375,9 +406,17 @@ public class EnrollmentConclusion {
                 UnitRow row = unit(org, m.unitId());
                 requireManage(who, m.unitId());
                 if (!row.active()) throw rule("unitId", "academia desativada");
+                if (req.marked()) { // RN-MAT-26: "hoje" é o da academia; os planos de vários meses passam os meses deles (#1271)
+                    NextDueRule.problem(req.nextDueOn(), LocalDate.ofInstant(clock.instant(), row.zone()), 1).ifPresent(problem -> {
+                        throw rule("nextDueOn", problem);
+                    });
+                }
                 units.put(m.unitId(), row);
             }
         }
+        if (!req.marked() && req.nextDueOn() != null) throw rule("nextDueOn", "só vale com a marca \"Já treina aqui\"");
+        LocalDate paidUntil = req.paidUntil();
+        List<ChargeForecast.Item> forecast = new ArrayList<>();
         Map<UUID, UnitRequest> asked = new HashMap<>();
         if (req.units() != null) {
             for (UnitRequest u : req.units()) {
@@ -386,7 +425,10 @@ public class EnrollmentConclusion {
             }
         }
         List<ModalitySummary> modalities = new ArrayList<>();
-        Map<UUID, Long> monthlyByUnit = new HashMap<>();
+        List<EnrollmentSchedule.Result> schedules = new ArrayList<>();
+        List<ChargePricing.BenefitTerms> benefitTerms = new ArrayList<>();
+        Map<UUID, Long> firstByUnit = new HashMap<>();
+        Map<UUID, Integer> dayByUnit = new HashMap<>();
         for (ModalityRequest m : req.modalities()) {
             var plan = jdbc.sql("select name, value_cents, unit_id, modality_id, status from plan where organization_id = :org and id = :id").param("org", org)
                     .param("id", m.planId()).query((rs, n) -> new Object[] {rs.getString(1), rs.getLong(2), rs.getObject(3, UUID.class),
@@ -395,24 +437,49 @@ public class EnrollmentConclusion {
                 throw rule("planId", "plano inativo ou de outra modalidade");
             }
             long planCents = (Long) plan[1], monthly = planCents;
+            ChargePricing.BenefitTerms benefit = null;
             if (m.benefit() != null) {
                 String type = BenefitWrite.type(m.benefit().type());
                 long benefitValue = BenefitWrite.value(type, m.benefit().value());
                 BenefitWrite.withinPlan(type, benefitValue, planCents);
                 monthly = Benefits.monthlyValueCents(type, benefitValue, planCents);
+                benefit = new ChargePricing.BenefitTerms(null, type, benefitValue, m.benefit().validUntil(), false);
             }
-            modalities.add(new ModalitySummary(m.unitId(), m.modalityId(), m.planId(), (String) plan[0], planCents, planCents - monthly, monthly));
-            monthlyByUnit.merge(m.unitId(), monthly, Long::sum);
+            LocalDate today = LocalDate.ofInstant(clock.instant(), units.get(m.unitId()).zone());
+            // RN-COB-01: o dia do aluno é o da primeira matrícula (ou da volta); a modalidade a mais segue o dia que ele já tem. A matrícula não escolhe; só quem já
+            // treina informa o próximo vencimento, que vira o dia dele (RN-MAT-26).
+            boolean fresh = facts.activeCount() == 0;
+            int day = fresh ? DueDates.dayOf(paidUntil != null ? paidUntil : today) : facts.dueDay();
+            LocalDate covered = facts.studentId() == null ? null : monthlyCharges.coveredUntil(org, facts.studentId(), m.modalityId());
+            EnrollmentSchedule.Result schedule = paidUntil != null ? EnrollmentSchedule.alreadyTraining(paidUntil, fresh ? null : day, covered)
+                    : fresh ? EnrollmentSchedule.fresh(today, covered) : EnrollmentSchedule.added(today, day, covered);
+            if (paidUntil != null) {
+                forecast.add(ChargeForecast.later(m.unitId(), m.modalityId(), m.planId(), planCents, benefit, schedule, day, today));
+            }
+            long firstCents = 0;
+            int proratedDays = 0;
+            if (schedule.first() != null) {
+                var month = ChargePricing.compose(m.planId(), planCents, benefit, today);
+                firstCents = ChargePricing.charge(month, schedule.first().fullMonths(), schedule.first().days()).amountCents();
+                proratedDays = schedule.first().days();
+                forecast.add(new ChargeForecast.Item("MONTHLY", m.unitId(), m.modalityId(), today, null, proratedDays, firstCents));
+            }
+            modalities.add(new ModalitySummary(m.unitId(), m.modalityId(), m.planId(), (String) plan[0], planCents, planCents - monthly, monthly, firstCents,
+                    proratedDays, schedule.nextDueOn()));
+            schedules.add(schedule);
+            benefitTerms.add(benefit);
+            firstByUnit.merge(m.unitId(), firstCents, Long::sum);
+            dayByUnit.put(m.unitId(), day);
         }
         List<UnitSummary> summaries = new ArrayList<>();
         for (UnitRow unit : units.values()) {
             LocalDate today = LocalDate.ofInstant(clock.instant(), unit.zone());
-            int due = unit.dueDay(); // RN-COB-01: o dia é o da unidade; a matrícula não escolhe
-            long standard = fee(unit.feeEnabled(), unit.feeCents(), facts.feeHandled().contains(unit.id()), facts.returning());
+            long standard = paidUntil != null ? 0 : fee(unit.feeEnabled(), unit.feeCents(), facts.feeHandled().contains(unit.id()), facts.returning());
             UnitRequest ask = asked.get(unit.id());
             long charged = standard;
             Clean reason = null;
             if (ask != null && Boolean.TRUE.equals(ask.feeExempt())) {
+                if (paidUntil != null) throw rule("feeExemptReason", "quem já treina aqui não paga taxa de matrícula");
                 Clean why = feeReason(ask);
                 if (!unit.feeEnabled()) throw rule("feeExemptReason", "a academia não cobra taxa de matrícula");
                 if (standard > 0) {
@@ -420,25 +487,29 @@ public class EnrollmentConclusion {
                     reason = why;
                 }
             }
-            LocalDate second = suggestSecond(today, due);
+            LocalDate second = null;
+            for (int i = 0; i < modalities.size(); i++) {
+                LocalDate next = modalities.get(i).nextDueOn();
+                if (modalities.get(i).unitId().equals(unit.id()) && (second == null || next.isBefore(second))) second = next;
+            }
             long secondCents = 0;
             for (int i = 0; i < modalities.size(); i++) {
                 ModalitySummary m = modalities.get(i);
-                if (m.unitId().equals(unit.id())) secondCents += monthlyOn(m, req.modalities().get(i).benefit(), second.withDayOfMonth(1));
+                if (!m.unitId().equals(unit.id()) || !m.nextDueOn().equals(second)) continue;
+                var slice = EnrollmentSchedule.regular(schedules.get(i).nextPeriodStart(), second, dayByUnit.get(unit.id()));
+                // De quem já treina a mensalidade ainda não nasceu hoje: vale o benefício do dia em que a tarefa a cria, como na previsão.
+                var born = MonthlyGeneration.bornOn(paidUntil != null ? today.plusDays(1) : today, second);
+                var month = ChargePricing.compose(m.planId(), m.planCents(), benefitTerms.get(i), born);
+                secondCents += ChargePricing.charge(month, slice.fullMonths(), slice.days()).amountCents();
             }
-            summaries.add(new UnitSummary(unit.id(), unit.name(), due, today, TOLERANCE_DAYS, charged, reason != null, reason == null ? null : reason.code(), reason == null ? null : reason.text(),
-                    monthlyByUnit.get(unit.id()) + charged, second, secondCents));
+            if (charged > 0) forecast.add(new ChargeForecast.Item("ENROLLMENT_FEE", unit.id(), null, today, null, 0, charged));
+            summaries.add(new UnitSummary(unit.id(), unit.name(), dayByUnit.get(unit.id()), today, TOLERANCE_DAYS, charged, reason != null,
+                    reason == null ? null : reason.code(), reason == null ? null : reason.text(), firstByUnit.get(unit.id()) + charged, second, secondCents));
         }
         var debt = facts.studentId() == null ? new OpenDebt(0, 0) : jdbc.sql("select count(*), coalesce(sum(amount_cents), 0) from charge where organization_id = :org and student_id = :s and status = 'OPEN' "
                 + "and unit_id in (:units)").param("org", org).param("s", facts.studentId()).param("units", units.keySet())
                 .query((rs, n) -> new OpenDebt(rs.getInt(1), rs.getLong(2))).single();
-        return new Preview(modalities, summaries, debt, enrollments.ageWarnings(org, birth, inputs(req)));
-    }
-
-    /** A mensalidade que a geração do dia {@code on} cria (a mesma regra de {@code ChargePricing}): o benefício já vencido nesse dia não vale. */
-    private static long monthlyOn(ModalitySummary m, BenefitInput benefit, LocalDate on) {
-        boolean expired = benefit != null && benefit.validUntil() != null && benefit.validUntil().isBefore(on);
-        return expired ? m.planCents() : m.monthlyCents();
+        return new Computed(new Preview(modalities, summaries, debt, enrollments.ageWarnings(org, birth, inputs(req)), ChargeForecast.of(forecast)), schedules);
     }
 
     /** R6: valida e grava a graduação de origem da modalidade recém-criada. */

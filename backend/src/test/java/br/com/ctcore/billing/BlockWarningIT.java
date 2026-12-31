@@ -22,6 +22,7 @@ class BlockWarningIT extends ReminderBase {
     /** Mensalidade vencida em 2026-09-10 (bloqueio em 2026-10-10) de unidade com conta conectada. */
     private UUID monthly(Tenant t, UUID student) {
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta-sintetica");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID c = charge(t, student, "2026-09-10", "OPEN");
         BillingFixtures.monthly(adminJdbc(), c);
         return c;
@@ -41,12 +42,14 @@ class BlockWarningIT extends ReminderBase {
         } finally {
             release(logs);
         }
-        assertThat(mails("rem-bloqueio%")).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "BLOCK_WARNING"));
+        flush();
+        assertThat(mails("rem-bloqueio%")).singleElement().satisfies(m -> assertThat(m).containsEntry("template", "BLOCK_WARNING")
+                .containsEntry("subject", "Boxe de Maria pode ser bloqueado em 10/10"));
         assertThat(history(c)).singleElement().satisfies(h -> assertThat(h).containsEntry("kind", "BLOCK_WARNING").containsEntry("channel", "EMAIL").containsEntry("status", "SENT"));
         assertThat(adminJdbc().queryForObject("select count(*) from sms_log where student_id = ?", Integer.class, s)).isZero();
         // RN-COB-21 (issue 98, CA8): o aviso de bloqueio por e-mail traz o botão "Pagar agora" com o link da cobrança.
         assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL).singleElement().satisfies(m -> assertThat(m.content())
-                .contains("Pagar agora", PayLinkFixtures.link(c), "5 dias").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
+                .contains("Pagar agora", PayLinkFixtures.link(c), "A partir de 10/10/2026").doesNotContainIgnoringCase("taxa").doesNotContainIgnoringCase("whatsapp"));
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("rem-bloqueio") || e.getFormattedMessage().contains("11912345678")
                 || e.getFormattedMessage().contains("bloqueado"));
     }
@@ -67,10 +70,11 @@ class BlockWarningIT extends ReminderBase {
 
         assertThat(job().runOnce()).isEqualTo(3);
         assertThat(job().runOnce()).isZero();
+        flush();
 
         for (UUID c : new UUID[] {withPhone, noPhone, opened}) {
             assertThat(outbox.list()).filteredOn(m -> m.type() == Outbox.Type.EMAIL && m.content().contains(PayLinkFixtures.link(c))).singleElement()
-                    .satisfies(m -> assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link(c), "5 dias"));
+                    .satisfies(m -> assertThat(m.content()).contains("Pagar agora", PayLinkFixtures.link(c), "A partir de 10/10/2026"));
         }
         assertThat(outbox.list()).hasSize(3).allMatch(m -> m.type() == Outbox.Type.EMAIL);
         for (UUID c : new UUID[] {withPhone, noPhone}) {
@@ -84,6 +88,7 @@ class BlockWarningIT extends ReminderBase {
     @DisplayName("CA9: avulsa, taxa de matrícula e unidade sem conta conectada não recebem")
     void notCovered() {
         var t = tenant();
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID s = adult(t, "rem-fora@example.com");
         UUID oneOff = charge(t, s, "2026-09-10", "OPEN"), fee = charge(t, s, "2026-09-10", "OPEN");
         adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);

@@ -22,7 +22,8 @@ Decisão do dono de 20/11/2026 (RNF-55). Vale para todo texto que aparece para a
 
 | Uso | Termo | Não usar |
 | --- | --- | --- |
-| Pessoa deixa de estar ativa (aluno, professor) | Inativar | Desativar |
+| Professor deixa de estar ativo | Inativar | Desativar |
+| Aluno deixa de poder treinar (dívida ou pedido) | Bloquear | Inativar, Suspender |
 | Coisa deixa de valer (turma, plano, modalidade, Auxiliar) | Desativar | Inativar |
 | Modalidade da matrícula ou benefício termina | Encerrar | Cancelar |
 | Cobrança, aula ou comunicado deixa de existir | Cancelar | Excluir |

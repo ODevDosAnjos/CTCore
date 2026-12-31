@@ -18,7 +18,6 @@ export const modalityRow = (over: Partial<EnrollmentModality> = {}): EnrollmentM
   closureRequestedAt: null,
   blocksOn: null,
   blockedAt: null,
-  reactivableOn: null,
   ...over,
 });
 
@@ -45,6 +44,6 @@ export function choiceRoutes(calls: string[] = []) {
       return HttpResponse.json({ items: [{ id: "p1", name: "Plano Mensal", valueCents: 18000, weeklyFrequency: 3 }, { id: "p2", name: "Plano Trimestral", valueCents: 22000, weeklyFrequency: null }], page: 1, size: 100, total: 2 });
     }),
     http.get("/api/v1/units/current", () => HttpResponse.json({ id: "u1", name: "Centro", coverUrl: null, paymentAccount: null })),
-    http.get("/api/v1/units/:id", () => HttpResponse.json({ settings: { dueDay: 12 } })),
+    http.get("/api/v1/units/:id", () => HttpResponse.json({ settings: {} })),
   ];
 }

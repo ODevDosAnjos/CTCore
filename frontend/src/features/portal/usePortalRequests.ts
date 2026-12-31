@@ -32,6 +32,8 @@ export interface ModalityOption {
   closureRequestedAt: string | null;
   classes: ClassOption[];
   plans: PlanOption[];
+  /** RN-INA-13: pausada, sem turmas nem planos; dela só se pede o encerramento. */
+  paused?: boolean;
 }
 export interface OfferOption {
   unitId: string;

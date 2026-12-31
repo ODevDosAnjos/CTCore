@@ -17,7 +17,9 @@ export interface PortalCardData {
   organization: { name: string; logoUrl: string | null };
   student: { id: string; name: string; photoUrl: string | null };
   students: { id: string; name: string; self: boolean }[];
-  status: "ACTIVE" | "INACTIVE";
+  status: "ACTIVE" | "INACTIVE" | "PAUSED";
+  /** RN-INA-13: primeira data de volta, só no `PAUSED`. */
+  returnsOn?: string | null;
   today: string;
   generatedAt: string;
   timezone: string;

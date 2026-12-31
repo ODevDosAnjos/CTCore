@@ -3,6 +3,7 @@ package br.com.ctcore.mail;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.com.ctcore.integration.OutgoingEmail;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -61,7 +62,7 @@ class EmailServiceIT extends PostgresIT {
         @Override public boolean isEnabled() { return enabled; }
 
         @Override
-        public SendResult send(String to, String subject, String body) {
+        public SendResult send(OutgoingEmail mail) {
             calls.incrementAndGet();
             if (delayMs > 0) {
                 try { Thread.sleep(delayMs); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
@@ -69,7 +70,7 @@ class EmailServiceIT extends PostgresIT {
             return switch (mode) {
                 case "throw" -> throw new IllegalStateException("smtp down for ana@x.com");
                 case "notsent" -> SendResult.NOT_SENT;
-                default -> real.send(to, subject, body);
+                default -> real.send(mail);
             };
         }
     }

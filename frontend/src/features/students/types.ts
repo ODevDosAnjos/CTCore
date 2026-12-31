@@ -1,5 +1,7 @@
 import type { ChargeSituation } from "@/features/charges/types";
 import type { AgeConfirmation } from "./ageRange";
+import type { ReturnLine } from "@/features/payments/ReturnNotice";
+import type { ChargeForecast, ConfirmedCharges } from "./enrollment-wizard/types";
 // Formato do servidor (docs/openapi.yaml: StudentDetail, StudentGuardianRow, StudentRef, PortalStudentCard). As telas vêm na ficha (#60), na matrícula (#67) e no portal (#89).
 // ENDED: sem acesso (tirado pela gestão); EXPIRED: encerrado pelo prazo do ex-aluno (RN-INA-09), sem convite.
 export type StudentGuardianAccess = "PENDING" | "ACTIVE" | "ENDED" | "EXPIRED";
@@ -102,7 +104,7 @@ export interface StudentInput {
 
 // Espelha StudentRow e StudentList do OpenAPI (RF-ALU-01). CPF, e-mail, telefone, endereço e emergência nunca vêm na lista.
 export type StudentSeal = "INCOMPLETE_REGISTRATION" | "EMAIL_PROBLEM" | "BIRTHDAY_TODAY" | "NEW" | "SCHOLARSHIP" | "TERM_PENDING";
-export type EnrollmentStatus = "NONE" | "ACTIVE" | "INACTIVE" | "FORMER";
+export type EnrollmentStatus = "NONE" | "ACTIVE" | "INACTIVE" | "PAUSED" | "FORMER";
 // Modalidade não encerrada na linha da lista (StudentRowModality); level é a faixa atual (issue 899), nula sem graduação ou com a graduação desligada.
 export interface StudentRowModality {
   id: string;
@@ -110,6 +112,8 @@ export interface StudentRowModality {
   modality: { id: string; name: string };
   primaryClass: { id: string; name: string };
   blocked: boolean;
+  /** RN-INA-13: modalidade pausada. */
+  paused?: boolean;
   level: { id: string; name: string; color: string; secondaryColor: string | null; degree: number } | null;
 }
 // Lista simples de turma ou aula (StudentSimple): sem CPF, contato, valores nem selos.
@@ -122,6 +126,8 @@ export interface StudentSimple {
   beltSecondaryColor: string | null;
   degree: number;
   blocked: boolean;
+  /** RN-INA-13; para o Professor vem sempre falso e a pausada chega como `blocked` (RN-CHK-05). */
+  paused?: boolean;
 }
 export interface StudentRow {
   id: string;
@@ -225,17 +231,25 @@ export interface EnrollmentModality {
   plan: EnrollmentNamed;
   nextPlan: EnrollmentNamed | null;
   dueDay: number;
-  status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "ENDED";
+  status: "ACTIVE" | "BLOCKED_OVERDUE" | "BLOCKED_MANAGEMENT" | "PAUSED" | "ENDED";
   /** RN-INA-01: dia em que o atraso bloqueia a modalidade ativa; nulo sem atraso. */
   blocksOn: string | null;
   blockedAt: string | null;
-  /** Só na bloqueada pela gestão: primeiro dia em que a reativação manual vale (RN-INA-07). */
-  reactivableOn: string | null;
+  /** RN-INA-13: data de volta e dados da pausa em andamento; nulos sem pausa. */
+  returnsOn?: string | null;
+  pause?: { startsOn: string; mode: "NO_CHARGE" | "REDUCED"; amountCents: number | null; reason: string | null; reasonText: string | null } | null;
   startedAt: string;
   endedAt: string | null;
   canEdit: boolean;
   /** RN-MAT-18: instante do pedido de encerramento aberto ("Encerramento solicitado"). */
   closureRequestedAt: string | null;
+}
+/** Espelha DueDayPreview do OpenAPI: o que muda por modalidade ativa antes de confirmar o dia novo. */
+export interface DueDayPreview {
+  currentDueDay: number;
+  dueDay: number;
+  lines: { modalityRowId: string; modality: string; plan: string; currentDueOn: string; newDueOn: string; proratedDays: number; proratedCents: number; amountCents: number }[];
+  totalCents: number;
 }
 export interface Enrollment {
   id: string | null;
@@ -291,8 +305,46 @@ export interface GraduationTimeline {
 export type QuickRegistrationRow = {
   name?: string; birthDate?: string; phone?: string; email?: string; guardianName?: string; guardianPhone?: string;
   modalityId?: string; classId?: string; planId?: string; confirmDuplicate?: boolean; ageConfirmation?: AgeConfirmation;
+  /** "Já treina aqui" e o próximo vencimento, só com a matrícula (RN-MAT-26). */
+  alreadyTraining?: boolean; nextDueOn?: string;
 };
-export type QuickRegistrationInput = { unitId: string; dryRun?: boolean; rows: QuickRegistrationRow[] };
-export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number; ageWarning?: AgeConfirmation };
+export type QuickRegistrationInput = { unitId: string; dryRun?: boolean; rows: QuickRegistrationRow[]; confirmedCharges?: ConfirmedCharges };
+export type QuickRowCheck = { index: number; errors: { field: string; message: string }[]; duplicate?: { id: string; name: string; photoUrl: string | null }; duplicateOfRow?: number; ageWarning?: AgeConfirmation; forecast?: ChargeForecast };
 export type QuickRegistrationCheck = { rows: QuickRowCheck[] };
 export type QuickRegistrationCreated = { created: number; students: { id: string; name: string }[] };
+
+// RN-INA-13: a pausa e a conta da volta (espelham PausePreview, PauseChangePreview e ReturnLine do OpenAPI).
+export interface PauseCharge {
+  chargeId: string;
+  modalityRowId: string;
+  modality: string;
+  periodStart: string;
+  dueOn: string;
+  amountCents: number;
+}
+export type PauseDecision = { chargeId: string; action: "KEEP" | "CANCEL" };
+export type PauseMode = "NO_CHARGE" | "REDUCED";
+export interface PauseStudentPreview {
+  studentId: string;
+  name: string;
+  blocker: "NOT_ACTIVE" | "CLOSURE_REQUEST" | "AMOUNT_NOT_LOWER" | null;
+  modalities: { modalityRowId: string; modality: string; monthlyCents: number }[];
+  charges: PauseCharge[];
+  returns: ReturnLine[];
+}
+export interface PausePreview {
+  students: PauseStudentPreview[];
+  canCancel: boolean;
+}
+export interface PauseChangePreview {
+  charges: PauseCharge[];
+  canCancel: boolean;
+  back: ReturnLine;
+}
+export interface PausePreviewInput {
+  studentIds: string[];
+  modalityRowIds?: string[];
+  returnsOn: string;
+  mode: PauseMode;
+  amountCents?: number;
+}

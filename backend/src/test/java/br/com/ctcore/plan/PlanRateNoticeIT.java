@@ -25,6 +25,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-PLA-04 (R3): mudar o valor do plano avisa quem paga por cada aluno afetado, uma vez, com o que mudou; nome sozinho ou transação desfeita não envia nada. */
 class PlanRateNoticeIT extends OrganizationBase {
     private static final String NEXT = "O novo valor vale a partir da próxima cobrança gerada.";
+    // Issue 1289: no e-mail de quem tem a próxima data conhecida, a frase diz de quem e a partir de quando; o portal segue com a genérica.
+    private static final String FROM = ": o novo valor vale a partir da mensalidade com vencimento em 10/01/2100.";
     private static final String UPCOMING = "O novo valor vale também para as próximas mensalidades.";
 
     @Autowired ObjectMapper json;
@@ -83,8 +85,9 @@ class PlanRateNoticeIT extends OrganizationBase {
         var b = adminJdbc().queryForList("select id, type, value from benefit where enrollment_modality_id = ?", row).stream().findFirst().orElse(Map.of());
         long amount = b.isEmpty() ? 15000 : Benefits.monthlyValueCents((String) b.get("type"), (Long) b.get("value"), 15000);
         adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, plan_id, reference_month, due_on, plan_cents, benefit_id, "
-                + "benefit_type, benefit_value, benefit_cents, amount_cents) values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2100-01-01', date '" + BillingFixtures.FAR_DUE
-                + "', 15000, ?, ?, ?, ?, ?)", s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), b.get("id"), b.get("type"), b.get("value"), 15000 - amount, amount);
+                + "benefit_type, benefit_value, benefit_cents, amount_cents, period_start, period_end, full_months) "
+                + "values (gen_random_uuid(), ?, ?, ?, 'MONTHLY', ?, ?, date '2100-01-01', date '" + BillingFixtures.FAR_DUE
+                + "', 15000, ?, ?, ?, ?, ?, date '" + BillingFixtures.FAR_DUE + "', date '" + BillingFixtures.FAR_DUE + "' + 1, 1)", s.t().orgId(), s.t().unitId(), student(row), row, s.plan(), b.get("id"), b.get("type"), b.get("value"), 15000 - amount, amount);
     }
 
     /** Boleto a vencer da mensalidade, com o valor de hoje dela (o vencimento fica longe, porque a aplicação usa o relógio de verdade). */
@@ -133,8 +136,8 @@ class PlanRateNoticeIT extends OrganizationBase {
     void failureLogsOnlyClass() throws Exception {
         var s = setup();
         org.mockito.Mockito.doThrow(new IllegalStateException("falha rate-0@example.com")).when(emailSpy)
-                .sendText(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.startsWith("rate-0-"), org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+                .sendContent(org.mockito.ArgumentMatchers.any(UUID.class), org.mockito.ArgumentMatchers.startsWith("rate-0-"), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
         Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> logs = new ListAppender<>();
         logs.start();
@@ -188,7 +191,7 @@ class PlanRateNoticeIT extends OrganizationBase {
 
         assertThat(put(s, 2, 17000, "KEEP")).isEqualTo(200);
         assertThat(sent(s)).containsExactlyInAnyOrder(address(first), address(second), address(s.rows()[1]), guardianAddress(s));
-        for (String to : sent(s)) assertThat(mail(to)).containsSubsequence("O valor do plano ", " passou a ser R$ 170,00.", NEXT).doesNotContain("A mensalidade", UPCOMING);
+        for (String to : sent(s)) assertThat(mail(to)).containsSubsequence("O valor do plano ", " passou a ser R$ 170,00.", FROM).doesNotContain("A mensalidade", UPCOMING, NEXT);
     }
 
     @Test
@@ -207,8 +210,8 @@ class PlanRateNoticeIT extends OrganizationBase {
         assertThat(sent(s)).hasSize(2);
         assertThat(mail(guardianAddress(s))).containsSubsequence("O valor do plano ", " passou a ser R$ 170,00.",
                 "A mensalidade 01/2100 de Aluno, com vencimento em 10/01/2100, ainda não foi paga e também mudou: de R$ 150,00 para R$ 170,00.",
-                "A mensalidade 01/2100 de Bia, com vencimento em 10/01/2100, ainda não foi paga e também mudou: de R$ 150,00 para R$ 170,00.", UPCOMING).doesNotContain(NEXT);
-        assertThat(mail(address(s.rows()[0]))).contains(NEXT).doesNotContain("A mensalidade", UPCOMING);
+                "A mensalidade 01/2100 de Bia, com vencimento em 10/01/2100, ainda não foi paga e também mudou: de R$ 150,00 para R$ 170,00.", UPCOMING).doesNotContain(NEXT, FROM);
+        assertThat(mail(address(s.rows()[0]))).contains("Aluno" + FROM).doesNotContain("A mensalidade", UPCOMING, NEXT);
     }
 
     @Test
@@ -268,8 +271,8 @@ class PlanRateNoticeIT extends OrganizationBase {
         assertThat(put(s, 2, 15010, "ADJUST")).isEqualTo(200);
         assertThat(adminJdbc().queryForMap("select plan_cents, amount_cents from charge where enrollment_modality_id = ?", s.rows()[0]))
                 .containsEntry("plan_cents", 15010L).containsEntry("amount_cents", 150L);
-        assertThat(mail(address(s.rows()[0]))).contains(NEXT).doesNotContain("A mensalidade", UPCOMING);
-        assertThat(mail(address(s.rows()[1]))).contains("de R$ 150,00 para R$ 150,10.", UPCOMING).doesNotContain(NEXT);
+        assertThat(mail(address(s.rows()[0]))).contains("Aluno" + FROM).doesNotContain("A mensalidade", UPCOMING, NEXT);
+        assertThat(mail(address(s.rows()[1]))).contains("de R$ 150,00 para R$ 150,10.", UPCOMING).doesNotContain(NEXT, FROM);
     }
 
     @Test

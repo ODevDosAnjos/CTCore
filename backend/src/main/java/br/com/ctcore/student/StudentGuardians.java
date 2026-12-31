@@ -142,8 +142,13 @@ public class StudentGuardians {
     }
 
     public void send(UUID organizationId, List<Mail> mails) {
+        send(organizationId, mails, true);
+    }
+
+    /** {@code welcome}: falso quando a matrícula é de quem já treina (RN-MAT-26): vai o convite sem as boas-vindas. */
+    void send(UUID organizationId, List<Mail> mails, boolean welcome) {
         for (Mail m : mails) {
-            if (m.code() != null) invites.sendInvite(organizationId, m.email(), m.code());
+            if (m.code() != null) invites.sendInvite(organizationId, m.email(), m.code(), welcome);
         }
     }
 

@@ -12,6 +12,7 @@ import { useSession } from "@/features/auth/SessionProvider";
 import { useAccountPhoto } from "@/features/account/useAccount";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { useFocusOnRoute } from "@/components/layout/useFocusOnRoute";
+import { formatDate } from "@/lib/format";
 import { useRouteFade } from "@/components/layout/useRouteFade";
 import { PortalBrand } from "./PortalBrand";
 import { PortalTabs } from "./PortalTabs";
@@ -36,7 +37,8 @@ export function PortalShell() {
   const count = data?.unreadAnnouncements ?? 0;
   const name = session?.account.name || session?.account.email;
   const roleName = role ? t(`chooseLink.roles.${role}`) : "";
-  const roleLabel = reduced ? t("portalShell.inactive", { role: roleName }) : roleName;
+  const pausedUntil = data?.pausedUntil;
+  const roleLabel = reduced ? t(pausedUntil ? "portalShell.paused" : "portalShell.inactive", { role: roleName }) : roleName;
   return (
     <PortalShellContext.Provider value={shell}>
     <ToastProvider>
@@ -65,7 +67,7 @@ export function PortalShell() {
       {reduced && (
         <p role="status" className="flex items-center gap-2 border-b bg-muted px-4 py-2 text-sm">
           <Lock aria-hidden="true" className="size-4 shrink-0" />
-          {t("portalShell.reduced")}
+          {pausedUntil ? t("portalShell.pausedNotice", { date: formatDate(pausedUntil) }) : t("portalShell.reduced")}
         </p>
       )}
       <main id="conteudo" ref={main} tabIndex={-1} className="mx-auto w-full max-w-280 flex-1 px-4 pb-20 pt-6 focus:outline-none md:pb-6">

@@ -69,7 +69,6 @@ class StudentQuickRegistrationIT extends OrganizationBase {
         UUID m = adminJdbc().queryForList("select id from modality order by name", UUID.class).get(index);
         adminJdbc().update("insert into organization_modality (organization_id, modality_id, active) values (?, ?, true) on conflict do nothing", t.orgId(), m);
         adminJdbc().update("insert into unit_modality (organization_id, unit_id, modality_id, offered) values (?, ?, ?, true) on conflict do nothing", t.orgId(), unit, m);
-        adminJdbc().update("update unit_settings set due_day = 5 where unit_id = ?", unit);
         UUID teacher = UUID.randomUUID(), klass = UUID.randomUUID(), plan = UUID.randomUUID();
         adminJdbc().update("insert into teacher (id, organization_id, name, name_key) values (?, ?, 'Professor', 'professor')", teacher, t.orgId());
         adminJdbc().update("insert into training_class (id, organization_id, unit_id, name, name_key, modality_id, head_teacher_id, status) values (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')",
@@ -100,7 +99,13 @@ class StudentQuickRegistrationIT extends OrganizationBase {
     }
 
     private MockHttpServletResponse post(JsonNode body, AccountPrincipal who) throws Exception {
-        return call(MockMvcRequestBuilders.post("/api/v1/students/quick-registration").contentType("application/json").content(body.toString()), who).getResponse();
+        String content = body.path("dryRun").asBoolean() || body.has("confirmedCharges") ? body.toString()
+                : Confirmations.batch(body.toString(), send(Confirmations.dryRun(body.toString()), who));
+        return send(content, who);
+    }
+
+    private MockHttpServletResponse send(String content, AccountPrincipal who) throws Exception {
+        return call(MockMvcRequestBuilders.post("/api/v1/students/quick-registration").contentType("application/json").content(content), who).getResponse();
     }
 
     private JsonNode ok(MockHttpServletResponse r, int status) throws Exception {

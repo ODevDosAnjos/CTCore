@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { concluding } from "./concluding";
 
 const openapi = parse(readFileSync(join(process.cwd(), "../docs/openapi.yaml"), "utf8"));
 const json = { "Content-Type": "application/json" };
@@ -19,7 +20,7 @@ const bjj = { unitId: CENTRO, modalityId: "00000000-0000-0000-0000-000000000103"
 // Matricula o aluno menor (uma mensalidade de R$ 200,00) e cria mais duas avulsas de R$ 200,00 (não há geração adiantada, issue 651);
 // devolve o id da linha e as cobranças.
 async function charges() {
-  const done = await send("POST", `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
+  const done = await concluding(send, `/students/${ADULT}/enrollment/conclude`, { modalities: [bjj], units: [{ unitId: CENTRO }] });
   expect(done.status).toBe(201);
   const body = await done.json();
   const rowId = body.enrollment.modalities[0].id as string;

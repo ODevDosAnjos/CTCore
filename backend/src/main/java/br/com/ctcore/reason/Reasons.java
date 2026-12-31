@@ -28,7 +28,10 @@ public final class Reasons {
         LINK_GUARDIAN("GUARDIAN_ADDED", "GUARDIAN_REPLACED", "DATA_CORRECTION"),
         UNLINK_GUARDIAN("GUARDIAN_REMOVED", "ADDED_BY_MISTAKE", "NO_LONGER_RESPONSIBLE"),
         CHANGE_ENROLLMENT("SCHEDULE_CHANGE", "STUDENT_REQUEST", "LEVEL_CHANGE", "PLAN_CHANGE", "MOVED"),
-        INACTIVATE("STUDENT_REQUEST", "TRAVEL", "FINANCIAL", "INJURY"),
+        /** RN-INA-06 (issue 1277): viagem e lesão são motivos de pausa, não de bloqueio. */
+        BLOCK("STUDENT_REQUEST", "FINANCIAL"),
+        /** RN-INA-13 (issue 1277): lesão e gestação são dado de saúde, só a gestão lê. */
+        PAUSE("INJURY", "TRAVEL", "PREGNANCY", "WORK_STUDY"),
         REACTIVATE("AGREEMENT", "STUDENT_REQUEST", "ENTERED_BY_MISTAKE"),
         END_MODALITY("CITY_CHANGE", "FINANCIAL", "SCHEDULE", "INJURY", "DISSATISFACTION"),
         SKIP_GRADUATION_STEP("PREVIOUS_EXPERIENCE", "COMPETITION_RESULT", "ABOVE_LEVEL_SKILL", "UNRECORDED_GRADUATION"),
@@ -64,6 +67,8 @@ public final class Reasons {
             Map.entry("AGREEMENT", "Acordo com o aluno"), Map.entry("DUPLICATE", "Duplicada"),
             Map.entry("FINANCIAL_DIFFICULTY", "Dificuldade financeira"), Map.entry("INSTALLMENT_AGREEMENT", "Acordo de parcelamento"),
             Map.entry("VALUE_CORRECTION", "Correção de valor"), Map.entry("DUE_DATE_CHANGE", "Mudança de vencimento"),
+            Map.entry("STUDENT_BLOCKED", "Modalidade bloqueada"), Map.entry("STUDENT_PAUSED", "Modalidade pausada"),
+            Map.entry("PREGNANCY", "Gestação"), Map.entry("WORK_STUDY", "Trabalho ou estudo"),
             Map.entry("PROMOTION", "Promoção"), Map.entry("RETURNING_STUDENT", "Aluno que voltou"), Map.entry("PARTNERSHIP", "Parceria ou convênio"),
             Map.entry("COURTESY", "Cortesia"), Map.entry("ATHLETE_SCHOLARSHIP", "Bolsa atleta"), Map.entry("ACADEMY_TEACHER", "Professor da academia"),
             Map.entry("FAMILY", "Desconto Familiar"), Map.entry("FINANCIAL_SITUATION", "Situação financeira"),

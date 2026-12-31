@@ -188,7 +188,7 @@ class GraduationBatchIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA1, CA9: três alunos de uma vez, cada um com a linha nova, auditoria, selo e e-mail, sem mexer em valores")
+    @DisplayName("CA1, CA9: três alunos de uma vez, cada um com a linha nova, auditoria, selo e aviso no portal, sem mexer em valores")
     void registers() throws Exception {
         var w = world();
         String before = money();
@@ -209,7 +209,7 @@ class GraduationBatchIT extends OrganizationBase {
         assertThat(audits(w)).isEqualTo(3);
         assertThat(adminJdbc().queryForObject("select count(*) from audit_log where action = 'student.graduation_registered' and entity_type = 'student' and organization_id = '" + w.t().orgId() + "' "
                 + "and (after_data ->> 'batch') = 'true'", Integer.class)).isEqualTo(3);
-        assertThat(mails()).isEqualTo(3);
+        assertThat(mails()).isZero(); // issue 1289: só no portal
         assertThat(money()).isEqualTo(before);
         var list = json.readTree(call(MockMvcRequestBuilders.get("/api/v1/graduations"), coordinator(w)).getResponse().getContentAsString());
         assertThat(list.get("total").asInt()).isEqualTo(7);
@@ -342,7 +342,7 @@ class GraduationBatchIT extends OrganizationBase {
 
         adminJdbc().update("update student set email = null where id = ?", w.ana());
         created(body(w, item(w.ana(), w.white(), 2, "NEXT_DEGREE"), item(w.davi(), w.purple(), 0, "NEXT_DEGREE")), coord);
-        assertThat(mails()).isEqualTo(1);
+        assertThat(mails()).isZero();
 
         adminJdbc().execute("alter table email_message add constraint email_message_broken check (false) not valid");
         try {

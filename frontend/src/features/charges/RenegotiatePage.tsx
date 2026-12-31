@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { MoneyField } from "@/components/fields/fields";
 import { FormBlock, FormCard, FormPage } from "@/components/forms/FormPage";
@@ -82,6 +83,7 @@ export function RenegotiatePage() {
 
 function Form({ charge, onClose }: { charge: ChargeRow; onClose: () => void }) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const toast = useToast();
   const reference = useReference();
   const original = charge.amountCents;
@@ -216,7 +218,7 @@ function Form({ charge, onClose }: { charge: ChargeRow; onClose: () => void }) {
             <ReasonSelect context="RENEGOTIATE" label={t("charges.actions.reason")} value={reason} onChange={setReason} textError={err.fields.reasonText} error={err.fields.reason || undefined} />
           </FormCard>
         </FormBlock>
-        <SummaryBox label={t(`${k}summary`)} items={[t(`${k}summaryOriginal`), t(`${k}summaryBlock`, { modality }), t(`${k}summaryPortal`, { name: first })]} />
+        <SummaryBox label={t(`${k}summary`)} items={[t(`${k}summaryOriginal`), ...(blockOn ? [t(`${k}summaryBlock`, { modality })] : []), t(`${k}summaryPortal`, { name: first })]} />
         {err.form && <Banner tone="danger">{err.form}</Banner>}
       </FormPage>
     </form>

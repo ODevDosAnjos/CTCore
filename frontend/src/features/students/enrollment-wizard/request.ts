@@ -1,6 +1,6 @@
 import { EMPTY_REASON, reasonBody, reasonValid } from "@/features/reasons/reasons";
 import { addressBody } from "@/components/forms/address";
-import type { ConclusionRequest, Drafts, ModalityDraft, NewStudentInput, StudentDraft } from "./types";
+import type { ConclusionRequest, Drafts, ModalityDraft, NewStudentInput, StudentDraft, Training } from "./types";
 
 export const isMinorOn = (birthDate: string, now: Date = new Date()) => {
   const limit = new Date(`${birthDate}T00:00:00`);
@@ -43,10 +43,21 @@ export const modalityFilled = (m: ModalityDraft): boolean =>
 // Comprovante da graduação de origem exigido e ainda não enviado: só acusa ao tentar avançar (RNF-50).
 export const proofMissing = (m: ModalityDraft): boolean => m.origin.on && m.origin.proofRequired && !m.origin.proofKey;
 
+export const NOT_TRAINING: Training = { on: false, date: "" };
+export const fullDate = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso);
+// Primeira data com o dia do aluno a partir de `today`: o próximo vencimento de quem já tem dia (RN-MAT-26).
+export function firstOnOrAfter(today: string, day: number) {
+  const [year, month] = today.split("-").map(Number);
+  const on = (m: number) => new Date(Date.UTC(year, m, day)).toISOString().slice(0, 10);
+  return on(month - 1) < today ? on(month) : on(month - 1);
+}
+
 // Monta o pedido da prévia e da conclusão: a isenção da taxa só quando marcada. O vencimento e a segunda cobrança são da unidade (RN-COB-01, RN-MAT-22).
-export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): ConclusionRequest {
+// Com "Já treina aqui" não há taxa a isentar e o próximo vencimento vai junto (RN-MAT-26).
+export function buildRequest(modalities: ModalityDraft[], drafts: Drafts, training: Training = NOT_TRAINING): ConclusionRequest {
   const units = [...new Set(modalities.map((m) => m.unitId))];
   return {
+    ...(training.on ? { alreadyTraining: true, ...(training.date ? { nextDueOn: training.date } : {}) } : {}),
     modalities: modalities.map((m) => {
       const value = benefitValue(m.benefit);
       return {
@@ -65,7 +76,7 @@ export function buildRequest(modalities: ModalityDraft[], drafts: Drafts): Concl
       };
     }),
     units: units.map((unitId) => {
-      const d = drafts[unitId];
+      const d = training.on ? undefined : drafts[unitId];
       return {
         unitId,
         ...(d?.feeExempt ? { feeExempt: true, feeExemptReason: d.feeExemptReason.code, ...(d.feeExemptReason.text.trim() ? { feeExemptReasonText: d.feeExemptReason.text.trim() } : {}) } : {}),

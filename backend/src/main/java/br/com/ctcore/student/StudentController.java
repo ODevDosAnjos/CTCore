@@ -3,6 +3,7 @@ package br.com.ctcore.student;
 import br.com.ctcore.deactivation.ManualDeactivation;
 import br.com.ctcore.api.page.PageRequest;
 import br.com.ctcore.api.page.PageResponse;
+import br.com.ctcore.billing.DueDayChange;
 import br.com.ctcore.identity.AccountPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
@@ -43,6 +44,7 @@ class StudentController {
     private final OriginProof originProof;
     private final StudentGraduations graduations;
     private final StudentQuickRegistration quick;
+    private final DueDayChange dueDays;
 
     record FinancialBody(Boolean financial) {}
 
@@ -50,7 +52,8 @@ class StudentController {
 
     StudentController(Students students, StudentRegistration registration, StudentGuardians guardians, StudentRecords records,
             StudentEdit edit, Enrollments enrollments, StudentSimple simple, EnrollmentConclusion conclusion, OriginProof originProof,
-            StudentGraduations graduations, StudentQuickRegistration quick, ManualDeactivation deactivation) {
+            StudentGraduations graduations, StudentQuickRegistration quick, ManualDeactivation deactivation, DueDayChange dueDays) {
+        this.dueDays = dueDays;
         this.quick = quick;
         this.deactivation = deactivation;
         this.graduations = graduations;
@@ -186,11 +189,17 @@ class StudentController {
         return enrollments.endPreview(who, id, rowId);
     }
 
-    @PostMapping("/{id}/inactivation")
-    Enrollments.Enrollment inactivate(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
+    @PostMapping("/{id}/block")
+    Enrollments.Enrollment block(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody ManualDeactivation.Input body,
             HttpServletRequest request) {
-        deactivation.inactivate(who, id, body, request.getRemoteAddr());
+        deactivation.block(who, id, body, request.getRemoteAddr());
         return enrollments.get(who, id);
+    }
+
+    /** RN-PLA-10: o que a volta de cada modalidade bloqueada vai cobrar. */
+    @GetMapping("/{id}/reactivation")
+    ManualDeactivation.ReactivationPreview reactivationPreview(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return deactivation.preview(who, id);
     }
 
     @PostMapping("/{id}/reactivation")
@@ -200,10 +209,21 @@ class StudentController {
         return enrollments.get(who, id);
     }
 
-    @PostMapping("/inactivation")
-    ManualDeactivation.BatchResult inactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
+    @PostMapping("/block")
+    ManualDeactivation.BatchResult blockAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchInput body,
             HttpServletRequest request) {
-        return deactivation.inactivateAll(who, body, request.getRemoteAddr());
+        return deactivation.blockAll(who, body, request.getRemoteAddr());
+    }
+
+    @PostMapping("/reactivation/preview")
+    ManualDeactivation.ReactivationPreview reactivationPreviewAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.BatchPreviewInput body) {
+        return deactivation.previewAll(who, body);
+    }
+
+    @PostMapping("/reactivation")
+    ManualDeactivation.BatchResult reactivateAll(@AuthenticationPrincipal AccountPrincipal who, @RequestBody ManualDeactivation.ReactivationBatchInput body,
+            HttpServletRequest request) {
+        return deactivation.reactivateAll(who, body, request.getRemoteAddr());
     }
 
     @PostMapping("/{id}/enrollment/preview")
@@ -234,6 +254,18 @@ class StudentController {
 
     @GetMapping("/{id}/enrollment")
     Enrollments.Enrollment enrollment(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id) {
+        return enrollments.get(who, id);
+    }
+
+    @GetMapping("/{id}/enrollment/due-day")
+    DueDayChange.Preview previewDueDay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestParam(required = false) Integer day) {
+        return dueDays.preview(who, id, day);
+    }
+
+    @PutMapping("/{id}/enrollment/due-day")
+    Enrollments.Enrollment changeDueDay(@AuthenticationPrincipal AccountPrincipal who, @PathVariable UUID id, @RequestBody DueDayChange.Input body,
+            HttpServletRequest request) {
+        dueDays.change(who, id, body, request.getRemoteAddr());
         return enrollments.get(who, id);
     }
 

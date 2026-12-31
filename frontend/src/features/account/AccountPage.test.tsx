@@ -757,7 +757,7 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
       }),
     ]);
     await ready();
-    const toggle = await screen.findByRole("switch", { name: /^Comunicados da Academia$/i });
+    const toggle = await screen.findByRole("switch", { name: /^Comunicados Importantes$/i });
     expect(toggle).not.toBeChecked();
     expect(screen.getByText(ALWAYS)).toBeInTheDocument();
     expect(within(screen.getByRole("tabpanel")).getAllByRole("switch")).toHaveLength(1);
@@ -769,7 +769,7 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
   it("falha ao gravar avisa e mantém o valor", async () => {
     await setup("STUDENT", OFF, PATH, [http.put(URL, () => new HttpResponse(null, { status: 500 }))]);
     await ready();
-    const toggle = await screen.findByRole("switch", { name: /^Comunicados da Academia$/i });
+    const toggle = await screen.findByRole("switch", { name: /^Comunicados Importantes$/i });
     await userEvent.setup().click(toggle);
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir e nada foi salvo");
     expect(toggle).toBeChecked();
@@ -792,7 +792,7 @@ describe("AccountPage: Notificações do portal (#762 CA8)", () => {
     const retry = await screen.findByRole("button", { name: /^Tentar de Novo$/i });
     fail = false;
     await user.click(retry);
-    expect(await screen.findByRole("switch", { name: /^Comunicados da Academia$/i })).toBeChecked();
+    expect(await screen.findByRole("switch", { name: /^Comunicados Importantes$/i })).toBeChecked();
   });
 
   it("403 mostra sem permissão", async () => {

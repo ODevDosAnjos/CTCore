@@ -42,7 +42,7 @@ Receber online, direto na conta do Mercado Pago da academia, com baixa automáti
 
 - **RN-PAG-14.** O ctcore não estorna pagamento online. O estorno é feito pela academia no Mercado Pago e o ctcore o reflete: no total, a cobrança fica "Estornada" e o recibo é cancelado; no parcial, a cobrança continua "Paga", o recibo original é cancelado e sai um novo com o valor líquido, o mesmo número com sufixo (ex.: 0153-A). O parcial sai primeiro do dinheiro do mesmo pagamento que não virou baixa (casos da RN-PAG-19): o caso de valor igual ao devolvido; senão, os que a gestão já marcou como devolvidos e depois os abertos, em ordem de vencimento. O caso que zera fecha. Só o que passar disso é abatido das cobranças quitadas por ele, em ordem de vencimento. Caso usado como crédito ou com baixa dada à mão já tem destino e não entra. Vai para a auditoria e não gera alerta de divergência. No histórico da cobrança, a linha diz que o estorno foi feito no provedor, sem pessoa nem motivo. (Issue 1005, 25/12/2026; issues 1173 e 1187.)
 - **RN-PAG-15.** Pagamento em Pix na chave, dinheiro, maquininha ou transferência é devolvido por fora; o Administrador marca "Estornado" com motivo.
-- **RN-PAG-16.** Contestação no cartão chega pelo webhook e vira alerta. Se o banco der razão ao aluno, a cobrança volta a "Em aberto" (Pendente ou Em atraso conforme a data).
+- **RN-PAG-16.** Contestação no cartão chega pelo webhook e vira alerta. Se o banco der razão ao aluno, a cobrança volta a "Em aberto" (Pendente ou Em atraso conforme a data), e o prazo para o bloqueio por atraso dela recomeça nesse dia: quem já tinha voltado não é bloqueado na mesma hora. (#1276) (Decisão do agente, 31/12/2026.)
 
 ### Mercado Pago indisponível ou desconectado
 

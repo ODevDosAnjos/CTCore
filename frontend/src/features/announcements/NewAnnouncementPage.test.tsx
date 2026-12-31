@@ -27,7 +27,7 @@ const full: AnnouncementTargets = {
     { id: "k2", name: "Judô Infantil", unitId: "u1", modalityId: "m2" },
   ],
 };
-const preview = (recipients: number) => HttpResponse.json({ recipients, students: recipients, adults: recipients - 2, guardians: 2, portal: recipients, email: recipients - 1, channels: ["PORTAL"] });
+const preview = (recipients: number, channels: string[] = []) => HttpResponse.json({ recipients, students: recipients, adults: recipients - 2, guardians: 2, portal: recipients, email: recipients - 1, channels: [...new Set(["PORTAL", ...channels])] });
 const failure = (status: number, code: string, fields: { field: string; message: string }[] = []) => HttpResponse.json({ code, message: "m", fields, traceId: "t" }, { status });
 
 const platform = {
@@ -60,7 +60,7 @@ function setup({ role = "COORDINATOR", templates = platform, targets = full, tar
     http.post("/api/v1/announcements/preview", async ({ request }) => {
       const draft = (await request.json()) as AnnouncementDraft;
       previews.push(draft);
-      return preview(draft.targetKind === "CLASS" ? 8 : 25);
+      return preview(draft.targetKind === "CLASS" ? 8 : 25, draft.channels);
     }),
     http.post("/api/v1/announcements", async ({ request }) => {
       creates.push((await request.json()) as AnnouncementDraft);
@@ -270,10 +270,15 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     await user.selectOptions(field("Turma"), "Jiu-Jitsu Adulto");
     expect(await screen.findByText("8 alunos")).toBeInTheDocument();
     expect(screen.getByText("recebem: 6 adultos e 2 responsáveis de menores")).toBeInTheDocument();
-    expect(screen.getByText("Portal: 8 · E-mail: 7 (1 desligou os avisos da academia)")).toBeInTheDocument();
+    // RN-COM-11: nasce desmarcado, e sem marcar não há e-mail.
+    expect(screen.getByRole("checkbox", { name: /^Importante: enviar também por e-mail$/ })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /^Importante/ })).toHaveAccessibleDescription("Use quando muda o dia do aluno, tem prazo ou envolve dinheiro. Sem marcar, o comunicado fica só no portal.");
+    expect(screen.getByText("Portal: 8, sem e-mail")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeEnabled();
     expect(screen.queryByRole("checkbox", { name: /WhatsApp/ })).toBeNull();
     expect(previews.at(-1)).toMatchObject({ targetKind: "CLASS", classId: "k1", channels: ["PORTAL"] });
+    await user.click(screen.getByRole("checkbox", { name: /^Importante/ }));
+    expect(await screen.findByText("Portal: 8 · E-mail: 7 (1 desligou os avisos da academia)")).toBeInTheDocument();
     await user.selectOptions(field("Turma"), "Escolha a Turma");
     expect(screen.getByRole("button", { name: /^Enviar comunicado$/i })).toBeDisabled();
   });
@@ -362,7 +367,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(screen.queryByLabelText("Data e Hora do Envio")).toBeNull();
     await user.type(screen.getByLabelText("Título"), "Recesso");
     await user.type(screen.getByLabelText("Texto"), "Sem aula na sexta.");
-    await user.click(screen.getByRole("checkbox", { name: /^E-mail$/i }));
+    await user.click(screen.getByRole("checkbox", { name: /^Importante/ }));
     await user.click(screen.getByRole("radio", { name: /^Agendar/ }));
     expect(screen.getByRole("button", { name: /^Agendar comunicado$/i })).toBeDisabled();
     await user.type(screen.getByLabelText("Data e Hora do Envio"), "2099-01-01T10:00");
@@ -466,7 +471,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     expect(uploads).toBe(0);
   });
 
-  it("R14/R15: a coluna Prévia mostra como aparece no portal, sem os sinais do formato (issue 1188); Portal é travado", async () => {
+  it("R14/R15: a coluna Prévia mostra como aparece no portal, sem os sinais do formato (issue 1188)", async () => {
     const user = userEvent.setup();
     setup({ path: "/operacao/comunicados/novo?classId=k1" });
     await ready();
@@ -476,8 +481,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
     const preview = screen.getByRole("complementary", { name: /^Prévia$/i });
     expect(within(preview).getByText("Seminário")).toBeInTheDocument();
     expect(within(preview).getByText(/^Sábado tem seminário de raspagens.*…$/)).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /^Portal/ })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: /^Portal/ })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: /^Portal/ })).toBeNull();
   });
 
   it("R14: data de fixação passada mostra o erro no campo", async () => {
@@ -506,11 +510,11 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
       expect(screen.getByRole("link", { name: /^Voltar aos Comunicados$/i })).toHaveAttribute("href", "/operacao/comunicados");
       expect(field("Turma")).toHaveValue("k1");
       expect(screen.getByRole("combobox", { name: /^Tipo$/i })).toHaveValue("GENERAL");
-      const order = ["Modalidade", "Tipo", "Título", "Texto", "Canais"].map((n) => screen.getByText(n, { selector: "legend, label" }));
+      const order = ["Modalidade", "Tipo", "Título", "Texto", "Importante: enviar também por e-mail"].map((n) => screen.getByText(n, { selector: "legend, label" }));
       order.forEach((el, i) => i > 0 && expect(order[i - 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy());
       expect(screen.queryByRole("checkbox", { name: /WhatsApp/i })).toBeNull();
       expect(screen.queryByRole("switch", { name: /^Push$/i })).toBeNull();
-      expect(await screen.findByText("Vai para 8 pessoas, 7 por e-mail.")).toBeInTheDocument();
+      expect(await screen.findByText("Vai para 8 pessoas, só no portal.")).toBeInTheDocument();
       await user.type(screen.getByLabelText("Título"), "Aviso");
       await user.type(screen.getByLabelText("Texto"), "Texto");
       expect(screen.getByText("5 / 2.000")).toBeInTheDocument();
@@ -545,7 +549,7 @@ describe("NewAnnouncementPage (RF-COM-02)", () => {
         setDeviceNarrow(true, dark);
         window.innerWidth = 360;
         const { unmount } = setup({ path: "/operacao/comunicados/novo?classId=k1&type=CANCELED_CLASS&date=2026-11-03&time=19:00" });
-        await screen.findByText("Vai para 8 pessoas, 7 por e-mail.");
+        await screen.findByText("Vai para 8 pessoas, só no portal.");
         expect(await axeViolations(document.body)).toEqual([]);
         unmount();
       }

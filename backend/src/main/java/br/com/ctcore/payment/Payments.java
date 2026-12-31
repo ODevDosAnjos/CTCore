@@ -29,6 +29,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -125,20 +127,24 @@ public class Payments {
             ChargeLocks.lock(jdbc, org, ids);
             int queued = 0, withoutAddress = 0;
             long total = 0;
+            Map<String, List<String>> receipts = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (Payable charge : payable(who, ids, items)) {
                 Done paid = settle(who, charge.id(), "OPEN", in.method(), "MANAGEMENT", paidAt, observation, charge.amountCents(), send, ip);
                 done.add(paid);
                 total += charge.amountCents();
-                if (!send) continue;
-                if (mailer.queue(org, paid.email(), paid.registered().receipt().code())) queued++;
-                else withoutAddress++;
+                if (send) receipts.computeIfAbsent(Objects.toString(paid.email(), ""), k -> new ArrayList<>()).add(paid.registered().receipt().code());
+            }
+            // Issue 1289: um e-mail por pessoa, com os recibos dela; a contagem continua sendo de recibos.
+            for (var to : receipts.entrySet()) {
+                if (mailer.queue(org, to.getKey(), to.getValue())) queued += to.getValue().size();
+                else withoutAddress += to.getValue().size();
             }
             BatchPaid body = new BatchPaid(done.size(), total, new BatchReceipts(queued, withoutAddress));
             batches.finish(org, request, body);
             return new BatchResult(body, true);
         });
         done.forEach(d -> publish(who, d));
-        reactivation.notifyQueued(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
+        reactivation.notify(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
         return result;
     }
 
@@ -248,9 +254,26 @@ public class Payments {
         }
     }
 
-    /** Depois do commit: avisos da reativação (RN-INA-05, 10). */
-    void notifyReactivated(UUID org, Done done) {
-        reactivation.notify(org, done.reactivated());
+    public record ReturnPreview(List<br.com.ctcore.billing.ReturnCharges.ReturnLine> returns) {}
+
+    /** RN-INA-05: só lê. Quem vê é quem registraria o pagamento: Cobranças completo na unidade de cada cobrança. */
+    public ReturnPreview returnPreview(AccountPrincipal who, List<UUID> ids) {
+        if (permissions.effective(who).get(Permission.COLLECTIONS) == Access.NONE) throw new AccessDeniedException("Permission denied");
+        List<UUID> wanted = BatchIds.require("ids", ids);
+        return transactions.execute(() -> {
+            UUID org = who.organizationId();
+            List<UUID> units = jdbc.sql("select unit_id from charge where organization_id = :org and id in (:ids)").param("org", org).param("ids", wanted)
+                    .query(UUID.class).list();
+            if (units.size() != wanted.size() || units.stream().anyMatch(u -> permissions.grant(who, Permission.COLLECTIONS, u) != Access.FULL)) {
+                throw new ApiStatusException(ErrorCode.NOT_FOUND);
+            }
+            return new ReturnPreview(reactivation.ifPaid(org, wanted));
+        });
+    }
+
+    /** Depois do commit: avisos da reativação (RN-INA-05, 10), um só no sino por aluno mesmo com várias cobranças. */
+    void notifyReactivated(UUID org, List<Done> done) {
+        reactivation.notify(org, done.stream().flatMap(d -> d.reactivated().stream()).toList());
     }
 
     private void publish(AccountPrincipal who, Done done) {
@@ -263,9 +286,9 @@ public class Payments {
     Registered finish(AccountPrincipal who, Done done, boolean send) {
         Registered r = done.registered();
         publish(who, done);
-        notifyReactivated(who.organizationId(), done);
+        notifyReactivated(who.organizationId(), List.of(done));
         if (!send) return r;
-        String status = mailer.send(who.organizationId(), done.email(), r.receipt().code());
+        String status = mailer.send(who.organizationId(), done.email(), List.of(r.receipt().code()));
         return new Registered(r.id(), r.chargeId(), r.amountCents(), r.method(), r.paidAt(), r.registeredBy(), r.observation(), r.receipt(), status);
     }
 }

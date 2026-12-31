@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class AnnouncementSender {
     private static final Locale PT_BR = Locale.of("pt", "BR");
-    private static final String SUBJECT = "mail.announcement.subject";
+    private static final String OPT_OUT = "mail.announcement.opt-out";
 
     private final JdbcClient jdbc;
     private final AnnouncementRecipients recipients;
@@ -67,7 +67,10 @@ public class AnnouncementSender {
         if (row.byEmail()) {
             String text = row.title() + "\n\n" + AnnouncementText.plain(row.body());
             // RF-COM-04: a linha leva o comunicado, para o histórico saber quem leu no portal.
-            email.enqueue(org, found.addresses(), EmailTemplate.ANNOUNCEMENT, messages.getMessage(SUBJECT, null, PT_BR), text, id, always || row.noClassDay());
+            // RN-COM-11 (issue 1289): o assunto é o título; o que pode ser desligado diz como.
+            boolean mandatory = always || row.noClassDay();
+            email.enqueue(org, found.addresses(), EmailTemplate.ANNOUNCEMENT, row.title(), mandatory ? text : text + "\n\n" + messages.getMessage(OPT_OUT, null, PT_BR),
+                    id, mandatory);
         }
         return found.recipients();
     }

@@ -51,7 +51,7 @@ export function setReadOnlyHandler(fn: (() => void) | undefined) {
   onReadOnly = fn;
 }
 
-/** RN-ACE-32: a moldura relê as permissões quando o servidor recusa uma escrita com 403 (o que estava liberado pode ter mudado). */
+/** RN-ACE-32: a moldura relê as permissões quando o servidor recusa uma escrita com 403 (o que estava liberado pode ter mudado) ou qualquer chamada de função desligada (RN-ORG-18). */
 let onWriteForbidden: (() => void) | undefined;
 export function setWriteForbiddenHandler(fn: (() => void) | undefined) {
   onWriteForbidden = fn;
@@ -129,7 +129,7 @@ async function request(path: string, init: RequestInit): Promise<Response> {
     throw new ApiError(0, "NETWORK");
   }
   const error = res.ok ? undefined : await failure(res);
-  if (error?.status === 403 && (init.method ?? "GET") !== "GET") onWriteForbidden?.();
+  if (error?.status === 403 && ((init.method ?? "GET") !== "GET" || error.code === "FUNCTION_DISABLED")) onWriteForbidden?.();
   if (error?.code !== "SERVER_DOWN") setConnection("ok");
   if (error) throw error;
   return res;
@@ -178,7 +178,7 @@ function csrf(headers: Record<string, string>) {
 }
 
 /** Chama `/api/v1`; devolve o JSON ou lança ApiError (status 0 com a rede fora). POST/PUT/PATCH/DELETE levam o token CSRF e nunca são repetidos. FormData segue como está (multipart). */
-export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; readOnly?: boolean } = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers: Record<string, string> = { ...init.headers };
   const form = init.body instanceof FormData;
@@ -204,7 +204,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     if (e instanceof ApiError && e.code === "UNAUTHENTICATED" && renewals === sent) expire();
     throw e;
   });
-  onWriteDone?.();
+  // `readOnly`: POST que só calcula. Sem isto, a prévia guardada em consulta invalida a si mesma e se refaz sem parar.
+  if (!init.readOnly) onWriteDone?.();
   return body<T>(res);
 }
 

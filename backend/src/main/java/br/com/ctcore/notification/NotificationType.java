@@ -40,10 +40,14 @@ public enum NotificationType {
     PLATFORM_NOTICE(Audience.COORDINATORS, true),
     /** RN-INA-05 (issue 111, D7): modalidade reativada pelo pagamento; Administradores da unidade, sem e-mail. O texto de tela é do front. */
     MODALITY_REACTIVATED(Audience.UNIT_ADMINS, false),
+    /** RN-INA-13 (#1277): a pausa acabou na data e a modalidade voltou; sem e-mail. O texto de tela é do front. */
+    PAUSE_ENDED(Audience.UNIT_ADMINS, false),
     /** RN-NOT-04 (issue 155, D6): pedido de aula experimental pelo link; sem e-mail na hora. O texto de tela é do front. */
     TRIAL_REQUEST(Audience.UNIT_ADMINS, false),
     /** RN-PRO-05 (issue 1185): turma que ficou sem titular porque ele foi inativado; sem e-mail na hora. O texto de tela é do front. */
-    CLASS_WITHOUT_TEACHER(Audience.UNIT_ADMINS, false);
+    CLASS_WITHOUT_TEACHER(Audience.UNIT_ADMINS, false),
+    /** RN-INA-12 (#1275, D6): modalidade com 2 mensalidades sem pagar em academia que não bloqueia; sem e-mail na hora. O texto de tela é do front. */
+    TWO_UNPAID_MONTHS(Audience.UNIT_MANAGERS, false);
 
     public enum Audience { UNIT_ADMINS, COORDINATORS, UNIT_MANAGERS }
 

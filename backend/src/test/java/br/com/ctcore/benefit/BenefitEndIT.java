@@ -53,9 +53,9 @@ class BenefitEndIT extends OrganizationBase {
                 plan, t.orgId(), unit, modality, br.com.ctcore.student.EnrollmentFixtures.planAgeRange(adminJdbc(), t.orgId(), plan), "P" + plan, "p" + plan);
         adminJdbc().update("insert into student (id, organization_id, registered_unit_id, name, name_key, birth_date, postal_code, street, number, district, city, state) "
                 + "values (?, ?, ?, ?, ?, date '1990-01-01', '01001000', 'Rua', '1', 'Centro', 'Cidade', 'SP')", student, t.orgId(), unit, name, Modalities.normalize(name));
-        adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at) values (?, ?, ?, now())", enrollment, t.orgId(), student);
+        adminJdbc().update("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day) values (?, ?, ?, now(), 10)", enrollment, t.orgId(), student);
         adminJdbc().update("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
-                + "status, started_at) values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now())", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
+                + "status, started_at, next_period_start, next_due_on) values (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', now(), date '2100-01-10', date '2100-01-10')", row, t.orgId(), enrollment, student, unit, modality, klass, plan);
         return new Fx(student, row, teacher);
     }
 

@@ -17,6 +17,7 @@ export function ModalitiesBelt({ modalities }: { modalities: StudentRowModality[
         <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <ModalityDot name={m.modality.name} className="font-medium" />
           {m.blocked && <StatusBadge status="BLOCKED" label={t("students.record.enrollment.blocked")} />}
+          {m.paused && <StatusBadge status="PAUSED" label={t("students.record.enrollment.paused")} />}
           {m.level ? (
             <GraduationBelt
               name={m.level.name}

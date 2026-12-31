@@ -5,7 +5,6 @@ import { RulesCard } from "./RulesCard";
 import { toDraft, type RulesDraft } from "./rulesDraft";
 
 const base = toDraft({
-  deactivationDays: 30,
   formerStudentRetentionMonths: 12,
   trialRetentionMonths: 6,
   notifyGraduation: true,
@@ -33,20 +32,16 @@ const radios = (name: string) =>
     .map((r) => r.closest("label")!.textContent);
 
 describe("RulesCard (R5, R6, RN-ORG-13)", () => {
-  it("920 CA4, CA5: prazo salvo fora das opções abre em Outro e o ex-aluno antigo aparece como opção", () => {
-    render(<RulesCard draft={{ ...base, deactivationDays: "20", formerStudentRetentionMonths: "24" }} savedRetention={24} canEdit errors={{}} onChange={() => {}} />);
-    expect(screen.getByRole("radio", { name: "Outro" })).toBeChecked();
-    expect(screen.getByLabelText("Quantidade de Dias")).toHaveValue("20");
+  it("920 CA5: o ex-aluno antigo aparece como opção", () => {
+    render(<RulesCard draft={{ ...base, formerStudentRetentionMonths: "24" }} savedRetention={24} canEdit errors={{}} onChange={() => {}} />);
     expect(screen.getByRole("radio", { name: "24 meses" })).toBeChecked();
   });
 
-  it("mostra as quatro regras com unidades e dicas, sem limite de experimentais nem comprovante (RN-AEX-02, RF-MOD-02)", () => {
+  it("mostra as três regras com unidades e dicas, sem o prazo do bloqueio (#1275), limite de experimentais nem comprovante (RN-AEX-02, RF-MOD-02)", () => {
     render(<Harness />);
-    expect(radios("Prazo para Bloquear por Atraso")).toEqual(["15 dias", "30 dias", "45 dias", "60 dias", "Outro"]);
-    expect(screen.getByRole("radio", { name: "30 dias" })).toBeChecked();
+    expect(screen.queryByRole("group", { name: "Prazo para Bloquear por Atraso" })).not.toBeInTheDocument();
     expect(radios("Acesso de Ex-aluno ao Histórico")).toEqual(["3 meses", "6 meses", "12 meses"]);
     expect(screen.getByRole("radio", { name: "12 meses" })).toBeChecked();
-    expect(screen.queryByLabelText("Quantidade de Dias")).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Guardar Aulas experimentais sem Matrícula$/i)).toHaveValue("6");
     expect(screen.getByText(/^Depois, os dados são anonimizados$/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Experimentais por telefone|Limite de aulas experimentais/i)).not.toBeInTheDocument();
@@ -56,11 +51,10 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     expect(screen.queryByText(/comprovante|Pode ser ligado por modalidade/)).not.toBeInTheDocument();
   });
 
-  it("agrupa por assunto: Cobrança, Alunos e Aulas experimentais, cada regra sob o seu título", () => {
+  it("agrupa por assunto: Alunos e Aulas experimentais, cada regra sob o seu título", () => {
     render(<Harness />);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Cobrança", "Alunos", "Aulas Experimentais"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Alunos", "Aulas Experimentais"]);
     const group = (name: string) => within(screen.getByRole("heading", { name }).closest("section")!);
-    expect(group("Cobrança").getAllByRole("radio")).toHaveLength(5);
     expect(group("Alunos").getByRole("group", { name: "Acesso de Ex-aluno ao Histórico" })).toBeInTheDocument();
     expect(group("Alunos").getAllByRole("radio")).toHaveLength(3);
     expect(group("Aulas Experimentais").getByLabelText(/^Guardar Aulas experimentais sem Matrícula$/i)).toBeInTheDocument();
@@ -71,18 +65,10 @@ describe("RulesCard (R5, R6, RN-ORG-13)", () => {
     const user = userEvent.setup();
     const seen: RulesDraft[] = [];
     render(<Harness onChange={(d) => seen.push(d)} />);
-    await user.click(screen.getByRole("radio", { name: "45 dias" }));
-    expect(seen.at(-1)?.deactivationDays).toBe("45");
     await user.click(screen.getByRole("radio", { name: "3 meses" }));
-    await user.click(screen.getByRole("radio", { name: "Outro" }));
-    expect(screen.getByText("15 a 90 dias")).toBeInTheDocument();
-    await user.clear(screen.getByLabelText("Quantidade de Dias"));
-    await user.type(screen.getByLabelText("Quantidade de Dias"), "20");
-    expect(seen.at(-1)).toEqual({
-      ...base,
-      deactivationDays: "20",
-      formerStudentRetentionMonths: "3",
-    });
+    await user.clear(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"));
+    await user.type(screen.getByLabelText("Guardar Aulas Experimentais sem Matrícula"), "2");
+    expect(seen.at(-1)).toEqual({ ...base, formerStudentRetentionMonths: "3", trialRetentionMonths: "2" });
   });
 
   it("somente leitura: tudo desabilitado", () => {

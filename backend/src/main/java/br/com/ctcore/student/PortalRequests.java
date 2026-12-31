@@ -76,7 +76,7 @@ public class PortalRequests {
     public record PlanChoice(UUID id, String name, long valueCents, boolean available, String unavailableReason) {}
 
     public record ModalityOption(UUID modalityRowId, UUID modalityId, String modality, UUID unitId, String unit, Choice currentClass, Choice currentPlan,
-            Instant closureRequestedAt, List<ClassChoice> classes, List<PlanChoice> plans) {}
+            Instant closureRequestedAt, List<ClassChoice> classes, List<PlanChoice> plans, boolean paused) {}
 
     public record Offer(UUID unitId, String unit, UUID modalityId, String modality) {}
 
@@ -146,7 +146,10 @@ public class PortalRequests {
         });
     }
 
-    /** O que o aluno pode pedir: modalidades ativas com turmas e planos válidos, e as ofertas (unidade e modalidade) que ele ainda não tem. */
+    /**
+     * O que o aluno pode pedir: modalidades ativas com turmas e planos válidos, e as ofertas (unidade e modalidade) que ele ainda não tem. A pausada vem sem
+     * turmas nem planos: dela só se pede o encerramento (RN-INA-13).
+     */
     public Options options(AccountPrincipal who, UUID studentId) {
         terms.requireAccepted(who);
         return transactions.execute(() -> {
@@ -154,33 +157,35 @@ public class PortalRequests {
             UUID org = who.organizationId();
             var rows = jdbc.sql("select em.id, em.modality_id, md.name, em.unit_id, u.name, c.id, c.name, p.id, p.name, "
                     + "(select min(r.created_at) from portal_request r where r.organization_id = em.organization_id and r.enrollment_modality_id = em.id "
-                    + "and r.kind = 'CLOSURE' and r.status = 'OPEN') from enrollment_modality em "
+                    + "and r.kind = 'CLOSURE' and r.status = 'OPEN'), em.status = 'PAUSED' from enrollment_modality em "
                     + "join modality md on md.id = em.modality_id join unit u on u.organization_id = em.organization_id and u.id = em.unit_id "
                     + "join training_class c on c.organization_id = em.organization_id and c.id = em.primary_class_id "
                     + "join plan p on p.organization_id = em.organization_id and p.id = em.plan_id "
-                    + "where em.organization_id = :org and em.student_id = :s and em.status = 'ACTIVE' order by md.name, em.id")
+                    + "where em.organization_id = :org and em.student_id = :s and em.status in ('ACTIVE', 'PAUSED') order by md.name, em.id")
                     .param("org", org).param("s", studentId).query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
                             rs.getObject(4, UUID.class), rs.getString(5), new Choice(rs.getObject(6, UUID.class), rs.getString(7)),
-                            new Choice(rs.getObject(8, UUID.class), rs.getString(9)), rs.getObject(10, OffsetDateTime.class)}).list();
+                            new Choice(rs.getObject(8, UUID.class), rs.getString(9)), rs.getObject(10, OffsetDateTime.class), rs.getBoolean(11)}).list();
             List<ModalityOption> modalities = new ArrayList<>();
             for (Object[] r : rows) {
                 UUID unit = (UUID) r[3], modality = (UUID) r[1];
                 Set<UUID> agedClasses = outOfAge(org, "training_class", unit, modality, birth), agedPlans = outOfAge(org, "plan", unit, modality, birth);
                 Choice klass = (Choice) r[5], plan = (Choice) r[6];
                 OffsetDateTime closure = (OffsetDateTime) r[7];
-                List<ClassChoice> classes = jdbc.sql("select c.id, c.name, case when t.status = 'ACTIVE' then t.name end from training_class c join teacher t on t.organization_id = c.organization_id and t.id = c.head_teacher_id "
+                boolean paused = (boolean) r[8];
+                List<ClassChoice> classes = paused ? List.of() : jdbc.sql("select c.id, c.name, case when t.status = 'ACTIVE' then t.name end from training_class c join teacher t on t.organization_id = c.organization_id and t.id = c.head_teacher_id "
                         + "where c.organization_id = :org and c.unit_id = :u and c.modality_id = :m and c.status = 'ACTIVE' and c.id <> :cur order by c.name, c.id")
                         .param("org", org).param("u", unit).param("m", modality).param("cur", klass.id())
                         .query((rs, n) -> new Object[] {rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3)}).list().stream()
                         .map(c -> new ClassChoice((UUID) c[0], (String) c[1], slots(org, (UUID) c[0]), (String) c[2],
                                 !agedClasses.contains((UUID) c[0]), agedClasses.contains((UUID) c[0]) ? "AGE" : null)).toList();
-                List<PlanChoice> plans = jdbc.sql("select id, name, value_cents from plan where organization_id = :org and unit_id = :u and modality_id = :m and status = 'ACTIVE' "
+                List<PlanChoice> plans = paused ? List.of() : jdbc.sql("select id, name, value_cents from plan where organization_id = :org and unit_id = :u and modality_id = :m and status = 'ACTIVE' "
                         + "and id <> :cur order by name, id").param("org", org).param("u", unit).param("m", modality).param("cur", plan.id())
                         .query((rs, n) -> {
                             boolean aged = agedPlans.contains(rs.getObject(1, UUID.class));
                             return new PlanChoice(rs.getObject(1, UUID.class), rs.getString(2), rs.getLong(3), !aged, aged ? "AGE" : null);
                         }).list();
-                modalities.add(new ModalityOption((UUID) r[0], modality, (String) r[2], unit, (String) r[4], klass, plan, closure == null ? null : closure.toInstant(), classes, plans));
+                modalities.add(new ModalityOption((UUID) r[0], modality, (String) r[2], unit, (String) r[4], klass, plan, closure == null ? null : closure.toInstant(), classes, plans,
+                        paused));
             }
             List<Offer> offers = jdbc.sql("select u.id, u.name, md.id, md.name from unit u join unit_modality um on um.organization_id = u.organization_id and um.unit_id = u.id and um.offered "
                     + "join organization_modality om on om.organization_id = u.organization_id and om.modality_id = um.modality_id and om.active "
@@ -238,7 +243,9 @@ public class PortalRequests {
                 default -> {
                     if (in.modalityRowId() == null) throw new ApiValidationException("modalityRowId", "obrigatório");
                     var row = jdbc.sql("select unit_id, modality_id, primary_class_id, plan_id from enrollment_modality "
-                            + "where organization_id = :org and id = :id and student_id = :s and status = 'ACTIVE'").param("org", org).param("id", in.modalityRowId())
+                            // RN-INA-13: encerrar fica sempre disponível, também na pausada.
+                            + "where organization_id = :org and id = :id and student_id = :s and (status = 'ACTIVE' or (status = 'PAUSED' and :kind = 'CLOSURE'))")
+                            .param("org", org).param("id", in.modalityRowId()).param("kind", in.kind())
                             .param("s", studentId).query((rs, n) -> new UUID[] {rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getObject(3, UUID.class),
                                     rs.getObject(4, UUID.class)}).optional()
                             .orElseThrow(() -> new ApiValidationException("modalityRowId", "modalidade ativa do aluno não encontrada"));
@@ -449,10 +456,12 @@ public class PortalRequests {
 
     // ---- compartilhado com a tarefa agendada ----
 
-    /** Mensagem ao aluno com o desfecho do pedido, sem desfazer nada se falhar. Chamar depois do commit. */
+    /**
+     * O e-mail do encerramento concluído, sem desfazer nada se falhar; os outros desfechos ficam no portal (RN-COM-11, issue 1289). Chamar depois do commit.
+     */
     void mail(UUID org, Saved saved) {
         Request r = saved.request();
-        if (saved.requesterEmail() == null) return;
+        if (saved.requesterEmail() == null || !"CLOSED".equals(r.status())) return;
         try {
             String prefix = "mail.portal-request." + r.status();
             String body = messages.getMessage(prefix + ".body", new Object[] {messages.getMessage("portal-request.kind." + r.kind(), null, PT_BR)}, PT_BR);

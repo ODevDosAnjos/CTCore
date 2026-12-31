@@ -14,7 +14,7 @@ import { ActionError } from "@/components/errors/ActionError";
 // Espelha StudentAnonymizationCheck do OpenAPI.
 interface Check {
   name: string;
-  status: "NONE" | "ACTIVE" | "INACTIVE" | "FORMER";
+  status: "NONE" | "ACTIVE" | "INACTIVE" | "PAUSED" | "FORMER";
   formerSince: string | null;
   activeModalities: number;
   openDebtCents: number;

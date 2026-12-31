@@ -178,7 +178,7 @@ class GuardianDataIT extends AdultPortalBase {
                 java.sql.Date.valueOf(PortalClock.today("America/Sao_Paulo").minusYears(18)), PortalClock.stamp(), child);
         assertThat(majority.runOnce()).isEqualTo(1);
 
-        assertThat(mails(right)).contains("INVITE", "REMINDER_DUE", "PAYMENT_CONFIRMED", "ANNOUNCEMENT", "STUDENT_MAJORITY");
+        assertThat(mails(right)).contains("INVITE", "REMINDER_DUE", "PAYMENT_CONFIRMED", "ANNOUNCEMENT");
         assertThat(mails(wrong)).hasSize((int) before);
     }
 

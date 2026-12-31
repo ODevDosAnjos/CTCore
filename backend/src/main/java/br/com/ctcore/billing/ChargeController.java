@@ -26,9 +26,11 @@ class ChargeController {
     private final OneOffCharges oneOff;
     private final OverdueCharges overdue;
     private final br.com.ctcore.payment.Refunds refunds;
+    private final AccumulatedCharges accumulated;
 
     ChargeController(MonthlyGeneration generation, Charges charges, ChargeActions actions, OneOffCharges oneOff, OverdueCharges overdue,
-            br.com.ctcore.payment.Refunds refunds) {
+            br.com.ctcore.payment.Refunds refunds, AccumulatedCharges accumulated) {
+        this.accumulated = accumulated;
         this.refunds = refunds;
         this.overdue = overdue;
         this.oneOff = oneOff;
@@ -113,6 +115,18 @@ class ChargeController {
             HttpServletRequest request) {
         var result = oneOff.createBatch(who, input, request.getRemoteAddr());
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK).body(result.body());
+    }
+
+    /** RF-INA-02 (issue 1277): o que vence e está em aberto de cada marcado, antes de cancelar. */
+    @PostMapping("/api/v1/students/accumulated-charges/preview")
+    AccumulatedCharges.Preview previewAccumulated(@AuthenticationPrincipal AccountPrincipal who, @RequestBody AccumulatedCharges.PreviewInput input) {
+        return accumulated.preview(who, input);
+    }
+
+    @PostMapping("/api/v1/students/accumulated-charges/cancel")
+    AccumulatedCharges.Canceled cancelAccumulated(@AuthenticationPrincipal AccountPrincipal who, @RequestBody AccumulatedCharges.CancelInput input,
+            HttpServletRequest request) {
+        return accumulated.cancel(who, input, request.getRemoteAddr());
     }
 
     @PostMapping("/api/v1/students/{id}/modalities/{modalityRowId}/next-charge/cancel")

@@ -27,7 +27,7 @@ const row = (over: Partial<ChargeRow> = {}): ChargeRow => ({
 });
 const detail = (over: Partial<ChargeDetail> = {}): ChargeDetail => ({
   charge: row(), createdOn: "2026-02-20", toleranceDays: 5,
-  composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000 },
+  composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 15000, benefitType: "PERCENT", benefitCents: 3000, amountCents: 12000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 },
   payer: { id: "s1", name: "Ana Souza", kind: "STUDENT", email: "ana@example.test" }, origin: null, replacedBy: [], reason: null, reasonText: null, canceledAt: null, canceledBy: null, renegotiatedBy: null, renegotiatedAt: null, payments: [], refunds: [], reminders: [],
   actions: { cancel: true, renegotiate: true, registerPayment: false, refund: false }, ...over,
 });
@@ -120,7 +120,7 @@ const SECTIONS = ["Composição", "Pagamentos e Recibos", "Avisos Enviados", "Or
 describe("ChargePanel (RF-COB-02)", () => {
   it.each([
     ["mensalidade aberta", detail()],
-    ["avulsa", detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description: "Kimono" }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 12000 } })],
+    ["avulsa", detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description: "Kimono" }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 12000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 } })],
     ["parcela", detail({ charge: row({ type: "INSTALLMENT", status: "PENDING" }), origin: { id: "o0", type: "MONTHLY", referenceMonth: "2026-02-01", dueOn: "2026-02-05", amountCents: 12000, status: "RENEGOTIATED" } })],
     ["paga", paidDetail],
     ["cancelada", detail({ charge: row({ status: "CANCELED" }), canceledAt: "2026-03-10T15:00:00Z", canceledBy: { id: "a", name: "Ana" }, reason: null, reasonText: "Lançada em duplicidade" })],
@@ -129,6 +129,18 @@ describe("ChargePanel (RF-COB-02)", () => {
     const panel = await openPanel();
     await within(panel).findByText("Origem e Histórico");
     expect(sectionTitles(panel)).toEqual(SECTIONS);
+  });
+
+  it("#1269: a cobrança só de dias mostra os dias e o período, sem a linha do mês inteiro", async () => {
+    setup({
+      detail: () =>
+        HttpResponse.json(detail({ composition: { plan: { id: "p1", name: "Plano Mensal" }, planCents: 16000, benefitType: null, benefitCents: 0, amountCents: 3733, periodStart: "2027-04-05", periodEnd: "2027-04-12", proratedDays: 7, proratedCents: 3733 } })),
+    });
+    const panel = await openPanel();
+    const table = await within(panel).findByRole("table", { name: "Composição" });
+    expect(table).toHaveTextContent(/Dias até o vencimento \(7\)/);
+    expect(table).not.toHaveTextContent(/160,00/);
+    expect(within(panel).getByText("Período: 05/04 a 11/04")).toBeInTheDocument();
   });
 
   it("#652 CA5: o histórico abre com quem criou e quando; a cancelada traz quem, quando e o motivo", async () => {
@@ -576,7 +588,7 @@ describe("ChargePanel (RF-COB-02)", () => {
 
   it("913 CA1: a avulsa mostra o item cobrado com o valor, sem benefício nem travessão; sem descrição usa o tipo", async () => {
     for (const [description, label] of [["Kimono da equipe", "Kimono da equipe"], [null, "Avulsa"]] as const) {
-      const d = detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 10000 } });
+      const d = detail({ charge: row({ type: "ONE_OFF", modality: null, referenceMonth: null, description }), composition: { plan: null, planCents: 0, benefitType: null, benefitCents: 0, amountCents: 10000, periodStart: null, periodEnd: null, proratedDays: 0, proratedCents: 0 } });
       setup({ detail: () => HttpResponse.json(d) });
       const table = await within(await openPanel()).findByRole("table", { name: "Composição" });
       expect(within(table).getByRole("row", { name: new RegExp(`^${label} R\\$\\s100,00$`) })).toBeInTheDocument();

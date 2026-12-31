@@ -60,7 +60,7 @@ public class Repricing {
 
     public Counts counts(UUID unit, UUID planId) {
         LocalDate today = today(unit);
-        return jdbc.sql("select count(*) from charge where plan_id = :plan and type = 'MONTHLY' and status = 'OPEN' and due_on >= :today")
+        return jdbc.sql("select count(*) from charge where plan_id = :plan and type = 'MONTHLY' and status = 'OPEN' and pause_id is null and due_on >= :today")
                 .param("today", today).param("plan", planId).query((rs, n) -> new Counts(rs.getInt(1))).single();
     }
 
@@ -69,27 +69,37 @@ public class Repricing {
         List<Change> adjusted = new ArrayList<>();
         List<Change> canceled = new ArrayList<>();
         if (adjustUnpaid) {
-            var open = jdbc.sql("select c.id, c.student_id, s.name, c.reference_month, c.due_on, c.amount_cents, c.benefit_type, c.benefit_value from charge c "
+            // RN-INA-13: a mensalidade menor da pausa tem o valor que a gestão informou e não é reajustada.
+            // RN-COB-02: o reajuste refaz o valor do mesmo período: o mês inteiro, quando há um, mais os dias avulsos, sobre o valor novo com o benefício.
+            record Open(Change change, long net) {}
+            var open = jdbc.sql("select c.id, c.student_id, s.name, c.reference_month, c.due_on, c.amount_cents, c.benefit_type, c.benefit_value, c.full_months, "
+                    + "c.prorated_days from charge c "
                     + "join student s on s.organization_id = c.organization_id and s.id = c.student_id where c.organization_id = :org and c.plan_id = :plan "
-                    + "and c.type = 'MONTHLY' and c.status = 'OPEN' and c.due_on >= :today order by c.id for update of c")
+                    + "and c.type = 'MONTHLY' and c.status = 'OPEN' and c.pause_id is null and c.due_on >= :today order by c.id for update of c")
                     .param("org", org).param("plan", planId).param("today", today)
-                    .query((rs, n) -> new Change(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, LocalDate.class),
-                            rs.getObject(5, LocalDate.class), rs.getLong(6), value(rs.getString(7), rs.getObject(8, Long.class), newCents))).list();
-            for (Change c : open) {
+                    .query((rs, n) -> {
+                        long net = value(rs.getString(7), rs.getObject(8, Long.class), newCents);
+                        var month = new ChargePricing.Composition(planId, newCents, null, null, null, newCents - net, net);
+                        long after = ChargePricing.charge(month, rs.getInt(9), rs.getInt(10)).amountCents();
+                        return new Open(new Change(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, LocalDate.class),
+                                rs.getObject(5, LocalDate.class), rs.getLong(6), after), net);
+                    }).list();
+            for (Open item : open) {
+                Change c = item.change();
                 if (c.after() == 0) {
                     actions.cancelLocked(org, by, c.charge(), ZEROED, ip);
                     canceled.add(c);
                     continue;
                 }
                 jdbc.sql("update charge set plan_cents = :plan, benefit_cents = :discount, amount_cents = :amount where organization_id = :org and id = :id")
-                        .param("plan", newCents).param("discount", newCents - c.after()).param("amount", c.after()).param("org", org).param("id", c.charge()).update();
+                        .param("plan", newCents).param("discount", newCents - item.net()).param("amount", c.after()).param("org", org).param("id", c.charge()).update();
                 adjusted.add(c);
             }
         }
         return new Result(adjusted, canceled);
     }
 
-    /** Valor da mensalidade para o plano novo, com o benefício gravado na cobrança quando ela nasceu, não o de hoje (sem benefício, o plano inteiro). */
+    /** Valor do mês para o plano novo, com o benefício gravado na cobrança quando ela nasceu, não o de hoje (sem benefício, o plano inteiro). */
     private static long value(String benefitType, Long benefitValue, long planCents) {
         return benefitType == null ? planCents : Benefits.monthlyValueCents(benefitType, benefitValue, planCents);
     }

@@ -218,15 +218,15 @@ class PaymentBatchIT extends PaymentBatchBase {
         for (String month : new String[] {"1999-11-01", "1999-12-01"}) {
             overdue.add(new Item(BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student, row, LocalDate.parse(month), null, 20000, "OPEN"), 20000));
         }
-        adminJdbc().update("update charge set due_on = date '2000-01-10' where student_id = ?", student);
+        BillingFixtures.due(adminJdbc(), overdue.get(0).charge(), "2000-01-10");
+        BillingFixtures.due(adminJdbc(), overdue.get(1).charge(), "2000-02-10");
         adminJdbc().update("update enrollment_modality set status = 'BLOCKED_OVERDUE', blocked_at = now() where id = ?", row);
 
         ok(post(body(UUID.randomUUID(), "", overdue.get(0), overdue.get(1)), admin), 201);
 
         assertThat(adminJdbc().queryForObject("select status from enrollment_modality where id = ?", String.class, row)).isEqualTo("ACTIVE");
         assertThat(count("select count(*) from audit_log where action = 'student.modality_reactivated'")).isEqualTo(1);
-        assertThat(adminJdbc().queryForList("select status from email_message where template = 'MODALITY_REACTIVATED' and to_email = ?", String.class, address))
-                .containsExactly("PENDING");
+        assertThat(count("select count(*) from email_message where template = 'MODALITY_REACTIVATED' and to_email = ?", address)).isZero(); // issue 1289: só no portal
         assertThat(sentTo(address)).isZero();
         assertThat(count("select count(*) from notification where link_id = ? and type = 'MODALITY_REACTIVATED'", admin.activeLinkId())).isEqualTo(1);
     }
@@ -261,5 +261,24 @@ class PaymentBatchIT extends PaymentBatchBase {
         assertThat(sentTo(address)).isEqualTo(1);
         assertThat(sentTo(bounced)).isZero();
         assertThat(adminJdbc().queryForObject("select status from email_message where to_email = ?", String.class, address)).isEqualTo("SENT");
+    }
+
+    @Test
+    @DisplayName("Issue 1289: no lote, as cobranças da mesma pessoa viram um e-mail só na fila, e a contagem continua sendo de recibos")
+    void queuesOneEmailPerPerson() throws Exception {
+        var t = tenant();
+        var admin = account(t, Role.ADMINISTRATOR);
+        Item first = open(t, "Duda Duas", 15000);
+        UUID student = adminJdbc().queryForObject("select student_id from charge where id = ?", UUID.class, first.charge());
+        Item second = new Item(charge(t, t.unitId(), student, 5000, "OPEN"), 5000);
+        String address = "junto-" + first.charge() + "@aluno.example";
+        email(student, address);
+
+        var r = ok(post(body(UUID.randomUUID(), ",\"sendReceipt\":true", first, second), admin), 201);
+
+        assertThat(r.get("receipts").get("queued").asInt()).isEqualTo(2);
+        assertThat(count("select count(*) from email_message where template = 'PAYMENT_CONFIRMED'")).isEqualTo(1);
+        emails.run();
+        assertThat(sentTo(address)).isEqualTo(1);
     }
 }

@@ -18,7 +18,7 @@ export const HIDDEN_FIELDS = [
 const CODE_FIELDS = new Set([
   "status", "chargeStatus", "type", "kind", "method", "channel", "channels", "role", "origin", "source", "gender", "referral", "category", "trialDecision",
   "scope", "result", "action", "paymentAccount", "choice", "variation", "audience", "noticeMode", "target", "area", "step", "cycles", "unpaidCharges", "crossUnitTraining",
-  "report", "documentKind",
+  "report", "documentKind", "mode",
 ]);
 const REASON_FIELDS = new Set(["reason", "reasonCode", "endReason", "cancelReason"]);
 /** Motivos gravados pelo servidor em inglês (desconto de assinatura encerrado). */

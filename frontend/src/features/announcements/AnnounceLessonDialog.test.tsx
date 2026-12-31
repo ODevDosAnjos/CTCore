@@ -67,7 +67,7 @@ const ready = () => screen.findByLabelText("Tipo");
 const dialog = () => screen.getByRole("dialog", { name: /^Avisar Turma$/i });
 
 describe("AnnounceLessonDialog", () => {
-  it("CA8: aula cancelada abre preenchida, com destino, contador, canais, resumo e nota; Enviar agora não leva sendAt", async () => {
+  it("CA8: aula cancelada abre preenchida, com destino, contador, resumo e nota, sem opção de e-mail; Enviar agora não leva sendAt", async () => {
     const user = userEvent.setup();
     open();
     await ready();
@@ -80,14 +80,14 @@ describe("AnnounceLessonDialog", () => {
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Jiu-Jitsu Kids"]);
     expect(within(d).getByLabelText("Texto")).toHaveValue("A aula de Jiu-Jitsu Kids do dia 12/03/2026, às 19:00, foi cancelada.");
     expect(within(d).getByText("68 / 2.000")).toBeInTheDocument();
-    expect(within(d).getByRole("checkbox", { name: /^Portal do Aluno \(Sempre\)$/i })).toBeDisabled();
+    // D6 (issue 1289): a turma já recebeu o e-mail do cancelamento; este aviso fica no portal.
+    expect(within(d).queryByRole("checkbox", { name: /Importante/ })).not.toBeInTheDocument();
     expect(within(d).queryByRole("checkbox", { name: /WhatsApp/i })).not.toBeInTheDocument();
-    expect(await within(d).findByText("Vai para 12 pessoas (12 no portal), 10 por e-mail.")).toBeInTheDocument();
-    expect(within(d).getByText("Cancelar a aula não envia aviso sozinho: o aviso sai por aqui.")).toBeInTheDocument();
-    await user.click(within(d).getByRole("checkbox", { name: /^E-mail$/i }));
+    expect(await within(d).findByText("Vai para 12 pessoas, só no portal.")).toBeInTheDocument();
+    expect(within(d).getByText("A turma já recebeu o e-mail do cancelamento.")).toBeInTheDocument();
     await user.click(within(d).getByRole("button", { name: /^Enviar Agora$/i }));
     await vi.waitFor(() => expect(creates).toHaveLength(1));
-    expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "c1", type: "CANCELED_CLASS", title: "Aula Cancelada", channels: ["PORTAL", "EMAIL"] });
+    expect(creates[0]).toMatchObject({ targetKind: "CLASS", classId: "c1", type: "CANCELED_CLASS", title: "Aula Cancelada", channels: ["PORTAL"] });
     expect(creates[0].sendAt).toBeUndefined();
     await vi.waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/operacao/comunicados"));
   });
@@ -169,7 +169,8 @@ describe("AnnounceLessonDialog", () => {
     expect(within(d).getByLabelText("Título")).toHaveValue("Aviso Geral");
   });
 
-  it("CA9: aula não cancelada, de unidade: sem a nota e com destino Unidade", async () => {
+  it("CA9: aula não cancelada, de unidade: sem a nota, com destino Unidade e o e-mail por marcar", async () => {
+    const user = userEvent.setup();
     open(notice({ cancelled: false, type: "GENERAL", target: { kind: "UNIT", unitId: "u1", name: "Centro" } }));
     await ready();
     const d = dialog();
@@ -179,8 +180,10 @@ describe("AnnounceLessonDialog", () => {
     expect(dest).toHaveValue("u1");
     expect(within(dest).getAllByRole("option").map((o) => o.textContent)).toEqual(["Centro"]);
     expect(within(d).queryByRole("checkbox", { name: /WhatsApp/i })).not.toBeInTheDocument();
-    expect(await within(d).findByText(/Vai para 12 pessoas/)).toBeInTheDocument();
-    expect(within(d).queryByText(/não envia aviso sozinho/)).not.toBeInTheDocument();
+    expect(await within(d).findByText("Vai para 12 pessoas, só no portal.")).toBeInTheDocument();
+    expect(within(d).queryByText(/já recebeu o e-mail/)).not.toBeInTheDocument();
+    await user.click(within(d).getByRole("checkbox", { name: /^Importante: enviar também por e-mail$/ }));
+    expect(await within(d).findByText("Vai para 12 pessoas (12 no portal), 10 por e-mail.")).toBeInTheDocument();
     expect(previews[0]).toMatchObject({ targetKind: "UNIT", unitId: "u1" });
   });
 

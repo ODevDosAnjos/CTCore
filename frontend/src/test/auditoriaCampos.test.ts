@@ -16,7 +16,7 @@ const sources = files(java)
 
 // Chaves de parâmetros de consulta, de e-mail e de mapas internos desses mesmos arquivos: não são campos gravados.
 const NOT_FIELDS = [
-  "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "UP_TO_30",
+  "APPROVED", "BLOCKING_SOON", "CHARGED_BACK", "DISPUTED", "EXPIRED", "OVER_30", "REFUNDED", "REFUSED", "TWO_UNPAID", "UP_TO_30",
   "acc", "emailArgs", "mod", "now", "offset", "org", "q", "reach", "sid", "since", "unit",
   // Dados da notificação de turma sem professor (TeacherDeactivation).
   "classId", "className", "teacherName",
@@ -94,6 +94,8 @@ const NOT_AUDITED = [
   "REMINDER_BEFORE", "REMINDER_DUE", "REMINDER_OVERDUE", "PAYMENT_CONFIRMED", "PROOF_REFUSED", "PLAN_PRICE_CHANGED", "LESSON_CANCELED", "CLASS_CHANGED",
   "CLASS_CLOSED", "REQUEST_APPROVED", "REQUEST_REFUSED", "REQUEST_EXPIRED", "REQUEST_CLOSED", "MODALITY_BLOCKED", "MODALITY_ENDED", "FINANCIAL", "REQUEST",
   "SITUATION",
+  // Avisos da pausa (RN-INA-13): a restrição já os aceita.
+  "MODALITY_PAUSED", "PAUSE_CHANGED", "PAUSE_EVE", "PAUSE_ENDED",
 ];
 
 describe("auditoria: todo campo gravado tem rótulo ou é oculto (CA6)", () => {

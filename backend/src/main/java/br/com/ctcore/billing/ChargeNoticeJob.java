@@ -1,19 +1,15 @@
 package br.com.ctcore.billing;
 
 import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.mail.EmailService;
-import br.com.ctcore.mail.EmailTemplate;
-import br.com.ctcore.notification.PortalNoticeType;
-import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.subscription.OrganizationsInService;
-import java.sql.Types;
-import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
@@ -24,33 +20,39 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * RN-COM-11 (D3, D4): avisa o pagador, uma vez, de cada cobrança em aberto que vence em até 10 dias. Uma transação por cobrança: o
- * {@code notified_at}, a linha de e-mail e o registro em {@code charge_reminder} ({@code CHARGE_CREATED}, issue 913) saem juntos, e o erro de uma cobrança vai ao log sem dado pessoal e não impede as outras.
- * Sem auditoria: é efeito de sistema (D9). ponytail: janela e periodicidade fixas aqui; viram configuração se a especificação os definir.
+ * RN-COM-11 (D3, D4): avisa o pagador, uma vez, de cada cobrança em aberto que vence em até 10 dias: sempre no portal e, só para a que nasce faltando menos de
+ * 3 dias, também por e-mail, um só por pessoa (issue 1289). Uma transação por pessoa: o {@code notified_at}, a linha de e-mail e o registro em
+ * {@code charge_reminder} ({@code CHARGE_CREATED}, issue 913) saem juntos; o grupo que falha é tentado cobrança por cobrança, e o erro vai ao log sem dado
+ * pessoal. Sem auditoria: é efeito de sistema (D9). ponytail: janela e periodicidade fixas aqui; viram configuração se a especificação os definir.
  */
 @Component
 public class ChargeNoticeJob {
     private static final Logger LOG = LoggerFactory.getLogger(ChargeNoticeJob.class);
     private static final int WINDOW_DAYS = 10;
-    private static final Locale PT_BR = Locale.of("pt", "BR");
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    /** RN-INA-13 (#1277): a cobrança da volta sozinha nasce à 0h; o aviso dela espera a hora dos lembretes da unidade. */
+    private static final String AT_NIGHT_RETURN = "exists (select 1 from enrollment_pause p join unit_settings us on us.organization_id = p.organization_id "
+            + "and us.unit_id = c.unit_id where p.organization_id = c.organization_id and p.enrollment_modality_id = c.enrollment_modality_id "
+            + "and p.ended_how = 'DATE' and p.ended_by_account_id is null and p.ended_on = " + Charges.today("u")
+            + " and extract(hour from cast(:now as timestamptz) at time zone u.timezone) < us.reminders_hour)";
+
+    private record Due(UUID id, String address) {
+        String group() {
+            return address != null && address.contains("@") ? address.strip().toLowerCase(Locale.ROOT) : id.toString();
+        }
+    }
 
     private final OrganizationTransactions transactions;
     private final JdbcClient jdbc;
     private final OrganizationsInService organizations;
-    private final EmailService email;
-    private final PortalNotices notices;
+    private final ReminderSender sender;
     private final Clock clock;
-    private final PayLinks payLinks;
 
-    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, EmailService email, PortalNotices notices, Clock clock,
-            PayLinks payLinks) {
-        this.payLinks = payLinks;
+    public ChargeNoticeJob(@Lazy OrganizationTransactions transactions, @Lazy JdbcClient jdbc, OrganizationsInService organizations, ReminderSender sender, Clock clock) {
         this.transactions = transactions;
         this.jdbc = jdbc;
         this.organizations = organizations;
-        this.email = email;
-        this.notices = notices;
+        this.sender = sender;
         this.clock = clock;
     }
 
@@ -65,53 +67,36 @@ public class ChargeNoticeJob {
         OffsetDateTime now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         int done = 0;
         for (UUID org : organizations.ids()) {
-            List<UUID> due = transactions.provision(org, () -> jdbc.sql("select c.id from charge c join unit u on u.id = c.unit_id "
-                    + "where c.organization_id = :org and c.notified_at is null and c.status = 'OPEN' "
+            Map<String, List<UUID>> groups = new LinkedHashMap<>();
+            transactions.provision(org, () -> jdbc.sql("select c.id, " + ReminderJob.PAYER + " from charge c join unit u on u.id = c.unit_id "
+                    + "where c.organization_id = :org and c.notified_at is null and c.status = 'OPEN' and not " + AT_NIGHT_RETURN + " "
                     + "and c.due_on <= (cast(:now as timestamptz) at time zone u.timezone)::date + " + WINDOW_DAYS + " order by c.due_on, c.id")
-                    .param("org", org).param("now", now).query(UUID.class).list());
-            for (UUID id : due) {
+                    .param("org", org).param("now", now).query((rs, n) -> new Due(rs.getObject(1, UUID.class), rs.getString(2))).list())
+                    .forEach(d -> groups.computeIfAbsent(d.group(), k -> new ArrayList<>()).add(d.id()));
+            for (List<UUID> ids : groups.values()) {
                 try {
-                    done += transactions.provision(org, () -> notice(org, id, now));
+                    done += transactions.provision(org, () -> notice(org, ids, now));
                 } catch (RuntimeException e) {
-                    LOG.error("charge notice failed org={} charge={} cause={}", org, id, e.getClass().getSimpleName());
+                    LOG.error("charge notice group failed org={} charges={} cause={}", org, ids, e.getClass().getSimpleName());
+                    for (UUID id : ids) {
+                        try {
+                            done += transactions.provision(org, () -> notice(org, List.of(id), now));
+                        } catch (RuntimeException single) {
+                            LOG.error("charge notice failed org={} charge={} cause={}", org, id, single.getClass().getSimpleName());
+                        }
+                    }
                 }
             }
         }
         return done;
     }
 
-    private int notice(UUID org, UUID id, OffsetDateTime now) {
-        // Reivindica a linha antes de enviar: outro nó ou a mesma execução não repete.
-        int claimed = jdbc.sql("update charge set notified_at = :now where id = :id and organization_id = :org and notified_at is null and status = 'OPEN'")
-                .param("now", now).param("id", id).param("org", org).update();
-        if (claimed == 0) return 0;
-        var row = jdbc.sql("select " + Charges.payerEmail("c", "s", "ga") + " as email, c.amount_cents, c.due_on, c.reference_month, c.description "
-                + "from charge c join student s on s.organization_id = c.organization_id and s.id = c.student_id "
-                + "left join guardian g on g.organization_id = c.organization_id and g.id = " + Charges.payerGuardian("c", "s") + " left join account ga on ga.id = g.account_id "
-                + "where c.id = :id and c.organization_id = :org").param("now", now).param("id", id).param("org", org).query().singleRow();
-        // RF-POR-06 (#1288): o aviso do portal sai também para quem não tem e-mail.
-        notices.toPayer(org, PortalNoticeType.CHARGE_CREATED, notices.text(PortalNoticeType.CHARGE_CREATED, ReminderSender.describe(row.get("description"), row.get("reference_month")),
-                ReminderSender.money(row.get("amount_cents")), ReminderSender.date(row.get("due_on"))), id);
-        String to = (String) row.get("email");
-        if (to == null || !to.contains("@")) {
-            record(org, id, "NO_ADDRESS", null, now);
-            return 1;
-        }
-        String description = row.get("description") != null ? (String) row.get("description")
-                : row.get("reference_month") != null ? "Mensalidade " + ((java.sql.Date) row.get("reference_month")).toLocalDate().format(DateTimeFormatter.ofPattern("MM/yyyy"))
-                : "Cobrança";
-        UUID message = email.send(org, to.strip(), EmailTemplate.CHARGE_CREATED, payLinks.issue(org, id, now), description,
-                NumberFormat.getCurrencyInstance(PT_BR).format(((Number) row.get("amount_cents")).longValue() / 100.0),
-                ((java.sql.Date) row.get("due_on")).toLocalDate().format(DATE));
-        boolean skipped = "SKIPPED".equals(jdbc.sql("select status from email_message where id = :id").param("id", message).query(String.class).single());
-        record(org, id, skipped ? "EMAIL_PROBLEM" : null, message, now);
-        return 1;
-    }
-
-    /** RF-COB-02: o que a gaveta lista em "Avisos enviados"; {@code reason} nulo quando saiu. Sem endereço nem texto. */
-    private void record(UUID org, UUID chargeId, String reason, UUID message, OffsetDateTime now) {
-        jdbc.sql("insert into charge_reminder (id, organization_id, charge_id, kind, channel, status, reason, email_message_id, created_at) "
-                + "values (:id, :org, :c, 'CHARGE_CREATED', 'EMAIL', :st, :reason, :m, :now)").param("id", UUID.randomUUID()).param("org", org).param("c", chargeId)
-                .param("st", reason == null ? "SENT" : "SKIPPED").param("reason", reason, Types.VARCHAR).param("m", message, Types.OTHER).param("now", now).update();
+    private int notice(UUID org, List<UUID> ids, OffsetDateTime now) {
+        ChargeLocks.lock(jdbc, org, ids);
+        // Reivindica as linhas antes de enviar: outro nó ou a mesma execução não repete.
+        List<UUID> claimed = jdbc.sql("update charge set notified_at = :now where id in (:ids) and organization_id = :org and notified_at is null "
+                + "and status = 'OPEN' returning id").param("now", now).param("ids", ids).param("org", org).query(UUID.class).list();
+        if (!claimed.isEmpty()) sender.announce(org, claimed);
+        return claimed.size();
     }
 }

@@ -12,7 +12,11 @@ import br.com.ctcore.benefit.BenefitWrite;
 import br.com.ctcore.billing.ChargeActions;
 import br.com.ctcore.billing.ChargeLocks;
 import br.com.ctcore.billing.Charges;
+import br.com.ctcore.billing.DueDates;
+import br.com.ctcore.billing.EnrollmentSchedule;
+import br.com.ctcore.billing.MonthlyCharges;
 import br.com.ctcore.deactivation.RetentionAccessJob;
+import br.com.ctcore.deactivation.PauseEnding;
 import br.com.ctcore.deactivation.SituationNotice;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -61,9 +65,12 @@ public class Enrollments {
 
     public record ModalityView(UUID id, Named unit, Named modality, Named primaryClass, List<Named> otherClasses, Named plan, Named nextPlan,
             int dueDay, String status, OffsetDateTime startedAt, OffsetDateTime endedAt, boolean canEdit, OffsetDateTime closureRequestedAt, LocalDate blocksOn,
-            OffsetDateTime blockedAt, LocalDate reactivableOn) {}
+            OffsetDateTime blockedAt, LocalDate returnsOn, PauseView pause) {}
 
-    /** {@code status}: NONE (sem matrícula), ACTIVE, INACTIVE (nenhuma ativa e alguma bloqueada) ou FORMER (ex-aluno). */
+    /** RN-INA-13: a pausa em andamento; o motivo pode ser dado de saúde e só a gestão o lê. {@code amountCents} só no valor menor. */
+    public record PauseView(LocalDate startsOn, String mode, Long amountCents, String reason, String reasonText) {}
+
+    /** {@code status}: NONE (sem matrícula), ACTIVE, INACTIVE (nenhuma ativa e alguma bloqueada), PAUSED (nenhuma ativa nem bloqueada e alguma pausada) ou FORMER. */
     public record Enrollment(UUID id, String status, OffsetDateTime enrolledAt, OffsetDateTime reopenedAt, List<ModalityView> modalities) {}
 
     private final JdbcClient jdbc;
@@ -77,11 +84,15 @@ public class Enrollments {
     private final PortalRequests requests;
     private final SituationNotice notice;
     private final RetentionAccessJob retention;
+    private final MonthlyCharges monthlyCharges;
+    private final PauseEnding pauses;
     private final Clock clock;
 
     public Enrollments(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Students students, Permissions permissions, AuditService audit,
             BenefitWrite benefitWrite, ChargeActions chargeActions, Charges charges, PortalRequests requests, SituationNotice notice,
-            RetentionAccessJob retention, Clock clock) {
+            RetentionAccessJob retention, MonthlyCharges monthlyCharges, PauseEnding pauses, Clock clock) {
+        this.pauses = pauses;
+        this.monthlyCharges = monthlyCharges;
         this.notice = notice;
         this.retention = retention;
         this.requests = requests;
@@ -109,12 +120,12 @@ public class Enrollments {
         students.requireAccess(who);
         checkInputs(in == null ? null : in.modalities());
         return transactions.execute(() -> {
-            addLocked(who, studentId, in.modalities(), ip);
+            addLocked(who, studentId, in.modalities(), null, ip);
             return read(who, studentId);
         });
     }
 
-    /** Formato do pedido: campos obrigatórios (400). O dia de vencimento é o da unidade (RN-COB-01): a matrícula não o envia. */
+    /** Formato do pedido: campos obrigatórios (400). O dia de vencimento é o do aluno, calculado aqui (RN-COB-01): a matrícula não o envia. */
     static void checkInputs(List<ModalityInput> inputs) {
         if (inputs == null || inputs.isEmpty()) throw new ApiValidationException("modalities", "obrigatório");
         for (ModalityInput m : inputs) {
@@ -145,20 +156,21 @@ public class Enrollments {
 
     /**
      * Dentro de uma transação da organização: trava o aluno (o limite de 10 e a matrícula única valem sob concorrência) e grava as modalidades. O alcance é
-     * conferido antes, pelas unidades do pedido.
+     * conferido antes, pelas unidades do pedido. {@code paidUntil} é o próximo vencimento informado de quem já treina (RN-MAT-26); nulo sem a marca.
      */
-    Added addLocked(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
+    Added addLocked(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, LocalDate paidUntil, String ip) {
         requireUnits(who, inputs);
         jdbc.sql("select id from student where organization_id = :org and id = :id for update").param("org", who.organizationId()).param("id", studentId)
                 .query(UUID.class).optional().orElseThrow(Enrollments::missing);
         students.requireNotAnonymized(who.organizationId(), studentId);
-        return doAdd(who, studentId, inputs, ip);
+        return doAdd(who, studentId, inputs, paidUntil, ip);
     }
 
-    private Added doAdd(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, String ip) {
+    private Added doAdd(AccountPrincipal who, UUID studentId, List<ModalityInput> inputs, LocalDate paidUntil, String ip) {
         UUID org = who.organizationId();
-        var existing = jdbc.sql("select id from enrollment where organization_id = :org and student_id = :s").param("org", org)
-                .param("s", studentId).query((rs, n) -> rs.getObject(1, UUID.class)).optional();
+        record Existing(UUID id, int dueDay) {}
+        var existing = jdbc.sql("select id, due_day from enrollment where organization_id = :org and student_id = :s").param("org", org)
+                .param("s", studentId).query((rs, n) -> new Existing(rs.getObject(1, UUID.class), rs.getInt(2))).optional();
         // Bloqueada continua sendo matrícula em aberto (RN-INA-04): conta para a repetição, o limite e a reabertura.
         List<UUID> active = existing.isEmpty() ? List.of() : jdbc.sql("select modality_id from enrollment_modality "
                 + "where organization_id = :org and student_id = :s and status <> 'ENDED'").param("org", org).param("s", studentId)
@@ -180,18 +192,22 @@ public class Enrollments {
         requireConfirmed(pending);
 
         OffsetDateTime now = OffsetDateTime.now(clock);
+        // RN-COB-01: quem começa (ou volta) passa a vencer no dia de hoje, ou no dia informado se já treina (RN-MAT-26); quem já é aluno mantém o dia que tem.
+        LocalDate today = LocalDate.ofInstant(clock.instant(), unitZone(org, inputs.get(0).unitId()));
+        int dueDay = active.isEmpty() ? DueDates.dayOf(paidUntil != null ? paidUntil : today) : existing.orElseThrow().dueDay();
+        boolean marked = paidUntil != null; // a coluna diz como o aluno entrou: só a matrícula nova ou o retorno a gravam
         boolean reopened = false;
         UUID enrollmentId;
         if (existing.isEmpty()) {
             enrollmentId = UUID.randomUUID();
-            jdbc.sql("insert into enrollment (id, organization_id, student_id, enrolled_at) values (:id, :org, :s, :now)").param("id", enrollmentId)
-                    .param("org", org).param("s", studentId).param("now", now).update();
+            jdbc.sql("insert into enrollment (id, organization_id, student_id, enrolled_at, due_day, already_training) values (:id, :org, :s, :now, :day, :marked)")
+                    .param("id", enrollmentId).param("org", org).param("s", studentId).param("now", now).param("day", dueDay).param("marked", marked).update();
         } else {
-            enrollmentId = existing.get();
+            enrollmentId = existing.get().id();
             if (active.isEmpty()) {
                 reopened = true; // RN-MAT-19: a mesma matrícula volta; o selo Novo passa a contar de reopened_at (D8)
-                jdbc.sql("update enrollment set reopened_at = :now where organization_id = :org and id = :id").param("now", now).param("org", org)
-                        .param("id", enrollmentId).update();
+                jdbc.sql("update enrollment set reopened_at = :now, due_day = :day, already_training = :marked where organization_id = :org and id = :id")
+                        .param("now", now).param("day", dueDay).param("marked", marked).param("org", org).param("id", enrollmentId).update();
             }
         }
         UUID registered = resolved.get(0).input.unitId();
@@ -207,10 +223,13 @@ public class Enrollments {
             ModalityInput m = r.input;
             UUID rowId = UUID.randomUUID();
             rowIds.add(rowId);
+            // Sem cobrança ainda: o período pago à frente não é cobrado de novo; a primeira cobrança da conclusão ({@code FirstCharges}) refaz as datas.
+            var dates = EnrollmentSchedule.deferred(today, dueDay, monthlyCharges.coveredUntil(org, studentId, m.modalityId()));
             jdbc.sql("insert into enrollment_modality (id, organization_id, enrollment_id, student_id, unit_id, modality_id, primary_class_id, plan_id, "
-                    + "status, started_at) values (:id, :org, :e, :s, :unit, :mod, :class, :plan, 'ACTIVE', :now)").param("id", rowId)
-                    .param("org", org).param("e", enrollmentId).param("s", studentId).param("unit", m.unitId()).param("mod", m.modalityId())
-                    .param("class", m.primaryClassId()).param("plan", m.planId()).param("now", now).update();
+                    + "status, started_at, next_period_start, next_due_on) values (:id, :org, :e, :s, :unit, :mod, :class, :plan, 'ACTIVE', :now, :start, :due)")
+                    .param("id", rowId).param("org", org).param("e", enrollmentId).param("s", studentId).param("unit", m.unitId()).param("mod", m.modalityId())
+                    .param("class", m.primaryClassId()).param("plan", m.planId()).param("now", now).param("start", dates.nextPeriodStart())
+                    .param("due", dates.nextDueOn()).update();
             for (UUID other : r.others) {
                 jdbc.sql("insert into enrollment_modality_class (organization_id, modality_row_id, class_id) values (:org, :row, :class)").param("org", org)
                         .param("row", rowId).param("class", other).update();
@@ -222,6 +241,10 @@ public class Enrollments {
             after.put("primaryClassId", m.primaryClassId().toString());
             after.put("planId", m.planId().toString());
             if (!ages.get(i).isEmpty()) after.put("ageRangeConfirmed", ages.get(i));
+            if (marked) {
+                after.put("alreadyTraining", true);
+                after.put("nextDueOn", paidUntil.toString());
+            }
             audit.record(new AuditEntry(actor(who), "student.modality_added", "student", studentId.toString(), m.unitId(), null, after, null, ip));
         }
         retention.restore(org, actor(who), studentId);
@@ -277,6 +300,11 @@ public class Enrollments {
             ageWarning(org, m.unitId(), other, birth).ifPresent(a -> outOfAge.add(new OutOfAge("otherClassIds", a)));
         }
         return others;
+    }
+
+    private ZoneId unitZone(UUID org, UUID unitId) {
+        return ZoneId.of(jdbc.sql("select timezone from unit where organization_id = :org and id = :id").param("org", org).param("id", unitId)
+                .query(String.class).single());
     }
 
     private LocalDate birthDate(UUID org, UUID studentId) {
@@ -607,6 +635,8 @@ public class Enrollments {
         // RN-INA-10, RF-POR-06 (#1288): com pedido do portal o desfecho dele é o aviso; sem ele, o da situação.
         if (closed != null) requests.noticeOf(org, closed);
         else notice.record(org, studentId, rowId, SituationNotice.Change.ENDED);
+        // RN-INA-13: a pausa acaba com a modalidade.
+        if (previous.equals("PAUSED")) pauses.close(org, rowId, actor.accountId());
         return closed;
     }
 
@@ -644,10 +674,12 @@ public class Enrollments {
         Map<UUID, Boolean> editable = new HashMap<>();
         Map<UUID, LocalDate> blocks = blockDates(org, studentId);
         List<ModalityView> views = jdbc.sql("select m.id, m.unit_id, u.name, m.modality_id, md.name, m.primary_class_id, c.name, m.plan_id, p.name, "
-                + "m.next_plan_id, np.name, us.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
-                + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at, "
-                + "cast(m.blocked_at at time zone u.timezone as date) + 2 from enrollment_modality m "
-                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id join unit_settings us on us.unit_id = m.unit_id "
+                + "m.next_plan_id, np.name, e.due_day, m.status, m.started_at, m.ended_at, (select min(r.created_at) from portal_request r where r.organization_id = m.organization_id "
+                + "and r.enrollment_modality_id = m.id and r.kind = 'CLOSURE' and r.status = 'OPEN'), m.blocked_at, ep.returns_on, ep.starts_on, ep.mode, ep.amount_cents, "
+                + "ep.reason, ep.reason_text from enrollment_modality m "
+                + "left join enrollment_pause ep on ep.organization_id = m.organization_id and ep.enrollment_modality_id = m.id and ep.ended_on is null "
+                + "join unit u on u.organization_id = m.organization_id and u.id = m.unit_id "
+                + "join enrollment e on e.organization_id = m.organization_id and e.id = m.enrollment_id "
                 + "join modality md on md.id = m.modality_id "
                 + "join training_class c on c.organization_id = m.organization_id and c.id = m.primary_class_id "
                 + "join plan p on p.organization_id = m.organization_id and p.id = m.plan_id "
@@ -662,10 +694,12 @@ public class Enrollments {
                             new Named(rs.getObject(8, UUID.class), rs.getString(9)), next == null ? null : new Named(next, rs.getString(11)),
                             rs.getInt(12), rs.getString(13), rs.getObject(14, OffsetDateTime.class), rs.getObject(15, OffsetDateTime.class), edit,
                             rs.getObject(16, OffsetDateTime.class), "ACTIVE".equals(rs.getString(13)) ? blocks.get(row) : null,
-                            rs.getObject(17, OffsetDateTime.class), "BLOCKED_MANAGEMENT".equals(rs.getString(13)) ? rs.getObject(18, LocalDate.class) : null);
+                            rs.getObject(17, OffsetDateTime.class), rs.getObject(18, LocalDate.class), rs.getObject(18, LocalDate.class) == null ? null
+                                    : new PauseView(rs.getObject(19, LocalDate.class), rs.getString(20), rs.getObject(21, Long.class), rs.getString(22), rs.getString(23)));
                 }).list();
         String status = views.stream().anyMatch(v -> "ACTIVE".equals(v.status())) ? "ACTIVE"
-                : views.stream().anyMatch(v -> !"ENDED".equals(v.status())) ? "INACTIVE" : "FORMER";
+                : views.stream().anyMatch(v -> v.status().startsWith("BLOCKED")) ? "INACTIVE"
+                : views.stream().anyMatch(v -> "PAUSED".equals(v.status())) ? "PAUSED" : "FORMER";
         return new Enrollment((UUID) header.get()[0], status, (OffsetDateTime) header.get()[1], (OffsetDateTime) header.get()[2], views);
     }
 

@@ -54,7 +54,7 @@ test("Início do Coordenador: os bloqueios abrem os Atrasos filtrados e a etique
   await expect(page).toHaveURL(/\/cobrancas\/atrasados$/);
 });
 
-test("Início do Coordenador: o Previsto para o dia 1º abre Próximas mensalidades", async ({ page, msw }) => {
+test("Início do Coordenador: o que vence nos próximos 30 dias abre Próximas mensalidades", async ({ page, msw }) => {
   await msw.override(home);
   await login(page);
   await page.getByRole("link", { name: /mensalidades?$/ }).filter({ hasText: /^\d/ }).click();

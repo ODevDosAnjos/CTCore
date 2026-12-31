@@ -2,6 +2,7 @@ package br.com.ctcore.integration.simulated;
 
 import br.com.ctcore.integration.EmailSender;
 import br.com.ctcore.integration.Outbox;
+import br.com.ctcore.integration.OutgoingEmail;
 import br.com.ctcore.integration.SendResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,8 +16,8 @@ public class SimulatedEmailSender implements EmailSender {
     public SimulatedEmailSender(Outbox outbox) { this.outbox = outbox; }
 
     @Override
-    public SendResult send(String to, String subject, String body) {
-        LOG.info("simulated message stored type=EMAIL id={}", outbox.add(Outbox.Type.EMAIL, to, subject, body).id());
+    public SendResult send(OutgoingEmail mail) {
+        LOG.info("simulated message stored type=EMAIL id={}", outbox.add(mail).id());
         return SendResult.SENT;
     }
 }

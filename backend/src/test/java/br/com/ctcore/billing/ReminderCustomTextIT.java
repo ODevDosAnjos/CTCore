@@ -36,6 +36,7 @@ class ReminderCustomTextIT extends ReminderBase {
         UUID s = adult(t, "rem-custom-b@example.com");
         UUID c = charge(t, s, "2026-10-08", "OPEN");
         assertThat(job().runOnce()).isEqualTo(1);
+        flush();
         var m = sent("rem-custom-b@example.com");
         assertThat(m.subject()).isEqualTo("Lembrete: sua cobrança vence em breve");
         assertThat(m.content()).contains("Lembrete de cobrança: ", ", no valor de ", ", com vencimento em 08/10/2026.").doesNotContain("Texto de A");

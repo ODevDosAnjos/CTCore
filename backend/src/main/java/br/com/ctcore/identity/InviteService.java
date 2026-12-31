@@ -103,7 +103,7 @@ public class InviteService {
             UUID linkId = linkFor(organizationId, account.getKey(), role, unitIds);
             return issue(by, organizationId, account.getKey(), linkId, false, "invite.created");
         });
-        mailer.invite(organizationId, email.strip(), issued.code());
+        mailer.invite(organizationId, email.strip(), issued.code(), true);
         return issued;
     }
 
@@ -144,7 +144,12 @@ public class InviteService {
 
     /** Sends the invite e-mail issued by {@link #inviteGuardian}; call after the transaction commits. */
     public void sendInvite(UUID organizationId, String email, String code) {
-        mailer.invite(organizationId, email.strip(), code);
+        sendInvite(organizationId, email, code, true);
+    }
+
+    /** {@code welcome}: se o primeiro convite do portal pode levar as boas-vindas; quem conclui a matrícula de quem já treina passa falso (RN-MAT-26). */
+    public void sendInvite(UUID organizationId, String email, String code, boolean welcome) {
+        mailer.invite(organizationId, email.strip(), code, welcome);
     }
 
     /** RN-RSP-05, RN-ACE-13: new invite for a guardian whose access is still pending (previous one canceled); 3 a day; active access is ALREADY_LINKED. */
@@ -183,7 +188,7 @@ public class InviteService {
             sent[0] = link[2];
             return issue(by, organizationId, accountId, UUID.fromString(link[0]), true, "invite.resent");
         });
-        if (send) mailer.invite(organizationId, sent[0], issued.code());
+        if (send) mailer.invite(organizationId, sent[0], issued.code(), true);
         return issued;
     }
 
@@ -270,7 +275,7 @@ public class InviteService {
             sent[0] = t.email();
             return issue(by, organizationId, t.accountId(), linkId, true, "invite.resent");
         });
-        mailer.invite(organizationId, (String) sent[0], issued.code());
+        mailer.invite(organizationId, (String) sent[0], issued.code(), true);
         return issued;
     }
 
@@ -289,7 +294,7 @@ public class InviteService {
             sent[0] = link[2];
             return issue(actor.accountId(), actor, organizationId, (UUID) link[1], (UUID) link[0], true, "invite.resent");
         });
-        mailer.invite(organizationId, (String) sent[0], issued.code());
+        mailer.invite(organizationId, (String) sent[0], issued.code(), true);
         return issued;
     }
 
@@ -371,7 +376,7 @@ public class InviteService {
                 checkResendLimit(accountId);
                 return issue(Inviter.system(), pending[1], accountId, pending[0], true, "invite.resent");
             });
-            mailer.invite(pending[1], email, issued.code());
+            mailer.invite(pending[1], email, issued.code(), true);
         } catch (IdentityException e) {
             if (e.code() != Code.TOO_MANY_REQUESTS) {
                 throw e;

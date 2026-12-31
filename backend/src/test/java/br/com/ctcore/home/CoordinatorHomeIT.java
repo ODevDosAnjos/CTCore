@@ -161,6 +161,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         var t = tenant();
         adminJdbc().update("update organization_settings set deactivation_days = 30 where organization_id = ?", t.orgId());
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID s = student(t, t.unitId(), "Ana");
         UUID row = enroll(t, s, t.unitId(), "ACTIVE", 0);
         charge(t, t.unitId(), s, "2026-10-15", 100, "OPEN", null);
@@ -168,7 +169,8 @@ class CoordinatorHomeIT extends OrganizationBase {
         for (String due : new String[] {"2026-09-15", "2026-09-20", "2026-09-21", "2026-09-14"}) {
             charge(t, t.unitId(), s, due, 100, "OPEN", null);
         }
-        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where organization_id = ? and due_on < '2026-10-15'", row, t.orgId());
+        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ?, period_start = due_on, period_end = due_on + 1, full_months = 1 "
+                + "where organization_id = ? and due_on < '2026-10-15'", row, t.orgId());
 
         var u = unit(read(who(t, Role.COORDINATOR)), t.unitId());
         assertThat(u.dueTodayCount()).isEqualTo(1);
@@ -184,6 +186,7 @@ class CoordinatorHomeIT extends OrganizationBase {
     void missingAddressIsNotIncomplete() throws Exception {
         var t = tenant();
         br.com.ctcore.db.AccountFixtures.connect(t.unitId(), "conta");
+        br.com.ctcore.db.OverdueBlockFixtures.on(t.orgId());
         UUID ana = student(t, t.unitId(), "Ana"), bia = student(t, t.unitId(), "Bia");
         adminJdbc().update("update student set cpf = '52998224725', email = 'bia@ficticia.example', postal_code = null, street = null, number = null, district = null, "
                 + "city = null, state = null where id = ?", bia);
@@ -343,7 +346,7 @@ class CoordinatorHomeIT extends OrganizationBase {
         assertThat(body.path("units").get(0).fieldNames()).toIterable()
                 .containsExactlyInAnyOrder("id", "name", "activeStudents", "receivedCents", "receivedPreviousCents", "overdueCents", "overdueCount",
                         "dueTodayCount", "pendingProofs", "blockingSoonCount", "openRequests", "termPendingCount", "incompleteCount", "emailProblemCount",
-                        "classesWithoutHeadCount");
+                        "classesWithoutHeadCount", "unpaidStudentsCount");
         assertThat(body.toString()).doesNotContain(b.unitId().toString());
 
         try (Connection app = DriverManager.getConnection(POSTGRES.getJdbcUrl(), "ctcore_app", "synthetic_runtime"); Statement sql = app.createStatement()) {

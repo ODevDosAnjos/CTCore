@@ -12,7 +12,6 @@ import br.com.ctcore.identity.InviteService;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.identity.ScopedAudit;
 import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.organization.OrganizationBase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -43,7 +42,6 @@ class StudentDatesIT extends OrganizationBase {
     @Autowired br.com.ctcore.subscription.OrganizationsInService organizations;
     @Autowired OrganizationTransactions transactions;
     @Autowired br.com.ctcore.notification.Notifications notifications;
-    @Autowired EmailService emails;
     @Autowired br.com.ctcore.notification.PortalNotices portalNotices;
     @Autowired ScopedAudit audit;
     @Autowired InviteService invites;
@@ -121,7 +119,7 @@ class StudentDatesIT extends OrganizationBase {
     void majorityNotice() {
         UUID brasilia = student(t, "Aluno Brasilia", BIRTH, "2026-01-01T00:00:00Z");
         UUID tokyoStudent = student(tk, "Aluno Toquio", BIRTH, "2026-01-01T00:00:00Z");
-        var job = new MajorityNoticeJob(transactions, jdbc, organizations, emails, audit, clock, notifications, portalNotices);
+        var job = new MajorityNoticeJob(transactions, jdbc, organizations, audit, clock, notifications, portalNotices);
         assertThat(job.runOnce()).isEqualTo(1);
         assertThat(adminJdbc().queryForList("select id from student where majority_notice_at is not null", UUID.class)).containsExactly(tokyoStudent)
                 .doesNotContain(brasilia);

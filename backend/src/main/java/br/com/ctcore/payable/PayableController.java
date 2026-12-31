@@ -2,6 +2,8 @@ package br.com.ctcore.payable;
 
 import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.RequiresFunction;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.payable.PayableRules.Input;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,9 +28,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** RF-CPG-01: contas a pagar da unidade (Coordenador e Administrador; os demais perfis têm 403). Quem fez vem sempre da sessão, nunca do corpo. */
+/** RF-CPG-01: contas a pagar da unidade (Coordenador e Administrador; os demais perfis têm 403). Quem fez vem sempre da sessão, nunca do corpo. Com a função desligada (RN-ORG-18), toda rota daqui recusa. */
 @RestController
 @RequestMapping("/api/v1/payables")
+@RequiresFunction(AcademyFunction.PAYABLES)
 class PayableController {
     record Body(UUID unitId, String description, String category, String categoryText, UUID teacherId, Long amountCents, LocalDate dueOn, String kind, String observation) {
         Input input() {

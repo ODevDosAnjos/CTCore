@@ -31,9 +31,20 @@ abstract class ReminderBase extends OrganizationBase {
         return new br.com.ctcore.notification.PortalNotices(jdbc, messages, clock);
     }
 
+    @Autowired protected br.com.ctcore.mail.EmailRetryJob retry;
+
+    /** Issue 1289: o e-mail de cobrança entra na fila; esta volta da tarefa o manda. */
+    protected void flush() {
+        retry.run();
+    }
+
+    protected ReminderSender sender(EmailService mail, Clock clock) {
+        return new ReminderSender(jdbc, mail, notices(clock), clock, PayLinkFixtures.links(jdbc), messages);
+    }
+
     protected ReminderJob job(String instant) {
         Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new ReminderJob(transactions, jdbc, organizations, new ReminderSender(jdbc, email, notices(clock), clock, PayLinkFixtures.links(jdbc)), clock);
+        return new ReminderJob(transactions, jdbc, organizations, sender(email, clock), clock);
     }
 
     protected ReminderJob job() {

@@ -64,8 +64,8 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         UUID s = student(t);
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 10000);
         UUID original = UUID.randomUUID();
-        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status) "
-                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2028-10-01', date '2028-10-10', 10000, 10000, 'OPEN')", original, t.orgId(), t.unitId(), s, row);
+        adminJdbc().update("insert into charge (id, organization_id, unit_id, student_id, type, enrollment_modality_id, reference_month, due_on, plan_cents, amount_cents, status, period_start, period_end, full_months) "
+                + "values (?, ?, ?, ?, 'MONTHLY', ?, date '2028-10-01', date '2028-10-10', 10000, 10000, 'OPEN', date '2028-10-10', date '2028-11-10', 1)", original, t.orgId(), t.unitId(), s, row);
         adminJdbc().update("update charge set benefit_id = ?, benefit_type = 'PERCENT', benefit_value = 10 where id = ?",
                 BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), s, row, "PERCENT", 10, null, "ACTIVE"), original);
 
@@ -204,8 +204,9 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 10000);
         UUID otherRow = br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ACTIVE", 1, null).row();
         UUID monthly = open(t, s, 10000), second = open(t, s, 5000), other = open(t, s, 8000);
-        for (UUID id : new UUID[] {monthly, second}) adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", row, id);
-        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", otherRow, other);
+        BillingFixtures.due(adminJdbc(), second, adminJdbc().queryForObject("select due_on + 1 from charge where id = ?", LocalDate.class, monthly));
+        for (UUID id : new UUID[] {monthly, second}) BillingFixtures.monthly(adminJdbc(), id, row);
+        BillingFixtures.monthly(adminJdbc(), other, otherRow);
         UUID oneOff = charge(t, t.unitId(), s, today().minusDays(30), 100, "OPEN"), fee = open(t, s, 900);
         adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);
 

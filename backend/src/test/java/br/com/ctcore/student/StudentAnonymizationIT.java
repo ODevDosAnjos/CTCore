@@ -38,6 +38,9 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
         adminJdbc().update("insert into portal_request (id, organization_id, student_id, unit_id, kind, enrollment_modality_id, reason, note, requested_by_account_id, ip, response) "
                 + "values (?, ?, ?, ?, 'CLOSURE', ?, 'OTHER', 'Detalhe pessoal', ?, '127.0.0.1', 'Resposta com nome')", UUID.randomUUID(), t.orgId(), student, t.unitId(), row, account);
         adminJdbc().update("insert into account_deletion_request (id, organization_id, account_id, due_at) values (?, ?, ?, now() + interval '15 days')", UUID.randomUUID(), t.orgId(), account);
+        // RN-INA-13 (issue 1277): o motivo de uma pausa antiga pode ser dado de saúde.
+        adminJdbc().update("insert into enrollment_pause (id, organization_id, enrollment_modality_id, student_id, reason, reason_text, starts_on, returns_on, mode, created_at, ended_on, ended_how) "
+                + "values (?, ?, ?, ?, 'INJURY', 'Joelho', '2026-01-01', '2026-02-01', 'NO_CHARGE', now(), '2026-02-01', 'DATE')", UUID.randomUUID(), t.orgId(), row, student);
         Staff admin = new Staff(t, Role.ADMINISTRATOR, t.unitId());
         long paidBefore = adminJdbc().queryForObject("select sum(amount_cents) from charge where student_id = ?", Long.class, student);
 
@@ -58,6 +61,7 @@ class StudentAnonymizationIT extends StudentAnonymizationBase {
         }).isInstanceOf(FileStorage.NotFound.class);
         assertThat(adminJdbc().queryForObject("select count(*) from enrollment_draft where organization_id = ?", Integer.class, t.orgId())).isZero();
         assertThat(adminJdbc().queryForObject("select note is null and response is null from portal_request where student_id = ?", Boolean.class, student)).isTrue();
+        assertThat(adminJdbc().queryForObject("select reason is null and reason_text is null from enrollment_pause where student_id = ?", Boolean.class, student)).isTrue();
         // CA2: o financeiro e a matrícula continuam ligados ao mesmo aluno.
         assertThat(adminJdbc().queryForObject("select sum(amount_cents) from charge where student_id = ?", Long.class, student)).isEqualTo(paidBefore);
         assertThat(adminJdbc().queryForObject("select count(*) from enrollment_modality where student_id = ?", Integer.class, student)).isEqualTo(1);

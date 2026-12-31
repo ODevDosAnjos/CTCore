@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useBlockOn } from "@/features/permissions/usePermissions";
 import { LIMITS } from "@/lib/limits";
 import { Card } from "@/components/Card";
-import { MoneyField, NumberField } from "@/components/fields/fields";
+import { MoneyField } from "@/components/fields/fields";
 import { formatCpfCnpj, onlyDigits } from "@/components/fields/masks";
 import { Field, Select } from "@/components/ui/field";
 import { SummaryBox } from "@/components/ui/summary-box";
@@ -28,6 +29,7 @@ function pixTypeOf(key: string): PixType {
 // dia de vencimento da unidade (RN-COB-01) e taxa de matrícula.
 export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator }: TabProps & { account: UnitAccount; coordinator: boolean }) {
   const { t } = useTranslation();
+  const blockOn = useBlockOn();
   const [type, setType] = useState<PixType>(() => pixTypeOf(d.pixKey));
   const setOnline = (k: OnlineKey) => (on: boolean) => set("onlineMethods")({ ...d.onlineMethods, [k]: on });
   // RN-PAG-01a: sem pagamento online não há meios nem chave 17a para ligar (RNF-57).
@@ -41,7 +43,7 @@ export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator
 
       {online && account.status !== "CONNECTED" && (
         <Card heading="h2" title={t("unitSettings.whileDisconnected")}>
-          <SummaryBox items={[1, 2, 3, 4].map((n) => t(`unitSettings.disconnectedEffects.${n}`))} />
+          <SummaryBox items={(blockOn ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => t(`unitSettings.disconnectedEffects.${n}`))} />
         </Card>
       )}
 
@@ -105,18 +107,6 @@ export function UnitPaymentsTab({ d, set, problems, errors, account, coordinator
 
       <Card heading="h2" title={t("unitSettings.sections.billing")}>
         <div className="flex flex-col gap-3">
-          <div>
-            <NumberField
-              label={t("unitSettings.dueDayLabel")}
-              min={5}
-              max={28}
-              className="w-24"
-              value={d.dueDay}
-              error={problems.dueDay ?? errors["settings.dueDay"]}
-              onChange={set("dueDay")}
-            />
-            <p className="mt-1 text-xs text-muted-foreground">{t("unitSettings.dueDayHelp")}</p>
-          </div>
           <SwitchRow label={t("unitSettings.enrollmentFee")} description={t("unitSettings.enrollmentFeeHelp")} checked={d.enrollmentFeeEnabled} onChange={set("enrollmentFeeEnabled")} />
           <div>
             <MoneyField label={t("unitSettings.enrollmentFeeValue")} initial={d.enrollmentFeeCents} max={LIMITS.enrollmentFeeCents} onChange={set("enrollmentFeeCents")} disabled={!d.enrollmentFeeEnabled} />

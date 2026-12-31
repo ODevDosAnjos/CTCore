@@ -48,7 +48,12 @@ public class ChargeActions {
 
     public record Named(UUID id, String name) {}
 
-    public record Composition(Named plan, long planCents, String benefitType, long benefitCents, long amountCents) {}
+    /**
+     * {@code periodStart} e {@code periodEnd} (o primeiro dia não coberto) só na mensalidade; {@code proratedDays} são os dias cobrados à parte (RN-PLA-10) e
+     * {@code proratedCents}, quanto deles está no valor.
+     */
+    public record Composition(Named plan, long planCents, String benefitType, long benefitCents, long amountCents, LocalDate periodStart, LocalDate periodEnd,
+            int proratedDays, long proratedCents) {}
 
     public record Payer(UUID id, String name, String kind, String email) {}
 
@@ -79,7 +84,8 @@ public class ChargeActions {
 
     private record Extra(int tolerance, String planName, UUID planId, long planCents, String benefitType, long benefitCents, UUID payerGuardian, String payerName,
             UUID origin, String reason, String reasonCode, OffsetDateTime canceledAt, UUID canceledBy, String canceledByName, String status, UUID renegotiation, LocalDate createdOn,
-            String payerEmail, UUID renegotiatedBy, String renegotiatedByName, OffsetDateTime renegotiatedAt) {}
+            String payerEmail, UUID renegotiatedBy, String renegotiatedByName, OffsetDateTime renegotiatedAt, LocalDate periodStart, LocalDate periodEnd, int proratedDays,
+            long proratedCents) {}
 
     private final JdbcClient jdbc;
     private final OrganizationTransactions transactions;
@@ -125,7 +131,8 @@ public class ChargeActions {
         UUID org = who.organizationId();
         Charges.Row row = charges.one(org, id);
         Extra x = jdbc.sql("select c.tolerance_days, pl.name, c.plan_id, c.plan_cents, c.benefit_type, c.benefit_cents, g.id, g.name, c.origin_charge_id, c.reason, c.reason_code, "
-                + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, " + Charges.payerEmail("c", "s", "pa") + ", c.renegotiated_by_account_id, ra.name, c.renegotiated_at "
+                + "c.canceled_at, c.canceled_by_account_id, a.name, c.status, c.renegotiation_id, (c.created_at at time zone u.timezone)::date, " + Charges.payerEmail("c", "s", "pa") + ", c.renegotiated_by_account_id, ra.name, c.renegotiated_at, "
+                + "c.period_start, c.period_end, c.prorated_days, " + Charges.PRORATED_CENTS + " "
                 + "from charge c join unit u on u.organization_id = c.organization_id and u.id = c.unit_id join student s on s.organization_id = c.organization_id and s.id = c.student_id "
                 + "left join plan pl on pl.id = c.plan_id "
                 + "left join guardian g on g.id = " + Charges.payerGuardian("c", "s") + " left join account pa on pa.id = g.account_id left join account a on a.id = c.canceled_by_account_id left join account ra on ra.id = c.renegotiated_by_account_id "
@@ -133,7 +140,8 @@ public class ChargeActions {
                 .query((rs, n) -> new Extra(rs.getInt(1), rs.getString(2), rs.getObject(3, UUID.class), rs.getLong(4), rs.getString(5), rs.getLong(6),
                         rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, UUID.class), rs.getString(10), rs.getString(11), rs.getObject(12, OffsetDateTime.class),
                         rs.getObject(13, UUID.class), rs.getString(14), rs.getString(15), rs.getObject(16, UUID.class), rs.getObject(17, LocalDate.class), rs.getString(18),
-                        rs.getObject(19, UUID.class), rs.getString(20), rs.getObject(21, OffsetDateTime.class))).single();
+                        rs.getObject(19, UUID.class), rs.getString(20), rs.getObject(21, OffsetDateTime.class), rs.getObject(22, LocalDate.class),
+                        rs.getObject(23, LocalDate.class), rs.getInt(24), rs.getLong(25))).single();
         Payer payer = x.payerGuardian() == null ? new Payer(row.student().id(), row.student().name(), "STUDENT", x.payerEmail()) : new Payer(x.payerGuardian(), x.payerName(), "GUARDIAN", x.payerEmail());
         String refSql = "select id, type, reference_month, due_on, amount_cents, status from charge where organization_id = :org and ";
         Ref origin = x.origin() == null ? null : jdbc.sql(refSql + "id = :id").param("org", org).param("id", x.origin()).query(ChargeActions::ref).optional().orElse(null);
@@ -161,7 +169,7 @@ public class ChargeActions {
         boolean open = "OPEN".equals(x.status());
         UUID unit = row.unit().id();
         return new Detail(row, x.createdOn(), x.tolerance(), new Composition(x.planId() == null ? null : new Named(x.planId(), x.planName()), x.planCents(), x.benefitType(), x.benefitCents(),
-                row.amountCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
+                row.amountCents(), x.periodStart(), x.periodEnd(), x.proratedDays(), x.proratedCents()), payer, origin, replaced, x.reasonCode(), x.reason(), x.canceledAt(),
                 x.canceledBy() == null ? null : new Named(x.canceledBy(), x.canceledByName()),
                 x.renegotiatedBy() == null ? null : new Named(x.renegotiatedBy(), x.renegotiatedByName()), x.renegotiatedAt(), payments, refunds, reminders,
                 // RN-PAG-14 (issue 1005): o pagamento online só se estorna no provedor.

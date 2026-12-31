@@ -38,6 +38,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 /** RN-COB-02 (RF-COB-03), #651 D5: cancelar pela prévia só a mensalidade do mês seguinte, antes de a tarefa gerá-la; relógio fixo em 20/03/2027. */
 class NextChargeAdjustIT extends OrganizationBase {
     private static final LocalDate REF = LocalDate.parse("2027-04-01");
+    private static final String DUE = "2027-04-15";
     private static final String NOW = "2027-03-20T12:00:00Z";
 
     @Autowired JdbcClient jdbc;
@@ -55,10 +56,10 @@ class NextChargeAdjustIT extends OrganizationBase {
         return p;
     }
 
-    /** Modalidade com a mensalidade de março já gerada: o ponteiro está em abril. */
+    /** Modalidade cuja próxima mensalidade vence em 15/04, dentro dos 30 dias da prévia. */
     private UUID modality(Tenant t) {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), BillingFixtures.student(adminJdbc(), t.orgId(), t.unitId(), "Aluno", "1990-01-01"), 15, 20000);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = ? where id = ?", REF, row);
+        BillingFixtures.nextDue(adminJdbc(), row, DUE);
         return row;
     }
 
@@ -67,18 +68,18 @@ class NextChargeAdjustIT extends OrganizationBase {
     }
 
     private MonthlyGeneration generation(String instant) {
-        return new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
+        return new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), Clock.fixed(Instant.parse(instant), ZoneOffset.UTC));
     }
 
-    private MonthlyGeneration.Canceled cancelAt(UUID row, AccountPrincipal who, String reason, String reasonText, String month) {
+    private MonthlyGeneration.Canceled cancelAt(UUID row, AccountPrincipal who, String reason, String reasonText, String dueOn) {
         try (var ignored = OrganizationContext.open(who)) {
-            return generation(NOW).cancelNext(who, student(row), row, new MonthlyGeneration.CancelNext(reason, reasonText, month), actions, "127.0.0.1");
+            return generation(NOW).cancelNext(who, student(row), row, new MonthlyGeneration.CancelNext(reason, reasonText, dueOn), actions, "127.0.0.1");
         }
     }
 
-    private ErrorCode refusedAt(UUID row, AccountPrincipal who, String month) {
+    private ErrorCode refusedAt(UUID row, AccountPrincipal who, String dueOn) {
         try {
-            cancelAt(row, who, "DUPLICATE", null, month);
+            cancelAt(row, who, "DUPLICATE", null, dueOn);
         } catch (ApiStatusException e) {
             return e.code;
         }
@@ -95,7 +96,7 @@ class NextChargeAdjustIT extends OrganizationBase {
     }
 
     private LocalDate pointer(UUID row) {
-        return adminJdbc().queryForObject("select next_charge_ref from enrollment_modality where id = ?", LocalDate.class, row);
+        return adminJdbc().queryForObject("select next_due_on from enrollment_modality where id = ?", LocalDate.class, row);
     }
 
     private long charges(UUID row) {
@@ -107,12 +108,12 @@ class NextChargeAdjustIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("#651 CA11: cancela abril com motivo pela rota (relógio do servidor fixo), leva o ponteiro a maio e a tarefa de 01/04 não a recria; motivo inválido é 400")
+    @DisplayName("#651 CA11: cancela a de 15/04 com motivo pela rota (relógio do servidor fixo), passa a 15/05 e a tarefa não a recria; motivo inválido é 400")
     void cancelsTheNext() throws Exception {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID row = modality(t);
-        for (String bad : new String[] {"{\"reason\":\"\"}", "{\"reason\":\"OTHER\",\"reasonText\":\"   \"}", "{\"reason\":\"OTHER\",\"reasonText\":\"" + "a".repeat(201) + "\"}", "{}", "{\"reason\":\"HOLIDAY\"}", "{\"reason\":\"DUPLICATE\",\"referenceMonth\":\"zz\"}"}) {
+        for (String bad : new String[] {"{\"reason\":\"\"}", "{\"reason\":\"OTHER\",\"reasonText\":\"   \"}", "{\"reason\":\"OTHER\",\"reasonText\":\"" + "a".repeat(201) + "\"}", "{}", "{\"reason\":\"HOLIDAY\"}", "{\"reason\":\"DUPLICATE\",\"dueOn\":\"zz\"}"}) {
             assertThat(cancel(row, bad, admin).getStatus()).as(bad).isEqualTo(400);
         }
         assertThat(charges(row)).isZero();
@@ -120,41 +121,38 @@ class NextChargeAdjustIT extends OrganizationBase {
 
         doReturn(Instant.parse(NOW)).when(clock).instant();
         doAnswer(call -> Clock.fixed(Instant.parse(NOW), call.getArgument(0))).when(clock).withZone(any());
-        var ok = cancel(row, "{\"reason\":\"OTHER\",\"reasonText\":\" Aluno viajando \",\"referenceMonth\":\"" + REF + "\"}", admin);
+        var ok = cancel(row, "{\"reason\":\"OTHER\",\"reasonText\":\" Aluno viajando \",\"dueOn\":\"" + DUE + "\"}", admin);
         assertThat(ok.getStatus()).isEqualTo(200);
         assertThat(json.readTree(ok.getContentAsString()).get("referenceMonth").asText()).isEqualTo(REF.toString());
         var charge = adminJdbc().queryForMap("select status, reason, reference_month, due_on, canceled_by_account_id from charge where enrollment_modality_id = ?", row);
         assertThat(charge.get("status")).isEqualTo("CANCELED");
         assertThat(charge.get("reason")).isEqualTo("Aluno viajando");
         assertThat(charge.get("reference_month").toString()).isEqualTo("2027-04-01");
-        assertThat(charge.get("due_on").toString()).isEqualTo("2027-04-15");
+        assertThat(charge.get("due_on").toString()).isEqualTo(DUE);
         assertThat(charge.get("canceled_by_account_id")).isEqualTo(admin.accountId());
-        assertThat(pointer(row)).isEqualTo(REF.plusMonths(1));
+        assertThat(pointer(row)).isEqualTo(LocalDate.parse("2027-05-15"));
         assertThat(audits(t, "charge.canceled")).isEqualTo(1);
         assertThat(audits(t, "charge.generation_adjusted")).isEqualTo(1);
 
-        runJobOn(t, "2027-04-01T05:00:00Z");
-        runJobOn(t, "2027-04-02T05:00:00Z");
-        assertThat(adminJdbc().queryForObject("select count(*) from charge where enrollment_modality_id = ? and reference_month = ?", Long.class, row, REF)).isEqualTo(1);
+        runJobOn(t, "2027-04-05T05:00:00Z");
+        runJobOn(t, "2027-04-06T05:00:00Z");
         assertThat(charges(row)).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("#651 CA11 (D5): maio, ou sem mês quando o próximo a gerar é maio ou ainda é o corrente, dá 409; sem mês e ponteiro em abril cancela abril; nada mais é gravado")
-    void onlyTheMonthShown() {
+    @DisplayName("#651 CA11 (D5): vencimento diferente do da próxima, ou próxima a mais de 30 dias, dá 409; sem data cancela a próxima; nada mais é gravado")
+    void onlyTheDateShown() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID row = modality(t);
-        assertThat(refusedAt(row, admin, "2027-05-01")).isEqualTo(ErrorCode.CONFLICT);
-        assertThat(refusedAt(row, admin, "2027-03-01")).isEqualTo(ErrorCode.CONFLICT);
-        UUID later = modality(t), fresh = modality(t);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = date '2027-05-01' where id = ?", later);
-        adminJdbc().update("update enrollment_modality set next_charge_ref = null where id = ?", fresh);
+        assertThat(refusedAt(row, admin, "2027-05-15")).isEqualTo(ErrorCode.CONFLICT);
+        assertThat(refusedAt(row, admin, "2027-03-15")).isEqualTo(ErrorCode.CONFLICT);
+        UUID later = modality(t);
+        BillingFixtures.nextDue(adminJdbc(), later, "2027-05-15");
         assertThat(refusedAt(later, admin, null)).isEqualTo(ErrorCode.CONFLICT);
-        assertThat(refusedAt(later, admin, REF.toString())).isEqualTo(ErrorCode.CONFLICT);
-        assertThat(refusedAt(fresh, admin, null)).isEqualTo(ErrorCode.CONFLICT);
-        assertThat(charges(row) + charges(later) + charges(fresh)).isZero();
-        assertThat(pointer(later)).isEqualTo(LocalDate.parse("2027-05-01"));
+        assertThat(refusedAt(later, admin, "2027-05-15")).isEqualTo(ErrorCode.CONFLICT);
+        assertThat(charges(row) + charges(later)).isZero();
+        assertThat(pointer(later)).isEqualTo(LocalDate.parse("2027-05-15"));
         assertThat(audits(t, "charge.canceled") + audits(t, "charge.generation_adjusted")).isZero();
 
         assertThat(cancelAt(row, admin, "DUPLICATE", null, null).referenceMonth()).isEqualTo(REF);
@@ -170,7 +168,7 @@ class NextChargeAdjustIT extends OrganizationBase {
         try {
             Callable<ErrorCode> one = () -> {
                 try {
-                    cancelAt(row, admin, "DUPLICATE", null, REF.toString());
+                    cancelAt(row, admin, "DUPLICATE", null, DUE);
                     return null;
                 } catch (ApiStatusException e) {
                     return e.code;
@@ -188,7 +186,7 @@ class NextChargeAdjustIT extends OrganizationBase {
     }
 
     @Test
-    @DisplayName("CA5: bolsa de 100% ou modalidade encerrada dá 422; modalidade de outro aluno dá 404; cobrança já existente do mês dá 409; nada muda")
+    @DisplayName("CA5: bolsa de 100% ou modalidade encerrada dá 422; modalidade de outro aluno dá 404; período já cobrado dá 409; nada muda")
     void notGenerating() throws Exception {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
@@ -197,16 +195,17 @@ class NextChargeAdjustIT extends OrganizationBase {
         UUID ended = modality(t);
         adminJdbc().update("update enrollment_modality set status = 'ENDED', ended_at = now() where id = ?", ended);
         for (UUID r : new UUID[] {free, ended}) {
-            assertThat(refusedAt(r, admin, REF.toString())).isEqualTo(ErrorCode.UNPROCESSABLE);
+            assertThat(refusedAt(r, admin, DUE)).isEqualTo(ErrorCode.UNPROCESSABLE);
         }
         UUID mine = modality(t), theirs = modality(t);
         assertThat(call(MockMvcRequestBuilders.post("/api/v1/students/" + student(theirs) + "/modalities/" + mine + "/next-charge/cancel").contentType("application/json")
                 .content("{\"reason\":\"DUPLICATE\"}"), admin).getResponse().getStatus()).isEqualTo(404);
-        BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(mine), mine, REF, null, 20000, "OPEN");
-        assertThat(refusedAt(mine, admin, REF.toString())).isEqualTo(ErrorCode.CONFLICT);
+        UUID taken = BillingFixtures.charge(adminJdbc(), t.orgId(), t.unitId(), student(mine), mine, REF, null, 20000, "OPEN");
+        BillingFixtures.due(adminJdbc(), taken, DUE);
+        assertThat(refusedAt(mine, admin, DUE)).isEqualTo(ErrorCode.CONFLICT);
         assertThat(charges(free) + charges(ended)).isZero();
         assertThat(charges(mine)).isEqualTo(1);
-        assertThat(pointer(mine)).isEqualTo(REF);
+        assertThat(pointer(mine)).isEqualTo(LocalDate.parse(DUE));
         assertThat(audits(t, "charge.canceled") + audits(t, "charge.generation_adjusted")).isZero();
     }
 
@@ -227,17 +226,17 @@ class NextChargeAdjustIT extends OrganizationBase {
             assertThat(cancel(row, why, who).getStatus()).isEqualTo(404);
         }
         assertThat(charges(row)).isZero();
-        assertThat(pointer(row)).isEqualTo(REF);
+        assertThat(pointer(row)).isEqualTo(LocalDate.parse(DUE));
     }
 
     @Test
-    @DisplayName("#1186 CA2: bolsa de 100% que vence em 31/03: abril nasceria com o valor cheio, e a prévia consegue cancelar")
+    @DisplayName("#1186 CA2: bolsa de 100% que vence em 04/04: a de 15/04 nasce em 05/04 com o valor cheio, e a prévia consegue cancelar")
     void cancelsWhenTheFullBenefitEndsBefore() {
         var t = tenant();
         var admin = account(t, Role.ADMINISTRATOR);
         UUID row = modality(t);
-        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(row), row, "PERCENT", 100, "2027-03-31", "ACTIVE");
-        assertThat(cancelAt(row, admin, "DUPLICATE", null, REF.toString()).referenceMonth()).isEqualTo(REF);
+        BillingFixtures.benefit(adminJdbc(), t.orgId(), t.unitId(), student(row), row, "PERCENT", 100, "2027-04-04", "ACTIVE");
+        assertThat(cancelAt(row, admin, "DUPLICATE", null, DUE).referenceMonth()).isEqualTo(REF);
         assertThat(adminJdbc().queryForObject("select status || ':' || amount_cents from charge where enrollment_modality_id = ?", String.class, row)).isEqualTo("CANCELED:20000");
     }
 }

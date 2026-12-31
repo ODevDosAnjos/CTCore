@@ -164,6 +164,8 @@ public class Subscriptions {
             audit.record(new AuditEntry(actor, "subscription.status_changed", "subscription", org.toString(), null, Map.of("status", row.status().name()),
                     Map.of("status", next.name()), null, ip));
         }
+        // #1269: quem cobra os alunos não cria, na volta, o que venceu enquanto a organização estava sem acesso.
+        if (row.status().blocksAll() && !next.blocksAll()) events.publishEvent(new AccessRestored(org));
         // RN-ASS-26: voltou do período sem acesso, já com o ciclo vencido e sem dívida. É o único ponto que decide se esse período é cobrado. Fica depois de gravar
         // a situação: a fatura de R$ 0 volta aqui e tem de encontrar a coluna já atualizada.
         if (row.status().blocksAll() && !next.blocksAll() && row.oldestOpenDue() == null && !today.isBefore(row.cycleEnd())) {

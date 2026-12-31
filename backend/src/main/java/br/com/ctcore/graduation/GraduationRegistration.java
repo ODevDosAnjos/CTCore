@@ -9,8 +9,6 @@ import br.com.ctcore.audit.AuditEntry;
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.isolation.OrganizationTransactions;
-import br.com.ctcore.mail.EmailService;
-import br.com.ctcore.mail.EmailTemplate;
 import br.com.ctcore.notification.PortalNoticeType;
 import br.com.ctcore.notification.PortalNotices;
 import br.com.ctcore.permission.Access;
@@ -18,7 +16,6 @@ import br.com.ctcore.permission.Permission;
 import br.com.ctcore.permission.Permissions;
 import br.com.ctcore.plan.Plans;
 import br.com.ctcore.reason.Reasons;
-import br.com.ctcore.student.PayerEmail;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -33,8 +30,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.AccessDeniedException;
@@ -46,7 +41,6 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class GraduationRegistration {
-    private static final Logger LOG = LoggerFactory.getLogger(GraduationRegistration.class);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final int MAX_NOTE = 500;
     private static final int MAX_BATCH = 200;
@@ -93,11 +87,6 @@ public class GraduationRegistration {
 
     private record Student(String name, LocalDate birthDate) {}
 
-    /** O que o e-mail precisa, lido dentro da transação para sair depois do commit. */
-    private record Notice(String student, String modality, String belt, String date) {}
-
-    private record Saved(UUID id, Notice notice) {}
-
     /** Modalidade ativa do aluno com graduação ligada (RN-GRA-11) e a unidade da matrícula nela. */
     private record Enrolled(UUID modalityId, String name, UUID unitId, String zone) {}
 
@@ -107,12 +96,10 @@ public class GraduationRegistration {
     private final Plans plans;
     private final AuditService audit;
     private final Clock clock;
-    private final PayerEmail payers;
-    private final EmailService email;
     private final PortalNotices portalNotices;
 
     public GraduationRegistration(@Lazy JdbcClient jdbc, @Lazy OrganizationTransactions transactions, Permissions permissions, Plans plans,
-            AuditService audit, Clock clock, PayerEmail payers, EmailService email, PortalNotices portalNotices) {
+            AuditService audit, Clock clock, PortalNotices portalNotices) {
         this.portalNotices = portalNotices;
         this.jdbc = jdbc;
         this.transactions = transactions;
@@ -120,8 +107,6 @@ public class GraduationRegistration {
         this.plans = plans;
         this.audit = audit;
         this.clock = clock;
-        this.payers = payers;
-        this.email = email;
     }
 
     public Context context(AccountPrincipal who, UUID studentId) {
@@ -153,7 +138,7 @@ public class GraduationRegistration {
         if (note != null && note.length() > MAX_NOTE) throw new ApiValidationException("note", "no máximo " + MAX_NOTE + " caracteres");
         Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
-        Saved saved = transactions.execute(() -> {
+        UUID saved = transactions.execute(() -> {
             // A trava na linha do aluno serializa dois envios: o segundo já vê o registro do primeiro e é recusado.
             Student student = student(org, i.studentId(), reach, " for update");
             Enrolled enrolled = enrolled(org, i.studentId()).stream().filter(e -> e.modalityId().equals(i.modalityId())).findFirst()
@@ -177,11 +162,10 @@ public class GraduationRegistration {
             Reasons.Clean why = current == null || nextStep(levels, current, level, i.degree()) ? null
                     : Reasons.validate(Reasons.Context.SKIP_GRADUATION_STEP, i.reason(), i.reasonText());
             boolean notify = i.notifyStudent() == null || i.notifyStudent();
-            return insert(org, who, i.studentId(), student.name(), enrolled, level, i.degree(), i.achievedOn(), i.teacherId(), note, why, notify, current,
+            return insert(org, who, i.studentId(), enrolled, level, i.degree(), i.achievedOn(), i.teacherId(), note, why, notify, current,
                     false, ip);
         });
-        if (saved.notice() != null) notify(org, i.studentId(), saved.notice());
-        return new Created(saved.id());
+        return new Created(saved);
     }
 
     /**
@@ -244,7 +228,7 @@ public class GraduationRegistration {
     }
 
     /** Grava a graduação, a auditoria e monta o aviso; é o mesmo passo do registro individual e do lote (RN-GRA-08: nada de matrícula ou cobrança). */
-    private Saved insert(UUID org, AccountPrincipal who, UUID studentId, String studentName, Enrolled enrolled, Level level, int degree, LocalDate on,
+    private UUID insert(UUID org, AccountPrincipal who, UUID studentId, Enrolled enrolled, Level level, int degree, LocalDate on,
             UUID teacherId, String note, Reasons.Clean why, boolean notify, Current current, boolean batch, String ip) {
         UUID id = UUID.randomUUID();
         jdbc.sql("insert into student_graduation (id, organization_id, student_id, modality_id, level_id, degree, achieved_on, origin, has_proof, "
@@ -267,12 +251,12 @@ public class GraduationRegistration {
         audit.record(AuditEntry.coded(new AuditActor(AuditActor.Type.ACCOUNT, who.accountId(), who.role().name()), "student.graduation_registered",
                 "student", studentId.toString(), enrolled.unitId(), before, after, why, ip));
         String belt = degree == 0 ? level.name() : level.name() + ", " + degree + "º grau";
-        // RF-POR-06 (#1288): só com "Avisar" marcado, como o e-mail.
+        // RF-POR-06 (#1288), RN-COM-11 (#1289): com "Avisar" marcado, só o aviso do portal; a graduação não vai por e-mail.
         if (notify) {
             portalNotices.toFollowers(org, List.of(studentId), PortalNoticeType.GRADUATION,
                     portalNotices.text(PortalNoticeType.GRADUATION, enrolled.name(), belt, on.format(DATE)), PortalNotices.About.at(enrolled.unitId(), enrolled.modalityId()));
         }
-        return new Saved(id, notify ? new Notice(studentName, enrolled.name(), belt, on.format(DATE)) : null);
+        return id;
     }
 
     /** RF-GRA-03: a turma, os alunos graduáveis dela (matrícula ativa na modalidade, turma principal, com graduação anterior) e o que a tela precisa. */
@@ -307,8 +291,7 @@ public class GraduationRegistration {
         Set<UUID> reach = plans.reach(who);
         UUID org = who.organizationId();
         boolean notify = b.notifyStudents() == null || b.notifyStudents();
-        List<Saved> saved = new ArrayList<>();
-        List<UUID> students = new ArrayList<>();
+        List<UUID> saved = new ArrayList<>();
         transactions.execute(() -> {
             ClassRow c = trainingClass(org, b.classId(), reach);
             if (b.achievedOn().isAfter(today(c.zone()))) throw new ApiValidationException("achievedOn", "a data não pode ser futura");
@@ -355,13 +338,11 @@ public class GraduationRegistration {
                 if (current.achievedOn() != null && b.achievedOn().isBefore(current.achievedOn())) {
                     throw new ApiValidationException("achievedOn", name + ": a data não pode ser anterior à da graduação atual");
                 }
-                saved.add(insert(org, who, item.studentId(), name, enrolled, level, degree, b.achievedOn(), b.teacherId(), null, null, notify, current, true, ip));
-                students.add(item.studentId());
+                saved.add(insert(org, who, item.studentId(), enrolled, level, degree, b.achievedOn(), b.teacherId(), null, null, notify, current, true, ip));
             }
             return null;
         });
-        for (int n = 0; n < saved.size(); n++) if (saved.get(n).notice() != null) notify(org, students.get(n), saved.get(n).notice());
-        return new BatchCreated(saved.stream().map(Saved::id).toList());
+        return new BatchCreated(saved);
     }
 
     private ClassRow trainingClass(UUID org, UUID id, Set<UUID> reach) {
@@ -390,15 +371,6 @@ public class GraduationRegistration {
 
     private LocalDate today(String zone) {
         return LocalDate.ofInstant(clock.instant(), ZoneId.of(zone));
-    }
-
-    /** RN-COM-11: ao aluno adulto ou ao responsável financeiro do menor; sem endereço, nada. Falha do envio nunca desfaz o registro. */
-    private void notify(UUID org, UUID studentId, Notice n) {
-        try {
-            payers.forStudent(org, studentId).ifPresent(to -> email.send(org, to.strip(), EmailTemplate.GRADUATION, n.student(), n.modality(), n.belt(), n.date()));
-        } catch (RuntimeException e) {
-            LOG.warn("graduation email failed: {}", e.getClass().getSimpleName());
-        }
     }
 
     /** RN-GRA-06: o grau seguinte do mesmo nível ou, no grau máximo, o nível seguinte pela ordem com "Nenhum". */

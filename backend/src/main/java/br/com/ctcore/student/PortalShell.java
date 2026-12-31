@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,8 @@ import java.util.UUID;
  */
 @Service
 public class PortalShell {
-    public record View(OrganizationProfile.Brand organization, boolean reduced, int unreadAnnouncements, Unit unit, List<UnitChoice> units) {}
+    /** {@code pausedUntil}: a primeira volta, só quando o portal é reduzido por pausa, sem modalidade bloqueada (RN-INA-08); senão nulo. */
+    public record View(OrganizationProfile.Brand organization, boolean reduced, int unreadAnnouncements, Unit unit, List<UnitChoice> units, LocalDate pausedUntil) {}
 
     /** Unidade da barra do portal (issue 954): as da pessoa (alunos ligados ou, no Professor, onde ele dá aula); {@code coverUrl} é a URL assinada da capa, nula sem capa. */
     public record UnitChoice(UUID id, String name, String coverUrl) {}
@@ -88,8 +90,16 @@ public class PortalShell {
             Map<UUID, Row> rows = unitRows(who, reduced);
             Row shown = rows.values().stream().findFirst().orElse(null);
             List<UnitChoice> units = rows.entrySet().stream().map(e -> new UnitChoice(e.getKey(), e.getValue().unit().name(), unitScope.coverUrl(e.getValue().cover()))).toList();
-            return new View(brand, reduced, unread, shown == null ? null : shown.unit(), units);
+            return new View(brand, reduced, unread, shown == null ? null : shown.unit(), units, reduced ? pausedUntil(who) : null);
         });
+    }
+
+    // Dentro de uma transação da organização. Uma pausada e outra bloqueada é "Inativo".
+    private LocalDate pausedUntil(AccountPrincipal who) {
+        return jdbc.sql("select min(ep.returns_on) from enrollment_pause ep join student s on s.organization_id = ep.organization_id and s.id = ep.student_id "
+                + "where ep.ended_on is null and " + LINKED + " and not exists (select 1 from student s join enrollment_modality em on em.organization_id = s.organization_id "
+                + "and em.student_id = s.id and em.status in ('BLOCKED_OVERDUE', 'BLOCKED_MANAGEMENT') where " + LINKED + ")")
+                .param("org", who.organizationId()).param("acc", who.accountId()).query((rs, n) -> rs.getObject(1, LocalDate.class)).list().get(0);
     }
 
     /** #789: moldura do Professor: marca da organização e contador de notificações não lidas do vínculo; sem portal reduzido nem unidade. */
@@ -99,7 +109,7 @@ public class PortalShell {
                 + "join unit u on u.organization_id = tu.organization_id and u.id = tu.unit_id where t.organization_id = :org and t.account_id = :acc and u.active order by u.name, u.id")
                 .param("org", who.organizationId()).param("acc", who.accountId())
                 .query((rs, n) -> new UnitChoice(rs.getObject(1, UUID.class), rs.getString(2), unitScope.coverUrl(rs.getString(3)))).list());
-        return new View(brand, false, (int) notifications.unreadCount(who), null, units);
+        return new View(brand, false, (int) notifications.unreadCount(who), null, units, null);
     }
 
     // Reduzido: unidade de cadastro dos alunos ligados (a do contato de Minhas informações). Completo: unidades das modalidades ativas.

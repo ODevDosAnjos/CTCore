@@ -5,6 +5,8 @@ import br.com.ctcore.api.error.ApiValidationException;
 import br.com.ctcore.api.error.ErrorCode;
 import br.com.ctcore.api.page.MultiFilter;
 import br.com.ctcore.api.page.PageRequest;
+import br.com.ctcore.features.AcademyFunction;
+import br.com.ctcore.features.AcademyFunctions;
 import br.com.ctcore.identity.AccountPrincipal;
 import br.com.ctcore.identity.Role;
 import br.com.ctcore.isolation.OrganizationTransactions;
@@ -86,8 +88,27 @@ public class Charges {
     private static final Map<String, String> SORTS = Map.of("dueOn", "c.due_on", "amount", "c.amount_cents", "student", "s.name_key", "createdAt", "c.created_at");
     public static final Set<String> SORT_FIELDS = SORTS.keySet();
 
-    /** RN-INA-02, D5 e RN-INA-06 (o prazo recomeça em {@code block_from} na reativação manual): data de bloqueio = vencimento + prazo da organização (alias {@code os}) + dias que a cobrança passou em conferência. Aliases {@code c} e {@code os}. */
-    public static final String BLOCK_DATE = "(greatest(c.due_on, c.block_from) + os.deactivation_days + c.block_pause_days)";
+    /**
+     * RN-INA-02, D5 e RN-INA-06: a data em que o atraso bloqueia. Vencimento (ou {@code block_from}, na reativação) mais o prazo da academia, nunca antes do
+     * piso da academia ({@code block_starts_on}, #1275) nem do da cobrança ({@code block_not_before}); os dias em conferência somam por fora, para o
+     * comprovante recusado continuar de onde parou. Aliases {@code c} e {@code os}.
+     */
+    public static final String BLOCK_DATE = "(greatest(greatest(c.due_on, c.block_from) + os.deactivation_days, os.block_starts_on, c.block_not_before) "
+            + "+ c.block_pause_days)";
+
+    /** #1275: a data de bloqueio é segurada pelo piso da academia; só bloqueia depois de avisada. Aliases {@code c} e {@code os}. */
+    public static final String HELD_BY_FLOOR = "coalesce(greatest(c.due_on, c.block_from) + os.deactivation_days <= os.block_starts_on, false)";
+
+    /**
+     * #1275: há aviso de bloqueio desde o piso cuja data anunciada já vale. Um aviso com data mais distante que a de hoje não serve: ninguém é bloqueado
+     * antes do dia que leu. Aliases {@code c} e {@code os}.
+     */
+    public static final String WARNED_SINCE_FLOOR = "exists (select 1 from charge_reminder bw where bw.organization_id = c.organization_id and bw.charge_id = c.id "
+            + "and bw.kind = 'BLOCK_WARNING' and bw.block_on between os.block_starts_on and " + BLOCK_DATE + ")";
+
+    /** RN-PLA-10: quanto do valor da cobrança de alias {@code c} é dos dias cobrados à parte: o valor menos o mês inteiro, quando há um. */
+    public static final String PRORATED_CENTS = "(case when c.prorated_days > 0 then c.amount_cents - case when c.full_months > 0 then c.plan_cents - c.benefit_cents "
+            + "else 0 end else 0 end)";
 
     /** A data de hoje no fuso da unidade de alias {@code unit}; o parâmetro {@code :now} é o instante atual. */
     public static String today(String unit) {
@@ -135,38 +156,23 @@ public class Charges {
     }
 
     /**
-     * RN-INA-02, RN-PAG-18: a unidade deixa bloquear por atraso se a conta dela está conectada ou se não usa pagamento online. Alias de unit_settings.
+     * RN-INA-01, 02 e RN-PAG-18: a unidade deixa bloquear por atraso se a academia ligou o bloqueio em Funções (#1275) e a conta dela está conectada ou ela
+     * não usa pagamento online. Alias de unit_settings. Todo cálculo de bloqueio passa por aqui.
      */
     public static String canBlock(String settings) {
-        return "exists (select 1 from unit_payment_account upa where upa.unit_id = " + settings + ".unit_id and upa.state in ('CONNECTED', 'NOT_USED'))";
+        return "(" + AcademyFunctions.onSql(AcademyFunction.OVERDUE_BLOCK, settings + ".organization_id") + " and exists (select 1 from unit_payment_account upa "
+                + "where upa.unit_id = " + settings + ".unit_id and upa.state in ('CONNECTED', 'NOT_USED')))";
     }
 
     /** RN-INA-01, 02: tipos que contam para o bloqueio, presos a uma modalidade; a parcela de avulsa ou de taxa não tem modalidade e não conta. Alias {@code c}. */
-    static final String BLOCKING_TYPE = "(c.type in ('MONTHLY', 'INSTALLMENT') and c.enrollment_modality_id is not null)";
+    public static final String BLOCKING_TYPE = "(c.type in ('MONTHLY', 'INSTALLMENT') and c.enrollment_modality_id is not null)";
 
     /**
      * RN-INA-03 (issue 1198): a modalidade da cobrança está ativa. Só ela pode ser bloqueada: a já bloqueada e a encerrada não recebem aviso nem entram na
      * lista dos próximos bloqueios. Alias {@code c}.
      */
-    static final String MODALITY_ACTIVE = "exists (select 1 from enrollment_modality bm where bm.organization_id = c.organization_id "
+    public static final String MODALITY_ACTIVE = "exists (select 1 from enrollment_modality bm where bm.organization_id = c.organization_id "
             + "and bm.id = c.enrollment_modality_id and bm.status = 'ACTIVE')";
-
-    /**
-     * RN-INA-05 (issue 1198): a cobrança não segura a volta do aluno. É a avulsa, ou a parcela de renegociação só de avulsas, mesmo renegociada de novo. A
-     * parcela que tem uma taxa de matrícula entre as originais segura. As originais de uma parcela são as do grupo da cobrança de origem: o grupo da própria
-     * parcela muda quando ela é renegociada. Alias {@code c}.
-     */
-    public static final String ONE_OFF = "(c.type = 'ONE_OFF' or (c.type = 'INSTALLMENT' and c.enrollment_modality_id is null and c.origin_charge_id is not null "
-            + "and not exists (with recursive original (id, type, origin_charge_id) as ("
-            + originals("where h.organization_id = c.organization_id and h.id = c.origin_charge_id")
-            + " union " + originals("join original i on i.origin_charge_id = h.id where h.organization_id = c.organization_id and i.type = 'INSTALLMENT'")
-            + ") select 1 from original where type <> 'ONE_OFF' and (type <> 'INSTALLMENT' or origin_charge_id is null))))";
-
-    /** As cobranças renegociadas junto com a de alias {@code h}, ela inclusive. */
-    private static String originals(String from) {
-        return "select o.id, o.type, o.origin_charge_id from charge h join charge o on o.organization_id = h.organization_id "
-                + "and (o.id = h.id or (o.renegotiation_id = h.renegotiation_id and o.status = 'RENEGOTIATED')) " + from;
-    }
 
     /**
      * RN-INA-01, 02: a cobrança conta para o bloqueio (tipo de {@link #BLOCKING_TYPE} em atraso, com meio de pagamento na unidade). Aliases
@@ -175,6 +181,21 @@ public class Charges {
     public static String blocking() {
         return "(" + overdue("c", "u") + " and " + BLOCKING_TYPE + " and " + canBlock("us") + ")";
     }
+
+    private static final String UNPAID_OF = "from charge uc join unit uu on uu.organization_id = uc.organization_id and uu.id = uc.unit_id "
+            + "where uc.organization_id = m.organization_id and uc.enrollment_modality_id = m.id and ";
+
+    /**
+     * RN-INA-12 (#1275): a modalidade de alias {@code m} chegou a 2 mensalidades vencidas sem pagar. Conta a mensalidade de mês inteiro (a cobrança só de
+     * dias não) e a parcela de renegociação dela; no plano de vários meses basta uma vencida há mais de 30 dias. Usa {@code :now}.
+     */
+    public static final String UNPAID_MONTHS = "((select count(*) " + UNPAID_OF + overdue("uc", "uu")
+            + " and (uc.type = 'INSTALLMENT' or (uc.type = 'MONTHLY' and uc.full_months >= 1))) >= 2 or exists (select 1 " + UNPAID_OF + overdue("uc", "uu")
+            + " and uc.type = 'MONTHLY' and uc.full_months > 1 and " + today("uu") + " - uc.due_on > 30))";
+
+    /** RN-INA-12: o alerta vale para a modalidade ativa de academia que não bloqueia por atraso. Alias {@code m}. */
+    public static final String IN_UNPAID_ALERT = "(m.status = 'ACTIVE' and not " + AcademyFunctions.onSql(AcademyFunction.OVERDUE_BLOCK, "m.organization_id")
+            + " and " + UNPAID_MONTHS + ")";
 
     /**
      * RF-INI-01 (issue 923), RN-INA-03: em atraso, de modalidade ativa e com bloqueio entre hoje e hoje + 5. Aliases {@code c},

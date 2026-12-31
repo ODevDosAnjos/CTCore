@@ -1,13 +1,17 @@
 package br.com.ctcore.payment;
 
+import br.com.ctcore.mail.EmailContent;
 import br.com.ctcore.mail.EmailService;
 import br.com.ctcore.mail.EmailTemplate;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -21,20 +25,28 @@ import org.springframework.stereotype.Component;
 class ReceiptMailer {
     private static final Logger LOG = LoggerFactory.getLogger(ReceiptMailer.class);
     private final EmailService email;
+    private static final Locale PT_BR = Locale.forLanguageTag("pt-BR");
     private final JdbcClient jdbc;
+    private final MessageSource messages;
     private final String baseUrl;
 
-    ReceiptMailer(EmailService email, @Lazy JdbcClient jdbc, @Value("${ctcore.app.base-url}") String baseUrl) {
+    ReceiptMailer(EmailService email, @Lazy JdbcClient jdbc, MessageSource messages, @Value("${ctcore.app.base-url}") String baseUrl) {
         this.email = email;
+        this.messages = messages;
         this.jdbc = jdbc;
         this.baseUrl = baseUrl.replaceAll("/+$", "");
     }
 
-    /** SENT, NO_ADDRESS ou FAILED (mensagem guardada mas ainda não entregue: o {@code EmailRetryJob} tenta de novo). */
-    String send(UUID organizationId, String to, String code) {
+    /**
+     * SENT, NO_ADDRESS ou FAILED (mensagem guardada mas ainda não entregue: o {@code EmailRetryJob} tenta de novo). Os recibos do mesmo pagamento à mesma
+     * pessoa vão num e-mail só (issue 1289).
+     */
+    String send(UUID organizationId, String to, List<String> codes) {
         if (to == null || !to.contains("@")) return "NO_ADDRESS";
         try {
-            UUID id = email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, args(code));
+            UUID id = codes.size() == 1
+                    ? email.send(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, args(codes.get(0)))
+                    : email.sendContent(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, subject(), list(codes));
             String status = email.status(organizationId, id);
             if (status.equals("SKIPPED")) return "NO_ADDRESS"; // RN-ALU-10 (D7): endereço "Com problema"
             return Set.of("PENDING", "FAILED").contains(status) ? "FAILED" : "SENT";
@@ -44,12 +56,36 @@ class ReceiptMailer {
     }
 
     /**
-     * Issue 1279: o lote só grava o recibo na fila, na transação dele (desfez o pagamento, desfez o aviso), e o {@code EmailRetryJob} envia. Falso quando o
+     * Issue 1279: o lote só grava os recibos na fila, na transação dele (desfez o pagamento, desfez o aviso), e o {@code EmailRetryJob} envia. Falso quando o
      * pagador não recebe: sem endereço, ou com o endereço "Com problema" (RN-ALU-10).
      */
-    boolean queue(UUID organizationId, String to, String code) {
+    boolean queue(UUID organizationId, String to, List<String> codes) {
         if (to == null || !to.contains("@")) return false;
-        return email.queue(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, args(code));
+        if (codes.size() == 1) return email.queue(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, args(codes.get(0)));
+        return email.queueContent(organizationId, to.strip(), EmailTemplate.PAYMENT_CONFIRMED, subject(), list(codes)).skipped() == null;
+    }
+
+    private String subject() {
+        return text("subject");
+    }
+
+    /** O total pago e uma linha por recibo, cada uma com o link do PDF dela. */
+    private EmailContent list(List<String> codes) {
+        long total = 0;
+        String method = null, when = null;
+        List<EmailContent.Item> items = new java.util.ArrayList<>();
+        for (String code : codes) {
+            Object[] a = args(code);
+            total += jdbc.sql("select amount_cents from receipt_pdf_data(:code)").param("code", code).query(Long.class).single();
+            method = (String) a[4];
+            when = (String) a[5];
+            items.add(new EmailContent.Item(text("item", a[1], a[3], String.valueOf(a[2])), new EmailContent.Button(text("download"), (String) a[0])));
+        }
+        return new EmailContent(text("many", ReceiptPdf.money(total), method, when), items, null, null);
+    }
+
+    private String text(String part, Object... args) {
+        return messages.getMessage("mail.payment-confirmed." + part, args.length == 0 ? null : args, PT_BR);
     }
 
     /** Mesmos dados e textos do PDF (receipt_pdf_data, V41): referência, número, valor, meio e data e hora no fuso da unidade. */

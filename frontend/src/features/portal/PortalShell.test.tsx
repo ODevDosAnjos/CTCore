@@ -124,6 +124,12 @@ describe("PortalShell: barra e navegação do portal (RF-POR-01)", () => {
     expect(screen.getByRole("link", { name: /^Academia Alfa$/i })).toHaveAttribute("href", "/portal/financeiro");
   });
 
+  it("RN-INA-08, RN-INA-13: reduzido por pausa diz que está pausada e quando volta", async () => {
+    setup("/portal/financeiro", { data: shell({ reduced: true, unreadAnnouncements: 0, pausedUntil: "2027-04-15" }) });
+    expect(await screen.findByText("Sua matrícula está pausada. Volta em 15/04/2027.")).toBeInTheDocument();
+    expect(screen.queryByText(/nenhuma modalidade está ativa/)).not.toBeInTheDocument();
+  });
+
   it("CA11: \"Ir para o conteúdo\" leva o foco ao main", async () => {
     const user = userEvent.setup();
     setup("/");

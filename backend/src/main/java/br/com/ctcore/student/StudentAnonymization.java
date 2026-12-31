@@ -205,6 +205,8 @@ public class StudentAnonymization {
         jdbc.sql("update student_graduation set proof_file = null, has_proof = false where organization_id = :org and student_id = :id and proof_file is not null")
                 .param("org", org).param("id", id).update();
         if (row.photo() != null) files.add(row.photo());
+        // RN-INA-13: o motivo da pausa pode ser dado de saúde.
+        jdbc.sql("update enrollment_pause set reason = null, reason_text = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         jdbc.sql("update portal_request set note = null, response = null, reason_text = null where organization_id = :org and student_id = :id").param("org", org).param("id", id).update();
         forgetName(org, id, row);
         // RN-LGP-06 (#1288): os avisos do portal deste aluno; motivo de recusa e resposta de pedido são texto livre e podem citar o nome.
@@ -269,12 +271,12 @@ public class StudentAnonymization {
                     + "and jsonb_exists(params, 'personName') and ref_id in (select i.id from account_invite i join account_link l on l.id = i.link_id where i.organization_id = :org "
                     + "and i.account_id = :a and l.role = 'STUDENT')").param("name", NAME).param("org", org).param("a", row.accountId()).update();
         }
-        jdbc.sql("update email_message set body = null where organization_id = :org and status <> 'PENDING' and body is not null and id in (select r.email_message_id "
+        jdbc.sql("update email_message set body = null, body_text = null where organization_id = :org and status <> 'PENDING' and body is not null and id in (select r.email_message_id "
                 + "from charge_reminder r join charge c on c.organization_id = r.organization_id and c.id = r.charge_id where r.organization_id = :org and c.student_id = :id)")
                 .param("org", org).param("id", id).update();
         String name = row.name().strip();
         if (!name.contains(" ")) return; // só o primeiro nome aparece em texto de qualquer pessoa
-        jdbc.sql("update email_message set body = null where organization_id = :org and status <> 'PENDING' and position(:html in body) > 0 "
+        jdbc.sql("update email_message set body = null, body_text = null where organization_id = :org and status <> 'PENDING' and position(:html in body) > 0 "
                 + "and not exists (select 1 from student o where o.organization_id = :org and o.id <> :id and position(lower(:old) in lower(o.name)) > 0) "
                 + "and not exists (select 1 from guardian o where o.organization_id = :org and position(lower(:old) in lower(o.name)) > 0) "
                 + "and not exists (select 1 from teacher o where o.organization_id = :org and position(lower(:old) in lower(o.name)) > 0)")

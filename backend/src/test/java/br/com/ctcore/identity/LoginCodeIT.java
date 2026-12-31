@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import br.com.ctcore.identity.InviteRules.Inviter;
 import br.com.ctcore.integration.EmailSender;
 import br.com.ctcore.integration.Outbox;
+import br.com.ctcore.integration.OutgoingEmail;
 import jakarta.servlet.http.Cookie;
 import java.sql.Connection;
 import java.time.Duration;
@@ -326,10 +327,10 @@ class LoginCodeIT extends AuthBase {
         student(EMAIL);
         StringBuilder sent = new StringBuilder();
         Mockito.doAnswer(call -> {
-            sent.append(call.<String>getArgument(2));
+            sent.append(call.<OutgoingEmail>getArgument(0).html());
             // A provider error may carry the message: only the class of the error may go anywhere.
-            throw new IllegalStateException(call.<String>getArgument(2));
-        }).when(sender).send(ArgumentMatchers.anyString(), ArgumentMatchers.eq(CODE_SUBJECT), ArgumentMatchers.anyString());
+            throw new IllegalStateException(call.<OutgoingEmail>getArgument(0).html());
+        }).when(sender).send(ArgumentMatchers.argThat(mail -> mail != null && mail.subject().equals(CODE_SUBJECT)));
 
         assertThat(shapeOfRequest(EMAIL)).isEqualTo("200|" + PHRASE);
 

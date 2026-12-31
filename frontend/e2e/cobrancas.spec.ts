@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
+import { confirmed } from "./support/concluding";
 
 const axePath = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const violations = async (page: Page) => {
@@ -37,7 +38,8 @@ async function enroll(page: Page): Promise<string> {
       },
     ],
   ];
-  for (const [method, path, body] of calls) {
+  for (const [method, path, sent] of calls) {
+    const body = path.endsWith("/conclude") ? await confirmed(page, path.split("/")[2], sent as object) : sent;
     const { status, json } = await page.evaluate(
       async ([m, p, b]) => {
         const r = await fetch(`/api/v1${p}`, { method: m as string, headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) });
@@ -119,6 +121,8 @@ test("Recebimentos: estorno parcial aparece como Devolvido e sai do recebido", a
 
 // RF-COB-03 (issue 915): no menu; o endereço antigo leva ao novo; a linha do dia lista os alunos, com os valores à direita, e o nome abre a ficha.
 test("Próximas mensalidades: menu, endereço antigo, linha do dia até a ficha", async ({ page }) => {
+  // #1269: a tela olha 30 dias; matriculado em 10/04, a próxima vence em 10/05.
+  await page.clock.setFixedTime(new Date("2026-04-10T12:00:00-03:00"));
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
   await enroll(page);

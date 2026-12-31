@@ -12,14 +12,14 @@ const CARDS: { kind: PortalRequestKind; icon: LucideIcon }[] = [
 ];
 
 // Quatro cartões de ação (canvas): lado a lado a 1440 px (ícone, título, apoio e "Pedir"); 2x2 no celular só com ícone e título.
-export function PortalRequestCards({ canPick, canOffer, onPick }: { canPick: boolean; canOffer: boolean; onPick: (kind: PortalRequestKind) => void }) {
+export function PortalRequestCards({ canPick, canClose, canOffer, onPick }: { canPick: boolean; canClose: boolean; canOffer: boolean; onPick: (kind: PortalRequestKind) => void }) {
   const { t } = useTranslation();
   const narrow = useBelowSm();
   return (
     <ul aria-label={t("portalOwn.cardsLabel")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {CARDS.map(({ kind, icon: Icon }) => {
         const title = t(`portalOwn.cards.${kind}.title`);
-        const disabled = kind === "NEW_MODALITY" ? !canOffer : !canPick;
+        const disabled = !{ CLASS_CHANGE: canPick, PLAN_CHANGE: canPick, CLOSURE: canClose, NEW_MODALITY: canOffer }[kind];
         return (
           <li key={kind} className="flex">
             {narrow ? (

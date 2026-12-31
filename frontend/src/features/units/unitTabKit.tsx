@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { ToastProvider } from "@/components/ui/toast";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+import { BlockFunction } from "@/test/BlockFunction";
 import { toDraft, type Draft, type SetDraft, type TabProps } from "./unitDraft";
 import type { UnitDetail } from "./useUnitSettings";
 
@@ -28,7 +29,6 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
   coverPhoto: null,
   photos: [],
   settings: {
-    dueDay: 10,
     enrollmentFeeEnabled: false,
     enrollmentFeeCents: 0,
     pixKey: null,
@@ -58,7 +58,7 @@ export const unitFixture = (settings: Partial<UnitDetail["settings"]> = {}): Uni
   },
 });
 
-export function renderTab(tab: (p: TabProps) => ReactNode, unit: UnitDetail = unitFixture(), errors: Record<string, string> = {}, problems: TabProps["problems"] = {}) {
+export function renderTab(tab: (p: TabProps) => ReactNode, unit: UnitDetail = unitFixture(), errors: Record<string, string> = {}, problems: TabProps["problems"] = {}, blockOn = true) {
   let current: Draft = toDraft(unit);
   function Harness() {
     const [d, setD] = useState(current);
@@ -70,7 +70,9 @@ export function renderTab(tab: (p: TabProps) => ReactNode, unit: UnitDetail = un
     <ThemeProvider>
       <ToastProvider>
         <MemoryRouter>
-          <Harness />
+          <BlockFunction on={blockOn}>
+            <Harness />
+          </BlockFunction>
         </MemoryRouter>
       </ToastProvider>
     </ThemeProvider>,

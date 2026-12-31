@@ -4,8 +4,8 @@ import java.time.Instant;
 
 /** E-mails de conta (#19: enviados pelo EmailService, com registro e novas tentativas). */
 public interface AccountMailer {
-    /** RF-COM-04: o convite é da organização e entra no histórico dela. */
-    void invite(java.util.UUID organizationId, String to, String code);
+    /** RF-COM-04: o convite é da organização e entra no histórico dela. {@code welcome}: o primeiro convite do portal pode levar as boas-vindas. */
+    void invite(java.util.UUID organizationId, String to, String code, boolean welcome);
 
     /** RN-ACE-26: o endereço do convite (o mesmo do e-mail), para a gestão copiar. */
     default String inviteLink(String code) {

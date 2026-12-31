@@ -11,7 +11,7 @@ const days = ["3 dias antes do vencimento", "No Dia do Vencimento", "3 dias depo
 describe("UnitRemindersTab (R5, RN-COB-17)", () => {
   it("#638 CA7: desligar mantém o dia na tela e no rascunho; mudar o dia desligado e religar guarda o novo, e o título acompanha", async () => {
     const user = userEvent.setup();
-    const { draft } = renderTab(tab);
+    const { draft } = renderTab(tab, unitFixture(), {}, {}, false);
     for (const name of days) expect(screen.getByRole("switch", { name })).toBeChecked();
     const before = screen.getByRole("switch", { name: /^3 dias antes do vencimento$/i });
     await user.click(before);
@@ -41,7 +41,7 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
 
   it("#638 R2: são quatro linhas, com o dia guardado do desligado; o do dia do vencimento não tem campo de dia", async () => {
     const user = userEvent.setup();
-    const { draft } = renderTab(tab, unitFixture({ reminders: { ...unitFixture().settings.reminders, afterFirst: { enabled: false, days: 5 } } }));
+    const { draft } = renderTab(tab, unitFixture({ reminders: { ...unitFixture().settings.reminders, afterFirst: { enabled: false, days: 5 } } }), {}, {}, false);
     expect(screen.getByRole("switch", { name: /^5 dias depois$/i })).not.toBeChecked();
     expect(screen.getByLabelText("Dias Depois no 1º Lembrete")).toHaveValue("5");
     expect(screen.getByLabelText("Dias Depois no 2º Lembrete")).toHaveValue("10");
@@ -57,15 +57,45 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
     expect(field).toHaveAccessibleDescription("Use um dia diferente do 1º lembrete depois.");
   });
 
+  it("#1275: sem bloqueio por atraso, não há aviso de bloqueio nem texto que fale nele", () => {
+    renderTab(tab, unitFixture({ remindersEnabled: false }), {}, {}, false);
+    expect(document.body).not.toHaveTextContent(/bloque/i);
+    expect(screen.getByText("Lembretes automáticos desligados. O envio manual de lembretes continua funcionando.")).toBeInTheDocument();
+    expect(screen.getByText("Tom mais direto")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox", { name: /^E-mail$/i })).toHaveLength(4);
+  });
+
   it("CA12: sem Push (RNF-57), E-mail é o canal e o aviso de bloqueio é fixo", () => {
     renderTab(tab);
     expect(screen.queryByRole("switch", { name: /^Push$/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("checkbox", { name: /^E-mail$/i })).toHaveLength(4);
+    expect(screen.getAllByRole("checkbox", { name: /^E-mail$/i })).toHaveLength(3);
     expect(screen.getByText("5 Dias Antes do Bloqueio")).toBeInTheDocument();
     expect(screen.getByText("Sempre Ligado")).toBeInTheDocument();
     expect(screen.getByText("Fixo. Vai por e-mail.")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Menores de Idade$/i)).toHaveValue("Vão para o responsável financeiro");
     expect(screen.getByLabelText(/^Menores de Idade$/i)).toHaveAttribute("readonly");
+  });
+
+  it("#1289: com o bloqueio por atraso, o segundo lembrete depois sai da lista e o texto diz por quê; com erro no dia dele, volta", () => {
+    const why = "Com o bloqueio por atraso ligado, não há segundo lembrete depois do vencimento: no lugar dele vai o aviso de bloqueio.";
+    const { unmount } = renderTab(tab);
+    expect(screen.queryByRole("switch", { name: "10 dias depois" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Dias Depois no 2º Lembrete")).not.toBeInTheDocument();
+    expect(screen.getByText(why)).toBeInTheDocument();
+    unmount();
+    renderTab(tab, unitFixture(), { "settings.reminders.afterSecond.days": "use um dia diferente do primeiro lembrete depois" });
+    expect(screen.getByLabelText("Dias Depois no 2º Lembrete")).toHaveAccessibleDescription("use um dia diferente do primeiro lembrete depois");
+  });
+
+  it("#1289: antes acima de 10 dias diz que sai quando a mensalidade é criada; e os lembretes da mesma pessoa vão num e-mail só", async () => {
+    const user = userEvent.setup();
+    renderTab(tab);
+    const note = "Sai 10 dias antes, quando a mensalidade é criada.";
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Dias Antes do Vencimento"));
+    await user.type(screen.getByLabelText("Dias Antes do Vencimento"), "15");
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.getByText(/Os lembretes da mesma pessoa no mesmo dia vão num e-mail só\./)).toBeInTheDocument();
   });
 
   it("CA13: o horário é a hora cheia escolhida, de 0h a 23h", async () => {
@@ -80,7 +110,7 @@ describe("UnitRemindersTab (R5, RN-COB-17)", () => {
 
   it("CA13: com o interruptor geral desligado, os de dia e o horário ficam desabilitados e o texto aparece", async () => {
     const user = userEvent.setup();
-    renderTab(tab);
+    renderTab(tab, unitFixture(), {}, {}, false);
     expect(screen.getByRole("switch", { name: /^Enviar Lembretes Automáticos$/i })).toBeChecked();
     await user.click(screen.getByRole("switch", { name: /^Enviar Lembretes Automáticos$/i }));
     for (const name of days) expect(screen.getByRole("switch", { name })).toBeDisabled();
