@@ -105,6 +105,11 @@ public final class BillingFixtures {
         UUID org = (UUID) c.get("organization_id"), unit = (UUID) c.get("unit_id"), student = (UUID) c.get("student_id");
         UUID row = db.queryForList("select id from enrollment_modality where student_id = ? and unit_id = ? order by id", UUID.class, student, unit).stream().findFirst()
                 .orElseGet(() -> br.com.ctcore.student.EnrollmentFixtures.enroll(db, org, student, unit, "ACTIVE", 0, null).row());
+        monthly(db, charge, row);
+    }
+
+    /** Vira mensalidade da modalidade {@code row}. Duas da mesma modalidade precisam de vencimentos diferentes: os períodos não se cruzam. */
+    public static void monthly(JdbcTemplate db, UUID charge, UUID row) {
         db.update("update charge set type = 'MONTHLY', enrollment_modality_id = ?, period_start = due_on, period_end = due_on + 1, full_months = 1 where id = ?", row, charge);
     }
 

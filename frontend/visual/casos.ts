@@ -551,7 +551,7 @@ export const casos: Caso[] = [
   // Abas da ficha do aluno (#467): AlunoMatricula, AlunoFinanceiro, AlunoGraduacoes, AlunoHistorico e AlunoResponsaveis. GMFicha* têm 360 px (D5 da #435).
   { nome: "ficha-aluno-matricula", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   // Issue 110 (RF-INA-02): o cartão Situação do aluno (Diego, bloqueado por atraso) e as três janelas.
-  { nome: "ficha-mudar-dia", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mudar Dia" }, { preencher: ["Novo Dia", "20"] }], aguardar: "[role=dialog] :text('Próximo vencimento')" }, // #1269: o que muda, antes de confirmar
+  { nome: "ficha-mudar-dia", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "Mudar Dia" }, { preencher: ["Novo Dia *", "20"] }], aguardar: "[role=dialog] :text('Próximo vencimento')" }, // #1269: o que muda, antes de confirmar
   { nome: "ficha-aluno-situacao", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }] },
   { nome: "ficha-aluno-inativar", rota: "/alunos/00000000-0000-0000-0000-000000000721", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Inativar$" }] },
   { nome: "ficha-aluno-reativar", rota: "/alunos/00000000-0000-0000-0000-000000000723", perfil: ana, passos: [{ clicar: "Matrícula", papel: "tab" }, { clicar: "^Reativar$" }] },
