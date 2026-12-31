@@ -420,7 +420,7 @@ class PaymentConfirmationsIT extends PaymentOnlineBase {
     void refusedMailSenderFailure() {
         var t = connected();
         var r = guardianRefusal(t);
-        org.mockito.Mockito.doThrow(new IllegalStateException("smtp")).when(sender).send(org.mockito.ArgumentMatchers.eq(r.email()), any(), any());
+        org.mockito.Mockito.doThrow(new IllegalStateException("smtp")).when(sender).send(org.mockito.ArgumentMatchers.argThat(mail -> mail != null && mail.to().equals(r.email())));
         assertThat(apply(t, r.attempt())).isEqualTo(Result.APPLIED);
         var row = adminJdbc().queryForMap("select status, next_attempt_at from email_message where template = 'PAYMENT_REFUSED'");
         assertThat(row.get("status")).isEqualTo("PENDING");

@@ -7,6 +7,7 @@ import br.com.ctcore.billing.BillingFixtures;
 import br.com.ctcore.db.PostgresIT;
 import br.com.ctcore.integration.EmailSender;
 import br.com.ctcore.integration.Outbox;
+import br.com.ctcore.integration.OutgoingEmail;
 import br.com.ctcore.integration.SendResult;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.mail.EmailServiceIT.TestClock;
@@ -38,10 +39,10 @@ class EmailQueueIT extends PostgresIT {
         @Override public boolean isEnabled() { return enabled; }
 
         @Override
-        public SendResult send(String to, String subject, String body) {
+        public SendResult send(OutgoingEmail mail) {
             calls++;
-            if (failing.contains(to)) return SendResult.NOT_SENT;
-            received.add(to);
+            if (failing.contains(mail.to())) return SendResult.NOT_SENT;
+            received.add(mail.to());
             return SendResult.SENT;
         }
     }

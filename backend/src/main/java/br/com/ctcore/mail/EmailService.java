@@ -1,9 +1,11 @@
 package br.com.ctcore.mail;
 
 import br.com.ctcore.integration.EmailSender;
+import br.com.ctcore.integration.OutgoingEmail;
 import br.com.ctcore.integration.SendResult;
 import br.com.ctcore.isolation.OrganizationTransactions;
 import br.com.ctcore.monitoring.OperationalMetrics;
+import java.text.MessageFormat;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -22,7 +24,6 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.util.HtmlUtils;
 
 /**
  * RNF-14: every message is stored first, sent at once (a queued one, by the job) and, on failure, retried by {@link EmailRetryJob}.
@@ -75,6 +76,12 @@ public class EmailService {
         return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
     }
 
+    /** The two versions of a message, ready to be stored or sent. */
+    private record Rendered(String html, String text) {}
+
+    /** What {@link #queueContent} stored; {@code skipped} is why it will never leave, or null. */
+    public record Queued(UUID id, String skipped) {}
+
     /** Stores and sends; never throws because of the sender, so the caller's operation is not undone. */
     public UUID send(String to, EmailTemplate template, Object... args) {
         return store(null, null, true, to, template, args);
@@ -113,16 +120,41 @@ public class EmailService {
      * {@link #send(UUID, String, EmailTemplate, Object...)}; the text is escaped here, so a field value never becomes markup.
      */
     public UUID sendText(UUID organizationId, String to, EmailTemplate template, String subject, String plainBody) {
+        return sendContent(organizationId, to, template, subject, EmailContent.of(plainBody));
+    }
+
+    /** {@link #sendText} with a list, a closing line or a button. */
+    public UUID sendContent(UUID organizationId, String to, EmailTemplate template, String subject, EmailContent content) {
         String skip = transactions.provision(organizationId, () -> skipReason(organizationId, to, template));
-        return insert(organizationId, skip, true, to, template, oneLine(subject), plainHtml(plainBody));
+        return insert(organizationId, skip, true, to, template, oneLine(subject), render(letterhead(organizationId, template), content));
+    }
+
+    /** Like {@link #sendContent}, but only stores, in the caller's transaction, and {@link EmailRetryJob} sends it: what undoes the fact undoes the e-mail. */
+    public Queued queueContent(UUID organizationId, String to, EmailTemplate template, String subject, EmailContent content) {
+        String skip = transactions.provision(organizationId, () -> skipReason(organizationId, to, template));
+        UUID id = insert(organizationId, skip, false, to, template, oneLine(subject), render(letterhead(organizationId, template), content));
+        refreshQueue();
+        return new Queued(id, skip);
     }
 
     private static String oneLine(String subject) {
         return subject.replaceAll("[\r\n]+", " ");
     }
 
-    private static String plainHtml(String text) {
-        return EmailLayout.html(HtmlUtils.htmlEscape(text, "UTF-8").replace("\n", "<br>"), null, null);
+    /** The academy signs its own e-mails; an account e-mail, with no organization, is from the platform. */
+    private Letterhead letterhead(UUID organizationId, EmailTemplate template) {
+        return letterhead(organizationId, template == null ? EmailTemplate.Voice.ACADEMY : template.voice);
+    }
+
+    private Letterhead letterhead(UUID organizationId, EmailTemplate.Voice voice) {
+        if (organizationId == null || voice == EmailTemplate.Voice.PLATFORM) return Letterhead.PLATFORM;
+        return inScope(organizationId, () -> Letterhead.of(jdbc, organizationId, voice == EmailTemplate.Voice.BILL));
+    }
+
+    private static Rendered render(Letterhead head, EmailContent content) {
+        return new Rendered(
+                EmailLayout.html(head, EmailLayout.escape(content.text()).replace("\n", "<br>"), content.items(), content.closing(), content.button()),
+                EmailLayout.text(head, content.text(), content.items(), content.closing(), content.button()));
     }
 
     /**
@@ -132,15 +164,16 @@ public class EmailService {
      */
     public void enqueue(UUID organizationId, Collection<String> to, EmailTemplate template, String subject, String plainBody, UUID announcementId, boolean always) {
         if (to.isEmpty()) return;
-        inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, status, next_attempt_at, created_at, organization_id, last_error, announcement_id) "
-                + "select x.address, :t, :s, case when x.skip is null and :on then :b end, case when x.skip is not null then 'SKIPPED' when :on then 'PENDING' else 'DISABLED' end, "
+        Rendered mail = render(letterhead(organizationId, template), EmailContent.of(plainBody));
+        inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, body_text, status, next_attempt_at, created_at, organization_id, last_error, announcement_id) "
+                + "select x.address, :t, :s, case when x.skip is null and :on then :b end, case when x.skip is null and :on then :x end, case when x.skip is not null then 'SKIPPED' when :on then 'PENDING' else 'DISABLED' end, "
                 + ":now, :now, :org, x.skip, :ann from (select a.address, case "
                 + "when :optional and lower(a.address) in (select lower(c.email) from account_link l join account c on c.id = l.account_id "
                 + "where l.organization_id = :org and not l.announcement_email) then 'OPT_OUT' "
                 + "when lower(a.address) in (select lower(email) from student where organization_id = :org and email_problem_at is not null) "
                 + "or lower(a.address) in (select lower(c.email) from guardian g join account c on c.id = g.account_id "
                 + "where g.organization_id = :org and g.email_problem_at is not null) then 'EMAIL_PROBLEM' end as skip from unnest(:to) as a(address)) x")
-                .param("t", template.name()).param("s", oneLine(subject)).param("b", plainHtml(plainBody)).param("on", sender.isEnabled()).param("now", now())
+                .param("t", template.name()).param("s", oneLine(subject)).param("b", mail.html()).param("x", mail.text()).param("on", sender.isEnabled()).param("now", now())
                 .param("org", organizationId).param("ann", announcementId, java.sql.Types.OTHER)
                 .param("optional", !always && template.kind == EmailTemplate.Kind.ANNOUNCEMENT).param("to", to.toArray(String[]::new)).update());
         refreshQueue();
@@ -160,17 +193,23 @@ public class EmailService {
     }
 
     private UUID store(UUID organizationId, String skip, boolean sendNow, String to, EmailTemplate template, Object... args) {
-        return insert(organizationId, skip, sendNow, to, template, subject(template), body(template, args));
+        return insert(organizationId, skip, sendNow, to, template, subject(template), render(letterhead(organizationId, template), template, args));
     }
 
     private String subject(EmailTemplate template) {
         return messages.getMessage(template.key + ".subject", null, PT_BR);
     }
 
-    private String body(EmailTemplate template, Object... args) {
-        Object[] safe = Arrays.stream(args).map(a -> HtmlUtils.htmlEscape(String.valueOf(a), "UTF-8")).toArray();
-        return EmailLayout.html(messages.getMessage(template.key + ".body", safe, PT_BR),
-                template.link ? (String) safe[0] : null, messages.getMessage(template.key + ".button", null, messages.getMessage("mail.button", null, PT_BR), PT_BR));
+    /** The text of the template: the HTML version escapes the arguments and keeps the marks of the message, the plain one drops them. */
+    private Rendered render(Letterhead head, EmailTemplate template, Object... args) {
+        String[] raw = Arrays.stream(args).map(String::valueOf).toArray(String[]::new);
+        Object[] safe = Arrays.stream(raw).map(EmailLayout::escape).toArray();
+        String label = messages.getMessage(template.key + ".button", null, messages.getMessage("mail.button", null, PT_BR), PT_BR);
+        EmailContent.Button button = template.link ? new EmailContent.Button(label, raw[0]) : null;
+        String pattern = messages.getMessage(template.key + ".body", null, PT_BR).replaceAll("</?strong>", "");
+        String plain = raw.length == 0 ? pattern : new MessageFormat(pattern, PT_BR).format(raw);
+        return new Rendered(EmailLayout.html(head, messages.getMessage(template.key + ".body", safe, PT_BR), List.of(), null, button),
+                EmailLayout.text(head, plain, List.of(), null, button));
     }
 
     /**
@@ -179,22 +218,25 @@ public class EmailService {
      */
     public UUID sendUnstored(String to, EmailTemplate template, Object... args) {
         boolean on = sender.isEnabled();
+        UUID id = UUID.randomUUID();
         String error = null;
         if (on) {
             try {
-                error = sender.send(to, subject(template), body(template, args)) == SendResult.SENT ? null : "NOT_SENT";
+                Rendered mail = render(Letterhead.PLATFORM, template, args);
+                error = sender.send(new OutgoingEmail(id, Letterhead.PLATFORM.name(), null, to, subject(template), mail.html(), mail.text()))
+                        == SendResult.SENT ? null : "NOT_SENT";
             } catch (RuntimeException e) {
                 error = e.getClass().getSimpleName();
             }
         }
         OffsetDateTime now = now();
-        UUID id = jdbc.sql("insert into email_message (to_email, template, subject, body, status, attempts, last_error, created_at, sent_at) "
-                + "values (:to, :t, :s, null, :st, :n, :e, :now, :sent) returning id")
-                .param("to", to).param("t", template.name()).param("s", subject(template))
+        jdbc.sql("insert into email_message (id, to_email, template, subject, body, status, attempts, last_error, created_at, sent_at) "
+                + "values (:id, :to, :t, :s, null, :st, :n, :e, :now, :sent)")
+                .param("id", id).param("to", to).param("t", template.name()).param("s", subject(template))
                 .param("st", !on ? "DISABLED" : error == null ? "SENT" : "FAILED").param("n", on ? 1 : 0)
                 .param("e", error, java.sql.Types.VARCHAR).param("now", now)
                 .param("sent", on && error == null ? now : null, java.sql.Types.TIMESTAMP_WITH_TIMEZONE)
-                .query(UUID.class).single();
+                .update();
         if (error != null) {
             metrics.emailFailure();
             LOG.warn("email failed id={} template={} attempt=1", id, template);
@@ -202,13 +244,13 @@ public class EmailService {
         return id;
     }
 
-    private UUID insert(UUID organizationId, String skip, boolean sendNow, String to, EmailTemplate template, String subject, String body) {
+    private UUID insert(UUID organizationId, String skip, boolean sendNow, String to, EmailTemplate template, String subject, Rendered mail) {
         boolean on = sender.isEnabled() && skip == null;
         OffsetDateTime now = now();
-        UUID id = inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, status, next_attempt_at, created_at, organization_id, last_error) "
-                + "values (:to, :t, :s, :b, :st, :now, :now, :org, :err) returning id")
-                .param("to", to).param("t", template.name()).param("s", subject).param("b", on ? body : null)
-                .param("st", skip != null ? "SKIPPED" : on ? "PENDING" : "DISABLED").param("now", now)
+        UUID id = inScope(organizationId, () -> jdbc.sql("insert into email_message (to_email, template, subject, body, body_text, status, next_attempt_at, created_at, "
+                + "organization_id, last_error) values (:to, :t, :s, :b, :x, :st, :now, :now, :org, :err) returning id")
+                .param("to", to).param("t", template.name()).param("s", subject).param("b", on ? mail.html() : null, java.sql.Types.VARCHAR)
+                .param("x", on ? mail.text() : null, java.sql.Types.VARCHAR).param("st", skip != null ? "SKIPPED" : on ? "PENDING" : "DISABLED").param("now", now)
                 .param("org", organizationId, java.sql.Types.OTHER).param("err", skip).query(UUID.class).single());
         if (on && sendNow) {
             attempt(id, organizationId);
@@ -223,24 +265,27 @@ public class EmailService {
 
     /** The sending stays out of the scope, so no connection is held while the provider answers (unless the caller already has a transaction). */
     void attempt(UUID id, UUID organizationId) {
-        var rows = inScope(organizationId, () -> jdbc.sql("select to_email, template, subject, body, attempts from email_message where id = :id and status = 'PENDING'")
+        var rows = inScope(organizationId, () -> jdbc.sql("select to_email, template, subject, body, body_text, attempts from email_message where id = :id and status = 'PENDING'")
                 .param("id", id).query().listOfRows());
         if (rows.isEmpty()) {
             return;
         }
         var r = rows.get(0);
         String template = (String) r.get("template"); // texto: a mensagem antiga pode ser de um modelo já retirado, e ainda tem de sair
-        boolean secret = Arrays.stream(EmailTemplate.values()).anyMatch(t -> t.secret && t.name().equals(template));
+        EmailTemplate known = Arrays.stream(EmailTemplate.values()).filter(t -> t.name().equals(template)).findFirst().orElse(null);
+        boolean secret = known != null && known.secret;
+        Letterhead head = letterhead(organizationId, known);
         int attempts = (Integer) r.get("attempts") + 1;
         String error;
         try {
-            error = sender.send((String) r.get("to_email"), (String) r.get("subject"), (String) r.get("body")) == SendResult.SENT ? null : "NOT_SENT";
+            error = sender.send(new OutgoingEmail(id, head.name(), head.replyTo(), (String) r.get("to_email"), (String) r.get("subject"), (String) r.get("body"),
+                    (String) r.get("body_text"))) == SendResult.SENT ? null : "NOT_SENT";
         } catch (RuntimeException e) {
             error = e.getClass().getSimpleName();
         }
         OffsetDateTime now = now();
         if (error == null) {
-            inScope(organizationId, () -> jdbc.sql("update email_message set status = 'SENT', attempts = :n, body = null, last_error = null, next_attempt_at = null, sent_at = :now where id = :id")
+            inScope(organizationId, () -> jdbc.sql("update email_message set status = 'SENT', attempts = :n, body = null, body_text = null, last_error = null, next_attempt_at = null, sent_at = :now where id = :id")
                     .param("n", attempts).param("now", now).param("id", id).update());
         } else {
             boolean last = attempts >= maxAttempts;
@@ -248,7 +293,7 @@ public class EmailService {
             LOG.warn("email failed id={} template={} attempt={}", id, template, attempts);
             String reason = error;
             inScope(organizationId, () -> jdbc.sql("update email_message set status = :st, attempts = :n, last_error = :e, next_attempt_at = :next, "
-                    + "body = case when :clear then null else body end where id = :id")
+                    + "body = case when :clear then null else body end, body_text = case when :clear then null else body_text end where id = :id")
                     .param("st", last ? "FAILED" : "PENDING").param("n", attempts).param("e", reason)
                     .param("next", last ? null : now.plus(backoff.get(Math.min(attempts, backoff.size()) - 1)))
                     .param("clear", last && secret).param("id", id).update());

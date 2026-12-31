@@ -13,7 +13,12 @@ public class Outbox {
 
     public enum Type { EMAIL, PUSH }
 
-    public record Message(UUID id, Type type, String recipient, String subject, String content, Instant at) {}
+    /** {@code content} é o HTML do e-mail; {@code from}, {@code replyTo} e {@code text} só existem em e-mail. */
+    public record Message(UUID id, Type type, String recipient, String subject, String content, Instant at, String from, String replyTo, String text) {
+        public Message(UUID id, Type type, String recipient, String subject, String content, Instant at) {
+            this(id, type, recipient, subject, content, at, null, null, null);
+        }
+    }
 
     private final Clock clock;
     private final ArrayDeque<Message> messages = new ArrayDeque<>();
@@ -23,7 +28,14 @@ public class Outbox {
     }
 
     public synchronized Message add(Type type, String recipient, String subject, String content) {
-        Message m = new Message(UUID.randomUUID(), type, recipient, subject, content, clock.instant());
+        return keep(new Message(UUID.randomUUID(), type, recipient, subject, content, clock.instant()));
+    }
+
+    public synchronized Message add(OutgoingEmail mail) {
+        return keep(new Message(UUID.randomUUID(), Type.EMAIL, mail.to(), mail.subject(), mail.html(), clock.instant(), mail.fromName(), mail.replyTo(), mail.text()));
+    }
+
+    private Message keep(Message m) {
         if (messages.size() >= LIMIT) messages.removeFirst();
         messages.addLast(m);
         return m;

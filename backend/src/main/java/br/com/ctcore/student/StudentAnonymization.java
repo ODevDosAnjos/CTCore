@@ -269,12 +269,12 @@ public class StudentAnonymization {
                     + "and jsonb_exists(params, 'personName') and ref_id in (select i.id from account_invite i join account_link l on l.id = i.link_id where i.organization_id = :org "
                     + "and i.account_id = :a and l.role = 'STUDENT')").param("name", NAME).param("org", org).param("a", row.accountId()).update();
         }
-        jdbc.sql("update email_message set body = null where organization_id = :org and status <> 'PENDING' and body is not null and id in (select r.email_message_id "
+        jdbc.sql("update email_message set body = null, body_text = null where organization_id = :org and status <> 'PENDING' and body is not null and id in (select r.email_message_id "
                 + "from charge_reminder r join charge c on c.organization_id = r.organization_id and c.id = r.charge_id where r.organization_id = :org and c.student_id = :id)")
                 .param("org", org).param("id", id).update();
         String name = row.name().strip();
         if (!name.contains(" ")) return; // só o primeiro nome aparece em texto de qualquer pessoa
-        jdbc.sql("update email_message set body = null where organization_id = :org and status <> 'PENDING' and position(:html in body) > 0 "
+        jdbc.sql("update email_message set body = null, body_text = null where organization_id = :org and status <> 'PENDING' and position(:html in body) > 0 "
                 + "and not exists (select 1 from student o where o.organization_id = :org and o.id <> :id and position(lower(:old) in lower(o.name)) > 0) "
                 + "and not exists (select 1 from guardian o where o.organization_id = :org and position(lower(:old) in lower(o.name)) > 0) "
                 + "and not exists (select 1 from teacher o where o.organization_id = :org and position(lower(:old) in lower(o.name)) > 0)")

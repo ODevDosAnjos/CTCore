@@ -65,7 +65,7 @@ class EmailBouncesIT extends PostgresIT {
         admin.update("update student set email = 'aluno@falha.example' where id = ?", s);
         EmailSender failing = new EmailSender() {
             @Override public boolean isEnabled() { return true; }
-            @Override public SendResult send(String to, String subject, String body) { throw new IllegalStateException("down"); }
+            @Override public SendResult send(br.com.ctcore.integration.OutgoingEmail mail) { throw new IllegalStateException("down"); }
         };
         var svc = new EmailService(jdbc, failing, messages, java.time.Clock.systemUTC(), new br.com.ctcore.monitoring.OperationalMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()), 5, java.util.List.of(java.time.Duration.ofMinutes(1)));
         UUID msg = svc.send("aluno@falha.example", EmailTemplate.PASSWORD_CHANGED);
