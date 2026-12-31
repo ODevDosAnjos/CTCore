@@ -31,7 +31,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 
 function Table({ label, head, children }: { label: string; head: { text: string; right?: boolean }[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-md border bg-card">
+    // Recebe o foco para o teclado conseguir rolar a gaveta e a própria tabela no celular.
+    <div role="group" aria-label={label} tabIndex={0} className="overflow-x-auto rounded-md border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <table className="w-full text-sm" aria-label={label}>
         <thead className="bg-surface-soft">
           <tr>

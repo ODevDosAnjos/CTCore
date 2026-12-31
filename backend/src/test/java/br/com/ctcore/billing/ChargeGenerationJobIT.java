@@ -31,9 +31,10 @@ class ChargeGenerationJobIT extends OrganizationBase {
     @Autowired AuditService audit;
     @Autowired ScopedAudit scopedAudit;
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC);
+
     private ChargeGenerationJob job() {
-        var clock = Clock.fixed(Instant.parse("2026-10-05T12:00:00Z"), ZoneOffset.UTC);
-        return new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), clock));
+        return new ChargeGenerationJob(transactions, jdbc, organizations, new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), CLOCK));
     }
 
     private UUID row(Tenant t, String birth) {
@@ -77,6 +78,29 @@ class ChargeGenerationJobIT extends OrganizationBase {
         assertThat(charges(bad.orgId())).isEqualTo(1);
         assertThat(runs(bad.orgId())).isEqualTo(1);
         assertThat(adminJdbc().queryForObject("select next_due_on::text from enrollment_modality where id = ?", String.class, broken)).isEqualTo("2026-10-15");
+    }
+
+    @Test
+    @DisplayName("#1269: a unidade que falha antes de chegar aos alunos conta como falha e não impede as outras")
+    void failingUnitDoesNotStopTheOthers() {
+        var good = tenant();
+        var bad = tenant();
+        row(good, "1990-01-01");
+        row(bad, "1990-01-01");
+        var generation = new MonthlyGeneration(jdbc, transactions, permissions, audit, scopedAudit, new MonthlyCharges(jdbc), CLOCK) {
+            @Override
+            public List<UUID> pendingStudents(UUID org, UUID unit) {
+                if (org.equals(bad.orgId())) throw new IllegalStateException("falha sintética");
+                return super.pendingStudents(org, unit);
+            }
+        };
+
+        var result = new ChargeGenerationJob(transactions, jdbc, organizations, generation).runOnce();
+
+        assertThat(result.failures()).isEqualTo(1);
+        assertThat(charges(good.orgId())).isEqualTo(1);
+        assertThat(charges(bad.orgId())).isZero();
+        assertThat(runs(bad.orgId())).isZero();
     }
 
     @Test
