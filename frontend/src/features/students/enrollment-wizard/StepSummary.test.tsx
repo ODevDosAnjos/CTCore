@@ -277,14 +277,14 @@ describe("Resumo com a primeira cobrança, a isenção e a segunda data (RF-MAT-
     const user = userEvent.setup();
     render(<Host />);
     expect(await screen.findByText("Fora da faixa etária da turma: 10 anos, faixa 13 a 17")).toBeInTheDocument();
-    expect(onAgePending).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onAgePending).toHaveBeenLastCalledWith(true));
     const accept = screen.getByRole("checkbox", { name: "Confirmo a entrada fora da faixa etária" });
     await user.click(accept);
     expect(accept).toBeChecked();
-    expect(onAgePending).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(onAgePending).toHaveBeenLastCalledWith(false));
     await waitFor(() => expect(bodies.at(-1)!.modalities[0].ageConfirmations).toEqual([warning]));
     await user.click(accept);
-    expect(onAgePending).toHaveBeenLastCalledWith(true);
+    await waitFor(() => expect(onAgePending).toHaveBeenLastCalledWith(true));
   });
 
   it("RN-MAT-26: com \"Já treina aqui\" somem a primeira cobrança e a taxa; aparece a primeira mensalidade, quando nasce e o total", async () => {
