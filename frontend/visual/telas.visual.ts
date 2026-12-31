@@ -867,6 +867,17 @@ async function abrir(page: Page, rota: string, perfil?: string, passos: Passo[] 
   // animação infinita (ex.: o spinner do botão em carregamento) nunca termina: o Playwright já a congela no print, então só as finitas contam
   await page.waitForFunction(`[...document.images].every((i) => i.complete && i.naturalWidth > 0) && !document.getAnimations().some((a) => a.playState === "running" && a.effect.getComputedTiming().iterations !== Infinity)`);
   await page.evaluate("document.fonts.ready");
+  // o clique que troca de tela (ex.: "Concluir matrícula") rola a página, e o menu fixo pode ficar desenhado com o resto dessa rolagem, 1 px acima, conforme a carga:
+  // sem rolagem nenhuma, o menu sai da tela por um quadro e é desenhado de novo no lugar certo
+  await page.evaluate(`(async () => {
+    const menu = document.querySelector("aside");
+    if (!menu || window.scrollY > 0 || [...menu.querySelectorAll("*")].some((e) => e.scrollTop > 0)) return;
+    const quadro = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    menu.style.visibility = "hidden";
+    await quadro();
+    menu.style.visibility = "";
+    await quadro();
+  })()`);
   // a barra de troca de tela (400 ms) não pode entrar no print: esperar ela sumir correu com a barra que ainda ia aparecer (CI), então ela fica escondida
   // o fade de abertura (0 s no reduzir movimento) deixa a camada promovida e o texto sai com outro antialiasing conforme a carga (CI): sem animação nenhuma o print é estável
   await page.addStyleTag({ content: '[role="region"][aria-label="Carregando a tela"] { visibility: hidden !important; } *, *::before, *::after { animation: none !important; }' });
