@@ -204,8 +204,9 @@ class ChargeRenegotiationIT extends ChargeActionsBase {
         UUID row = BillingFixtures.modality(adminJdbc(), t.orgId(), t.unitId(), s, 10, 10000);
         UUID otherRow = br.com.ctcore.student.EnrollmentFixtures.enroll(adminJdbc(), t.orgId(), s, t.unitId(), "ACTIVE", 1, null).row();
         UUID monthly = open(t, s, 10000), second = open(t, s, 5000), other = open(t, s, 8000);
-        for (UUID id : new UUID[] {monthly, second}) adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", row, id);
-        adminJdbc().update("update charge set type = 'MONTHLY', enrollment_modality_id = ? where id = ?", otherRow, other);
+        BillingFixtures.due(adminJdbc(), second, adminJdbc().queryForObject("select due_on + 1 from charge where id = ?", LocalDate.class, monthly));
+        for (UUID id : new UUID[] {monthly, second}) BillingFixtures.monthly(adminJdbc(), id, row);
+        BillingFixtures.monthly(adminJdbc(), other, otherRow);
         UUID oneOff = charge(t, t.unitId(), s, today().minusDays(30), 100, "OPEN"), fee = open(t, s, 900);
         adminJdbc().update("update charge set type = 'ENROLLMENT_FEE' where id = ?", fee);
 

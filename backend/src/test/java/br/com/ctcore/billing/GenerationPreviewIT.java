@@ -1,6 +1,8 @@
 package br.com.ctcore.billing;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import br.com.ctcore.audit.AuditService;
 import br.com.ctcore.identity.AccountPrincipal;
@@ -22,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** RF-COB-03, RN-COB-02: a prévia usa a mesma conta da tarefa, não grava nada e respeita permissão e alcance. */
@@ -32,6 +35,7 @@ class GenerationPreviewIT extends OrganizationBase {
     @Autowired AuditService audit;
     @Autowired ScopedAudit scopedAudit;
     @Autowired ObjectMapper json;
+    @MockitoSpyBean Clock clock;
 
     @AfterEach
     void clean() {
@@ -125,6 +129,8 @@ class GenerationPreviewIT extends OrganizationBase {
         row(other, 10, 15000);
         var admin = account(t, Role.ADMINISTRATOR);
         String url = "/api/v1/billing/generation-preview";
+        // A chamada pela API usa o relógio da aplicação: o dia fica o mesmo da prévia montada aqui.
+        doAnswer(call -> Clock.fixed(Instant.parse("2027-03-20T12:00:00Z"), call.getArgument(0))).when(clock).withZone(any());
 
         assertThat(call(MockMvcRequestBuilders.get(url), null).getResponse().getStatus()).isEqualTo(401);
         for (Role role : new Role[] {Role.TEACHER, Role.STUDENT, Role.GUARDIAN}) {
